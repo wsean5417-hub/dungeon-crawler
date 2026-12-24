@@ -46,8 +46,9 @@ function init() {
     if (e.isPrimary) point(e);
   });
   canvas.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0) return;
-    pressed = e.pointerId;
+    // A second finger calls the press off, and one that starts during playback does not count.
+    pressed = e.isPrimary && e.button === 0 && !busy ? e.pointerId : -1;
+    if (pressed < 0) return;
     point(e);
   });
   canvas.addEventListener('pointerup', (e) => {
@@ -64,7 +65,9 @@ function init() {
   canvas.addEventListener('touchend', (e) => e.cancelable && e.preventDefault(), { passive: false });
   canvas.addEventListener('pointercancel', () => (pressed = -1));
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('pointerleave', () => {
+  canvas.addEventListener('pointerleave', (e) => {
+    // Letting go outside the grid sends a mouse's release elsewhere, so the press must not linger.
+    if (e.pointerId === pressed) pressed = -1;
     if (hover < 0) return;
     hover = -1;
     paint();

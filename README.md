@@ -67,3 +67,8 @@ npm run dev
 - The server picks player ids and the fight's seed.
 - Leave each enemy's `nature` out of the state sent to browsers, or players could read how it thinks.
 - Send `frame-ancestors` as a real header, and add the multiplayer host to `connect-src`.
+
+## To settle in stage 2
+
+- Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder, so tune it together with ready to fire.
+- Using only the handgun wins about 10% of harder fights. Ready to fire should raise that.
