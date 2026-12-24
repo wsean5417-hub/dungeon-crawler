@@ -152,7 +152,13 @@ export class View {
     matrix.makeScale(sx, k, 1).setPosition((-sx * (x0 + x1)) / 2, (-k * (y0 + y1)) / 2, 0);
     this.camera.projectionMatrix.multiplyMatrices(matrix, this.baseProjection);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
-    this.invalidate();
+    // Resizing wipes the canvas, so waiting for the next frame would show a blank flash.
+    this.draw();
+  }
+
+  private draw(): void {
+    this.placeLabels();
+    this.renderer.render(this.scene, this.camera);
   }
 
   invalidate(): void {
@@ -171,8 +177,7 @@ export class View {
         t.done();
       }
     }
-    this.placeLabels();
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     if (this.tweens.size) {
       this.watchSpeed(now);
       this.invalidate();
@@ -181,12 +186,15 @@ export class View {
     }
   };
 
-  /** Draws at a lower resolution if this device keeps missing 40 frames a second. */
+  /**
+   * Draws at a lower resolution if this device cannot hold 30 frames a second. Phones in
+   * low-power mode are capped at 30 whatever the resolution, so that must not count as slow.
+   */
   private watchSpeed(now: number): void {
     const gap = this.lastFrame ? now - this.lastFrame : 0;
     this.lastFrame = now;
     if (gap > 250) return;
-    this.slowFrames = Math.max(0, this.slowFrames + (gap > 25 ? 1 : -1));
+    this.slowFrames = Math.max(0, this.slowFrames + (gap > 36 ? 1 : -1));
     if (this.slowFrames > 20 && this.maxRatio > 0.75) {
       this.slowFrames = 0;
       this.maxRatio = Math.max(0.75, this.maxRatio * 0.75);

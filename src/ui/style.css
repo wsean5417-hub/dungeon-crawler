@@ -309,6 +309,8 @@ button:disabled {
   }
   #turn {
     margin-left: 0;
+    /* Wide enough for both messages, so the room does not change size between turns. */
+    min-width: 8.5em;
   }
   #quit {
     margin-left: auto;

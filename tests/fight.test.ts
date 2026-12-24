@@ -205,6 +205,47 @@ describe('teams of 1 to 4', () => {
   }, 60_000);
 });
 
+describe('random play', () => {
+  it('never overlaps units, breaks a limit, contradicts the forecast or gets stuck', () => {
+    let seed = 7;
+    const pick = (n: number) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return (seed >> 8) % n;
+    };
+    for (let game = 0; game < 60; game++) {
+      const n = (game % 4) + 1;
+      let s = createFight(game % 8 < 4 ? 'standard' : 'hard', team(n));
+      for (let turn = 0; turn < 5000 && s.status === 'fighting'; turn++) {
+        const target = s.enemies[pick(s.enemies.length)]!.id;
+        const actions = [
+          { type: 'move', x: pick(GRID_W), y: pick(GRID_H) },
+          { type: 'attack', weapon: 'sword', target },
+          { type: 'attack', weapon: 'gun', target },
+          { type: 'reload' },
+          { type: 'defend' },
+          { type: 'undo' },
+          { type: 'end' },
+        ];
+        const ahead = forecast(s).damage;
+        const r = applyAction(s, `p${pick(n)}`, actions[pick(actions.length)]);
+        if (!r.ok) continue;
+        if (r.events.some((e) => e.type === 'enemyPhase')) {
+          const expected = s.players.map((p) => Math.max(0, p.hp - (ahead.get(p.id) ?? 0)));
+          expect(r.state.players.map((p) => p.hp)).toEqual(expected);
+        }
+        s = r.state;
+        const tiles = [...s.players, ...s.enemies, ...s.crates].map((u) => `${u.x},${u.y}`);
+        expect(new Set(tiles).size).toBe(tiles.length);
+        for (const p of s.players) {
+          expect(p.ap >= 0 && p.ap <= PLAYER.ap && p.ammo >= 0 && p.ammo <= PLAYER.clip).toBe(true);
+        }
+        if (s.status === 'fighting') expect(s.players.some((p) => p.hp > 0 && !p.ended)).toBe(true);
+      }
+      expect(s.status).not.toBe('fighting');
+    }
+  }, 60_000);
+});
+
 describe('balance', () => {
   it('careful solo play wins both fights; careless play loses the harder one', () => {
     for (const id of ['standard', 'hard'] as const) {

@@ -48,8 +48,29 @@ async function playOn([name, options]) {
   await page.waitForTimeout(300);
   await shot('start');
 
-  // Undo puts everything back.
+  // The fight behind the panel must be out of reach of the keyboard.
+  await page.focus('#end').catch(() => {});
+  if (await page.evaluate(() => document.activeElement?.id === 'end')) errors.push('The fight behind the panel can be focused');
+
   await press('#play-standard');
+  // A resize wipes the canvas, so it has to be redrawn before that same frame is shown.
+  const redrawn = await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => {
+          const before = window.__game.stats.frame;
+          document.getElementById('app').style.height = '80%';
+          setTimeout(() => {
+            done(window.__game.stats.frame > before);
+            document.getElementById('app').style.height = '';
+          });
+        }),
+      ),
+  );
+  if (!redrawn) errors.push('The room goes blank for a frame when resized');
+  await page.waitForTimeout(50);
+
+  // Undo puts everything back.
   await point(1, 2, 0);
   await settle();
   if ((await game()).s.players[0].x !== 1) errors.push('Pressing a tile did not move there');

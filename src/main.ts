@@ -56,7 +56,7 @@ function init() {
     if (!busy) showPanel('Clear the room', 'Pick a fight. Each one starts fresh with full health.', true);
   };
   addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !$('overlay').hidden) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || busy || !$('overlay').hidden) return;
     if (e.key === 'Escape') return select(null);
     const id = { e: 'end', r: 'reload', d: 'defend', z: 'undo', '1': 'use-sword', '2': 'use-gun' }[e.key.toLowerCase()];
     if (id && !(id.startsWith('use') && $('target').hidden)) button(id).click();
@@ -75,6 +75,7 @@ function start(scenario: ScenarioId) {
   selected = null;
   view.load(state);
   $('overlay').hidden = true;
+  $('app').inert = false;
   refresh();
 }
 
@@ -183,7 +184,7 @@ function refresh() {
   button('end').disabled = !live;
 
   if (!live) hint('');
-  else if (incoming) hint(`End turn now and you take ${incoming} damage${incoming >= p.hp ? '. That would finish you' : ''}`, true);
+  else if (incoming) hint(incoming >= p.hp ? `Ending your turn now is fatal: ${incoming} damage` : `End turn now and you take ${incoming} damage`, true);
   else hint(p.ap ? 'You are safe where you are' : 'No actions left. You are safe where you are');
 
   view.setIntent(ME, p.defending ? 'Defending' : '', false);
@@ -219,6 +220,7 @@ function showPanel(title: string, text: string, howto = false) {
   $('panel-text').textContent = text;
   $('howto').hidden = !howto;
   $('overlay').hidden = false;
+  $('app').inert = true;
   button('play-standard').focus({ preventScroll: true });
 }
 
