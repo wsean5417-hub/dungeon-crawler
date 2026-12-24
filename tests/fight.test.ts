@@ -1,0 +1,217 @@
+import { describe, expect, it } from 'vitest';
+import { ENEMY, GRID_H, GRID_W, PLAYER } from '../src/engine/balance';
+import { applyAction, forecast, previewAttack } from '../src/engine/fight';
+import { cratesOnly, inCover } from '../src/engine/grid';
+import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
+import type { Enemy, EnemyKind, FightState, ScenarioId } from '../src/engine/types';
+import { botTurn, carelessTurn, play } from './bot';
+
+const team = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
+
+function arena(player: [number, number], enemies: [EnemyKind, number, number][], crates: [number, number][] = []): FightState {
+  const s = createFight('standard', team(1));
+  Object.assign(s.players[0]!, { x: player[0], y: player[1] });
+  s.crates = crates.map(([x, y]) => ({ x, y }));
+  s.enemies = enemies.map(([kind, x, y], i): Enemy => ({ id: `e${i}`, kind, x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null }));
+  return s;
+}
+function ok(s: FightState, action: unknown, id = 'p0') {
+  const r = applyAction(s, id, action);
+  if (!r.ok) throw new Error(r.reason);
+  return r;
+}
+const reason = (s: FightState, action: unknown, id = 'p0') => {
+  const r = applyAction(s, id, action);
+  return r.ok ? 'ok' : r.reason;
+};
+
+describe('player actions', () => {
+  it('moves up to 4 tiles for one action and never through crates or units', () => {
+    const s = arena([0, 0], [['brute', 9, 7]], [[1, 0]]);
+    expect(ok(s, { type: 'move', x: 0, y: 4 }).state.players[0]).toMatchObject({ x: 0, y: 4, ap: 1 });
+    expect(reason(s, { type: 'move', x: 0, y: 5 })).toBe('Cannot reach that tile');
+    expect(reason(s, { type: 'move', x: 1, y: 0 })).toBe('Cannot reach that tile');
+    // Two tiles away in a line, but four steps around the crate.
+    const ev = ok(s, { type: 'move', x: 2, y: 0 }).events[0]!;
+    expect(ev.type === 'move' && ev.path).toHaveLength(4);
+  });
+
+  it('sword needs an adjacent target, gun needs range and ammo', () => {
+    let s = arena([0, 0], [['brute', 1, 0], ['brute', 6, 0], ['brute', 7, 0]]);
+    expect(ok(s, { type: 'attack', weapon: 'sword', target: 'e0' }).state.enemies[0]!.hp).toBe(12);
+    expect(reason(s, { type: 'attack', weapon: 'sword', target: 'e1' })).toBe('Too far');
+    expect(ok(s, { type: 'attack', weapon: 'gun', target: 'e1' }).state.enemies[1]!.hp).toBe(14);
+    expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e2' })).toBe('Out of range');
+    s.players[0]!.ammo = 0;
+    expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e1' })).toBe('Reload first');
+    s = ok(s, { type: 'reload' }).state;
+    expect(s.players[0]).toMatchObject({ ammo: PLAYER.clip, ap: 1 });
+  });
+
+  it('allows two actions, then only ending the turn', () => {
+    let s = arena([0, 0], [['brute', 9, 7]]);
+    s = ok(s, { type: 'move', x: 1, y: 0 }).state;
+    s = ok(s, { type: 'defend' }).state;
+    expect(reason(s, { type: 'move', x: 2, y: 0 })).toBe('No actions left');
+    expect(ok(s, { type: 'end' }).state).toMatchObject({ round: 2, players: [{ ap: 2, defending: false }] });
+  });
+
+  it('undoes moves until something else happens', () => {
+    const start = arena([0, 0], [['brute', 5, 0]]);
+    let s = ok(start, { type: 'move', x: 1, y: 0 }).state;
+    s = ok(s, { type: 'move', x: 2, y: 0 }).state;
+    s = ok(ok(s, { type: 'undo' }).state, { type: 'undo' }).state;
+    expect(s).toEqual(start);
+    s = ok(s, { type: 'move', x: 1, y: 0 }).state;
+    s = ok(s, { type: 'attack', weapon: 'gun', target: 'e0' }).state;
+    expect(reason(s, { type: 'undo' })).toBe('Nothing to undo');
+  });
+
+  it('never changes the state it was given', () => {
+    const s = arena([4, 0], [['crawler', 5, 0]]);
+    const before = JSON.stringify(s);
+    ok(s, { type: 'attack', weapon: 'sword', target: 'e0' });
+    ok(s, { type: 'end' });
+    forecast(s);
+    expect(JSON.stringify(s)).toBe(before);
+  });
+
+  it('wins when the last enemy falls, and then accepts nothing else', () => {
+    const s = arena([0, 0], [['crawler', 1, 0]]);
+    s.enemies[0]!.hp = 6;
+    const r = ok(s, { type: 'attack', weapon: 'sword', target: 'e0' });
+    expect(r.state.status).toBe('won');
+    expect(r.events.at(-1)).toEqual({ type: 'won' });
+    expect(reason(r.state, { type: 'end' })).toBe('The fight is over');
+  });
+});
+
+describe('cover', () => {
+  it('halves gun damage only from the side the crate is on', () => {
+    const s = arena([0, 0], [['trooper', 5, 0]], [[4, 0]]);
+    expect(previewAttack(s, s.players[0]!, s.enemies[0]!, 'gun')).toMatchObject({ damage: 2, cover: true });
+    const crates = cratesOnly(s);
+    expect(inCover(crates, { x: 9, y: 0 }, { x: 5, y: 0 })).toBe(false);
+    expect(inCover(crates, { x: 5, y: 5 }, { x: 5, y: 0 })).toBe(false);
+    expect(inCover(crates, { x: 2, y: 1 }, { x: 5, y: 0 })).toBe(true);
+  });
+
+  it('stacks with defending', () => {
+    const s = arena([1, 0], [['trooper', 7, 0]], [[2, 0]]);
+    const hp = (a: FightState) => ok(a, { type: 'end' }).state.players[0]!.hp;
+    expect(hp({ ...s, crates: [] })).toBe(17);
+    expect(hp(ok({ ...s, crates: [] }, { type: 'defend' }).state)).toBe(18);
+    expect(hp(s)).toBe(18);
+    expect(hp(ok(s, { type: 'defend' }).state)).toBe(19);
+  });
+});
+
+describe('enemies', () => {
+  it('crawlers rush in and bite', () => {
+    const s = ok(arena([0, 0], [['crawler', 5, 0]]), { type: 'end' }).state;
+    expect(s.enemies[0]).toMatchObject({ x: 1, y: 0 });
+    expect(s.players[0]!.hp).toBe(17);
+  });
+
+  it('troopers back away and still shoot', () => {
+    const s = ok(arena([4, 4], [['trooper', 5, 4]]), { type: 'end' }).state;
+    const e = s.enemies[0]!;
+    expect(Math.abs(e.x - 4) + Math.abs(e.y - 4)).toBeGreaterThan(1);
+    expect(s.players[0]!.hp).toBe(17);
+  });
+
+  it('brutes warn a turn ahead and miss if you step away', () => {
+    let r = ok(arena([4, 4], [['brute', 6, 4]]), { type: 'end' });
+    expect(r.state.players[0]!.hp).toBe(20);
+    expect(r.state.enemies[0]!.windup).toContainEqual({ x: 4, y: 4 });
+    expect(ok(r.state, { type: 'end' }).state.players[0]!.hp).toBe(13);
+    expect(ok(ok(r.state, { type: 'defend' }).state, { type: 'end' }).state.players[0]!.hp).toBe(16);
+    r = ok(ok(r.state, { type: 'move', x: 2, y: 4 }).state, { type: 'end' });
+    expect(r.state.players[0]!.hp).toBe(20);
+    expect(r.state.enemies[0]!.windup).toBeNull();
+  });
+
+  it('forecast matches what then happens', () => {
+    let s = createFight('hard', team(1));
+    for (let i = 0; i < 12 && s.status === 'fighting'; i++) {
+      s = botTurn(s, 'p0');
+      if (s.status !== 'fighting') break;
+      const hp = s.players[0]!.hp;
+      const expected = forecast(s).damage.get('p0') ?? 0;
+      s = ok(s, { type: 'end' }).state;
+      expect(s.players[0]!.hp).toBe(Math.max(0, hp - expected));
+    }
+  });
+
+  it('losing all health ends the fight', () => {
+    const s = arena([0, 0], [['crawler', 1, 0]]);
+    s.players[0]!.hp = 3;
+    const r = ok(s, { type: 'end' });
+    expect(r.state.status).toBe('lost');
+    expect(r.events.at(-1)).toEqual({ type: 'lost' });
+  });
+});
+
+describe('untrusted input', () => {
+  const s = createFight('standard', team(1));
+  it.each([
+    null, undefined, 5, 'end', [], {}, { type: 'win' }, { type: 'move' }, { type: 'move', x: 1.5, y: 0 },
+    { type: 'move', x: -1, y: 0 }, { type: 'move', x: 10, y: 3 }, { type: 'move', x: NaN, y: 0 }, { type: 'move', x: '1', y: 3 },
+    { type: 'move', x: 0, y: 3 }, { type: 'attack' }, { type: 'attack', weapon: 'nuke', target: 'enemy:0' },
+    { type: 'attack', weapon: 'gun', target: 'p0' }, { type: 'attack', weapon: 'gun', target: { id: 1 } }, { type: '__proto__' },
+  ])('rejects %j', (action) => expect(applyAction(s, 'p0', action).ok).toBe(false));
+  it('rejects unknown players and scenario names', () => {
+    expect(reason(s, { type: 'end' }, 'nobody')).toBe('Unknown player');
+    expect(isScenarioId('toString')).toBe(false);
+    expect(isScenarioId('hard')).toBe(true);
+  });
+});
+
+describe('teams of 1 to 4', () => {
+  const ids = Object.keys(SCENARIOS) as ScenarioId[];
+  it.each(ids)('%s has room for every unit', (id) => {
+    expect(SCENARIOS[id].map).toHaveLength(GRID_H);
+    for (const row of SCENARIOS[id].map) expect(row).toHaveLength(GRID_W);
+    const base = SCENARIOS[id].enemies.length;
+    for (const [n, mult] of [[1, 1], [2, 1.5], [3, 2], [4, 2.5]] as const) {
+      const f = createFight(id, team(n));
+      expect(f.enemies).toHaveLength(Math.round(base * mult));
+      const tiles = [...f.players, ...f.enemies, ...f.crates].map((u) => `${u.x},${u.y}`);
+      expect(new Set(tiles).size).toBe(tiles.length);
+      expect(tiles.join()).not.toContain('undefined');
+    }
+  });
+
+  it('enemies wait until all four players have ended', () => {
+    let s = createFight('standard', team(4));
+    for (const id of ['p0', 'p1', 'p2']) s = ok(s, { type: 'end' }, id).state;
+    expect(s.round).toBe(1);
+    expect(reason(s, { type: 'move', x: 1, y: 3 }, 'p0')).toBe('You have ended your turn');
+    expect(ok(s, { type: 'end' }, 'p3').state.round).toBe(2);
+  });
+
+  it("one player cannot undo another's move, and a downed player does not hold up the round", () => {
+    let s = createFight('standard', team(2));
+    s = ok(s, { type: 'move', x: 1, y: 3 }, 'p0').state;
+    expect(reason(s, { type: 'undo' }, 'p1')).toBe('Nothing to undo');
+    s.players[1]!.hp = 0;
+    expect(reason(s, { type: 'defend' }, 'p1')).toBe('You are down');
+    s = ok(s, { type: 'end' }, 'p0').state;
+    expect(s).toMatchObject({ round: 2, status: 'fighting' });
+  });
+
+  it('plays a full 4-player fight to the end', () => {
+    expect(play(createFight('standard', team(4)), botTurn).status).toBe('won');
+  }, 60_000);
+});
+
+describe('balance', () => {
+  it('careful solo play wins both fights; careless play loses the harder one', () => {
+    for (const id of ['standard', 'hard'] as const) {
+      const good = play(createFight(id, team(1)), botTurn);
+      const bad = play(createFight(id, team(1)), carelessTurn);
+      expect(good.status).toBe('won');
+      if (id === 'hard') expect(bad.status).toBe('lost');
+    }
+  }, 60_000);
+});

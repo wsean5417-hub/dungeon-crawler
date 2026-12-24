@@ -1,0 +1,355 @@
+import {
+  AmbientLight,
+  BackSide,
+  BoxGeometry,
+  type BufferGeometry,
+  CircleGeometry,
+  Color,
+  DataTexture,
+  DirectionalLight,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshToonMaterial,
+  NearestFilter,
+  Object3D,
+  PerspectiveCamera,
+  Plane,
+  PlaneGeometry,
+  Raycaster,
+  RedFormat,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { GRID_H, GRID_W } from '../engine/balance';
+import type { Enemy, FightState, Player, Vec } from '../engine/types';
+import { crateGeometry, doorGeometry, HEIGHT, roomGeometry, unitGeometry } from './models';
+
+const TILES = GRID_W * GRID_H;
+const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
+const DANGER = new Color(0xe5484d);
+const MOVE = new Color(0x79c7b8);
+const HOVER = new Color(0xf3efe2);
+
+const matrix = new Matrix4();
+const v3 = new Vector3();
+
+export interface UnitView {
+  id: string;
+  kind: Player['kind'] | Enemy['kind'];
+  body: Object3D;
+  material: MeshToonMaterial;
+  shadow: Mesh;
+  label: HTMLElement;
+}
+
+type Tween = { start: number; ms: number; step: (t: number) => void; done: () => void };
+
+/**
+ * Draws the fight. It renders only when something has changed, so a player who is thinking costs
+ * no GPU time or battery.
+ */
+export class View {
+  readonly units = new Map<string, UnitView>();
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(28, 1, 1, 60);
+  private readonly baseProjection = new Matrix4();
+  private readonly ray = new Raycaster();
+  private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
+  private readonly floor: InstancedMesh;
+  private readonly crates: InstancedMesh;
+  private readonly door: Mesh;
+  private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
+  private readonly toon: DataTexture;
+  private readonly outline: MeshBasicMaterial;
+  private readonly shadowGeometry = new CircleGeometry(0.36, 20).rotateX(-Math.PI / 2);
+  private readonly shadowMaterial = new MeshBasicMaterial({ color: 0x0b181b, transparent: true, opacity: 0.35, depthWrite: false });
+  private readonly tweens = new Set<Tween>();
+  private frame = 0;
+  private width = 1;
+  private height = 1;
+  private maxRatio = Math.min(window.devicePixelRatio || 1, 2);
+  private lastFrame = 0;
+  private slowFrames = 0;
+  readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly labels: HTMLElement,
+  ) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+    this.renderer.setClearColor(0x14282c);
+    this.toon = new DataTexture(new Uint8Array([120, 190, 255]), 3, 1, RedFormat);
+    this.toon.minFilter = this.toon.magFilter = NearestFilter;
+    this.toon.needsUpdate = true;
+
+    // Cartoon outline: the same model again, pushed outwards and drawn inside out.
+    this.outline = new MeshBasicMaterial({ color: 0x0b181b, side: BackSide });
+    this.outline.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        'vec3 transformed = position + normal * 0.028;',
+      );
+    };
+
+    const sun = new DirectionalLight(0xfff3dc, 2.2);
+    sun.position.set(-3.5, 8, 6.5);
+    this.scene.add(new AmbientLight(0xbfe3e6, 1.5), sun);
+
+    const room = new Mesh(roomGeometry(GRID_W, GRID_H), this.toonMaterial());
+    this.floor = new InstancedMesh(new PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2), new MeshBasicMaterial(), TILES);
+    for (let i = 0; i < TILES; i++) {
+      matrix.makeTranslation((i % GRID_W) + 0.5, 0, Math.floor(i / GRID_W) + 0.5);
+      this.floor.setMatrixAt(i, matrix);
+      this.floor.setColorAt(i, FLOOR[0]!);
+    }
+    this.crates = new InstancedMesh(crateGeometry(), this.toonMaterial(), TILES);
+    this.crates.frustumCulled = false;
+    this.door = new Mesh(doorGeometry(), this.toonMaterial());
+    this.scene.add(room, this.floor, this.crates, this.door, this.bolt);
+    this.bolt.visible = false;
+
+    this.camera.position.set(GRID_W / 2, 15, GRID_H / 2 + 13.5);
+    this.camera.lookAt(GRID_W / 2, 0, GRID_H / 2);
+    this.camera.updateMatrixWorld();
+    this.baseProjection.copy(this.camera.projectionMatrix);
+
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
+    canvas.addEventListener('webglcontextrestored', () => this.invalidate());
+    this.resize();
+  }
+
+  private toonMaterial() {
+    return new MeshToonMaterial({ vertexColors: true, gradientMap: this.toon });
+  }
+
+  /** Crops the camera so the room exactly fills the space available, whatever its shape. */
+  private resize(): void {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
+    if (!w || !h) return;
+    this.width = w;
+    this.height = h;
+    this.renderer.setPixelRatio(this.maxRatio);
+    this.renderer.setSize(w, h, false);
+
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const x of [-0.4, GRID_W + 0.45]) {
+      for (const [y, z] of [[2.15, 0], [1.6, -0.4], [-0.4, GRID_H + 0.4]] as const) {
+        v3.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse).applyMatrix4(this.baseProjection);
+        x0 = Math.min(x0, v3.x);
+        x1 = Math.max(x1, v3.x);
+        y0 = Math.min(y0, v3.y);
+        y1 = Math.max(y1, v3.y);
+      }
+    }
+    const aspect = w / h;
+    const k = Math.min(1.96 / (y1 - y0), (1.96 * aspect) / (x1 - x0));
+    const sx = k / aspect;
+    matrix.makeScale(sx, k, 1).setPosition((-sx * (x0 + x1)) / 2, (-k * (y0 + y1)) / 2, 0);
+    this.camera.projectionMatrix.multiplyMatrices(matrix, this.baseProjection);
+    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+    this.invalidate();
+  }
+
+  invalidate(): void {
+    if (!this.frame) this.frame = requestAnimationFrame(this.render);
+  }
+
+  private readonly render = (now: number): void => {
+    this.frame = 0;
+    for (const t of this.tweens) {
+      // The first frame sets the start, so time spent idle never skips an animation.
+      if (t.start < 0) t.start = now;
+      const p = Math.min(1, (now - t.start) / t.ms);
+      t.step(p);
+      if (p === 1) {
+        this.tweens.delete(t);
+        t.done();
+      }
+    }
+    this.placeLabels();
+    this.renderer.render(this.scene, this.camera);
+    if (this.tweens.size) {
+      this.watchSpeed(now);
+      this.invalidate();
+    } else {
+      this.lastFrame = 0;
+    }
+  };
+
+  /** Draws at a lower resolution if this device keeps missing 40 frames a second. */
+  private watchSpeed(now: number): void {
+    const gap = this.lastFrame ? now - this.lastFrame : 0;
+    this.lastFrame = now;
+    if (gap > 250) return;
+    this.slowFrames = Math.max(0, this.slowFrames + (gap > 25 ? 1 : -1));
+    if (this.slowFrames > 20 && this.maxRatio > 0.75) {
+      this.slowFrames = 0;
+      this.maxRatio = Math.max(0.75, this.maxRatio * 0.75);
+      this.resize();
+    }
+  }
+
+  tween(ms: number, step: (t: number) => void): Promise<void> {
+    return new Promise((done) => {
+      this.tweens.add({ start: -1, ms: this.reducedMotion ? Math.min(ms, 80) : ms, step, done });
+      this.invalidate();
+    });
+  }
+
+  wait = (ms: number) => this.tween(ms, () => {});
+
+  /** Clears the last fight and sets up a new one. */
+  load(state: FightState): void {
+    for (const id of [...this.units.keys()]) this.remove(id);
+    state.crates.forEach((c, i) => {
+      matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5);
+      this.crates.setMatrixAt(i, matrix);
+    });
+    this.crates.count = state.crates.length;
+    this.crates.instanceMatrix.needsUpdate = true;
+    this.door.position.set(GRID_W + 0.25, 0, GRID_H / 2);
+    for (const u of [...state.players, ...state.enemies]) this.add(u);
+    this.invalidate();
+  }
+
+  private add(u: Player | Enemy): void {
+    const geometry: BufferGeometry = unitGeometry(u.kind);
+    const material = this.toonMaterial();
+    const body = new Object3D();
+    body.add(new Mesh(geometry, material), new Mesh(geometry, this.outline));
+    const shadow = new Mesh(this.shadowGeometry, this.shadowMaterial);
+    if (u.kind === 'brute') shadow.scale.setScalar(1.35);
+    // Everyone starts turned towards the middle, and a little towards the camera.
+    body.rotation.y = u.kind === 'player' ? -0.35 : Math.PI + 0.35;
+    const label = document.createElement('div');
+    label.className = `unit ${u.kind === 'player' ? 'player' : 'enemy'}`;
+    const intent = document.createElement('span');
+    intent.className = 'intent';
+    intent.hidden = true;
+    const hp = document.createElement('span');
+    hp.className = 'hp';
+    hp.append(document.createElement('i'));
+    label.append(intent, hp);
+    this.labels.append(label);
+    this.scene.add(body, shadow);
+    const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label };
+    this.units.set(u.id, view);
+    this.place(view, u.x, u.y);
+    this.setHealth(u.id, u.hp / u.maxHp);
+  }
+
+  remove(id: string): void {
+    const u = this.units.get(id);
+    if (!u) return;
+    this.scene.remove(u.body, u.shadow);
+    u.material.dispose();
+    u.label.remove();
+    this.units.delete(id);
+    this.invalidate();
+  }
+
+  place(u: UnitView, x: number, y: number): void {
+    u.body.position.set(x + 0.5, 0, y + 0.5);
+    u.shadow.position.set(x + 0.5, 0.012, y + 0.5);
+    this.invalidate();
+  }
+
+  setHealth(id: string, fraction: number): void {
+    const bar = this.units.get(id)?.label.querySelector<HTMLElement>('.hp i');
+    if (bar) bar.style.transform = `scaleX(${fraction})`;
+  }
+
+  setIntent(id: string, text: string, hurts: boolean): void {
+    const el = this.units.get(id)?.label.querySelector<HTMLElement>('.intent');
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text;
+    el.classList.toggle('hurts', hurts);
+  }
+
+  /** Colours the floor. Tiles can be reachable, about to be smashed, and hovered at once. */
+  paint(reachable: (i: number) => boolean, danger: Vec[], hover: number): void {
+    const color = new Color();
+    for (let i = 0; i < TILES; i++) {
+      color.copy(FLOOR[(i + Math.floor(i / GRID_W)) % 2]!);
+      if (reachable(i)) color.lerp(MOVE, 0.65);
+      if (danger.some((d) => d.y * GRID_W + d.x === i)) color.lerp(DANGER, 0.8);
+      if (i === hover) color.lerp(HOVER, 0.55);
+      this.floor.setColorAt(i, color);
+    }
+    this.floor.instanceColor!.needsUpdate = true;
+    this.invalidate();
+  }
+
+  openDoor = () => this.tween(600, (t) => (this.door.position.y = -1.2 * t * t));
+
+  /** A glowing bolt that flies between two units. One mesh is reused for every shot. */
+  async shot(from: UnitView, to: UnitView): Promise<void> {
+    const a = from.body.position.clone().setY(0.6);
+    const b = to.body.position.clone().setY(0.55);
+    this.bolt.visible = true;
+    this.bolt.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+    await this.tween(60 + a.distanceTo(b) * 28, (t) => this.bolt.position.lerpVectors(a, b, t));
+    this.bolt.visible = false;
+  }
+
+  /** Pixel position in the stage of a point above a tile. */
+  toScreen(x: number, y: number, up: number): { x: number; y: number } {
+    v3.set(x + 0.5, up, y + 0.5).project(this.camera);
+    return { x: ((v3.x + 1) / 2) * this.width, y: ((1 - v3.y) / 2) * this.height };
+  }
+
+  private placeLabels(): void {
+    for (const u of this.units.values()) {
+      const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, HEIGHT[u.kind] + 0.1);
+      u.label.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translateY(-100%)`;
+    }
+  }
+
+  floatText(id: string, text: string, color: string): void {
+    const u = this.units.get(id);
+    if (!u) return;
+    const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, HEIGHT[u.kind] * 0.8);
+    const el = document.createElement('div');
+    el.className = 'float';
+    el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    el.style.color = color;
+    const span = document.createElement('span');
+    span.textContent = text;
+    el.append(span);
+    span.addEventListener('animationend', () => el.remove());
+    this.labels.append(el);
+  }
+
+  /** Works out what is under the pointer: an enemy's body first, otherwise the tile. */
+  pick(clientX: number, clientY: number, enemies: Enemy[]): { tile: Vec | null; enemy: Enemy | null } {
+    const r = this.canvas.getBoundingClientRect();
+    const px = clientX - r.left;
+    const py = clientY - r.top;
+    this.ray.setFromCamera(new Vector2((px / r.width) * 2 - 1, 1 - (py / r.height) * 2), this.camera);
+    const at = this.ray.ray.intersectPlane(this.ground, v3);
+    let tile: Vec | null = null;
+    if (at && at.x >= 0 && at.z >= 0 && at.x < GRID_W && at.z < GRID_H) tile = { x: Math.floor(at.x), y: Math.floor(at.z) };
+
+    let enemy = enemies.find((e) => e.x === tile?.x && e.y === tile.y) ?? null;
+    if (!enemy) {
+      for (const e of enemies) {
+        const foot = this.toScreen(e.x, e.y, 0);
+        const head = this.toScreen(e.x, e.y, HEIGHT[e.kind] * 0.85);
+        const half = Math.abs(this.toScreen(e.x + 0.3, e.y, 0).x - foot.x);
+        if (Math.abs(px - foot.x) < half && py > head.y && py < foot.y) enemy = e;
+      }
+    }
+    return { tile, enemy };
+  }
+
+  /** Draw calls and triangles in the last frame, for the performance check. */
+  get stats() {
+    return { ...this.renderer.info.render, ratio: this.maxRatio };
+  }
+}

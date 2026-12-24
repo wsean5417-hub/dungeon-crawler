@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Dungeon Crawler</title>
+    <meta name="claude:search" content="A turn-based tactics game set in a cartoon spaceship room, seen from an angled 2.5D view. The player moves a space marine across a 10 by 8 tile grid and fights aliens and space troopers with a sword and a handgun. Early prototype of a dungeon crawler, similar in feel to Into the Breach or XCOM." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#14282c" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/ui/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="status">
+        <div class="stat">
+          <span class="label">Health</span>
+          <span class="bar"><i id="hp-loss"></i><i id="hp-fill"></i></span>
+          <b id="hp-text"></b>
+        </div>
+        <div class="stat"><span class="label">Actions</span><span class="pips" id="ap"></span></div>
+        <div class="stat"><span class="label">Ammo</span><span class="pips ammo" id="ammo"></span></div>
+        <div id="turn" role="status"></div>
+        <button id="quit" class="quiet" type="button">Leave fight</button>
+      </header>
+      <main id="stage">
+        <canvas id="view" aria-label="Battle grid"></canvas>
+        <div id="labels" aria-hidden="true"></div>
+        <div id="target" hidden>
+          <p id="target-name"></p>
+          <button id="use-sword" type="button"></button>
+          <button id="use-gun" type="button"></button>
+        </div>
+      </main>
+      <footer id="actions">
+        <p id="hint" role="status"></p>
+        <button id="undo" type="button">Undo move</button>
+        <button id="reload" type="button">Reload</button>
+        <button id="defend" type="button">Defend</button>
+        <button id="end" class="primary" type="button">End turn</button>
+      </footer>
+    </div>
+    <div id="overlay">
+      <div id="panel">
+        <h1 id="panel-title">Clear the room</h1>
+        <p id="panel-text">The door stays locked until every alien is down. You get two actions a turn, and enemies always show what they will do next.</p>
+        <ul id="howto">
+          <li><b>Tap a lit tile</b> to move up to 4 tiles.</li>
+          <li><b>Tap an enemy</b> to use your sword or handgun.</li>
+          <li><b>Crates</b> halve handgun damage from the far side, for you and for them.</li>
+          <li><b>Red tiles</b> are about to be smashed. Get off them.</li>
+        </ul>
+        <div class="choices">
+          <button id="play-standard" class="primary" type="button">Standard fight</button>
+          <button id="play-hard" type="button">Harder fight</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

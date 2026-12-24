@@ -1,0 +1,255 @@
+import { GRID_W, PLAYER } from './engine/balance';
+import { applyAction, forecast, moveField, previewAttack } from './engine/fight';
+import { tileIndex, UNREACHED } from './engine/grid';
+import { createFight } from './engine/scenarios';
+import type { Action, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
+import { playEvents } from './render/playback';
+import { View } from './render/view';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const button = (id: string) => $<HTMLButtonElement>(id);
+const ME = 'me';
+const NAMES = { crawler: 'Alien crawler', trooper: 'Space trooper', brute: 'Alien brute' };
+
+let view: View;
+let state: FightState | null = null;
+let selected: string | null = null;
+let hover = -1;
+let busy = false;
+let reach: Uint8Array | null = null;
+
+function init() {
+  const canvas = $('view');
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || busy || !state) return;
+    const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
+    const at = enemy ?? tile;
+    const next = at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : -1;
+    canvas.style.cursor = next >= 0 ? 'pointer' : '';
+    if (next !== hover) {
+      hover = next;
+      paint();
+    }
+  });
+  canvas.addEventListener('pointerleave', () => {
+    if (hover < 0) return;
+    hover = -1;
+    paint();
+  });
+  canvas.addEventListener('click', (e) => {
+    if (busy || !state || state.status !== 'fighting') return;
+    const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
+    if (enemy) select(enemy.id === selected ? null : enemy.id);
+    else if (selected) select(null);
+    else if (tile && canReach(tile)) void act({ type: 'move', x: tile.x, y: tile.y });
+  });
+
+  button('undo').onclick = () => void act({ type: 'undo' });
+  button('reload').onclick = () => void act({ type: 'reload' });
+  button('defend').onclick = () => void act({ type: 'defend' });
+  button('end').onclick = () => void act({ type: 'end' });
+  button('use-sword').onclick = () => attack('sword');
+  button('use-gun').onclick = () => attack('gun');
+  button('play-standard').onclick = () => start('standard');
+  button('play-hard').onclick = () => start('hard');
+  button('quit').onclick = () => {
+    if (!busy) showPanel('Clear the room', 'Pick a fight. Each one starts fresh with full health.', true);
+  };
+  addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !$('overlay').hidden) return;
+    if (e.key === 'Escape') return select(null);
+    const id = { e: 'end', r: 'reload', d: 'defend', z: 'undo', '1': 'use-sword', '2': 'use-gun' }[e.key.toLowerCase()];
+    if (id && !(id.startsWith('use') && $('target').hidden)) button(id).click();
+  });
+  new ResizeObserver(() => selected && placeTarget()).observe($('stage'));
+
+  // Shown behind the start panel.
+  state = createFight('standard', [{ id: ME, name: 'You' }]);
+  view.load(state);
+  refresh();
+}
+
+function start(scenario: ScenarioId) {
+  if (busy) return;
+  state = createFight(scenario, [{ id: ME, name: 'You' }]);
+  selected = null;
+  view.load(state);
+  $('overlay').hidden = true;
+  refresh();
+}
+
+const me = (s: FightState) => s.players.find((p) => p.id === ME)!;
+const canReach = (t: Vec) => {
+  const steps = reach?.[tileIndex(t.x, t.y)] ?? UNREACHED;
+  return steps > 0 && steps !== UNREACHED;
+};
+
+function attack(weapon: 'sword' | 'gun') {
+  if (selected) void act({ type: 'attack', weapon, target: selected });
+}
+
+async function act(action: Action) {
+  if (busy || !state) return;
+  const before = state;
+  const result = applyAction(before, ME, action);
+  if (!result.ok) {
+    hint(result.reason);
+    return;
+  }
+  busy = true;
+  hover = -1;
+  selected = null;
+  state = result.state;
+  $('target').hidden = true;
+  reach = null;
+  for (const id of ['undo', 'reload', 'defend', 'end']) button(id).disabled = true;
+  if (action.type === 'end') {
+    $('turn').textContent = 'Enemy turn';
+    hint('');
+  }
+  paint(before);
+  const maxHp = new Map([...before.players, ...before.enemies].map((u) => [u.id, u.maxHp]));
+  try {
+    await playEvents(view, result.events, maxHp, (h: Hit) => {
+      if (h.target === ME) showHealth(h.hp, 0);
+    });
+  } finally {
+    // The rules have already moved on, so never leave the controls locked.
+    busy = false;
+  }
+  refresh();
+  if (state.status === 'won') showPanel('Room cleared', `The door is open. You finished on ${me(state).hp} of ${PLAYER.hp} health in ${state.round} rounds.`);
+  if (state.status === 'lost') showPanel('You went down', `You lasted ${state.round} ${state.round === 1 ? 'round' : 'rounds'}. The aliens reset, and so do you.`);
+}
+
+function select(id: string | null) {
+  selected = id;
+  const box = $('target');
+  const enemy = state?.enemies.find((e) => e.id === id);
+  if (!state || !enemy) {
+    selected = null;
+    box.hidden = true;
+    paint();
+    return;
+  }
+  $('target-name').textContent = `${NAMES[enemy.kind]}, ${enemy.hp} health`;
+  for (const [weapon, name] of [['sword', 'Sword'], ['gun', 'Handgun']] as const) {
+    const b = button(`use-${weapon}`);
+    const p = previewAttack(state, me(state), enemy, weapon);
+    b.disabled = !p.ok;
+    b.textContent = p.ok ? `${name}: ${p.damage}${p.cover ? ' (in cover)' : ' damage'}` : `${name}: ${p.reason.toLowerCase()}`;
+  }
+  box.hidden = false;
+  placeTarget(enemy);
+  paint();
+}
+
+/** Puts the attack box beside the enemy, kept inside the stage. */
+function placeTarget(enemy: Enemy | undefined = state?.enemies.find((e) => e.id === selected)) {
+  if (!enemy) return;
+  const box = $('target');
+  const stage = $('stage');
+  const p = view.toScreen(enemy.x, enemy.y, 0.5);
+  const gap = 44;
+  let x = p.x + gap;
+  if (x + box.offsetWidth > stage.clientWidth - 4) x = p.x - gap - box.offsetWidth;
+  x = Math.max(4, Math.min(x, stage.clientWidth - box.offsetWidth - 4));
+  const y = Math.max(4, Math.min(p.y - box.offsetHeight / 2, stage.clientHeight - box.offsetHeight - 4));
+  box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
+
+function paint(s = state) {
+  if (!s) return;
+  const target = s.enemies.find((e) => e.id === selected);
+  view.paint((i) => canReach({ x: i % GRID_W, y: Math.floor(i / GRID_W) }), s.enemies.flatMap((e) => e.windup ?? []), target ? tileIndex(target.x, target.y) : hover);
+}
+
+/** Brings every part of the screen in line with the current state. */
+function refresh() {
+  if (!state) return;
+  const p = me(state);
+  const live = state.status === 'fighting';
+  reach = live && p.ap > 0 ? moveField(state, p) : null;
+  const ahead = live ? forecast(state) : null;
+  const incoming = ahead?.damage.get(ME) ?? 0;
+
+  showHealth(p.hp, incoming);
+  pips('ap', p.ap, PLAYER.ap);
+  pips('ammo', p.ammo, PLAYER.clip);
+  $('turn').textContent = live ? `Round ${state.round}, your turn` : '';
+  button('undo').disabled = !live || !state.undo.length;
+  button('reload').disabled = !live || p.ap < 1 || p.ammo >= PLAYER.clip;
+  button('defend').disabled = !live || p.ap < 1 || p.defending;
+  button('end').disabled = !live;
+
+  if (!live) hint('');
+  else if (incoming) hint(`End turn now and you take ${incoming} damage${incoming >= p.hp ? '. That would finish you' : ''}`, true);
+  else hint(p.ap ? 'You are safe where you are' : 'No actions left. You are safe where you are');
+
+  view.setIntent(ME, p.defending ? 'Defending' : '', false);
+  const verbs = { bite: 'Bite', shoot: 'Shoot', smash: 'Smash', windup: 'Wind up', move: 'Move' };
+  for (const [id, intent] of ahead?.intents ?? []) {
+    view.setIntent(id, intent.damage ? `${verbs[intent.kind]} ${intent.damage}` : verbs[intent.kind], intent.damage > 0);
+  }
+  paint();
+}
+
+function showHealth(hp: number, incoming: number) {
+  $('hp-text').textContent = `${hp}/${PLAYER.hp}`;
+  $('hp-loss').style.transform = `scaleX(${hp / PLAYER.hp})`;
+  $('hp-fill').style.transform = `scaleX(${Math.max(0, hp - incoming) / PLAYER.hp})`;
+}
+
+function pips(id: string, on: number, total: number) {
+  const el = $(id);
+  while (el.childElementCount < total) el.append(document.createElement('i'));
+  [...el.children].forEach((c, i) => c.classList.toggle('on', i < on));
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', `${on} of ${total}`);
+}
+
+function hint(text: string, danger = false) {
+  $('hint').textContent = text;
+  $('hint').classList.toggle('danger', danger);
+}
+
+function showPanel(title: string, text: string, howto = false) {
+  select(null);
+  $('panel-title').textContent = title;
+  $('panel-text').textContent = text;
+  $('howto').hidden = !howto;
+  $('overlay').hidden = false;
+  button('play-standard').focus({ preventScroll: true });
+}
+
+// Lets the automated playtest find tiles on screen. Not included in normal builds.
+if (import.meta.env.MODE === 'e2e') {
+  const { botPlan } = await import('../tests/bot');
+  Object.assign(window, {
+    __game: {
+      get state() {
+        return state;
+      },
+      get busy() {
+        return busy;
+      },
+      get stats() {
+        return view.stats;
+      },
+      plan: () => botPlan(state!, ME).actions,
+      at: (x: number, y: number, up = 0) => view.toScreen(x, y, up),
+    },
+  });
+}
+
+// Last, so that everything above is ready to use.
+try {
+  view = new View($<HTMLCanvasElement>('view'), $('labels'));
+  init();
+} catch (error) {
+  console.error(error);
+  $('panel-title').textContent = 'This browser cannot run the game';
+  $('panel-text').textContent = 'The game needs WebGL 2. Try updating your browser, or turning on graphics acceleration in its settings.';
+  $('howto').hidden = true;
+  document.querySelector<HTMLElement>('.choices')!.hidden = true;
+}

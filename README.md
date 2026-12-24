@@ -1,1 +1,44 @@
-# dungeon-crawler
+# Dungeon Crawler
+
+A turn-based co-op dungeon crawler for the browser. Clear six rooms and a boss, then move on to a harder level with a new theme.
+
+**Current stage: 1 of 6.** One solo fight, in a standard and a harder version, with placeholder art.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the game locally |
+| `npm test` | Tests the combat rules, including teams of 4 |
+| `npm run build` | Type-checks and builds into `dist/` |
+| `npm run playtest` | Plays the built game in Chromium on four screen shapes (needs Playwright) |
+
+## How it fits together
+
+| Folder | Role |
+|---|---|
+| `src/engine` | All the rules. No graphics or browser code, so a server can run it unchanged |
+| `src/render` | Three.js view. Plays back the events the engine returns and never decides rules |
+| `src/main.ts` | Controls and on-screen text |
+
+- Tuning numbers are in `src/engine/balance.ts`. Room layouts are in `src/engine/scenarios.ts`.
+- `applyAction` is the only way to change a fight. It treats every action as untrusted.
+- Nothing in combat is random, so the preview of the enemy turn is exact.
+
+## Targets
+
+60 frames a second on an ordinary laptop, a first download under 3 MB, and fewer than 100 draw calls. `npm run playtest` fails if the download or draw calls go over, and reports frame times.
+
+## Build order
+
+1. One solo fight
+2. A full level: six rooms, puzzles and a boss
+3. XP, shop and saving
+4. Multiplayer with room codes and scaling
+5. Space theme art, sound and polish
+6. Classes and a second theme

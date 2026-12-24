@@ -1,0 +1,81 @@
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+export type EnemyKind = 'crawler' | 'trooper' | 'brute';
+export type UnitKind = 'player' | EnemyKind;
+export type Weapon = 'sword' | 'gun';
+
+export interface Unit {
+  id: string;
+  kind: UnitKind;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+}
+
+export interface Player extends Unit {
+  kind: 'player';
+  name: string;
+  ap: number;
+  ammo: number;
+  defending: boolean;
+  /** True once this player has finished their part of the current round. */
+  ended: boolean;
+}
+
+export interface Enemy extends Unit {
+  kind: EnemyKind;
+  /** Tiles a brute will smash on the next enemy phase. Null when not winding up. */
+  windup: Vec[] | null;
+}
+
+/** Plain JSON, so it can be saved or sent over the network as is. */
+export interface FightState {
+  scenario: ScenarioId;
+  crates: Vec[];
+  players: Player[];
+  enemies: Enemy[];
+  round: number;
+  status: 'fighting' | 'won' | 'lost';
+  /** Moves that can still be undone, oldest first. Cleared by anything that is not a move. */
+  undo: { id: string; x: number; y: number }[];
+}
+
+export type ScenarioId = 'standard' | 'hard';
+
+export type Action =
+  | { type: 'move'; x: number; y: number }
+  | { type: 'attack'; weapon: Weapon; target: string }
+  | { type: 'reload' }
+  | { type: 'defend' }
+  | { type: 'undo' }
+  | { type: 'end' };
+
+export interface Hit {
+  target: string;
+  damage: number;
+  hp: number;
+  cover: boolean;
+  defended: boolean;
+}
+
+/** What happened, in order. The renderer plays these back; it never works out rules itself. */
+export type GameEvent =
+  | { type: 'move'; id: string; path: Vec[] }
+  | { type: 'undo'; id: string; x: number; y: number }
+  | { type: 'attack'; id: string; style: 'sword' | 'gun' | 'bite'; hit: Hit }
+  | { type: 'reload'; id: string }
+  | { type: 'defend'; id: string }
+  | { type: 'windup'; id: string; tiles: Vec[] }
+  | { type: 'smash'; id: string; tiles: Vec[]; hits: Hit[] }
+  | { type: 'enemyPhase' }
+  | { type: 'round'; round: number }
+  | { type: 'won' }
+  | { type: 'lost' };
+
+export type Result =
+  | { ok: true; state: FightState; events: GameEvent[] }
+  | { ok: false; reason: string };

@@ -1,0 +1,151 @@
+// Plays the built game in a real browser with real clicks and taps, on several screen shapes.
+// Needs Playwright with Chromium. Run with: npm run playtest [-- screenshot-folder]
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { preview } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+
+const server = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: 4199, strictPort: true, host: '127.0.0.1' } });
+const browser = await chromium.launch();
+const DEVICES = {
+  desktop: { viewport: { width: 1280, height: 800 } },
+  'phone-sideways': { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true },
+  'phone-small-sideways': { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true },
+  'phone-upright': { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+};
+let failed = false;
+
+// Smoothness is measured one device at a time, so the parallel games do not skew each other.
+let measuring = Promise.resolve();
+const playing = [];
+
+async function playOn([name, options]) {
+  const page = await browser.newPage(options);
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  let bytes = 0;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  cdp.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength));
+
+  const touch = options.hasTouch;
+  const press = (sel) => (touch ? page.tap(sel) : page.click(sel));
+  const shot = (label) => shots && page.screenshot({ path: `${shots}/${name}-${label}.png` });
+  const game = () => page.evaluate(() => ({ s: window.__game.state, stats: window.__game.stats }));
+  const settle = () => page.waitForFunction(() => !window.__game.busy);
+  const point = async (x, y, up) => {
+    const p = await page.evaluate(([x, y, up]) => window.__game.at(x, y, up), [x, y, up]);
+    const box = await page.locator('#stage').boundingBox();
+    await (touch ? page.touchscreen.tap(box.x + p.x, box.y + p.y) : page.mouse.click(box.x + p.x, box.y + p.y));
+  };
+
+  await page.goto('http://127.0.0.1:4199/');
+  await page.waitForTimeout(300);
+  await shot('start');
+
+  // Undo puts everything back.
+  await press('#play-standard');
+  await point(1, 2, 0);
+  await settle();
+  if ((await game()).s.players[0].x !== 1) errors.push('Pressing a tile did not move there');
+  await press('#undo');
+  await settle();
+  if ((await game()).s.players[0].x !== 0) errors.push('Undo did not restore the position');
+
+  // Win by carrying out the test bot's plan with real presses. Lose by doing nothing.
+  const outcome = async (fight) => {
+    let shown = false;
+    for (let round = 0; round < 30; round++) {
+      await settle();
+      if ((await game()).s.status !== 'fighting') break;
+      for (const a of fight ? await page.evaluate(() => window.__game.plan()) : []) {
+        if (a.type === 'move') await point(a.x, a.y, 0);
+        else if (a.type === 'attack') {
+          const e = (await game()).s.enemies.find((e) => e.id === a.target);
+          await point(e.x, e.y, 0.4);
+          if (!shown) await shot('attack');
+          shown = true;
+          await press(a.weapon === 'sword' ? '#use-sword' : '#use-gun');
+        } else await press(`#${a.type}`);
+        await settle();
+      }
+      if ((await game()).s.status !== 'fighting') break;
+      await press('#end');
+    }
+    return (await game()).s.status;
+  };
+  const won = await outcome(true);
+  await shot('won');
+  await press('#play-standard');
+  const lost = await outcome(false);
+  await shot('lost');
+  await press('#play-hard');
+  await shot('hard');
+
+  finished();
+  await allPlayed;
+  const myTurn = measuring;
+  let release;
+  measuring = new Promise((r) => (release = r));
+  await myTurn;
+
+  // Smoothness, with the processor slowed down 4 times to stand in for a cheaper device.
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.evaluate(() => {
+    window.__gaps = [];
+    let last = performance.now();
+    const tick = (now) => {
+      window.__gaps.push(now - last);
+      last = now;
+      if (window.__game.busy || window.__gaps.length < 5) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await press('#end');
+  await settle();
+  const gaps = (await page.evaluate(() => window.__gaps)).slice(1).sort((a, b) => a - b);
+  const { stats } = await game();
+  release();
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 44).map((b) => b.id),
+  );
+  const overflow = await page.evaluate(() =>
+    [...document.querySelectorAll('#app button, .stat')].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < 0 || r.top < 0);
+    }).map((b) => b.id || b.className),
+  );
+  if (small.length) errors.push(`Buttons under 44px: ${small}`);
+  if (overflow.length) errors.push(`Off screen: ${overflow}`);
+  if (won !== 'won') errors.push(`Expected to win, got ${won}`);
+  if (lost !== 'lost') errors.push(`Expected to lose, got ${lost}`);
+  if (stats.calls > 100) errors.push(`${stats.calls} draw calls`);
+  if (bytes > 3_000_000) errors.push(`${bytes} byte download`);
+  console.log(
+    `${name}: ${won}/${lost}, ${stats.calls} draw calls, ${stats.triangles} triangles, ${Math.round(bytes / 1024)} KB loaded, ` +
+      `median frame ${gaps[gaps.length >> 1].toFixed(1)} ms at 4x slowdown, ${errors.length ? 'FAILED' : 'ok'}`,
+  );
+  for (const e of errors) console.log('  -', e);
+  failed ||= errors.length > 0;
+  await page.close();
+}
+
+let waiting = Object.keys(DEVICES).length;
+let everyone;
+const allPlayed = new Promise((r) => (everyone = r));
+const finished = () => --waiting === 0 && everyone();
+for (const device of Object.entries(DEVICES)) playing.push(playOn(device));
+try {
+  await Promise.all(playing);
+} catch (e) {
+  console.error(e);
+  failed = true;
+}
+await browser.close();
+await server.close();
+process.exit(failed ? 1 : 0);
