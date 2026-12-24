@@ -1,4 +1,4 @@
-import { ENEMY, GRID_H, GRID_W } from './balance';
+import { ENEMY, GRID_H, GRID_W, WEAPONS } from './balance';
 import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, UNREACHED } from './grid';
 import { hurt } from './damage';
 import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
@@ -17,7 +17,18 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
 
 function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEvent[]): void {
   const stats = ENEMY[enemy.kind];
+  const range = WEAPONS[stats.weapon].range;
   const targets = standing(state);
+  const shooter = stats.weapon === 'gun';
+
+  // Moving and shooting are separate actions, as they are for players. A trooper gets one a turn, so
+  // stepping out of its range always buys a turn and it never has to be the first target.
+  if (shooter && targets.some((p) => distance(enemy, p) <= range)) {
+    const victim = targets.reduce((a, b) => (distance(enemy, b) < distance(enemy, a) ? b : a));
+    const hit = hurt(victim, stats.damage, inCover(crates, enemy, victim));
+    events.push({ type: 'attack', id: enemy.id, style: 'gun', hit });
+    return;
+  }
 
   // Walking distance to each player, ignoring other units so a queue of enemies still advances.
   let target = targets[0]!;
@@ -42,7 +53,7 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
       const tile = { x, y };
       const score =
         enemy.kind === 'trooper'
-          ? trooperScore(tile, target, targets, field[i]!, crates, stats.range)
+          ? trooperScore(tile, target, targets, field[i]!, crates, range)
           : -field[i]! * 10;
       if (score - cost > bestScore) {
         bestScore = score - cost;
@@ -57,17 +68,17 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
     enemy.y = best.y;
   }
 
+  if (shooter) return;
+
   // The intended target first, then whoever else is close enough.
-  const victim = [target, ...targets].find((p) => distance(enemy, p) <= stats.range);
+  const victim = [target, ...targets].find((p) => distance(enemy, p) <= range);
   if (!victim) return;
   if (enemy.kind === 'brute') {
     enemy.windup = smashTiles(enemy, victim);
     events.push({ type: 'windup', id: enemy.id, tiles: enemy.windup });
     return;
   }
-  const gun = enemy.kind === 'trooper';
-  const hit = hurt(victim, stats.damage, gun && inCover(crates, enemy, victim));
-  events.push({ type: 'attack', id: enemy.id, style: gun ? 'gun' : 'bite', hit });
+  events.push({ type: 'attack', id: enemy.id, style: 'bite', hit: hurt(victim, stats.damage, false) });
 }
 
 function trooperScore(

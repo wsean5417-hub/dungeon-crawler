@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMY, GRID_H, GRID_W, PLAYER } from '../src/engine/balance';
+import { ENEMY, GRID_H, GRID_W, PLAYER, WEAPONS } from '../src/engine/balance';
 import { applyAction, forecast, previewAttack } from '../src/engine/fight';
 import { cratesOnly, inCover } from '../src/engine/grid';
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
@@ -41,11 +41,11 @@ describe('player actions', () => {
     expect(ok(s, { type: 'attack', weapon: 'sword', target: 'e0' }).state.enemies[0]!.hp).toBe(12);
     expect(reason(s, { type: 'attack', weapon: 'sword', target: 'e1' })).toBe('Too far');
     expect(ok(s, { type: 'attack', weapon: 'gun', target: 'e1' }).state.enemies[1]!.hp).toBe(14);
-    expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e2' })).toBe('Out of range');
+    expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e2' })).toBe('7 tiles away, reaches 6');
     s.players[0]!.ammo = 0;
     expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e1' })).toBe('Reload first');
     s = ok(s, { type: 'reload' }).state;
-    expect(s.players[0]).toMatchObject({ ammo: PLAYER.clip, ap: 1 });
+    expect(s.players[0]).toMatchObject({ ammo: WEAPONS.gun.clip, ap: 1 });
   });
 
   it('allows two actions, then only ending the turn', () => {
@@ -113,11 +113,23 @@ describe('enemies', () => {
     expect(s.players[0]!.hp).toBe(17);
   });
 
-  it('troopers back away and still shoot', () => {
-    const s = ok(arena([4, 4], [['trooper', 5, 4]]), { type: 'end' }).state;
-    const e = s.enemies[0]!;
-    expect(Math.abs(e.x - 4) + Math.abs(e.y - 4)).toBeGreaterThan(1);
-    expect(s.players[0]!.hp).toBe(17);
+  it('a trooper reaches exactly as far as the player with the same handgun', () => {
+    for (const gap of [WEAPONS.gun.range, WEAPONS.gun.range + 1]) {
+      // Boxed in, so neither side can close the distance first.
+      const s = arena([0, 0], [['trooper', gap, 0]], [[gap - 1, 0], [gap + 1, 0], [gap, 1]]);
+      const inRange = gap === WEAPONS.gun.range;
+      expect(previewAttack(s, s.players[0]!, s.enemies[0]!, 'gun').ok).toBe(inRange);
+      expect(forecast(s).damage.has('p0')).toBe(inRange);
+    }
+  });
+
+  it('a trooper either shoots or moves, never both', () => {
+    const near = ok(arena([4, 4], [['trooper', 5, 4]]), { type: 'end' }).state;
+    expect(near.enemies[0]).toMatchObject({ x: 5, y: 4 });
+    expect(near.players[0]!.hp).toBe(17);
+    const far = ok(arena([0, 0], [['trooper', 8, 0]]), { type: 'end' }).state;
+    expect(far.enemies[0]!.x + far.enemies[0]!.y).toBeLessThanOrEqual(6);
+    expect(far.players[0]!.hp).toBe(20);
   });
 
   it('brutes warn a turn ahead and miss if you step away', () => {
@@ -237,7 +249,7 @@ describe('random play', () => {
         const tiles = [...s.players, ...s.enemies, ...s.crates].map((u) => `${u.x},${u.y}`);
         expect(new Set(tiles).size).toBe(tiles.length);
         for (const p of s.players) {
-          expect(p.ap >= 0 && p.ap <= PLAYER.ap && p.ammo >= 0 && p.ammo <= PLAYER.clip).toBe(true);
+          expect(p.ap >= 0 && p.ap <= PLAYER.ap && p.ammo >= 0 && p.ammo <= WEAPONS.gun.clip).toBe(true);
         }
         if (s.status === 'fighting') expect(s.players.some((p) => p.hp > 0 && !p.ended)).toBe(true);
       }

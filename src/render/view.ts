@@ -32,6 +32,7 @@ const TILES = GRID_W * GRID_H;
 const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
 const DANGER = new Color(0xe5484d);
 const MOVE = new Color(0x79c7b8);
+const RANGE = new Color(0xffd166);
 const HOVER = new Color(0xf3efe2);
 
 const matrix = new Matrix4();
@@ -280,12 +281,13 @@ export class View {
     el.classList.toggle('hurts', hurts);
   }
 
-  /** Colours the floor. Tiles can be reachable, about to be smashed, and hovered at once. */
-  paint(reachable: (i: number) => boolean, danger: Vec[], hover: number): void {
+  /** Colours the floor. Tiles can be reachable or in range, about to be smashed, and hovered at once. */
+  paint(reachable: (i: number) => boolean, inRange: (i: number) => boolean, danger: Vec[], hover: number): void {
     const color = new Color();
     for (let i = 0; i < TILES; i++) {
       color.copy(FLOOR[(i + Math.floor(i / GRID_W)) % 2]!);
       if (reachable(i)) color.lerp(MOVE, 0.65);
+      if (inRange(i)) color.lerp(RANGE, 0.4);
       if (danger.some((d) => d.y * GRID_W + d.x === i)) color.lerp(DANGER, 0.8);
       if (i === hover) color.lerp(HOVER, 0.55);
       this.floor.setColorAt(i, color);

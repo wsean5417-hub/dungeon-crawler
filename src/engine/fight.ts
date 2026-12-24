@@ -1,5 +1,5 @@
 import { runEnemies } from './ai';
-import { PLAYER } from './balance';
+import { PLAYER, WEAPONS } from './balance';
 import { finalDamage, hurt } from './damage';
 import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, UNREACHED } from './grid';
 import type { Enemy, FightState, GameEvent, Player, Result, Weapon } from './types';
@@ -26,11 +26,11 @@ export function previewAttack(
   if (player.ap < 1) return { ok: false, reason: 'No actions left' };
   const gap = distance(player, enemy);
   if (weapon === 'sword') {
-    if (gap > 1) return { ok: false, reason: 'Too far' };
+    if (gap > WEAPONS.sword.range) return { ok: false, reason: 'Too far' };
     return { ok: true, damage: PLAYER.swordDamage, cover: false };
   }
   if (player.ammo < 1) return { ok: false, reason: 'Reload first' };
-  if (gap > PLAYER.gunRange) return { ok: false, reason: 'Out of range' };
+  if (gap > WEAPONS.gun.range) return { ok: false, reason: `${gap} tiles away, reaches ${WEAPONS.gun.range}` };
   const cover = inCover(cratesOnly(state), player, enemy);
   return { ok: true, damage: finalDamage(PLAYER.gunDamage, cover, false), cover };
 }
@@ -105,8 +105,8 @@ export function applyAction(state: FightState, playerId: string, action: unknown
       break;
     }
     case 'reload':
-      if (player.ammo >= PLAYER.clip) return fail('Already loaded');
-      player.ammo = PLAYER.clip;
+      if (player.ammo >= WEAPONS.gun.clip) return fail('Already loaded');
+      player.ammo = WEAPONS.gun.clip;
       events.push({ type: 'reload', id: player.id });
       next.undo = [];
       break;

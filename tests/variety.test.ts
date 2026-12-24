@@ -1,0 +1,109 @@
+import { expect, it } from 'vitest';
+import { GRID_W, PLAYER } from '../src/engine/balance';
+import { applyAction, forecast, moveField } from '../src/engine/fight';
+import { distance, UNREACHED } from '../src/engine/grid';
+import { createFight, SCENARIOS } from '../src/engine/scenarios';
+import type { Action, EnemyKind, FightState, ScenarioId } from '../src/engine/types';
+
+/**
+ * Guards against fights that only one plan can win. Simulated players with different habits, who
+ * misjudge things now and then, must all have a fair chance.
+ */
+interface Style {
+  sword?: false;
+  gun?: false;
+  defend?: false;
+  /** How much they mind taking damage. */
+  care?: number;
+  /** The enemy they always go for first. */
+  focus?: EnemyKind;
+  /** Lowest acceptable share of fights won. */
+  atLeast: number;
+}
+
+const STYLES: Record<string, Style> = {
+  balanced: { atLeast: 0.7 },
+  aggressive: { defend: false, care: 0.7, atLeast: 0.7 },
+  cautious: { care: 2.6, atLeast: 0.7 },
+  'crawlers first': { focus: 'crawler', atLeast: 0.7 },
+  'trooper first': { focus: 'trooper', atLeast: 0.7 },
+  'brute first': { focus: 'brute', atLeast: 0.6 },
+  // Ignoring half your kit should be hard, but possible.
+  'handgun only': { sword: false, atLeast: 0.5 },
+  'sword only': { gun: false, atLeast: 0.15 },
+};
+const GAMES = 30;
+/** Size of the misjudgements. 3 is roughly the cost of one bite. */
+const MISTAKES = 3;
+
+function random(seed: number) {
+  const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  return () => Math.sqrt(-2 * Math.log(next() + 1e-9)) * Math.cos(2 * Math.PI * next());
+}
+
+function options(s: FightState, style: Style): Action[] {
+  const list: Action[] = [{ type: 'reload' }];
+  if (style.defend !== false) list.push({ type: 'defend' });
+  for (const { id: target } of s.enemies) {
+    if (style.sword !== false) list.push({ type: 'attack', weapon: 'sword', target });
+    if (style.gun !== false) list.push({ type: 'attack', weapon: 'gun', target });
+  }
+  moveField(s, s.players[0]!).forEach((steps, i) => {
+    if (steps !== UNREACHED && steps > 0) list.push({ type: 'move', x: i % GRID_W, y: Math.floor(i / GRID_W) });
+  });
+  return list;
+}
+
+function appeal(s: FightState, style: Style): number {
+  if (s.status === 'won') return 1e6;
+  const me = s.players[0]!;
+  const damage = forecast(s).damage.get(me.id) ?? 0;
+  let left = 0;
+  let nearest = Infinity;
+  for (const e of s.enemies) {
+    const weight = e.kind === style.focus ? 2.2 : 1;
+    left += (e.hp + 6) * weight;
+    nearest = Math.min(nearest, distance(e, me) / weight);
+  }
+  const gun = style.gun !== false;
+  return -left * 1.2 - damage * (style.care ?? 1.5) - (damage >= me.hp ? 1000 : 0) + (gun ? me.ammo * 0.5 : 0) - nearest * (gun ? 0.05 : 0.4);
+}
+
+function wins(scenario: ScenarioId, style: Style, seed: number): boolean {
+  const gauss = random(seed * 7919 + 13);
+  let s = createFight(scenario, [{ id: 'p', name: '' }]);
+  while (s.status === 'fighting' && s.round < 30) {
+    // Every different position reachable with up to two actions.
+    const seen = new Map<string, FightState>();
+    const add = (state: FightState) => {
+      const p = state.players[0]!;
+      const key = [p.x, p.y, p.ammo, p.defending, ...state.enemies.map((e) => e.id + e.hp)].join();
+      if (!seen.has(key)) seen.set(key, state);
+    };
+    add(s);
+    for (let i = 0; i < PLAYER.ap; i++) {
+      for (const from of [...seen.values()]) {
+        for (const action of options(from, style)) {
+          const r = applyAction(from, 'p', action);
+          if (r.ok) add(r.state);
+        }
+      }
+    }
+    let best = -Infinity;
+    for (const state of seen.values()) {
+      const value = appeal(state, style) + gauss() * MISTAKES;
+      if (value > best) [best, s] = [value, state];
+    }
+    const r = applyAction(s, 'p', { type: 'end' });
+    if (r.ok) s = r.state;
+  }
+  return s.status === 'won';
+}
+
+for (const id of Object.keys(SCENARIOS) as ScenarioId[]) {
+  it.concurrent.each(Object.entries(STYLES))(`${id}: %s can win`, (_name, style) => {
+    let won = 0;
+    for (let seed = 1; seed <= GAMES; seed++) if (wins(id, style, seed)) won++;
+    expect(won / GAMES).toBeGreaterThanOrEqual(style.atLeast);
+  }, 60_000);
+}

@@ -24,7 +24,7 @@
         <button id="quit" class="quiet" type="button">Leave fight</button>
       </header>
       <main id="stage">
-        <canvas id="view" aria-label="Battle grid"></canvas>
+        <canvas id="view" tabindex="0" aria-label="Battle grid. Arrow keys choose a tile, Enter moves or attacks."></canvas>
         <div id="labels" aria-hidden="true"></div>
         <div id="target" hidden>
           <p id="target-name"></p>
@@ -46,9 +46,10 @@
         <p id="panel-text">The door stays locked until every alien is down. You get two actions a turn, and enemies always show what they will do next.</p>
         <ul id="howto">
           <li><b>Tap a lit tile</b> to move up to 4 tiles.</li>
-          <li><b>Tap an enemy</b> to use your sword or handgun.</li>
+          <li><b>Tap an enemy</b> to use your sword or handgun. Gold tiles show how far the handgun reaches.</li>
           <li><b>Crates</b> halve handgun damage from the far side, for you and for them.</li>
           <li><b>Red tiles</b> are about to be smashed. Get off them.</li>
+          <li class="keys"><b>On a keyboard,</b> arrow keys choose a tile and Enter uses it.</li>
         </ul>
         <div class="choices">
           <button id="play-standard" class="primary" type="button">Standard fight</button>

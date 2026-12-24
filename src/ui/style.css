@@ -148,6 +148,15 @@ button:disabled {
   display: block;
   touch-action: manipulation;
 }
+#view:focus {
+  /* The highlighted tile shows where the keyboard is. */
+  outline: none;
+}
+@media (hover: none) {
+  .keys {
+    display: none;
+  }
+}
 #labels {
   position: absolute;
   inset: 0;

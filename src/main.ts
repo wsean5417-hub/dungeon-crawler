@@ -1,6 +1,6 @@
-import { GRID_W, PLAYER } from './engine/balance';
+import { GRID_H, GRID_W, PLAYER, WEAPONS } from './engine/balance';
 import { applyAction, forecast, moveField, previewAttack } from './engine/fight';
-import { tileIndex, UNREACHED } from './engine/grid';
+import { distance, tileIndex, UNREACHED } from './engine/grid';
 import { createFight } from './engine/scenarios';
 import type { Action, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
 import { playEvents } from './render/playback';
@@ -15,6 +15,8 @@ let view: View;
 let state: FightState | null = null;
 let selected: string | null = null;
 let hover = -1;
+/** Tile chosen with the arrow keys, or -1 while the pointer is in use. */
+let cursor = -1;
 let busy = false;
 let reach: Uint8Array | null = null;
 
@@ -26,8 +28,9 @@ function init() {
     const at = enemy ?? tile;
     const next = at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : -1;
     canvas.style.cursor = next >= 0 ? 'pointer' : '';
-    if (next !== hover) {
+    if (next !== hover || cursor >= 0) {
       hover = next;
+      cursor = -1;
       paint();
     }
   });
@@ -36,12 +39,17 @@ function init() {
     hover = -1;
     paint();
   });
+  // Reaching the grid with Tab lights up the player's tile, so keyboard users can see where they are.
+  canvas.addEventListener('focus', () => {
+    if (busy || !state || cursor >= 0 || !canvas.matches(':focus-visible')) return;
+    cursor = tileIndex(me(state).x, me(state).y);
+    paint();
+  });
   canvas.addEventListener('click', (e) => {
     if (busy || !state || state.status !== 'fighting') return;
     const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
-    if (enemy) select(enemy.id === selected ? null : enemy.id);
-    else if (selected) select(null);
-    else if (tile && canReach(tile)) void act({ type: 'move', x: tile.x, y: tile.y });
+    cursor = -1;
+    choose(tile, enemy);
   });
 
   button('undo').onclick = () => void act({ type: 'undo' });
@@ -56,8 +64,30 @@ function init() {
     if (!busy) showPanel('Clear the room', 'Pick a fight. Each one starts fresh with full health.', true);
   };
   addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || busy || !$('overlay').hidden) return;
-    if (e.key === 'Escape') return select(null);
+    // Holding the key that opened the attack box or ended the fight must not press the button focused next.
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+    if (e.ctrlKey || e.metaKey || e.altKey || busy || !$('overlay').hidden) return;
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (step) {
+      e.preventDefault();
+      moveCursor(step[0]!, step[1]!);
+      return;
+    }
+    if (e.repeat) return;
+    if (e.key === 'Escape') {
+      select(null);
+      canvas.focus({ preventScroll: true });
+      return;
+    }
+    // On a focused button, Enter and Space keep their usual meaning.
+    if ((e.key === 'Enter' || e.key === ' ') && !(document.activeElement instanceof HTMLButtonElement)) {
+      e.preventDefault();
+      if (cursor < 0 || !state) return;
+      const tile = { x: cursor % GRID_W, y: Math.floor(cursor / GRID_W) };
+      choose(tile, state.enemies.find((u) => u.x === tile.x && u.y === tile.y) ?? null);
+      if (selected) document.querySelector<HTMLElement>('#target button:enabled')?.focus({ preventScroll: true });
+      return;
+    }
     const id = { e: 'end', r: 'reload', d: 'defend', z: 'undo', '1': 'use-sword', '2': 'use-gun' }[e.key.toLowerCase()];
     if (id && !(id.startsWith('use') && $('target').hidden)) button(id).click();
   });
@@ -73,6 +103,7 @@ function start(scenario: ScenarioId) {
   if (busy) return;
   state = createFight(scenario, [{ id: ME, name: 'You' }]);
   selected = null;
+  hover = cursor = -1;
   view.load(state);
   $('overlay').hidden = true;
   $('app').inert = false;
@@ -84,6 +115,24 @@ const canReach = (t: Vec) => {
   const steps = reach?.[tileIndex(t.x, t.y)] ?? UNREACHED;
   return steps > 0 && steps !== UNREACHED;
 };
+
+/** Acts on a tile or enemy, whether it was tapped, clicked or picked with the keyboard. */
+function choose(tile: Vec | null, enemy: Enemy | null) {
+  if (enemy) select(enemy.id === selected ? null : enemy.id);
+  else if (selected) select(null);
+  else if (tile && canReach(tile)) void act({ type: 'move', x: tile.x, y: tile.y });
+}
+
+function moveCursor(dx: number, dy: number) {
+  if (!state) return;
+  const from = cursor < 0 ? tileIndex(me(state).x, me(state).y) : cursor;
+  const x = Math.max(0, Math.min(GRID_W - 1, (from % GRID_W) + dx));
+  const y = Math.max(0, Math.min(GRID_H - 1, Math.floor(from / GRID_W) + dy));
+  cursor = tileIndex(x, y);
+  hover = -1;
+  $('view').focus({ preventScroll: true });
+  select(null);
+}
 
 function attack(weapon: 'sword' | 'gun') {
   if (selected) void act({ type: 'attack', weapon, target: selected });
@@ -101,6 +150,8 @@ async function act(action: Action) {
   hover = -1;
   selected = null;
   state = result.state;
+  // Some browsers send no key presses while a disabled or hidden button has focus.
+  if (document.activeElement instanceof HTMLButtonElement) $('view').focus({ preventScroll: true });
   $('target').hidden = true;
   reach = null;
   for (const id of ['undo', 'reload', 'defend', 'end']) button(id).disabled = true;
@@ -162,7 +213,14 @@ function placeTarget(enemy: Enemy | undefined = state?.enemies.find((e) => e.id 
 function paint(s = state) {
   if (!s) return;
   const target = s.enemies.find((e) => e.id === selected);
-  view.paint((i) => canReach({ x: i % GRID_W, y: Math.floor(i / GRID_W) }), s.enemies.flatMap((e) => e.windup ?? []), target ? tileIndex(target.x, target.y) : hover);
+  const at = (i: number) => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) });
+  // Choosing an enemy swaps the tiles you can walk to for the tiles your handgun reaches.
+  view.paint(
+    (i) => !target && canReach(at(i)),
+    (i) => !!target && distance(me(s), at(i)) <= WEAPONS.gun.range,
+    s.enemies.flatMap((e) => e.windup ?? []),
+    target ? tileIndex(target.x, target.y) : busy ? -1 : cursor >= 0 ? cursor : hover,
+  );
 }
 
 /** Brings every part of the screen in line with the current state. */
@@ -176,10 +234,10 @@ function refresh() {
 
   showHealth(p.hp, incoming);
   pips('ap', p.ap, PLAYER.ap);
-  pips('ammo', p.ammo, PLAYER.clip);
+  pips('ammo', p.ammo, WEAPONS.gun.clip);
   $('turn').textContent = live ? `Round ${state.round}, your turn` : '';
   button('undo').disabled = !live || !state.undo.length;
-  button('reload').disabled = !live || p.ap < 1 || p.ammo >= PLAYER.clip;
+  button('reload').disabled = !live || p.ap < 1 || p.ammo >= WEAPONS.gun.clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
   button('end').disabled = !live;
 

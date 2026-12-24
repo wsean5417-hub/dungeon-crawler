@@ -78,6 +78,30 @@ async function playOn([name, options]) {
   await settle();
   if ((await game()).s.players[0].x !== 0) errors.push('Undo did not restore the position');
 
+  // The same by keyboard: arrows choose a tile, Enter moves, Z undoes.
+  for (const key of ['ArrowRight', 'ArrowUp', 'Enter']) await page.keyboard.press(key);
+  await settle();
+  const walked = (await game()).s.players[0];
+  if (walked.x !== 1 || walked.y !== 2) errors.push('Keyboard could not move the player');
+  await page.keyboard.press('z');
+  await settle();
+  if ((await game()).s.players[0].x !== 0) errors.push('Keyboard undo failed');
+  // Walk the cursor onto the trooper, which is out of range: its box opens and arrows close it again.
+  const foe = (await game()).s.enemies[2];
+  for (let x = 1; x < foe.x; x++) await page.keyboard.press('ArrowRight');
+  for (let y = 2; y < foe.y; y++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  if (!(await page.isVisible('#target'))) errors.push('Keyboard could not choose an enemy');
+  await shot('range');
+  // Holding Enter must not press the button that takes focus.
+  const held = await page.evaluate(() => {
+    const press = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    return !document.getElementById('view').dispatchEvent(press);
+  });
+  if (!held) errors.push('Holding Enter would attack straight away');
+  await page.keyboard.press('ArrowLeft');
+  if (await page.isVisible('#target')) errors.push('Arrow keys left the attack box open');
+
   // Win by carrying out the test bot's plan with real presses. Lose by doing nothing.
   const outcome = async (fight) => {
     let shown = false;

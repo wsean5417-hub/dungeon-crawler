@@ -1,4 +1,4 @@
-import { ENEMY, ENEMY_COUNT, GRID_H, GRID_W, MAX_PLAYERS, PLAYER } from './balance';
+import { ENEMY, ENEMY_COUNT, GRID_H, GRID_W, MAX_PLAYERS, PLAYER, WEAPONS } from './balance';
 import type { Enemy, EnemyKind, FightState, Player, ScenarioId, Vec } from './types';
 
 interface Scenario {
@@ -72,7 +72,7 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
         hp: PLAYER.hp,
         maxHp: PLAYER.hp,
         ap: PLAYER.ap,
-        ammo: PLAYER.clip,
+        ammo: WEAPONS.gun.clip,
         defending: false,
         ended: false,
       }),

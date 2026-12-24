@@ -30,6 +30,15 @@ npm run dev
 - `applyAction` is the only way to change a fight. It treats every action as untrusted.
 - Nothing in combat is random, so the preview of the enemy turn is exact.
 
+## Decisions
+
+- **Weapon range belongs to the weapon.** Players and enemies holding the same weapon reach equally far. Only a future upgrade may change that.
+- **Tapping a tile while an enemy is chosen** only closes the attack box, to prevent accidental moves.
+- **Undo in co-op:** any teammate's action other than a move clears everyone's undo.
+- **Many ways to win.** No fight may depend on one set of tactics. `tests/variety.test.ts` plays every fight in eight styles, with mistakes, and fails if one stops being viable.
+- **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
+- **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.
+
 ## Targets
 
 60 frames a second on an ordinary laptop, a first download under 3 MB, and fewer than 100 draw calls. `npm run playtest` fails if the download or draw calls go over, and reports frame times.
