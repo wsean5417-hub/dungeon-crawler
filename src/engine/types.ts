@@ -41,6 +41,8 @@ export interface Player extends Unit {
   defending: boolean;
   /** True once this player has finished their part of the current round. */
   ended: boolean;
+  /** The exit this player is waiting at, or null. The team leaves once everyone standing has picked the same one. */
+  leaving: string | null;
 }
 
 export interface Enemy extends Unit {
@@ -78,7 +80,9 @@ export type Action =
   | { type: 'defend' }
   | { type: 'undo' }
   | { type: 'end' }
-  | { type: 'exit'; exit: string };
+  | { type: 'exit'; exit: string }
+  /** Stop waiting at an exit. */
+  | { type: 'stay' };
 
 export interface Hit {
   target: string;
@@ -107,6 +111,9 @@ export type GameEvent =
   | { type: 'round'; round: number }
   | { type: 'cleared' }
   | { type: 'exit'; id: string; exit: string; path: Vec[] }
+  | { type: 'stay'; id: string }
+  /** Everyone is at the exit and walks out. */
+  | { type: 'left'; ids: string[] }
   | { type: 'lost' };
 
 export type Result =

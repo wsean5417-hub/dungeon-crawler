@@ -18,10 +18,10 @@ const DIRS = [
   [0, -1],
 ] as const;
 
-/** Tiles that stop movement. Downed players keep their tile during a fight, but never block the way out afterwards. */
+/** Tiles that stop movement. Once a room is clear, players can pass each other, so nobody can block the way out. */
 export function blockedTiles(state: FightState, ignore?: Unit): Uint8Array {
   const blocked = cratesOnly(state);
-  for (const p of state.players) if (p !== ignore && (p.hp > 0 || state.status !== 'exploring')) blocked[tileIndex(p.x, p.y)] = 1;
+  for (const p of state.players) if (p !== ignore && state.status !== 'exploring') blocked[tileIndex(p.x, p.y)] = 1;
   for (const e of state.enemies) if (e !== ignore) blocked[tileIndex(e.x, e.y)] = 1;
   return blocked;
 }

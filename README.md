@@ -43,6 +43,7 @@ npm run dev
 - **The brute keeps up the pressure.** It charges down straight lines, readies a new attack in the same turn it lands one, and hits its own side too.
 - **Easy must not mean dull.** Early rooms stay simple but should still ask for choices, including for upgraded characters. Stage 2 should add optional goals or twists to early rooms, and stage 3 should scale enemies with upgrades.
 - **Players leave when they choose.** Once a room is clear there are no turns: walk 4 tiles at a time, pick things up, then click the door when it is within one move. `exits` is a list so secret doors can be added.
+- **Teams leave together.** Everyone standing must click the same exit. Walking off or cancelling takes you back out, so a teammate can go after a secret. Stage 4 adds the buttons, shows who is waiting, and gives a 3-second countdown anyone can cancel.
 - **One second chance per run (stage 2).** The first time a player goes down, they restart that room. The second time ends the run. XP is kept either way.
 - **Planned: parry.** Being hit while defending triggers a counter. Probably an upgrade players buy, so stage 3.
 - **Planned: ready to fire (overwatch).** Spend your turn aiming a cone; the first enemy to move into it gets shot. The stage it lands in is still to be agreed.
@@ -72,5 +73,5 @@ npm run dev
 ## To settle in stage 2
 
 - Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder, so tune it together with ready to fire.
-- A player can stand on a downed teammate after a fight, so revive (stage 4) must handle two players on one tile. Stage 4 also decides whether a team leaves a room together.
+- A player can stand on a downed teammate after a fight, so revive (stage 4) must handle two players on one tile.
 - Using only the handgun wins about 10% of harder fights. Ready to fire should raise that.

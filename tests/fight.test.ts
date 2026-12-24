@@ -176,6 +176,29 @@ describe('exploring a cleared room', () => {
     expect(ok(r.state, { type: 'exit', exit: 'door' }).state.status).toBe('left');
   });
 
+  it('a team leaves only when everyone standing has picked the same exit, and anyone can change their mind', () => {
+    const exit = { type: 'exit', exit: 'door' };
+    let s = createFight('standard', team(4), 1);
+    s.enemies = [];
+    s.status = 'exploring';
+    s.exits = [...s.exits, { id: 'secret', tiles: [{ x: 9, y: 4 }] }];
+    // More players than door tiles, so they have to be able to share.
+    s.players.forEach((p) => Object.assign(p, { x: 9, y: 3 }));
+    s.players[3]!.hp = 0;
+    s = ok(s, exit, 'p0').state;
+    s = ok(s, exit, 'p1').state;
+    expect(s.status).toBe('exploring');
+    expect(ok(s, { type: 'exit', exit: 'secret' }, 'p2').state.status).toBe('exploring');
+    s = ok(s, { type: 'stay' }, 'p0').state;
+    expect(reason(s, { type: 'stay' }, 'p0')).toBe('You are not leaving');
+    s = ok(s, { type: 'move', x: 9, y: 2 }, 'p1').state;
+    expect(s.players.every((p) => p.leaving === null)).toBe(true);
+    for (const id of ['p0', 'p1']) s = ok(s, exit, id).state;
+    const last = ok(s, exit, 'p2');
+    expect(last.state.status).toBe('left');
+    expect(last.events.at(-1)).toEqual({ type: 'left', ids: ['p0', 'p1', 'p2'] });
+  });
+
   it('every room has a way from each start to the door', () => {
     for (const id of Object.keys(SCENARIOS) as ScenarioId[]) {
       const s = createFight(id, team(4), 1);

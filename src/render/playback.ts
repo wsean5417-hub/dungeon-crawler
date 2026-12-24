@@ -69,18 +69,26 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'defend':
         view.floatText(e.id, 'Defend', '#9ff3ff');
         break;
-      case 'exit': {
-        const u = view.units.get(e.id);
-        const from = e.path.at(-1) ?? (u && { x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 });
-        if (from) await walk(view, u, [...e.path, { x: from.x + 1, y: from.y }, { x: from.x + 2, y: from.y }]);
+      case 'exit':
+        await walk(view, view.units.get(e.id), e.path);
         break;
-      }
+      case 'left':
+        await Promise.all(
+          e.ids.map((id) => {
+            const u = view.units.get(id);
+            const x = u ? u.body.position.x - 0.5 : 0;
+            const y = u ? u.body.position.z - 0.5 : 0;
+            return walk(view, u, [{ x: x + 1, y }, { x: x + 2, y }]);
+          }),
+        );
+        break;
       case 'cleared':
         await view.openDoor();
         break;
       case 'lost':
         await view.wait(500);
         break;
+      case 'stay':
       case 'enemyPhase':
       case 'round':
         break;

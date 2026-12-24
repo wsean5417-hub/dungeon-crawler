@@ -92,6 +92,7 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
         ammo: WEAPONS.gun.clip,
         defending: false,
         ended: false,
+        leaving: null,
       }),
     ),
     enemies: Array.from({ length: count }, (_, i): Enemy => {

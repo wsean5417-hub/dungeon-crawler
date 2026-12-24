@@ -171,7 +171,15 @@ export function pathToExit(state: FightState, player: Player, exit: Exit): Vec[]
 function explore(state: FightState, player: Player, a: Record<string, unknown>, events: GameEvent[]): Result {
   if (a.type === 'move') {
     const reason = walk(state, player, a, events);
+    // Walking off means you are no longer waiting to leave.
+    player.leaving = null;
     return reason ? fail(reason) : { ok: true, state, events };
+  }
+  if (a.type === 'stay') {
+    if (!player.leaving) return fail('You are not leaving');
+    player.leaving = null;
+    events.push({ type: 'stay', id: player.id });
+    return { ok: true, state, events };
   }
   if (a.type !== 'exit') return fail('The fight is over');
   const exit = state.exits.find((e) => e.id === a.exit);
@@ -183,8 +191,12 @@ function explore(state: FightState, player: Player, a: Record<string, unknown>, 
   player.x = end.x;
   player.y = end.y;
   collect(state, player, path, events);
-  // Stage 4 decides whether a team leaves together or one at a time. For now the first one out takes everyone.
-  state.status = 'left';
+  player.leaving = exit.id;
+  const team = state.players.filter((p) => p.hp > 0);
+  if (team.every((p) => p.leaving === exit.id)) {
+    state.status = 'left';
+    events.push({ type: 'left', ids: team.map((p) => p.id) });
+  }
   return { ok: true, state, events };
 }
 
