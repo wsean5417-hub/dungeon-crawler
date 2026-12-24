@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY, GRID_H, GRID_W, PLAYER, WEAPONS } from '../src/engine/balance';
-import { applyAction, forecast, previewAttack } from '../src/engine/fight';
+import { applyAction, previewAttack } from '../src/engine/fight';
 import { cratesOnly, inCover } from '../src/engine/grid';
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
-import type { Enemy, EnemyKind, FightState, ScenarioId } from '../src/engine/types';
+import type { Enemy, EnemyKind, FightState, Nature, ScenarioId } from '../src/engine/types';
+import { forecast } from './forecast';
 import { botTurn, carelessTurn, play } from './bot';
 
 const team = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
 
-function arena(player: [number, number], enemies: [EnemyKind, number, number][], crates: [number, number][] = []): FightState {
-  const s = createFight('standard', team(1));
+const PLAIN: Record<EnemyKind, Nature> = { crawler: 'charger', trooper: 'marksman', brute: 'smasher' };
+
+function arena(player: [number, number], enemies: [EnemyKind, number, number, Nature?][], crates: [number, number][] = []): FightState {
+  const s = createFight('standard', team(1), 1);
   Object.assign(s.players[0]!, { x: player[0], y: player[1] });
   s.crates = crates.map(([x, y]) => ({ x, y }));
-  s.enemies = enemies.map(([kind, x, y], i): Enemy => ({ id: `e${i}`, kind, x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null }));
+  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null }));
   return s;
 }
 function ok(s: FightState, action: unknown, id = 'p0') {
@@ -119,7 +122,7 @@ describe('enemies', () => {
       const s = arena([0, 0], [['trooper', gap, 0]], [[gap - 1, 0], [gap + 1, 0], [gap, 1]]);
       const inRange = gap === WEAPONS.gun.range;
       expect(previewAttack(s, s.players[0]!, s.enemies[0]!, 'gun').ok).toBe(inRange);
-      expect(forecast(s).damage.has('p0')).toBe(inRange);
+      expect(forecast(s).has('p0')).toBe(inRange);
     }
   });
 
@@ -130,6 +133,44 @@ describe('enemies', () => {
     const far = ok(arena([0, 0], [['trooper', 8, 0]]), { type: 'end' }).state;
     expect(far.enemies[0]!.x + far.enemies[0]!.y).toBeLessThanOrEqual(6);
     expect(far.players[0]!.hp).toBe(20);
+  });
+
+  it('a flanker bites from the far side of the pack, a charger from the near side', () => {
+    const bite = (nature: Nature) => {
+      const s = ok(arena([4, 4], [['crawler', 6, 4, nature], ['brute', 9, 4]]), { type: 'end' }).state;
+      expect(s.players[0]!.hp).toBe(17);
+      return s.enemies[0]!.x;
+    };
+    expect(bite('charger')).toBe(5);
+    expect(bite('flanker')).toBeLessThan(5);
+  });
+
+  it('a flanker closes in sooner or later, even while its allies stand still', () => {
+    // It used to settle behind the crate at 7,3 and stay there for good.
+    let s = arena([7, 0], [['crawler', 8, 0], ['crawler', 7, 4, 'flanker']], [[6, 0], [4, 1], [3, 3], [7, 3], [6, 4], [3, 5], [5, 6]]);
+    s.players[0]!.hp = 1000;
+    for (let i = 0; i < 8; i++) s = ok(s, { type: 'end' }).state;
+    expect(s.enemies[1]).toMatchObject({ x: 7, y: 1 });
+  });
+
+  it('a hunter moves round your cover, a marksman shoots into it', () => {
+    const turn = (nature: Nature) => ok(arena([1, 4], [['trooper', 3, 4, nature]], [[2, 4]]), { type: 'end' }).state;
+    expect(turn('marksman').players[0]!.hp).toBe(18);
+    const s = turn('hunter');
+    expect(s.players[0]!.hp).toBe(20);
+    expect(ok(s, { type: 'end' }).state.players[0]!.hp).toBe(17);
+  });
+
+  it('a hunter keeps working round cover from long range until it has a clear shot', () => {
+    let s = arena([1, 4], [['trooper', 7, 4, 'hunter']], [[2, 4]]);
+    for (let i = 0; i < 4 && s.players[0]!.hp === 20; i++) s = ok(s, { type: 'end' }).state;
+    expect(s.players[0]!.hp).toBe(17);
+  });
+
+  it('a pair of the same kind always differs, and the seed changes who is who', () => {
+    const natures = (seed: number) => createFight('standard', team(1), seed).enemies.map((e) => e.nature);
+    for (let seed = 0; seed < 8; seed++) expect(natures(seed)[0]).not.toBe(natures(seed)[1]);
+    expect(new Set([0, 1, 2, 3].map((n) => natures(n).join())).size).toBe(4);
   });
 
   it('brutes warn a turn ahead and miss if you step away', () => {
@@ -144,12 +185,12 @@ describe('enemies', () => {
   });
 
   it('forecast matches what then happens', () => {
-    let s = createFight('hard', team(1));
+    let s = createFight('hard', team(1), 1);
     for (let i = 0; i < 12 && s.status === 'fighting'; i++) {
       s = botTurn(s, 'p0');
       if (s.status !== 'fighting') break;
       const hp = s.players[0]!.hp;
-      const expected = forecast(s).damage.get('p0') ?? 0;
+      const expected = forecast(s).get('p0') ?? 0;
       s = ok(s, { type: 'end' }).state;
       expect(s.players[0]!.hp).toBe(Math.max(0, hp - expected));
     }
@@ -165,7 +206,7 @@ describe('enemies', () => {
 });
 
 describe('untrusted input', () => {
-  const s = createFight('standard', team(1));
+  const s = createFight('standard', team(1), 1);
   it.each([
     null, undefined, 5, 'end', [], {}, { type: 'win' }, { type: 'move' }, { type: 'move', x: 1.5, y: 0 },
     { type: 'move', x: -1, y: 0 }, { type: 'move', x: 10, y: 3 }, { type: 'move', x: NaN, y: 0 }, { type: 'move', x: '1', y: 3 },
@@ -186,7 +227,7 @@ describe('teams of 1 to 4', () => {
     for (const row of SCENARIOS[id].map) expect(row).toHaveLength(GRID_W);
     const base = SCENARIOS[id].enemies.length;
     for (const [n, mult] of [[1, 1], [2, 1.5], [3, 2], [4, 2.5]] as const) {
-      const f = createFight(id, team(n));
+      const f = createFight(id, team(n), 1);
       expect(f.enemies).toHaveLength(Math.round(base * mult));
       const tiles = [...f.players, ...f.enemies, ...f.crates].map((u) => `${u.x},${u.y}`);
       expect(new Set(tiles).size).toBe(tiles.length);
@@ -195,7 +236,7 @@ describe('teams of 1 to 4', () => {
   });
 
   it('enemies wait until all four players have ended', () => {
-    let s = createFight('standard', team(4));
+    let s = createFight('standard', team(4), 1);
     for (const id of ['p0', 'p1', 'p2']) s = ok(s, { type: 'end' }, id).state;
     expect(s.round).toBe(1);
     expect(reason(s, { type: 'move', x: 1, y: 3 }, 'p0')).toBe('You have ended your turn');
@@ -203,7 +244,7 @@ describe('teams of 1 to 4', () => {
   });
 
   it("one player cannot undo another's move, and a downed player does not hold up the round", () => {
-    let s = createFight('standard', team(2));
+    let s = createFight('standard', team(2), 1);
     s = ok(s, { type: 'move', x: 1, y: 3 }, 'p0').state;
     expect(reason(s, { type: 'undo' }, 'p1')).toBe('Nothing to undo');
     s.players[1]!.hp = 0;
@@ -213,7 +254,7 @@ describe('teams of 1 to 4', () => {
   });
 
   it('plays a full 4-player fight to the end', () => {
-    expect(play(createFight('standard', team(4)), botTurn).status).toBe('won');
+    expect(play(createFight('standard', team(4), 1), botTurn).status).toBe('won');
   }, 60_000);
 });
 
@@ -226,7 +267,7 @@ describe('random play', () => {
     };
     for (let game = 0; game < 60; game++) {
       const n = (game % 4) + 1;
-      let s = createFight(game % 8 < 4 ? 'standard' : 'hard', team(n));
+      let s = createFight(game % 8 < 4 ? 'standard' : 'hard', team(n), game);
       for (let turn = 0; turn < 5000 && s.status === 'fighting'; turn++) {
         const target = s.enemies[pick(s.enemies.length)]!.id;
         const actions = [
@@ -238,7 +279,7 @@ describe('random play', () => {
           { type: 'undo' },
           { type: 'end' },
         ];
-        const ahead = forecast(s).damage;
+        const ahead = forecast(s);
         const r = applyAction(s, `p${pick(n)}`, actions[pick(actions.length)]);
         if (!r.ok) continue;
         if (r.events.some((e) => e.type === 'enemyPhase')) {
@@ -261,8 +302,8 @@ describe('random play', () => {
 describe('balance', () => {
   it('careful solo play wins both fights; careless play loses the harder one', () => {
     for (const id of ['standard', 'hard'] as const) {
-      const good = play(createFight(id, team(1)), botTurn);
-      const bad = play(createFight(id, team(1)), carelessTurn);
+      const good = play(createFight(id, team(1), 1), botTurn);
+      const bad = play(createFight(id, team(1), 1), carelessTurn);
       expect(good.status).toBe('won');
       if (id === 'hard') expect(bad.status).toBe('lost');
     }

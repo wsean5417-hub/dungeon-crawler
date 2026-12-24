@@ -28,7 +28,7 @@ npm run dev
 
 - Tuning numbers are in `src/engine/balance.ts`. Room layouts are in `src/engine/scenarios.ts`.
 - `applyAction` is the only way to change a fight. It treats every action as untrusted.
-- Nothing in combat is random, so the preview of the enemy turn is exact.
+- Attacks never miss. The only chance is the seed passed to `createFight`, which decides how each enemy thinks.
 
 ## Decisions
 
@@ -36,6 +36,9 @@ npm run dev
 - **Tapping a tile while an enemy is chosen** only closes the attack box, to prevent accidental moves.
 - **Undo in co-op:** any teammate's action other than a move clears everyone's undo.
 - **Many ways to win.** No fight may depend on one set of tactics. `tests/variety.test.ts` plays every fight in eight styles, with mistakes, and fails if one stops being viable.
+- **No predictions.** The game does not say what enemies will do or how much damage is coming. The one exception is the brute's red tiles, because its smash is meant to be dodged.
+- **Enemies are individuals.** Two of the same kind can think differently: see `Nature` in `src/engine/types.ts`.
+- **Restart button (T)** is for testing only. Remove it before release.
 - **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
 - **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.
 
@@ -51,3 +54,9 @@ npm run dev
 4. Multiplayer with room codes and scaling
 5. Space theme art, sound and polish
 6. Classes and a second theme
+
+## Notes for stage 4 (server)
+
+- The server picks player ids and the fight's seed.
+- Leave each enemy's `nature` out of the state sent to browsers, or players could read how it thinks.
+- Send `frame-ancestors` as a real header, and add the multiplayer host to `connect-src`.

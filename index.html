@@ -15,16 +15,18 @@
       <header id="status">
         <div class="stat">
           <span class="label">Health</span>
-          <span class="bar"><i id="hp-loss"></i><i id="hp-fill"></i></span>
+          <span class="bar"><i id="hp-fill"></i></span>
           <b id="hp-text"></b>
         </div>
         <div class="stat"><span class="label">Actions</span><span class="pips" id="ap"></span></div>
         <div class="stat"><span class="label">Ammo</span><span class="pips ammo" id="ammo"></span></div>
         <div id="turn" role="status"></div>
-        <button id="quit" class="quiet" type="button">Leave fight</button>
+        <!-- For testing only: remove before release. -->
+        <button id="restart" class="quiet" type="button">Restart<kbd>T</kbd></button>
+        <button id="quit" class="quiet" type="button">Leave</button>
       </header>
       <main id="stage">
-        <canvas id="view" tabindex="0" aria-label="Battle grid. Arrow keys choose a tile, Enter moves or attacks."></canvas>
+        <canvas id="view" tabindex="0" aria-label="Battle grid. WASD or arrow keys choose a tile, Enter moves or attacks."></canvas>
         <div id="labels" aria-hidden="true"></div>
         <div id="target" hidden>
           <p id="target-name"></p>
@@ -34,22 +36,22 @@
       </main>
       <footer id="actions">
         <p id="hint" role="status"></p>
-        <button id="undo" type="button">Undo move</button>
-        <button id="reload" type="button">Reload</button>
-        <button id="defend" type="button">Defend</button>
-        <button id="end" class="primary" type="button">End turn</button>
+        <button id="undo" type="button">Undo move<kbd>Z</kbd></button>
+        <button id="reload" type="button">Reload<kbd>R</kbd></button>
+        <button id="defend" type="button">Defend<kbd>F</kbd></button>
+        <button id="end" class="primary" type="button">End turn<kbd>E</kbd></button>
       </footer>
     </div>
     <div id="overlay">
       <div id="panel">
         <h1 id="panel-title">Clear the room</h1>
-        <p id="panel-text">The door stays locked until every alien is down. You get two actions a turn, and enemies always show what they will do next.</p>
+        <p id="panel-text">The door stays locked until every alien is down. You get two actions a turn. No two enemies think alike, so watch how each one moves.</p>
         <ul id="howto">
           <li><b>Tap a lit tile</b> to move up to 4 tiles.</li>
           <li><b>Tap an enemy</b> to use your sword or handgun. Gold tiles show how far the handgun reaches.</li>
           <li><b>Crates</b> halve handgun damage from the far side, for you and for them.</li>
           <li><b>Red tiles</b> are about to be smashed. Get off them.</li>
-          <li class="keys"><b>On a keyboard,</b> arrow keys choose a tile and Enter uses it.</li>
+          <li class="keys"><b>On a keyboard,</b> WASD or arrow keys choose a tile and Enter uses it.</li>
         </ul>
         <div class="choices">
           <button id="play-standard" class="primary" type="button">Standard fight</button>

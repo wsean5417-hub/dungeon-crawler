@@ -5,6 +5,17 @@ export interface Vec {
 
 export type EnemyKind = 'crawler' | 'trooper' | 'brute';
 export type UnitKind = 'player' | EnemyKind;
+/** How an enemy thinks. Two enemies of the same kind can behave quite differently. */
+export type Nature =
+  /** Takes the shortest way in and bites. */
+  | 'charger'
+  /** Circles round through cover, then attacks from the side its allies are not on. */
+  | 'flanker'
+  /** Holds a covered spot at long range. */
+  | 'marksman'
+  /** Closes in and moves round your cover rather than shooting into it. */
+  | 'hunter'
+  | 'smasher';
 export type Weapon = 'sword' | 'gun';
 
 export interface Unit {
@@ -28,6 +39,7 @@ export interface Player extends Unit {
 
 export interface Enemy extends Unit {
   kind: EnemyKind;
+  nature: Nature;
   /** Tiles a brute will smash on the next enemy phase. Null when not winding up. */
   windup: Vec[] | null;
 }

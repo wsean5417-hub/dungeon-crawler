@@ -1,5 +1,5 @@
 import { ENEMY, ENEMY_COUNT, GRID_H, GRID_W, MAX_PLAYERS, PLAYER, WEAPONS } from './balance';
-import type { Enemy, EnemyKind, FightState, Player, ScenarioId, Vec } from './types';
+import type { Enemy, EnemyKind, FightState, Nature, Player, ScenarioId, Vec } from './types';
 
 interface Scenario {
   title: string;
@@ -40,11 +40,22 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
   },
 };
 
+const KINDS: EnemyKind[] = ['crawler', 'trooper', 'brute'];
+const NATURES: Record<EnemyKind, Nature[]> = {
+  crawler: ['charger', 'flanker'],
+  trooper: ['marksman', 'hunter'],
+  brute: ['smasher'],
+};
+
 export function isScenarioId(value: unknown): value is ScenarioId {
   return typeof value === 'string' && Object.hasOwn(SCENARIOS, value);
 }
 
-export function createFight(scenario: ScenarioId, players: { id: string; name: string }[]): FightState {
+/**
+ * `seed` decides which enemies get which nature, so replaying a fight is not a repeat of the last
+ * one. Enemies of the same kind take turns through the natures, so a pair always differs.
+ */
+export function createFight(scenario: ScenarioId, players: { id: string; name: string }[], seed: number): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
   if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error('Player ids must be unique');
 
@@ -59,6 +70,7 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
     }
   }
 
+  const made: Record<EnemyKind, number> = { crawler: 0, trooper: 0, brute: 0 };
   const count = Math.round(lineup.length * ENEMY_COUNT[players.length - 1]!);
   return {
     scenario,
@@ -79,8 +91,9 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
     ),
     enemies: Array.from({ length: count }, (_, i): Enemy => {
       const kind = lineup[i % lineup.length]!;
+      const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + made[kind]++) % NATURES[kind].length]!;
       // The colon keeps enemy ids from ever matching a player id.
-      return { id: `enemy:${i}`, kind, ...starts.get(String(i))!, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null };
+      return { id: `enemy:${i}`, kind, nature, ...starts.get(String(i))!, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null };
     }),
     round: 1,
     status: 'fighting',

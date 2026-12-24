@@ -108,9 +108,6 @@ button:disabled {
 #hp-fill {
   background: var(--good);
 }
-#hp-loss {
-  background: var(--bad);
-}
 .pips {
   display: flex;
   gap: 5px;
@@ -136,6 +133,10 @@ button:disabled {
   margin-left: auto;
 }
 
+#restart + #quit {
+  margin-left: -16px;
+}
+
 #stage {
   position: relative;
   overflow: hidden;
@@ -152,7 +153,16 @@ button:disabled {
   /* The highlighted tile shows where the keyboard is. */
   outline: none;
 }
+kbd {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #0b181b40;
+  font: inherit;
+  font-size: 13px;
+}
 @media (hover: none) {
+  kbd,
   .keys {
     display: none;
   }
@@ -193,16 +203,11 @@ button:disabled {
 .unit.player .hp i {
   background: var(--good);
 }
-.unit .intent {
+.unit .status {
   padding: 3px 6px;
   border-radius: 6px;
   background: #0b181bd9;
   white-space: nowrap;
-}
-.unit .intent.hurts {
-  background: var(--bad);
-  color: #2b0507;
-  font-weight: 700;
 }
 .float {
   position: absolute;
@@ -229,7 +234,7 @@ button:disabled {
   position: absolute;
   left: 0;
   top: 0;
-  width: 216px;
+  width: 236px;
   padding: 10px;
   font-size: 15px;
   display: grid;
@@ -260,9 +265,6 @@ button:disabled {
   min-height: 1.35em;
   text-align: center;
   color: var(--dim);
-}
-#hint.danger {
-  color: #ff9a9d;
 }
 
 #overlay {
@@ -311,7 +313,8 @@ button:disabled {
     padding-inline: 12px;
   }
   #status {
-    gap: 4px 16px;
+    gap: 4px 10px;
+    font-size: 15px;
   }
   .bar {
     width: 90px;
@@ -321,8 +324,13 @@ button:disabled {
     /* Wide enough for both messages, so the room does not change size between turns. */
     min-width: 8.5em;
   }
-  #quit {
+  #restart + #quit {
+    margin-left: 0;
+  }
+  #restart {
     margin-left: auto;
+  }
+  #status .quiet {
     padding: 0 4px;
   }
   #actions button {
@@ -356,8 +364,13 @@ button:disabled {
     margin: 0;
     font-size: 14px;
   }
-  #quit {
-    margin: auto 0 0;
+  #restart + #quit {
+    margin-left: 0;
+  }
+  #restart {
+    margin-top: auto;
+  }
+  #status .quiet {
     padding: 0;
   }
   #actions {

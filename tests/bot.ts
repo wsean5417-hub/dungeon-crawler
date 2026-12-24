@@ -1,4 +1,5 @@
-import { applyAction, cloneState, forecast, moveField } from '../src/engine/fight';
+import { applyAction, cloneState, moveField } from '../src/engine/fight';
+import { forecast } from './forecast';
 import { GRID_W } from '../src/engine/balance';
 import { UNREACHED } from '../src/engine/grid';
 import type { Action, FightState } from '../src/engine/types';
@@ -16,7 +17,7 @@ function options(s: FightState, id: string): Action[] {
 function score(s: FightState, id: string): number {
   if (s.status === 'won') return 1e6;
   const me = s.players.find((q) => q.id === id)!;
-  const taken = forecast(s).damage.get(id) ?? 0;
+  const taken = forecast(s).get(id) ?? 0;
   const left = s.enemies.reduce((n, e) => n + e.hp + 6, 0);
   const near = Math.min(...s.enemies.map((e) => Math.abs(e.x - me.x) + Math.abs(e.y - me.y)));
   return -left * 1.2 - taken * 1.5 - (taken >= me.hp ? 1000 : 0) + me.ammo * 0.5 - near * 0.05;

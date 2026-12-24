@@ -35,7 +35,6 @@ export async function playEvents(view: View, events: GameEvent[], maxHp: Map<str
         break;
       }
       case 'windup':
-        view.setIntent(e.id, 'Winding up', false);
         await view.wait(300);
         break;
       case 'reload':

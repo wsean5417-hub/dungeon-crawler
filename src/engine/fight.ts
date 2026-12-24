@@ -144,27 +144,3 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
   }
   events.push({ type: 'round', round: state.round });
 }
-
-export interface Forecast {
-  /** Damage each player takes if everyone ends their turn now. */
-  damage: Map<string, number>;
-  /** What each enemy will do. */
-  intents: Map<string, { kind: 'bite' | 'shoot' | 'windup' | 'smash' | 'move'; damage: number }>;
-}
-
-/** Enemies have no randomness, so running their turn on a copy gives an exact preview. */
-export function forecast(state: FightState): Forecast {
-  const copy = cloneState(state);
-  const events: GameEvent[] = [];
-  runEnemies(copy, events);
-  const result: Forecast = { damage: new Map(), intents: new Map() };
-  for (const e of state.enemies) result.intents.set(e.id, { kind: 'move', damage: 0 });
-  for (const ev of events) {
-    const hits = ev.type === 'attack' ? [ev.hit] : ev.type === 'smash' ? ev.hits : [];
-    for (const h of hits) result.damage.set(h.target, (result.damage.get(h.target) ?? 0) + h.damage);
-    const damage = hits.reduce((sum, h) => sum + h.damage, 0);
-    if (ev.type === 'attack') result.intents.set(ev.id, { kind: ev.style === 'gun' ? 'shoot' : 'bite', damage });
-    else if (ev.type === 'smash' || ev.type === 'windup') result.intents.set(ev.id, { kind: ev.type, damage });
-  }
-  return result;
-}

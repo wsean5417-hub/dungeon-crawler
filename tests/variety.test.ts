@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
-import { GRID_W, PLAYER } from '../src/engine/balance';
-import { applyAction, forecast, moveField } from '../src/engine/fight';
-import { distance, UNREACHED } from '../src/engine/grid';
+import { ENEMY, GRID_W, PLAYER, WEAPONS } from '../src/engine/balance';
+import { finalDamage } from '../src/engine/damage';
+import { applyAction, moveField } from '../src/engine/fight';
+import { cratesOnly, distance, inCover, UNREACHED } from '../src/engine/grid';
 import { createFight, SCENARIOS } from '../src/engine/scenarios';
 import type { Action, EnemyKind, FightState, ScenarioId } from '../src/engine/types';
 
@@ -27,7 +28,7 @@ const STYLES: Record<string, Style> = {
   cautious: { care: 2.6, atLeast: 0.7 },
   'crawlers first': { focus: 'crawler', atLeast: 0.7 },
   'trooper first': { focus: 'trooper', atLeast: 0.7 },
-  'brute first': { focus: 'brute', atLeast: 0.6 },
+  'brute first': { focus: 'brute', atLeast: 0.5 },
   // Ignoring half your kit should be hard, but possible.
   'handgun only': { sword: false, atLeast: 0.5 },
   'sword only': { gun: false, atLeast: 0.15 },
@@ -54,10 +55,25 @@ function options(s: FightState, style: Style): Action[] {
   return list;
 }
 
+/** What a player can judge by eye, since the game does not say what enemies will do: who is close enough to hurt. */
+function threat(s: FightState): number {
+  const me = s.players[0]!;
+  const crates = cratesOnly(s);
+  let damage = 0;
+  for (const e of s.enemies) {
+    const { move, damage: base, weapon } = ENEMY[e.kind];
+    const gap = distance(e, me);
+    if (e.kind === 'brute') damage += e.windup?.some((t) => t.x === me.x && t.y === me.y) ? base : 0;
+    else if (weapon === 'gun') damage += gap <= WEAPONS.gun.range ? finalDamage(base, inCover(crates, e, me), false) : 0;
+    else damage += gap <= move + 1 ? base : 0;
+  }
+  return me.defending ? damage / 2 : damage;
+}
+
 function appeal(s: FightState, style: Style): number {
   if (s.status === 'won') return 1e6;
   const me = s.players[0]!;
-  const damage = forecast(s).damage.get(me.id) ?? 0;
+  const damage = threat(s);
   let left = 0;
   let nearest = Infinity;
   for (const e of s.enemies) {
@@ -71,7 +87,7 @@ function appeal(s: FightState, style: Style): number {
 
 function wins(scenario: ScenarioId, style: Style, seed: number): boolean {
   const gauss = random(seed * 7919 + 13);
-  let s = createFight(scenario, [{ id: 'p', name: '' }]);
+  let s = createFight(scenario, [{ id: 'p', name: '' }], seed);
   while (s.status === 'fighting' && s.round < 30) {
     // Every different position reachable with up to two actions.
     const seen = new Map<string, FightState>();

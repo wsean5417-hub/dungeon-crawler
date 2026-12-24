@@ -78,8 +78,8 @@ async function playOn([name, options]) {
   await settle();
   if ((await game()).s.players[0].x !== 0) errors.push('Undo did not restore the position');
 
-  // The same by keyboard: arrows choose a tile, Enter moves, Z undoes.
-  for (const key of ['ArrowRight', 'ArrowUp', 'Enter']) await page.keyboard.press(key);
+  // The same by keyboard: WASD chooses a tile, Enter moves, Z undoes.
+  for (const key of ['d', 'w', 'Enter']) await page.keyboard.press(key);
   await settle();
   const walked = (await game()).s.players[0];
   if (walked.x !== 1 || walked.y !== 2) errors.push('Keyboard could not move the player');
@@ -101,6 +101,13 @@ async function playOn([name, options]) {
   if (!held) errors.push('Holding Enter would attack straight away');
   await page.keyboard.press('ArrowLeft');
   if (await page.isVisible('#target')) errors.push('Arrow keys left the attack box open');
+
+  // Restart puts the fight back to the beginning.
+  await page.keyboard.press('f');
+  await settle();
+  await press('#restart');
+  const fresh = (await game()).s;
+  if (fresh.players[0].ap !== 2 || fresh.players[0].defending) errors.push('Restart did not reset the fight');
 
   // Win by carrying out the test bot's plan with real presses. Lose by doing nothing.
   const outcome = async (fight) => {

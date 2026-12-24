@@ -237,13 +237,13 @@ export class View {
     body.rotation.y = u.kind === 'player' ? -0.35 : Math.PI + 0.35;
     const label = document.createElement('div');
     label.className = `unit ${u.kind === 'player' ? 'player' : 'enemy'}`;
-    const intent = document.createElement('span');
-    intent.className = 'intent';
-    intent.hidden = true;
+    const status = document.createElement('span');
+    status.className = 'status';
+    status.hidden = true;
     const hp = document.createElement('span');
     hp.className = 'hp';
     hp.append(document.createElement('i'));
-    label.append(intent, hp);
+    label.append(status, hp);
     this.labels.append(label);
     this.scene.add(body, shadow);
     const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label };
@@ -273,12 +273,11 @@ export class View {
     if (bar) bar.style.transform = `scaleX(${fraction})`;
   }
 
-  setIntent(id: string, text: string, hurts: boolean): void {
-    const el = this.units.get(id)?.label.querySelector<HTMLElement>('.intent');
+  setStatus(id: string, text: string): void {
+    const el = this.units.get(id)?.label.querySelector<HTMLElement>('.status');
     if (!el) return;
     el.hidden = !text;
     el.textContent = text;
-    el.classList.toggle('hurts', hurts);
   }
 
   /** Colours the floor. Tiles can be reachable or in range, about to be smashed, and hovered at once. */

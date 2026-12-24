@@ -1,5 +1,5 @@
 import { GRID_H, GRID_W, PLAYER, WEAPONS } from './engine/balance';
-import { applyAction, forecast, moveField, previewAttack } from './engine/fight';
+import { applyAction, moveField, previewAttack } from './engine/fight';
 import { distance, tileIndex, UNREACHED } from './engine/grid';
 import { createFight } from './engine/scenarios';
 import type { Action, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
@@ -9,6 +9,13 @@ import { View } from './render/view';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (id: string) => $<HTMLButtonElement>(id);
 const ME = 'me';
+const STEPS: Record<string, [number, number]> = {
+  arrowleft: [-1, 0], a: [-1, 0],
+  arrowright: [1, 0], d: [1, 0],
+  arrowup: [0, -1], w: [0, -1],
+  arrowdown: [0, 1], s: [0, 1],
+};
+const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun' };
 const NAMES = { crawler: 'Alien crawler', trooper: 'Space trooper', brute: 'Alien brute' };
 
 let view: View;
@@ -60,6 +67,7 @@ function init() {
   button('use-gun').onclick = () => attack('gun');
   button('play-standard').onclick = () => start('standard');
   button('play-hard').onclick = () => start('hard');
+  button('restart').onclick = () => state && start(state.scenario);
   button('quit').onclick = () => {
     if (!busy) showPanel('Clear the room', 'Pick a fight. Each one starts fresh with full health.', true);
   };
@@ -67,10 +75,10 @@ function init() {
     // Holding the key that opened the attack box or ended the fight must not press the button focused next.
     if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
     if (e.ctrlKey || e.metaKey || e.altKey || busy || !$('overlay').hidden) return;
-    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const step = STEPS[e.key.toLowerCase()];
     if (step) {
       e.preventDefault();
-      moveCursor(step[0]!, step[1]!);
+      moveCursor(...step);
       return;
     }
     if (e.repeat) return;
@@ -88,20 +96,26 @@ function init() {
       if (selected) document.querySelector<HTMLElement>('#target button:enabled')?.focus({ preventScroll: true });
       return;
     }
-    const id = { e: 'end', r: 'reload', d: 'defend', z: 'undo', '1': 'use-sword', '2': 'use-gun' }[e.key.toLowerCase()];
+    const id = KEYS[e.key.toLowerCase()];
     if (id && !(id.startsWith('use') && $('target').hidden)) button(id).click();
   });
   new ResizeObserver(() => selected && placeTarget()).observe($('stage'));
 
   // Shown behind the start panel.
-  state = createFight('standard', [{ id: ME, name: 'You' }]);
+  state = newFight('standard');
   view.load(state);
   refresh();
 }
 
+/** Enemies are dealt their natures at random, except in the automated playtest, which has to repeat exactly. */
+function newFight(scenario: ScenarioId): FightState {
+  const seed = import.meta.env.MODE === 'e2e' ? 1 : Math.floor(Math.random() * 2 ** 32);
+  return createFight(scenario, [{ id: ME, name: 'You' }], seed);
+}
+
 function start(scenario: ScenarioId) {
   if (busy) return;
-  state = createFight(scenario, [{ id: ME, name: 'You' }]);
+  state = newFight(scenario);
   selected = null;
   hover = cursor = -1;
   view.load(state);
@@ -154,7 +168,7 @@ async function act(action: Action) {
   if (document.activeElement instanceof HTMLButtonElement) $('view').focus({ preventScroll: true });
   $('target').hidden = true;
   reach = null;
-  for (const id of ['undo', 'reload', 'defend', 'end']) button(id).disabled = true;
+  for (const id of ['undo', 'reload', 'defend', 'end', 'restart', 'quit']) button(id).disabled = true;
   if (action.type === 'end') {
     $('turn').textContent = 'Enemy turn';
     hint('');
@@ -163,13 +177,13 @@ async function act(action: Action) {
   const maxHp = new Map([...before.players, ...before.enemies].map((u) => [u.id, u.maxHp]));
   try {
     await playEvents(view, result.events, maxHp, (h: Hit) => {
-      if (h.target === ME) showHealth(h.hp, 0);
+      if (h.target === ME) showHealth(h.hp);
     });
   } finally {
     // The rules have already moved on, so never leave the controls locked.
     busy = false;
+    refresh();
   }
-  refresh();
   if (state.status === 'won') showPanel('Room cleared', `The door is open. You finished on ${me(state).hp} of ${PLAYER.hp} health in ${state.round} rounds.`);
   if (state.status === 'lost') showPanel('You went down', `You lasted ${state.round} ${state.round === 1 ? 'round' : 'rounds'}. The aliens reset, and so do you.`);
 }
@@ -189,7 +203,9 @@ function select(id: string | null) {
     const b = button(`use-${weapon}`);
     const p = previewAttack(state, me(state), enemy, weapon);
     b.disabled = !p.ok;
-    b.textContent = p.ok ? `${name}: ${p.damage}${p.cover ? ' (in cover)' : ' damage'}` : `${name}: ${p.reason.toLowerCase()}`;
+    const key = document.createElement('kbd');
+    key.textContent = weapon === 'sword' ? '1' : '2';
+    b.replaceChildren(p.ok ? `${name}: ${p.damage}${p.cover ? ' (in cover)' : ' damage'}` : `${name}: ${p.reason.toLowerCase()}`, key);
   }
   box.hidden = false;
   placeTarget(enemy);
@@ -229,10 +245,8 @@ function refresh() {
   const p = me(state);
   const live = state.status === 'fighting';
   reach = live && p.ap > 0 ? moveField(state, p) : null;
-  const ahead = live ? forecast(state) : null;
-  const incoming = ahead?.damage.get(ME) ?? 0;
 
-  showHealth(p.hp, incoming);
+  showHealth(p.hp);
   pips('ap', p.ap, PLAYER.ap);
   pips('ammo', p.ammo, WEAPONS.gun.clip);
   $('turn').textContent = live ? `Round ${state.round}, your turn` : '';
@@ -240,23 +254,16 @@ function refresh() {
   button('reload').disabled = !live || p.ap < 1 || p.ammo >= WEAPONS.gun.clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
   button('end').disabled = !live;
+  button('restart').disabled = button('quit').disabled = false;
 
-  if (!live) hint('');
-  else if (incoming) hint(incoming >= p.hp ? `Ending your turn now is fatal: ${incoming} damage` : `End turn now and you take ${incoming} damage`, true);
-  else hint(p.ap ? 'You are safe where you are' : 'No actions left. You are safe where you are');
-
-  view.setIntent(ME, p.defending ? 'Defending' : '', false);
-  const verbs = { bite: 'Bite', shoot: 'Shoot', smash: 'Smash', windup: 'Wind up', move: 'Move' };
-  for (const [id, intent] of ahead?.intents ?? []) {
-    view.setIntent(id, intent.damage ? `${verbs[intent.kind]} ${intent.damage}` : verbs[intent.kind], intent.damage > 0);
-  }
+  hint(live && !p.ap ? 'No actions left' : '');
+  view.setStatus(ME, p.defending ? 'Defending' : '');
   paint();
 }
 
-function showHealth(hp: number, incoming: number) {
+function showHealth(hp: number) {
   $('hp-text').textContent = `${hp}/${PLAYER.hp}`;
-  $('hp-loss').style.transform = `scaleX(${hp / PLAYER.hp})`;
-  $('hp-fill').style.transform = `scaleX(${Math.max(0, hp - incoming) / PLAYER.hp})`;
+  $('hp-fill').style.transform = `scaleX(${hp / PLAYER.hp})`;
 }
 
 function pips(id: string, on: number, total: number) {
@@ -267,9 +274,8 @@ function pips(id: string, on: number, total: number) {
   el.setAttribute('aria-label', `${on} of ${total}`);
 }
 
-function hint(text: string, danger = false) {
+function hint(text: string) {
   $('hint').textContent = text;
-  $('hint').classList.toggle('danger', danger);
 }
 
 function showPanel(title: string, text: string, howto = false) {
