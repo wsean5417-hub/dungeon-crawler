@@ -50,6 +50,7 @@ npm run dev
 - **Restart button (T)** is for testing only. Remove it before release.
 - **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
 - **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.
+- **Movement and range tiles, for stage 5:** the current solid colours are too in your face. Make the move, sword and handgun markings subtle, and restyle the floor tiles so they match. They must still be easy to tell apart, including on a phone and for colour-blind players.
 
 ## Targets
 
