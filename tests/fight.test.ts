@@ -166,6 +166,16 @@ describe('exploring a cleared room', () => {
     expect(ok(s, exit).events[0]).toMatchObject({ type: 'exit', path: [] });
   });
 
+  it('downed teammates cannot block the way out', () => {
+    const s = createFight('standard', team(3), 1);
+    Object.assign(s.players[0]!, { x: 8, y: 0 });
+    Object.assign(s.players[1]!, { x: 9, y: 3, hp: 0 });
+    Object.assign(s.players[2]!, { x: 9, y: 4, hp: 0 });
+    s.enemies = [{ ...s.enemies[0]!, x: 9, y: 0, hp: 1 }];
+    const r = ok(s, { type: 'attack', weapon: 'sword', target: s.enemies[0]!.id });
+    expect(ok(r.state, { type: 'exit', exit: 'door' }).state.status).toBe('left');
+  });
+
   it('every room has a way from each start to the door', () => {
     for (const id of Object.keys(SCENARIOS) as ScenarioId[]) {
       const s = createFight(id, team(4), 1);

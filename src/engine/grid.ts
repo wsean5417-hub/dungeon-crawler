@@ -18,10 +18,10 @@ const DIRS = [
   [0, -1],
 ] as const;
 
-/** Tiles that stop movement. Downed players and dead enemies: players keep their tile, enemies are removed. */
+/** Tiles that stop movement. Downed players keep their tile during a fight, but never block the way out afterwards. */
 export function blockedTiles(state: FightState, ignore?: Unit): Uint8Array {
   const blocked = cratesOnly(state);
-  for (const p of state.players) if (p !== ignore) blocked[tileIndex(p.x, p.y)] = 1;
+  for (const p of state.players) if (p !== ignore && (p.hp > 0 || state.status !== 'exploring')) blocked[tileIndex(p.x, p.y)] = 1;
   for (const e of state.enemies) if (e !== ignore) blocked[tileIndex(e.x, e.y)] = 1;
   return blocked;
 }

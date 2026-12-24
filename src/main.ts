@@ -27,6 +27,8 @@ const DOOR = GRID_W * GRID_H;
 /** Tile chosen with the arrow keys, or -1 while the pointer is in use. */
 let cursor = -1;
 let busy = false;
+/** When the room was cleared. For a moment afterwards, pressing End turn out of habit must not leave the room. */
+let clearedAt = 0;
 let reach: Uint8Array | null = null;
 
 function init() {
@@ -85,7 +87,10 @@ function init() {
   button('undo').onclick = () => void act({ type: 'undo' });
   button('reload').onclick = () => void act({ type: 'reload' });
   button('defend').onclick = () => void act({ type: 'defend' });
-  button('end').onclick = () => (state?.status === 'exploring' ? leave() : void act({ type: 'end' }));
+  button('end').onclick = () => {
+    if (state?.status !== 'exploring') void act({ type: 'end' });
+    else if (performance.now() - clearedAt > 1000) leave();
+  };
   button('use-sword').onclick = () => attack('sword');
   button('use-gun').onclick = () => attack('gun');
   button('play-standard').onclick = () => start('standard');
@@ -208,6 +213,7 @@ async function act(action: Action) {
   } finally {
     // The rules have already moved on, so never leave the controls locked.
     busy = false;
+    if (before.status !== state.status) clearedAt = performance.now();
     refresh();
   }
   if (state.status === 'left') showPanel('Room cleared', `You left with ${me(state).hp} of ${PLAYER.hp} health after ${state.round} ${state.round === 1 ? 'round' : 'rounds'}.`);

@@ -72,4 +72,5 @@ npm run dev
 ## To settle in stage 2
 
 - Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder, so tune it together with ready to fire.
+- A player can stand on a downed teammate after a fight, so revive (stage 4) must handle two players on one tile. Stage 4 also decides whether a team leaves a room together.
 - Using only the handgun wins about 10% of harder fights. Ready to fire should raise that.
