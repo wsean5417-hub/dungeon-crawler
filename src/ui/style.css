@@ -147,7 +147,8 @@ button:disabled {
   width: 100%;
   height: 100%;
   display: block;
-  touch-action: manipulation;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 #view:focus {
   /* The highlighted tile shows where the keyboard is. */
@@ -161,7 +162,13 @@ kbd {
   font: inherit;
   font-size: 13px;
 }
+@media (hover: hover) {
+  .touch {
+    display: none;
+  }
+}
 @media (hover: none) {
+  .mouse,
   kbd,
   .keys {
     display: none;

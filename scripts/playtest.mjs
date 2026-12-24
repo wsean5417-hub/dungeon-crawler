@@ -81,6 +81,32 @@ async function playOn([name, options]) {
   await settle();
   if ((await game()).s.players[0].x !== 0) errors.push('Undo did not restore the position');
 
+  // Pointing at a tile previews both weapons' reach from there, without moving.
+  if (touch) {
+    const cdpTouch = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const box = await page.locator('#stage').boundingBox();
+    const spot = async (x, y) => {
+      const p = await page.evaluate(([x, y]) => window.__game.at(x, y), [x, y]);
+      return [box.x + p.x, box.y + p.y];
+    };
+    await cdpTouch('touchStart', ...(await spot(1, 2)));
+    await cdpTouch('touchMove', ...(await spot(2, 2)));
+    await page.waitForTimeout(700);
+    await shot('preview');
+    if ((await game()).s.players[0].x !== 0) errors.push('Holding a finger down moved the player');
+    await cdpTouch('touchEnd');
+    await settle();
+    if ((await game()).s.players[0].x !== 2) errors.push('Letting go did not move the player');
+    await press('#undo');
+    await settle();
+  } else {
+    const p = await page.evaluate(() => window.__game.at(2, 2));
+    const box = await page.locator('#stage').boundingBox();
+    await page.mouse.move(box.x + p.x, box.y + p.y);
+    await page.waitForTimeout(100);
+    await shot('preview');
+  }
+
   // The same by keyboard: WASD chooses a tile, Enter moves, Z undoes.
   for (const key of ['d', 'w', 'Enter']) await page.keyboard.press(key);
   await settle();

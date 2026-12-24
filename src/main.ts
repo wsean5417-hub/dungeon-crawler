@@ -1,6 +1,6 @@
 import { GRID_H, GRID_W, PLAYER, WEAPONS } from './engine/balance';
 import { applyAction, moveField, previewAttack } from './engine/fight';
-import { distance, tileIndex, UNREACHED } from './engine/grid';
+import { distance, tileIndex, touching, UNREACHED } from './engine/grid';
 import { createFight } from './engine/scenarios';
 import type { Action, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
 import { playEvents } from './render/playback';
@@ -29,18 +29,41 @@ let reach: Uint8Array | null = null;
 
 function init() {
   const canvas = $('view');
-  canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch' || busy || !state) return;
+  const point = (e: PointerEvent) => {
+    if (busy || !state || state.status !== 'fighting') return;
     const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
     const at = enemy ?? tile;
     const next = at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : -1;
     canvas.style.cursor = next >= 0 ? 'pointer' : '';
-    if (next !== hover || cursor >= 0) {
-      hover = next;
-      cursor = -1;
-      paint();
-    }
+    if (next === hover && cursor < 0) return;
+    hover = next;
+    cursor = -1;
+    paint();
+  };
+  // A mouse previews by hovering. A finger previews by holding down or sliding, and acts on release.
+  let pressed = -1;
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.isPrimary) point(e);
   });
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    pressed = e.pointerId;
+    point(e);
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== pressed) return;
+    pressed = -1;
+    if (busy || !state || state.status !== 'fighting') return;
+    const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
+    cursor = -1;
+    if (e.pointerType === 'touch') hover = -1;
+    choose(tile, enemy);
+    paint();
+  });
+  // Browsers follow a tap with a click, which could land on an attack button that has only just appeared.
+  canvas.addEventListener('touchend', (e) => e.cancelable && e.preventDefault(), { passive: false });
+  canvas.addEventListener('pointercancel', () => (pressed = -1));
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerleave', () => {
     if (hover < 0) return;
     hover = -1;
@@ -51,12 +74,6 @@ function init() {
     if (busy || !state || cursor >= 0 || !canvas.matches(':focus-visible')) return;
     cursor = tileIndex(me(state).x, me(state).y);
     paint();
-  });
-  canvas.addEventListener('click', (e) => {
-    if (busy || !state || state.status !== 'fighting') return;
-    const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
-    cursor = -1;
-    choose(tile, enemy);
   });
 
   button('undo').onclick = () => void act({ type: 'undo' });
@@ -230,12 +247,14 @@ function paint(s = state) {
   if (!s) return;
   const target = s.enemies.find((e) => e.id === selected);
   const at = (i: number) => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) });
-  // Choosing an enemy swaps the tiles you can walk to for the tiles your handgun reaches.
+  const lit = target ? tileIndex(target.x, target.y) : busy ? -1 : cursor >= 0 ? cursor : hover;
+  // Shows what could be hit from a tile before moving there, or from here once an enemy is involved.
+  const from = lit < 0 ? null : canReach(at(lit)) ? at(lit) : s.enemies.some((e) => tileIndex(e.x, e.y) === lit) ? me(s) : null;
   view.paint(
     (i) => !target && canReach(at(i)),
-    (i) => !!target && distance(me(s), at(i)) <= WEAPONS.gun.range,
+    (i) => !from ? null : touching(from, at(i)) ? 'sword' : distance(from, at(i)) <= WEAPONS.gun.range ? 'gun' : null,
     s.enemies.flatMap((e) => e.windup ?? []),
-    target ? tileIndex(target.x, target.y) : busy ? -1 : cursor >= 0 ? cursor : hover,
+    lit,
   );
 }
 
