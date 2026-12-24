@@ -40,6 +40,9 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
   },
 };
 
+/** The two tiles in front of the main door, half-way up the right wall. */
+export const DOOR_TILES = [GRID_H / 2 - 1, GRID_H / 2].map((y) => ({ x: GRID_W - 1, y }));
+
 const STARTS = '0123456789ABCDE';
 const KINDS: EnemyKind[] = ['crawler', 'trooper', 'brute'];
 const NATURES: Record<EnemyKind, Nature[]> = {
@@ -99,6 +102,7 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
     }),
     round: 1,
     status: 'fighting',
+    exits: [{ id: 'door', tiles: DOOR_TILES }],
     undo: [],
   };
 }

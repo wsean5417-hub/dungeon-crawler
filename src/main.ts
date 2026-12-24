@@ -1,6 +1,6 @@
 import { GRID_H, GRID_W, PLAYER, WEAPONS } from './engine/balance';
-import { applyAction, moveField, previewAttack } from './engine/fight';
-import { distance, tileIndex, touching, UNREACHED } from './engine/grid';
+import { applyAction, moveField, pathToExit, previewAttack } from './engine/fight';
+import { cratesOnly, distance, distanceField, tileIndex, touching, UNREACHED } from './engine/grid';
 import { createFight } from './engine/scenarios';
 import type { Action, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
 import { playEvents } from './render/playback';
@@ -22,6 +22,8 @@ let view: View;
 let state: FightState | null = null;
 let selected: string | null = null;
 let hover = -1;
+/** Stands for the door in `hover`: one past the last tile. */
+const DOOR = GRID_W * GRID_H;
 /** Tile chosen with the arrow keys, or -1 while the pointer is in use. */
 let cursor = -1;
 let busy = false;
@@ -30,10 +32,10 @@ let reach: Uint8Array | null = null;
 function init() {
   const canvas = $('view');
   const point = (e: PointerEvent) => {
-    if (busy || !state || state.status !== 'fighting') return;
+    if (busy || !state || over(state)) return;
     const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
     const at = enemy ?? tile;
-    const next = at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : -1;
+    const next = at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : !at && atDoor(e) ? DOOR : -1;
     canvas.style.cursor = next >= 0 ? 'pointer' : '';
     if (next === hover && cursor < 0) return;
     hover = next;
@@ -54,11 +56,12 @@ function init() {
   canvas.addEventListener('pointerup', (e) => {
     if (e.pointerId !== pressed) return;
     pressed = -1;
-    if (busy || !state || state.status !== 'fighting') return;
+    if (busy || !state || over(state)) return;
     const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
     cursor = -1;
     if (e.pointerType === 'touch') hover = -1;
-    choose(tile, enemy);
+    if (!tile && !enemy && atDoor(e)) leave();
+    else choose(tile, enemy);
     paint();
   });
   // Browsers follow a tap with a click, which could land on an attack button that has only just appeared.
@@ -82,7 +85,7 @@ function init() {
   button('undo').onclick = () => void act({ type: 'undo' });
   button('reload').onclick = () => void act({ type: 'reload' });
   button('defend').onclick = () => void act({ type: 'defend' });
-  button('end').onclick = () => void act({ type: 'end' });
+  button('end').onclick = () => (state?.status === 'exploring' ? leave() : void act({ type: 'end' }));
   button('use-sword').onclick = () => attack('sword');
   button('use-gun').onclick = () => attack('gun');
   button('play-standard').onclick = () => start('standard');
@@ -144,6 +147,9 @@ function start(scenario: ScenarioId) {
   refresh();
 }
 
+const over = (s: FightState) => s.status === 'left' || s.status === 'lost';
+const atDoor = (e: PointerEvent) => state?.status === 'exploring' && view.onDoor(e.clientX, e.clientY);
+const leave = () => void act({ type: 'exit', exit: 'door' });
 const me = (s: FightState) => s.players.find((p) => p.id === ME)!;
 const canReach = (t: Vec) => {
   const steps = reach?.[tileIndex(t.x, t.y)] ?? UNREACHED;
@@ -204,7 +210,7 @@ async function act(action: Action) {
     busy = false;
     refresh();
   }
-  if (state.status === 'won') showPanel('Room cleared', `The door is open. You finished on ${me(state).hp} of ${PLAYER.hp} health in ${state.round} rounds.`);
+  if (state.status === 'left') showPanel('Room cleared', `You left with ${me(state).hp} of ${PLAYER.hp} health after ${state.round} ${state.round === 1 ? 'round' : 'rounds'}.`);
   if (state.status === 'lost') showPanel('You went down', `You lasted ${state.round} ${state.round === 1 ? 'round' : 'rounds'}. The aliens reset, and so do you.`);
 }
 
@@ -252,13 +258,15 @@ function paint(s = state) {
   const at = (i: number) => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) });
   const lit = target ? tileIndex(target.x, target.y) : busy ? -1 : cursor >= 0 ? cursor : hover;
   // Shows what could be hit from a tile before moving there, or from here once an enemy is involved.
-  const from = lit < 0 ? null : canReach(at(lit)) ? at(lit) : s.enemies.some((e) => tileIndex(e.x, e.y) === lit) ? me(s) : null;
+  const from = lit < 0 || !s.enemies.length ? null : canReach(at(lit)) ? at(lit) : s.enemies.some((e) => tileIndex(e.x, e.y) === lit) ? me(s) : null;
   view.paint(
     (i) => !target && canReach(at(i)),
     (i) => !from ? null : touching(from, at(i)) ? 'sword' : distance(from, at(i)) <= WEAPONS.gun.range ? 'gun' : null,
     s.enemies.flatMap((e) => e.windup ?? []),
     lit,
   );
+  const exploring = s.status === 'exploring' && !busy;
+  view.paintDoor(exploring, exploring && pathToExit(s, me(s), s.exits[0]!) !== null, hover === DOOR);
 }
 
 /** Brings every part of the screen in line with the current state. */
@@ -266,21 +274,26 @@ function refresh() {
   if (!state) return;
   const p = me(state);
   const live = state.status === 'fighting';
-  reach = live && p.ap > 0 ? moveField(state, p) : null;
+  const exploring = state.status === 'exploring';
+  reach = exploring || (live && p.ap > 0) ? moveField(state, p) : null;
 
   showHealth(p.hp);
   view.setMedCells(state.pickups);
   view.setHealth(ME, p.hp / p.maxHp);
   pips('ap', p.ap, PLAYER.ap);
   pips('ammo', p.ammo, WEAPONS.gun.clip);
-  $('turn').textContent = live ? `Round ${state.round}, your turn` : '';
+  $('turn').textContent = live ? `Round ${state.round}, your turn` : exploring ? 'Room clear' : '';
   button('undo').disabled = !live || !state.undo.length;
   button('reload').disabled = !live || p.ap < 1 || p.ammo >= WEAPONS.gun.clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
-  button('end').disabled = !live;
+  const near = exploring && pathToExit(state, p, state.exits[0]!) !== null;
+  button('end').disabled = !live && !near;
+  $('end-label').textContent = exploring ? 'Leave room' : 'End turn';
+  // Actions mean nothing once the room is clear.
+  $('ap').parentElement!.classList.toggle('idle', exploring);
   button('restart').disabled = button('quit').disabled = false;
 
-  hint(live && !p.ap ? 'No actions left' : '');
+  hint(live && !p.ap ? 'No actions left' : exploring ? (near ? 'Look around, or leave by the door' : 'Look around, then head for the door') : '');
   view.setStatus(ME, p.defending ? 'Defending' : '');
   paint();
 }
@@ -327,6 +340,16 @@ if (import.meta.env.MODE === 'e2e') {
         return view.stats;
       },
       plan: () => botPlan(state!, ME).actions,
+      /** Next tile on the way to the door. */
+      towardsDoor: () => {
+        const [door] = state!.exits[0]!.tiles;
+        const walks = distanceField(door!, cratesOnly(state!));
+        let best = -1;
+        reach!.forEach((steps, i) => {
+          if (steps > 0 && steps !== UNREACHED && walks[i]! < (walks[best] ?? UNREACHED)) best = i;
+        });
+        return { x: best % GRID_W, y: Math.floor(best / GRID_W) };
+      },
       at: (x: number, y: number, up = 0) => view.toScreen(x, y, up),
     },
   });

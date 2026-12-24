@@ -2,7 +2,7 @@ import { runEnemies } from './ai';
 import { MED_CELL, PLAYER, WEAPONS } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
-import type { Enemy, FightState, GameEvent, Player, Result, Vec, Weapon } from './types';
+import type { Enemy, Exit, FightState, GameEvent, Player, Result, Vec, Weapon } from './types';
 
 const fail = (reason: string): Result => ({ ok: false, reason });
 
@@ -46,7 +46,7 @@ export function moveField(state: FightState, player: Player): Uint8Array {
  * will come from other people's browsers, so nothing about it is trusted. `state` is never modified.
  */
 export function applyAction(state: FightState, playerId: string, action: unknown): Result {
-  if (state.status !== 'fighting') return fail('The fight is over');
+  if (state.status === 'left' || state.status === 'lost') return fail('The fight is over');
   if (typeof action !== 'object' || action === null) return fail('Unknown action');
   const a = action as Record<string, unknown>;
 
@@ -57,6 +57,7 @@ export function applyAction(state: FightState, playerId: string, action: unknown
   if (player.ended) return fail('You have ended your turn');
 
   const events: GameEvent[] = [];
+  if (state.status === 'exploring') return explore(next, player, a, events);
 
   if (a.type === 'undo') {
     const last = next.undo.at(-1);
@@ -80,18 +81,12 @@ export function applyAction(state: FightState, playerId: string, action: unknown
 
   switch (a.type) {
     case 'move': {
-      const { x, y } = a;
-      if (!Number.isInteger(x) || !Number.isInteger(y) || !inBounds(x as number, y as number)) return fail('Not a tile');
-      const to = { x: x as number, y: y as number };
-      const field = moveField(next, player);
-      const steps = field[tileIndex(to.x, to.y)]!;
-      if (steps === UNREACHED || steps === 0) return fail('Cannot reach that tile');
-      next.undo.push({ id: player.id, x: player.x, y: player.y });
-      const path = pathTo(field, to);
-      events.push({ type: 'move', id: player.id, path });
-      player.x = to.x;
-      player.y = to.y;
-      collect(next, player, path, events);
+      const { x, y } = player;
+      const reason = walk(next, player, a, events);
+      if (reason) return fail(reason);
+      // Using a med cell clears the list, because it cannot be put back.
+      if (events.length === 1) next.undo.push({ id: player.id, x, y });
+      else next.undo = [];
       break;
     }
     case 'attack': {
@@ -132,10 +127,65 @@ export function applyAction(state: FightState, playerId: string, action: unknown
 
   player.ap--;
   if (next.enemies.length === 0) {
-    next.status = 'won';
-    events.push({ type: 'won' });
+    next.status = 'exploring';
+    next.undo = [];
+    events.push({ type: 'cleared' });
+    for (const p of next.players) {
+      p.defending = false;
+      p.ended = false;
+      p.ammo = WEAPONS.gun.clip;
+      if (p.hp > 0) collect(next, p, [p], events);
+    }
   }
   return { ok: true, state: next, events };
+}
+
+/** Moves a player up to 4 tiles. Returns why not, if they cannot. */
+function walk(state: FightState, player: Player, a: Record<string, unknown>, events: GameEvent[]): string | null {
+  const { x, y } = a;
+  if (!Number.isInteger(x) || !Number.isInteger(y) || !inBounds(x as number, y as number)) return 'Not a tile';
+  const to = { x: x as number, y: y as number };
+  const field = moveField(state, player);
+  const steps = field[tileIndex(to.x, to.y)]!;
+  if (steps === UNREACHED || steps === 0) return 'Cannot reach that tile';
+  const path = pathTo(field, to);
+  events.push({ type: 'move', id: player.id, path });
+  player.x = to.x;
+  player.y = to.y;
+  collect(state, player, path, events);
+  return null;
+}
+
+/** Path to the nearest tile of an exit, or null if it is more than one move away. */
+export function pathToExit(state: FightState, player: Player, exit: Exit): Vec[] | null {
+  const field = moveField(state, player);
+  let best: Vec | null = null;
+  for (const t of exit.tiles) {
+    const steps = field[tileIndex(t.x, t.y)]!;
+    if (steps !== UNREACHED && (!best || steps < field[tileIndex(best.x, best.y)]!)) best = t;
+  }
+  return best && pathTo(field, best);
+}
+
+/** Once the room is clear there are no turns or actions: walk as often as you like, then leave. */
+function explore(state: FightState, player: Player, a: Record<string, unknown>, events: GameEvent[]): Result {
+  if (a.type === 'move') {
+    const reason = walk(state, player, a, events);
+    return reason ? fail(reason) : { ok: true, state, events };
+  }
+  if (a.type !== 'exit') return fail('The fight is over');
+  const exit = state.exits.find((e) => e.id === a.exit);
+  if (!exit) return fail('Unknown exit');
+  const path = pathToExit(state, player, exit);
+  if (!path) return fail('Move closer to the door');
+  const end = path.at(-1) ?? player;
+  events.push({ type: 'exit', id: player.id, exit: exit.id, path });
+  player.x = end.x;
+  player.y = end.y;
+  collect(state, player, path, events);
+  // Stage 4 decides whether a team leaves together or one at a time. For now the first one out takes everyone.
+  state.status = 'left';
+  return { ok: true, state, events };
 }
 
 /** Picks up med cells along the way. They stay put for anyone already at full health. */
@@ -147,8 +197,6 @@ function collect(state: FightState, player: Player, path: Vec[], events: GameEve
     const amount = Math.min(MED_CELL, player.maxHp - player.hp);
     player.hp += amount;
     events.push({ type: 'heal', id: player.id, x, y, amount, hp: player.hp });
-    // A used cell cannot be put back, so neither can the move.
-    state.undo = [];
   }
 }
 
@@ -167,4 +215,6 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
     p.ended = false;
   }
   events.push({ type: 'round', round: state.round });
+  // Anyone hurt while standing on a med cell gets it now, without stepping off and on again.
+  for (const p of state.players) if (p.hp > 0) collect(state, p, [p], events);
 }

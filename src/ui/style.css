@@ -129,6 +129,10 @@ button:disabled {
 .pips.ammo i.on {
   background: #ffd166;
 }
+/* Keeps its space, so the room does not change size. */
+.idle {
+  visibility: hidden;
+}
 #turn {
   margin-left: auto;
 }

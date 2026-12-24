@@ -66,6 +66,7 @@ export class View {
   private readonly medCells: InstancedMesh;
   private readonly door: Mesh;
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
+  private readonly doorway = new Mesh(new PlaneGeometry(0.62, 1.96).rotateX(-Math.PI / 2), new MeshBasicMaterial());
   private readonly toon: DataTexture;
   private readonly outline: MeshBasicMaterial;
   private readonly shadowGeometry = new CircleGeometry(0.36, 20).rotateX(-Math.PI / 2);
@@ -116,6 +117,9 @@ export class View {
     this.door = new Mesh(doorGeometry(), this.toonMaterial());
     this.scene.add(room, this.floor, this.crates, this.medCells, this.door, this.bolt);
     this.bolt.visible = false;
+    this.doorway.position.set(GRID_W + 0.33, 0.006, GRID_H / 2);
+    this.scene.add(this.doorway);
+    this.doorway.visible = false;
 
     this.camera.position.set(GRID_W / 2, 15, GRID_H / 2 + 13.5);
     this.camera.lookAt(GRID_W / 2, 0, GRID_H / 2);
@@ -346,6 +350,35 @@ export class View {
     el.append(span);
     span.addEventListener('animationend', () => el.remove());
     this.labels.append(el);
+  }
+
+  /** Lights up the way out: bright when it is close enough to use. */
+  paintDoor(shown: boolean, usable: boolean, hovered: boolean): void {
+    this.doorway.visible = shown;
+    this.doorway.material.color.set(usable ? 0x79c7b8 : 0x4a7f7f);
+    if (hovered) this.doorway.material.color.lerp(HOVER, 0.55);
+    this.invalidate();
+  }
+
+  /** Whether the pointer is on the main door, with some slack for fingers. */
+  onDoor(clientX: number, clientY: number): boolean {
+    const r = this.canvas.getBoundingClientRect();
+    const px = clientX - r.left;
+    const py = clientY - r.top;
+    const slack = 10;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const x of [GRID_W, GRID_W + 0.5]) {
+      for (const y of [GRID_H / 2 - 1, GRID_H / 2 + 1]) {
+        for (const up of [0, 1.1]) {
+          const p = this.toScreen(x - 0.5, y - 0.5, up);
+          x0 = Math.min(x0, p.x);
+          x1 = Math.max(x1, p.x);
+          y0 = Math.min(y0, p.y);
+          y1 = Math.max(y1, p.y);
+        }
+      }
+    }
+    return px > x0 && px < x1 + slack && py > y0 - slack && py < y1 + slack;
   }
 
   /** Works out what is under the pointer: an enemy's body first, otherwise the tile. */

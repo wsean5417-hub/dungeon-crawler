@@ -42,6 +42,7 @@ npm run dev
 - **Rewards for bold play.** Finishing an enemy gives the action back. Aliens drop med cells (3 health); troopers do not.
 - **The brute keeps up the pressure.** It charges down straight lines, readies a new attack in the same turn it lands one, and hits its own side too.
 - **Easy must not mean dull.** Early rooms stay simple but should still ask for choices, including for upgraded characters. Stage 2 should add optional goals or twists to early rooms, and stage 3 should scale enemies with upgrades.
+- **Players leave when they choose.** Once a room is clear there are no turns: walk 4 tiles at a time, pick things up, then click the door when it is within one move. `exits` is a list so secret doors can be added.
 - **One second chance per run (stage 2).** The first time a player goes down, they restart that room. The second time ends the run. XP is kept either way.
 - **Planned: parry.** Being hit while defending triggers a counter. Probably an upgrade players buy, so stage 3.
 - **Planned: ready to fire (overwatch).** Spend your turn aiming a cone; the first enemy to move into it gets shot. The stage it lands in is still to be agreed.

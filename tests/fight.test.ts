@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY, GRID_H, GRID_W, PLAYER, WEAPONS } from '../src/engine/balance';
 import { applyAction, previewAttack } from '../src/engine/fight';
-import { cratesOnly, inCover, touching } from '../src/engine/grid';
+import { cratesOnly, distanceField, inCover, tileIndex, touching, UNREACHED } from '../src/engine/grid';
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
 import type { Enemy, EnemyKind, FightState, Nature, ScenarioId } from '../src/engine/types';
 import { forecast } from './forecast';
@@ -107,6 +107,12 @@ describe('player actions', () => {
     expect(reason(r.state, { type: 'undo' })).toBe('Nothing to undo');
   });
 
+  it('a med cell under your feet heals you when your next turn starts', () => {
+    const s = arena([0, 0], [['crawler', 1, 0]]);
+    s.pickups = [{ x: 0, y: 0 }];
+    expect(ok(s, { type: 'end' }).state).toMatchObject({ pickups: [], players: [{ hp: 19 }] });
+  });
+
   it('never changes the state it was given', () => {
     const s = arena([4, 0], [['crawler', 5, 0]]);
     const before = JSON.stringify(s);
@@ -117,13 +123,55 @@ describe('player actions', () => {
     expect(JSON.stringify(s)).toBe(before);
   });
 
-  it('wins when the last enemy falls, and then accepts nothing else', () => {
+  it('clears the room when the last enemy falls', () => {
     const s = arena([0, 0], [['crawler', 1, 0]]);
     s.enemies[0]!.hp = 6;
     const r = ok(s, { type: 'attack', weapon: 'sword', target: 'e0' });
-    expect(r.state.status).toBe('won');
-    expect(r.events.at(-1)).toEqual({ type: 'won' });
+    expect(r.state.status).toBe('exploring');
+    expect(r.events).toContainEqual({ type: 'cleared' });
     expect(reason(r.state, { type: 'end' })).toBe('The fight is over');
+  });
+});
+
+describe('exploring a cleared room', () => {
+  const cleared = (x: number, y: number, hp = 10) => {
+    const s = arena([x, y], [['crawler', x + 1, y]]);
+    Object.assign(s.players[0]!, { hp, ammo: 0, ap: 1 });
+    s.enemies[0]!.hp = 6;
+    return ok(s, { type: 'attack', weapon: 'sword', target: 'e0' }).state;
+  };
+
+  it('walks 4 tiles at a time without using actions or turns, picking up med cells', () => {
+    let s = cleared(0, 0);
+    expect(s.players[0]!.ammo).toBe(WEAPONS.gun.clip);
+    s = ok(s, { type: 'move', x: 1, y: 0 }).state;
+    expect(s).toMatchObject({ pickups: [], players: [{ hp: 13 }] });
+    for (const [x, y] of [[1, 4], [1, 0], [5, 0], [5, 4]]) s = ok(s, { type: 'move', x, y }).state;
+    expect(s).toMatchObject({ round: 1, status: 'exploring', players: [{ x: 5, y: 4 }] });
+    expect(reason(s, { type: 'move', x: 0, y: 4 })).toBe('Cannot reach that tile');
+    for (const type of ['end', 'undo', 'defend', 'reload']) expect(reason(s, { type })).toBe('The fight is over');
+  });
+
+  it('leaves only through a door within one move, and only once the room is clear', () => {
+    const exit = { type: 'exit', exit: 'door' };
+    expect(reason(arena([9, 3], [['brute', 0, 0]]), exit)).not.toBe('ok');
+    expect(reason(cleared(4, 4), exit)).toBe('Move closer to the door');
+    expect(reason(cleared(5, 4), { type: 'exit', exit: 'secret' })).toBe('Unknown exit');
+    const r = ok(cleared(5, 4), exit);
+    expect(r.state.status).toBe('left');
+    expect(reason(r.state, { type: 'move', x: 5, y: 4 })).toBe('The fight is over');
+    // Already standing in the doorway.
+    const s = cleared(5, 4);
+    Object.assign(s.players[0]!, { x: 9, y: 3 });
+    expect(ok(s, exit).events[0]).toMatchObject({ type: 'exit', path: [] });
+  });
+
+  it('every room has a way from each start to the door', () => {
+    for (const id of Object.keys(SCENARIOS) as ScenarioId[]) {
+      const s = createFight(id, team(4), 1);
+      const walks = distanceField(s.exits[0]!.tiles[0]!, cratesOnly(s));
+      for (const p of s.players) expect(walks[tileIndex(p.x, p.y)]).toBeLessThan(UNREACHED);
+    }
   });
 });
 
@@ -312,7 +360,7 @@ describe('teams of 1 to 4', () => {
   });
 
   it('plays a full 4-player fight to the end', () => {
-    expect(play(createFight('standard', team(4), 1), botTurn).status).toBe('won');
+    expect(play(createFight('standard', team(4), 1), botTurn).status).toBe('exploring');
   }, 60_000);
 });
 
@@ -341,7 +389,9 @@ describe('random play', () => {
         const r = applyAction(s, `p${pick(n)}`, actions[pick(actions.length)]);
         if (!r.ok) continue;
         if (r.events.some((e) => e.type === 'enemyPhase')) {
-          const expected = s.players.map((p) => Math.max(0, p.hp - (ahead.get(p.id) ?? 0)));
+          // Med cells underfoot are used once the enemies have finished.
+          const healed = (id: string) => r.events.reduce((n, e) => n + (e.type === 'heal' && e.id === id ? e.amount : 0), 0);
+          const expected = s.players.map((p) => Math.max(0, p.hp - (ahead.get(p.id) ?? 0)) + healed(p.id));
           expect(r.state.players.map((p) => p.hp)).toEqual(expected);
         }
         s = r.state;
@@ -362,7 +412,7 @@ describe('balance', () => {
     for (const id of ['standard', 'hard'] as const) {
       const good = play(createFight(id, team(1), 1), botTurn);
       const bad = play(createFight(id, team(1), 1), carelessTurn);
-      expect(good.status).toBe('won');
+      expect(good.status).toBe('exploring');
       if (id === 'hard') expect(bad.status).toBe('lost');
     }
   }, 60_000);

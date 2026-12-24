@@ -73,7 +73,7 @@ function threat(s: FightState): number {
 }
 
 function appeal(s: FightState, style: Style): number {
-  if (s.status === 'won') return 1e6;
+  if (s.status === 'exploring') return 1e6;
   const me = s.players[0]!;
   const damage = threat(s);
   let left = 0;
@@ -115,7 +115,7 @@ function wins(scenario: ScenarioId, style: Style, seed: number, mistakes: number
     const r = applyAction(s, 'p', { type: 'end' });
     if (r.ok) s = r.state;
   }
-  return s.status === 'won';
+  return s.status === 'exploring';
 }
 
 for (const id of Object.keys(SCENARIOS) as ScenarioId[]) {

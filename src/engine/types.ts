@@ -3,6 +3,12 @@ export interface Vec {
   y: number;
 }
 
+export interface Exit {
+  id: string;
+  /** Tiles you can step through it from. */
+  tiles: Vec[];
+}
+
 export type EnemyKind = 'crawler' | 'trooper' | 'brute';
 export type UnitKind = 'player' | EnemyKind;
 /** How an enemy thinks. Two enemies of the same kind can behave quite differently. */
@@ -55,7 +61,10 @@ export interface FightState {
   players: Player[];
   enemies: Enemy[];
   round: number;
-  status: 'fighting' | 'won' | 'lost';
+  /** After the last enemy falls, players explore freely until they leave through an exit. */
+  status: 'fighting' | 'exploring' | 'left' | 'lost';
+  /** Ways out. Only one for now; secret doors can join the list later. */
+  exits: Exit[];
   /** Moves that can still be undone, oldest first. Cleared by anything that is not a move. */
   undo: { id: string; x: number; y: number }[];
 }
@@ -68,7 +77,8 @@ export type Action =
   | { type: 'reload' }
   | { type: 'defend' }
   | { type: 'undo' }
-  | { type: 'end' };
+  | { type: 'end' }
+  | { type: 'exit'; exit: string };
 
 export interface Hit {
   target: string;
@@ -95,7 +105,8 @@ export type GameEvent =
   | { type: 'momentum'; id: string }
   | { type: 'enemyPhase' }
   | { type: 'round'; round: number }
-  | { type: 'won' }
+  | { type: 'cleared' }
+  | { type: 'exit'; id: string; exit: string; path: Vec[] }
   | { type: 'lost' };
 
 export type Result =

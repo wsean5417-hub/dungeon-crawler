@@ -15,7 +15,7 @@ function options(s: FightState, id: string): Action[] {
 }
 
 function score(s: FightState, id: string): number {
-  if (s.status === 'won') return 1e6;
+  if (s.status === 'exploring') return 1e6;
   const me = s.players.find((q) => q.id === id)!;
   const taken = forecast(s).get(id) ?? 0;
   const left = s.enemies.reduce((n, e) => n + e.hp + 6, 0);
@@ -36,7 +36,7 @@ export function botPlan(state: FightState, id: string): { state: FightState; act
       if (v > bestScore) [best, bestScore, actions] = [s, v, plan];
     };
     consider(first.state, [a]);
-    if (first.state.status === 'won') continue;
+    if (first.state.status === 'exploring') continue;
     for (const b of options(first.state, id)) {
       const second = applyAction(first.state, id, b);
       if (second.ok) consider(second.state, [a, b]);

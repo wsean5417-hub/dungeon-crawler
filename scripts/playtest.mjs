@@ -163,7 +163,22 @@ async function playOn([name, options]) {
     }
     return (await game()).s.status;
   };
-  const won = await outcome(true);
+  let won = await outcome(true);
+  if (won === 'exploring') {
+    // No turns now: walk to the door and press it.
+    await shot('explore');
+    for (let i = 0; i < 12 && !(await page.isEnabled('#end')); i++) {
+      const next = await page.evaluate(() => window.__game.towardsDoor());
+      await mark();
+      await point(next.x, next.y, 0);
+      await landed();
+    }
+    await shot('door');
+    await mark();
+    await point(9.75, 3.5, 0.3);
+    await landed();
+    if ((await game()).s.status === 'left') won = 'won';
+  }
   await shot('won');
   await press('#play-standard');
   const lost = await outcome(false);
