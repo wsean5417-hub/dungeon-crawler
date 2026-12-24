@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY, GRID_H, GRID_W, PLAYER, WEAPONS } from '../src/engine/balance';
 import { applyAction, previewAttack } from '../src/engine/fight';
-import { cratesOnly, inCover } from '../src/engine/grid';
+import { cratesOnly, inCover, touching } from '../src/engine/grid';
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
 import type { Enemy, EnemyKind, FightState, Nature, ScenarioId } from '../src/engine/types';
 import { forecast } from './forecast';
@@ -15,7 +15,7 @@ function arena(player: [number, number], enemies: [EnemyKind, number, number, Na
   const s = createFight('standard', team(1), 1);
   Object.assign(s.players[0]!, { x: player[0], y: player[1] });
   s.crates = crates.map(([x, y]) => ({ x, y }));
-  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null }));
+  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false }));
   return s;
 }
 function ok(s: FightState, action: unknown, id = 'p0') {
@@ -41,14 +41,30 @@ describe('player actions', () => {
 
   it('sword needs an adjacent target, gun needs range and ammo', () => {
     let s = arena([0, 0], [['brute', 1, 0], ['brute', 6, 0], ['brute', 7, 0]]);
-    expect(ok(s, { type: 'attack', weapon: 'sword', target: 'e0' }).state.enemies[0]!.hp).toBe(12);
+    expect(ok(s, { type: 'attack', weapon: 'sword', target: 'e0' }).state.enemies[0]!.hp).toBe(18);
     expect(reason(s, { type: 'attack', weapon: 'sword', target: 'e1' })).toBe('Too far');
-    expect(ok(s, { type: 'attack', weapon: 'gun', target: 'e1' }).state.enemies[1]!.hp).toBe(14);
+    expect(ok(s, { type: 'attack', weapon: 'gun', target: 'e1' }).state.enemies[1]!.hp).toBe(20);
     expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e2' })).toBe('7 tiles away, reaches 6');
     s.players[0]!.ammo = 0;
     expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e1' })).toBe('Reload first');
     s = ok(s, { type: 'reload' }).state;
     expect(s.players[0]).toMatchObject({ ammo: WEAPONS.gun.clip, ap: 1 });
+  });
+
+  it('melee reaches all 8 squares around you, for both sides', () => {
+    for (let x = 3; x <= 5; x++) {
+      for (let y = 3; y <= 5; y++) {
+        if (x === 4 && y === 4) continue;
+        // Crates everywhere else, so nobody can shift to a better square first.
+        const crates: [number, number][] = [];
+        for (let cx = 2; cx <= 6; cx++) for (let cy = 2; cy <= 6; cy++) if ((cx !== 4 || cy !== 4) && (cx !== x || cy !== y)) crates.push([cx, cy]);
+        const s = arena([4, 4], [['crawler', x, y]], crates);
+        s.enemies[0]!.maxHp = s.enemies[0]!.hp = 20;
+        expect(ok(s, { type: 'attack', weapon: 'sword', target: 'e0' }).state.enemies[0]!.hp).toBe(14);
+        expect(ok(s, { type: 'end' }).state.players[0]!.hp).toBe(16);
+      }
+    }
+    expect(reason(arena([4, 4], [['crawler', 6, 5]]), { type: 'attack', weapon: 'sword', target: 'e0' })).toBe('Too far');
   });
 
   it('allows two actions, then only ending the turn', () => {
@@ -70,11 +86,33 @@ describe('player actions', () => {
     expect(reason(s, { type: 'undo' })).toBe('Nothing to undo');
   });
 
+  it('finishing an enemy gives the action back', () => {
+    const s = arena([0, 0], [['crawler', 1, 0], ['trooper', 0, 1], ['brute', 9, 7]]);
+    s.enemies[0]!.hp = s.enemies[1]!.hp = 6;
+    let r = ok(s, { type: 'attack', weapon: 'sword', target: 'e0' });
+    r = ok(r.state, { type: 'attack', weapon: 'sword', target: 'e1' });
+    expect(r.state.players[0]!.ap).toBe(2);
+    expect(r.events).toContainEqual({ type: 'momentum', id: 'p0' });
+    // Aliens leave a med cell, troopers do not.
+    expect(r.state.pickups).toEqual([{ x: 1, y: 0 }]);
+  });
+
+  it('med cells heal up to full, cannot be undone, and wait for someone who needs them', () => {
+    const s = arena([0, 0], [['brute', 9, 7]]);
+    s.pickups = [{ x: 1, y: 0 }];
+    expect(ok(s, { type: 'move', x: 2, y: 0 }).state.pickups).toHaveLength(1);
+    s.players[0]!.hp = 18;
+    const r = ok(s, { type: 'move', x: 2, y: 0 });
+    expect(r.state).toMatchObject({ pickups: [], players: [{ hp: 20 }] });
+    expect(reason(r.state, { type: 'undo' })).toBe('Nothing to undo');
+  });
+
   it('never changes the state it was given', () => {
     const s = arena([4, 0], [['crawler', 5, 0]]);
     const before = JSON.stringify(s);
     ok(s, { type: 'attack', weapon: 'sword', target: 'e0' });
     ok(s, { type: 'end' });
+    ok(ok(s, { type: 'end' }).state, { type: 'end' });
     forecast(s);
     expect(JSON.stringify(s)).toBe(before);
   });
@@ -102,7 +140,7 @@ describe('cover', () => {
   it('stacks with defending', () => {
     const s = arena([1, 0], [['trooper', 7, 0]], [[2, 0]]);
     const hp = (a: FightState) => ok(a, { type: 'end' }).state.players[0]!.hp;
-    expect(hp({ ...s, crates: [] })).toBe(17);
+    expect(hp({ ...s, crates: [] })).toBe(16);
     expect(hp(ok({ ...s, crates: [] }, { type: 'defend' }).state)).toBe(18);
     expect(hp(s)).toBe(18);
     expect(hp(ok(s, { type: 'defend' }).state)).toBe(19);
@@ -113,7 +151,7 @@ describe('enemies', () => {
   it('crawlers rush in and bite', () => {
     const s = ok(arena([0, 0], [['crawler', 5, 0]]), { type: 'end' }).state;
     expect(s.enemies[0]).toMatchObject({ x: 1, y: 0 });
-    expect(s.players[0]!.hp).toBe(17);
+    expect(s.players[0]!.hp).toBe(16);
   });
 
   it('a trooper reaches exactly as far as the player with the same handgun', () => {
@@ -129,7 +167,7 @@ describe('enemies', () => {
   it('a trooper either shoots or moves, never both', () => {
     const near = ok(arena([4, 4], [['trooper', 5, 4]]), { type: 'end' }).state;
     expect(near.enemies[0]).toMatchObject({ x: 5, y: 4 });
-    expect(near.players[0]!.hp).toBe(17);
+    expect(near.players[0]!.hp).toBe(16);
     const far = ok(arena([0, 0], [['trooper', 8, 0]]), { type: 'end' }).state;
     expect(far.enemies[0]!.x + far.enemies[0]!.y).toBeLessThanOrEqual(6);
     expect(far.players[0]!.hp).toBe(20);
@@ -138,7 +176,7 @@ describe('enemies', () => {
   it('a flanker bites from the far side of the pack, a charger from the near side', () => {
     const bite = (nature: Nature) => {
       const s = ok(arena([4, 4], [['crawler', 6, 4, nature], ['brute', 9, 4]]), { type: 'end' }).state;
-      expect(s.players[0]!.hp).toBe(17);
+      expect(s.players[0]!.hp).toBe(16);
       return s.enemies[0]!.x;
     };
     expect(bite('charger')).toBe(5);
@@ -150,7 +188,7 @@ describe('enemies', () => {
     let s = arena([7, 0], [['crawler', 8, 0], ['crawler', 7, 4, 'flanker']], [[6, 0], [4, 1], [3, 3], [7, 3], [6, 4], [3, 5], [5, 6]]);
     s.players[0]!.hp = 1000;
     for (let i = 0; i < 8; i++) s = ok(s, { type: 'end' }).state;
-    expect(s.enemies[1]).toMatchObject({ x: 7, y: 1 });
+    expect(touching(s.enemies[1]!, s.players[0]!)).toBe(true);
   });
 
   it('a hunter moves round your cover, a marksman shoots into it', () => {
@@ -158,13 +196,13 @@ describe('enemies', () => {
     expect(turn('marksman').players[0]!.hp).toBe(18);
     const s = turn('hunter');
     expect(s.players[0]!.hp).toBe(20);
-    expect(ok(s, { type: 'end' }).state.players[0]!.hp).toBe(17);
+    expect(ok(s, { type: 'end' }).state.players[0]!.hp).toBe(16);
   });
 
   it('a hunter keeps working round cover from long range until it has a clear shot', () => {
     let s = arena([1, 4], [['trooper', 7, 4, 'hunter']], [[2, 4]]);
     for (let i = 0; i < 4 && s.players[0]!.hp === 20; i++) s = ok(s, { type: 'end' }).state;
-    expect(s.players[0]!.hp).toBe(17);
+    expect(s.players[0]!.hp).toBe(16);
   });
 
   it('a pair of the same kind always differs, and the seed changes who is who', () => {
@@ -173,15 +211,35 @@ describe('enemies', () => {
     expect(new Set([0, 1, 2, 3].map((n) => natures(n).join())).size).toBe(4);
   });
 
-  it('brutes warn a turn ahead and miss if you step away', () => {
-    let r = ok(arena([4, 4], [['brute', 6, 4]]), { type: 'end' });
+  it('brutes smash a turn after winding up, and are ready again at once', () => {
+    const s = arena([4, 4], [['brute', 5, 4]]);
+    let r = ok(s, { type: 'end' });
     expect(r.state.players[0]!.hp).toBe(20);
+    expect(r.state.enemies[0]).toMatchObject({ charging: false });
     expect(r.state.enemies[0]!.windup).toContainEqual({ x: 4, y: 4 });
-    expect(ok(r.state, { type: 'end' }).state.players[0]!.hp).toBe(13);
     expect(ok(ok(r.state, { type: 'defend' }).state, { type: 'end' }).state.players[0]!.hp).toBe(16);
-    r = ok(ok(r.state, { type: 'move', x: 2, y: 4 }).state, { type: 'end' });
-    expect(r.state.players[0]!.hp).toBe(20);
-    expect(r.state.enemies[0]!.windup).toBeNull();
+    r = ok(r.state, { type: 'end' });
+    expect(r.state.players[0]!.hp).toBe(13);
+    expect(r.state.enemies[0]!.windup).not.toBeNull();
+  });
+
+  it('a charge follows you if you back away, and misses if you step aside', () => {
+    const wound = ok(arena([4, 4], [['brute', 9, 4]]), { type: 'end' }).state;
+    expect(wound.enemies[0]!.charging).toBe(true);
+    const after = (x: number, y: number) => ok(ok(wound, { type: 'move', x, y }).state, { type: 'end' }).state;
+    expect(after(2, 4).players[0]!.hp).toBe(13);
+    expect(after(4, 5).players[0]!.hp).toBe(20);
+    expect(after(4, 5).enemies[0]!.x).toBeLessThan(6);
+  });
+
+  it('a brute flattens its own side, which leaves a med cell', () => {
+    const s = arena([4, 7], [['brute', 7, 4], ['crawler', 5, 4]]);
+    Object.assign(s.enemies[0]!, { charging: true, windup: [6, 5, 4, 3, 2].map((x) => ({ x, y: 4 })) });
+    s.enemies[1]!.hp = 7;
+    const r = ok(s, { type: 'end' });
+    expect(r.state.enemies).toHaveLength(1);
+    expect(r.state.pickups).toEqual([{ x: 5, y: 4 }]);
+    expect(r.events).toContainEqual({ type: 'drop', x: 5, y: 4 });
   });
 
   it('forecast matches what then happens', () => {

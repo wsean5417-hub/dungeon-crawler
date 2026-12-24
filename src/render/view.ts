@@ -26,7 +26,7 @@ import {
 } from 'three';
 import { GRID_H, GRID_W } from '../engine/balance';
 import type { Enemy, FightState, Player, Vec } from '../engine/types';
-import { crateGeometry, doorGeometry, HEIGHT, roomGeometry, unitGeometry } from './models';
+import { crateGeometry, doorGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
 
 const TILES = GRID_W * GRID_H;
 const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
@@ -63,6 +63,7 @@ export class View {
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
   private readonly floor: InstancedMesh;
   private readonly crates: InstancedMesh;
+  private readonly medCells: InstancedMesh;
   private readonly door: Mesh;
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
   private readonly toon: DataTexture;
@@ -110,8 +111,10 @@ export class View {
     }
     this.crates = new InstancedMesh(crateGeometry(), this.toonMaterial(), TILES);
     this.crates.frustumCulled = false;
+    this.medCells = new InstancedMesh(medCellGeometry(), this.toonMaterial(), TILES);
+    this.medCells.frustumCulled = false;
     this.door = new Mesh(doorGeometry(), this.toonMaterial());
-    this.scene.add(room, this.floor, this.crates, this.door, this.bolt);
+    this.scene.add(room, this.floor, this.crates, this.medCells, this.door, this.bolt);
     this.bolt.visible = false;
 
     this.camera.position.set(GRID_W / 2, 15, GRID_H / 2 + 13.5);
@@ -222,6 +225,7 @@ export class View {
     this.crates.count = state.crates.length;
     this.crates.instanceMatrix.needsUpdate = true;
     this.door.position.set(GRID_W + 0.25, 0, GRID_H / 2);
+    this.setMedCells(state.pickups);
     for (const u of [...state.players, ...state.enemies]) this.add(u);
     this.invalidate();
   }
@@ -243,6 +247,7 @@ export class View {
     const hp = document.createElement('span');
     hp.className = 'hp';
     hp.append(document.createElement('i'));
+    hp.style.setProperty('--max', String(u.maxHp));
     label.append(status, hp);
     this.labels.append(label);
     this.scene.add(body, shadow);
@@ -265,6 +270,13 @@ export class View {
   place(u: UnitView, x: number, y: number): void {
     u.body.position.set(x + 0.5, 0, y + 0.5);
     u.shadow.position.set(x + 0.5, 0.012, y + 0.5);
+    this.invalidate();
+  }
+
+  setMedCells(cells: Vec[]): void {
+    cells.forEach((c, i) => this.medCells.setMatrixAt(i, matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5)));
+    this.medCells.count = cells.length;
+    this.medCells.instanceMatrix.needsUpdate = true;
     this.invalidate();
   }
 
@@ -345,15 +357,15 @@ export class View {
     let tile: Vec | null = null;
     if (at && at.x >= 0 && at.z >= 0 && at.x < GRID_W && at.z < GRID_H) tile = { x: Math.floor(at.x), y: Math.floor(at.z) };
 
-    let enemy = enemies.find((e) => e.x === tile?.x && e.y === tile.y) ?? null;
-    if (!enemy) {
-      for (const e of enemies) {
-        const foot = this.toScreen(e.x, e.y, 0);
-        const head = this.toScreen(e.x, e.y, HEIGHT[e.kind] * 0.85);
-        const half = Math.abs(this.toScreen(e.x + 0.3, e.y, 0).x - foot.x);
-        if (Math.abs(px - foot.x) < half && py > head.y && py < foot.y) enemy = e;
-      }
+    // Whoever is drawn in front wins, so a press on a body never picks the enemy standing behind it.
+    let enemy: Enemy | null = null;
+    for (const e of enemies) {
+      const foot = this.toScreen(e.x, e.y, 0);
+      const head = this.toScreen(e.x, e.y, HEIGHT[e.kind] * 0.85);
+      const half = Math.abs(this.toScreen(e.x + 0.3, e.y, 0).x - foot.x);
+      if (Math.abs(px - foot.x) < half && py > head.y && py < foot.y && (!enemy || e.y > enemy.y)) enemy = e;
     }
+    enemy ??= enemies.find((e) => e.x === tile?.x && e.y === tile.y) ?? null;
     return { tile, enemy };
   }
 

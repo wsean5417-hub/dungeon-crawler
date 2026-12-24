@@ -5,7 +5,7 @@ interface Scenario {
   title: string;
   /** Solo line-up. Bigger teams repeat it from the start until the count is reached. */
   enemies: EnemyKind[];
-  /** '#' crate, a-d player starts, 0-9 enemy starts in the order they are filled. */
+  /** '#' crate, a-d player starts, 0-9 then A-E enemy starts in the order they are filled. */
   map: string[];
 }
 
@@ -26,20 +26,21 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
   },
   hard: {
     title: 'Harder fight',
-    enemies: ['brute', 'crawler', 'crawler', 'trooper'],
+    enemies: ['brute', 'crawler', 'trooper', 'crawler', 'trooper', 'crawler'],
     map: [
       '.....#..18',
-      '.b.#....5.',
-      '......#..4',
-      'a...#...03',
-      '..#....#.7',
-      'c.......2.',
-      '...#..#..6',
-      '.d......9.',
+      '.b.#...5.4',
+      '......#..A',
+      'a...#..0DB',
+      '..#....#E7',
+      'c.......3.',
+      '...#..#..2',
+      '.d.....C96',
     ],
   },
 };
 
+const STARTS = '0123456789ABCDE';
 const KINDS: EnemyKind[] = ['crawler', 'trooper', 'brute'];
 const NATURES: Record<EnemyKind, Nature[]> = {
   crawler: ['charger', 'flanker'],
@@ -75,6 +76,7 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
   return {
     scenario,
     crates,
+    pickups: [],
     players: players.map(
       (p, i): Player => ({
         id: p.id,
@@ -93,7 +95,7 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
       const kind = lineup[i % lineup.length]!;
       const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + made[kind]++) % NATURES[kind].length]!;
       // The colon keeps enemy ids from ever matching a player id.
-      return { id: `enemy:${i}`, kind, nature, ...starts.get(String(i))!, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null };
+      return { id: `enemy:${i}`, kind, nature, ...starts.get(STARTS[i]!)!, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false };
     }),
     round: 1,
     status: 'fighting',

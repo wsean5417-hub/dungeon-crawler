@@ -6,6 +6,9 @@ export const UNREACHED = 255;
 
 export const tileIndex = (x: number, y: number) => y * GRID_W + x;
 export const inBounds = (x: number, y: number) => x >= 0 && y >= 0 && x < GRID_W && y < GRID_H;
+/** True for the 8 squares around a unit, which is as far as any melee weapon reaches. */
+export const touching = (a: Vec, b: Vec) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) === 1;
+/** Steps between two tiles, which is also how gun range is counted. */
 export const distance = (a: Vec, b: Vec) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 const DIRS = [

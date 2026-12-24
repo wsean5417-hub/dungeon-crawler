@@ -4,7 +4,7 @@ import type { UnitView, View } from './view';
 const ease = (t: number) => t * (2 - t);
 
 /** Plays a list of events in order. Resolves once the last one has finished. */
-export async function playEvents(view: View, events: GameEvent[], maxHp: Map<string, number>, onHit: (h: Hit) => void) {
+export async function playEvents(view: View, events: GameEvent[], cells: Vec[], maxHp: Map<string, number>, onHit: (h: Hit) => void) {
   for (const e of events) {
     switch (e.type) {
       case 'move':
@@ -37,6 +37,32 @@ export async function playEvents(view: View, events: GameEvent[], maxHp: Map<str
       case 'windup':
         await view.wait(300);
         break;
+      case 'charge': {
+        const u = view.units.get(e.id);
+        if (!u) break;
+        // Fast, so it reads as a rush rather than a walk. Everyone in the lane is hit as it passes.
+        await walk(view, u, e.path, 45);
+        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        if (!e.hits.length) {
+          view.floatText(e.id, 'Miss', '#f3efe2');
+          await view.wait(300);
+        }
+        break;
+      }
+      case 'drop':
+        cells = [...cells, { x: e.x, y: e.y }];
+        view.setMedCells(cells);
+        break;
+      case 'heal':
+        cells = cells.filter((c) => c.x !== e.x || c.y !== e.y);
+        view.setMedCells(cells);
+        view.floatText(e.id, `+${e.amount}`, '#8fe07a');
+        view.setHealth(e.id, e.hp / (maxHp.get(e.id) ?? e.hp));
+        break;
+      case 'momentum':
+        view.floatText(e.id, '+1 action', '#ff9a5c');
+        await view.wait(200);
+        break;
       case 'reload':
         view.floatText(e.id, 'Reload', '#ffd166');
         break;
@@ -60,11 +86,11 @@ function face(u: UnitView, x: number, z: number): void {
   u.body.rotation.y = -Math.atan2(z - u.body.position.z, x - u.body.position.x);
 }
 
-async function walk(view: View, u: UnitView | undefined, path: Vec[]): Promise<void> {
+async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110): Promise<void> {
   if (!u || !path.length) return;
   const points = [{ x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 }, ...path];
   let segment = -1;
-  await view.tween(110 * path.length, (t) => {
+  await view.tween(pace * path.length, (t) => {
     const at = Math.min(t * path.length, path.length - 1e-6);
     const i = Math.floor(at);
     const a = points[i]!;

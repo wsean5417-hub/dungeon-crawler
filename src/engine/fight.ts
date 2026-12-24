@@ -1,8 +1,8 @@
 import { runEnemies } from './ai';
-import { PLAYER, WEAPONS } from './balance';
-import { finalDamage, hurt } from './damage';
-import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, UNREACHED } from './grid';
-import type { Enemy, FightState, GameEvent, Player, Result, Weapon } from './types';
+import { MED_CELL, PLAYER, WEAPONS } from './balance';
+import { clearFallen, finalDamage, hurt } from './damage';
+import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
+import type { Enemy, FightState, GameEvent, Player, Result, Vec, Weapon } from './types';
 
 const fail = (reason: string): Result => ({ ok: false, reason });
 
@@ -12,6 +12,7 @@ export function cloneState(state: FightState): FightState {
     ...state,
     players: state.players.map((p) => ({ ...p })),
     enemies: state.enemies.map((e) => ({ ...e })),
+    pickups: state.pickups.slice(),
     undo: state.undo.slice(),
   };
 }
@@ -26,13 +27,13 @@ export function previewAttack(
   if (player.ap < 1) return { ok: false, reason: 'No actions left' };
   const gap = distance(player, enemy);
   if (weapon === 'sword') {
-    if (gap > WEAPONS.sword.range) return { ok: false, reason: 'Too far' };
+    if (!touching(player, enemy)) return { ok: false, reason: 'Too far' };
     return { ok: true, damage: PLAYER.swordDamage, cover: false };
   }
   if (player.ammo < 1) return { ok: false, reason: 'Reload first' };
   if (gap > WEAPONS.gun.range) return { ok: false, reason: `${gap} tiles away, reaches ${WEAPONS.gun.range}` };
   const cover = inCover(cratesOnly(state), player, enemy);
-  return { ok: true, damage: finalDamage(PLAYER.gunDamage, cover, false), cover };
+  return { ok: true, damage: finalDamage(WEAPONS.gun.damage, cover, false), cover };
 }
 
 /** Steps to every tile this player can move to with one action. */
@@ -86,9 +87,11 @@ export function applyAction(state: FightState, playerId: string, action: unknown
       const steps = field[tileIndex(to.x, to.y)]!;
       if (steps === UNREACHED || steps === 0) return fail('Cannot reach that tile');
       next.undo.push({ id: player.id, x: player.x, y: player.y });
-      events.push({ type: 'move', id: player.id, path: pathTo(field, to) });
+      const path = pathTo(field, to);
+      events.push({ type: 'move', id: player.id, path });
       player.x = to.x;
       player.y = to.y;
+      collect(next, player, path, events);
       break;
     }
     case 'attack': {
@@ -98,9 +101,16 @@ export function applyAction(state: FightState, playerId: string, action: unknown
       const preview = previewAttack(next, player, enemy, a.weapon);
       if (!preview.ok) return preview;
       if (a.weapon === 'gun') player.ammo--;
-      const hit = hurt(enemy, a.weapon === 'sword' ? PLAYER.swordDamage : PLAYER.gunDamage, preview.cover);
+      const hit = hurt(enemy, a.weapon === 'sword' ? PLAYER.swordDamage : WEAPONS.gun.damage, preview.cover);
       events.push({ type: 'attack', id: player.id, style: a.weapon, hit });
-      if (enemy.hp <= 0) next.enemies = next.enemies.filter((e) => e !== enemy);
+      if (enemy.hp <= 0) {
+        clearFallen(next, events);
+        // Finishing an enemy costs nothing, so good set-ups chain together.
+        if (next.enemies.length) {
+          player.ap++;
+          events.push({ type: 'momentum', id: player.id });
+        }
+      }
       next.undo = [];
       break;
     }
@@ -126,6 +136,20 @@ export function applyAction(state: FightState, playerId: string, action: unknown
     events.push({ type: 'won' });
   }
   return { ok: true, state: next, events };
+}
+
+/** Picks up med cells along the way. They stay put for anyone already at full health. */
+function collect(state: FightState, player: Player, path: Vec[], events: GameEvent[]): void {
+  for (const { x, y } of path) {
+    const at = state.pickups.findIndex((p) => p.x === x && p.y === y);
+    if (at < 0 || player.hp >= player.maxHp) continue;
+    state.pickups.splice(at, 1);
+    const amount = Math.min(MED_CELL, player.maxHp - player.hp);
+    player.hp += amount;
+    events.push({ type: 'heal', id: player.id, x, y, amount, hp: player.hp });
+    // A used cell cannot be put back, so neither can the move.
+    state.undo = [];
+  }
 }
 
 function enemyPhase(state: FightState, events: GameEvent[]): void {

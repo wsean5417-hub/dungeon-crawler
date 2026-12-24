@@ -179,19 +179,20 @@ kbd {
   display: grid;
   justify-items: center;
   gap: 2px;
-  width: 64px;
-  margin: 0 0 0 -32px;
+  width: 130px;
+  margin: 0 0 0 -65px;
   font-size: 13px;
   line-height: 1;
 }
+/* One segment per point of health. */
 .unit .hp {
+  --step: 5px;
   position: relative;
-  width: 44px;
-  height: 7px;
-  border: 1px solid #0b181b;
-  border-radius: 4px;
-  background: #0b181b;
-  overflow: hidden;
+  flex: none;
+  width: calc(var(--max) * var(--step));
+  height: 9px;
+  outline: 1px solid #0b181b;
+  background: #3a2226;
 }
 .unit .hp i {
   position: absolute;
@@ -199,6 +200,12 @@ kbd {
   background: var(--bad);
   transform-origin: left;
   transition: transform 0.2s;
+}
+.unit .hp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to right, transparent 0 calc(var(--step) - 1px), #0b181b calc(var(--step) - 1px) var(--step));
 }
 .unit.player .hp i {
   background: var(--good);
@@ -308,6 +315,10 @@ kbd {
 }
 
 @media (max-width: 600px) {
+  .unit .hp {
+    --step: 3px;
+    height: 7px;
+  }
   #status,
   #actions {
     padding-inline: 12px;
@@ -340,6 +351,10 @@ kbd {
 
 /* Phone held sideways: controls sit either side so the grid gets the full height. */
 @media (max-height: 520px) and (orientation: landscape) {
+  .unit .hp {
+    --step: 4px;
+    height: 7px;
+  }
   #app {
     grid-template: minmax(0, 1fr) / 124px minmax(0, 1fr) 132px;
   }

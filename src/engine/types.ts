@@ -42,12 +42,16 @@ export interface Enemy extends Unit {
   nature: Nature;
   /** Tiles a brute will smash on the next enemy phase. Null when not winding up. */
   windup: Vec[] | null;
+  /** True when the wind-up is a charge along those tiles rather than a smash on the spot. */
+  charging: boolean;
 }
 
 /** Plain JSON, so it can be saved or sent over the network as is. */
 export interface FightState {
   scenario: ScenarioId;
   crates: Vec[];
+  /** Med cells dropped by fallen enemies. */
+  pickups: Vec[];
   players: Player[];
   enemies: Enemy[];
   round: number;
@@ -83,6 +87,12 @@ export type GameEvent =
   | { type: 'defend'; id: string }
   | { type: 'windup'; id: string; tiles: Vec[] }
   | { type: 'smash'; id: string; tiles: Vec[]; hits: Hit[] }
+  | { type: 'charge'; id: string; path: Vec[]; hits: Hit[] }
+  /** An enemy fell and left a med cell. */
+  | { type: 'drop'; x: number; y: number }
+  | { type: 'heal'; id: string; x: number; y: number; amount: number; hp: number }
+  /** Finishing an enemy gave the action back. */
+  | { type: 'momentum'; id: string }
   | { type: 'enemyPhase' }
   | { type: 'round'; round: number }
   | { type: 'won' }

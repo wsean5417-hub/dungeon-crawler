@@ -38,6 +38,9 @@ async function playOn([name, options]) {
   const shot = (label) => shots && page.screenshot({ path: `${shots}/${name}-${label}.png` });
   const game = () => page.evaluate(() => ({ s: window.__game.state, stats: window.__game.stats }));
   const settle = () => page.waitForFunction(() => !window.__game.busy);
+  // Taps can arrive a moment after Playwright returns, so wait for the fight itself to change.
+  const mark = () => page.evaluate(() => void (window.__before = window.__game.state));
+  const landed = () => page.waitForFunction(() => window.__game.state !== window.__before && !window.__game.busy);
   const point = async (x, y, up) => {
     const p = await page.evaluate(([x, y, up]) => window.__game.at(x, y, up), [x, y, up]);
     const box = await page.locator('#stage').boundingBox();
@@ -116,6 +119,7 @@ async function playOn([name, options]) {
       await settle();
       if ((await game()).s.status !== 'fighting') break;
       for (const a of fight ? await page.evaluate(() => window.__game.plan()) : []) {
+        await mark();
         if (a.type === 'move') await point(a.x, a.y, 0);
         else if (a.type === 'attack') {
           const e = (await game()).s.enemies.find((e) => e.id === a.target);
@@ -124,10 +128,12 @@ async function playOn([name, options]) {
           shown = true;
           await press(a.weapon === 'sword' ? '#use-sword' : '#use-gun');
         } else await press(`#${a.type}`);
-        await settle();
+        await landed();
       }
       if ((await game()).s.status !== 'fighting') break;
+      await mark();
       await press('#end');
+      await landed();
     }
     return (await game()).s.status;
   };

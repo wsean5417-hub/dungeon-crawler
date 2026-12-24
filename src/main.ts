@@ -176,7 +176,7 @@ async function act(action: Action) {
   paint(before);
   const maxHp = new Map([...before.players, ...before.enemies].map((u) => [u.id, u.maxHp]));
   try {
-    await playEvents(view, result.events, maxHp, (h: Hit) => {
+    await playEvents(view, result.events, before.pickups, maxHp, (h: Hit) => {
       if (h.target === ME) showHealth(h.hp);
     });
   } finally {
@@ -247,6 +247,8 @@ function refresh() {
   reach = live && p.ap > 0 ? moveField(state, p) : null;
 
   showHealth(p.hp);
+  view.setMedCells(state.pickups);
+  view.setHealth(ME, p.hp / p.maxHp);
   pips('ap', p.ap, PLAYER.ap);
   pips('ammo', p.ammo, WEAPONS.gun.clip);
   $('turn').textContent = live ? `Round ${state.round}, your turn` : '';

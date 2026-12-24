@@ -1,6 +1,6 @@
-import { ENEMY, GRID_W, WEAPONS } from './balance';
-import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, UNREACHED } from './grid';
-import { hurt } from './damage';
+import { CHARGE, ENEMY, GRID_W, WEAPONS } from './balance';
+import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
+import { clearFallen, hurt } from './damage';
 import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
 
 /** Rounds a flanker may spend circling before it has to close in. */
@@ -11,16 +11,18 @@ const standing = (state: FightState) => state.players.filter((p) => p.hp > 0);
 /** Runs every enemy's turn, changing `state` in place. No randomness: the same state always plays out the same way. */
 export function runEnemies(state: FightState, events: GameEvent[]): void {
   const crates = cratesOnly(state);
-  for (const enemy of state.enemies) {
+  // A copy, because a brute can flatten its own side part-way through.
+  for (const enemy of [...state.enemies]) {
+    if (enemy.hp <= 0) continue;
+    if (enemy.windup) release(state, enemy, events);
     if (standing(state).length === 0) return;
-    if (enemy.kind === 'brute' && enemy.windup) smash(state, enemy, events);
-    else act(state, enemy, crates, events);
+    act(state, enemy, crates, events);
   }
 }
 
 function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEvent[]): void {
   const stats = ENEMY[enemy.kind];
-  const range = WEAPONS[stats.weapon].range;
+  const range = WEAPONS.gun.range;
   const targets = standing(state);
 
   // Walking distance to each player, ignoring other units so a queue of enemies still advances.
@@ -85,18 +87,20 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   // Circling is free for the first few rounds. After that every step must also close in, or a flanker could stay away for good.
   const closerThan = state.round > PATIENCE ? field[tileIndex(enemy.x, enemy.y)]! : Infinity;
   // With nobody else to keep the player busy, circling only wastes time.
-  if (enemy.nature === 'flanker' && allies.length) step(flank(enemy, target, closerThan, allies, crates, someTile(reach, (t) => distance(t, target) === 1)));
-  else step((_tile, walk) => -walk * 10);
+  if (enemy.nature === 'flanker' && allies.length) step(flank(enemy, target, closerThan, allies, crates, someTile(reach, (t) => touching(t, target))));
+  else if (enemy.kind === 'brute') step((tile, walk) => -walk * 10 + (touching(tile, target) ? 30 : lane(tile, target, crates) ? 25 : 0));
+  else step((tile, walk) => (touching(tile, target) ? 0 : -walk * 10));
 
   // The intended target first, then whoever else is close enough.
-  const victim = [target, ...targets].find((p) => distance(enemy, p) <= range);
-  if (!victim) return;
+  const victim = [target, ...targets].find((p) => touching(enemy, p));
   if (enemy.kind === 'brute') {
-    enemy.windup = smashTiles(enemy, victim);
-    events.push({ type: 'windup', id: enemy.id, tiles: enemy.windup });
+    const charge = victim ? null : lane(enemy, target, crates);
+    enemy.windup = victim ? smashTiles(enemy, victim) : charge;
+    enemy.charging = charge !== null;
+    if (enemy.windup) events.push({ type: 'windup', id: enemy.id, tiles: enemy.windup });
     return;
   }
-  events.push({ type: 'attack', id: enemy.id, style: 'bite', hit: hurt(victim, stats.damage, false) });
+  if (victim) events.push({ type: 'attack', id: enemy.id, style: 'bite', hit: hurt(victim, stats.damage, false) });
 }
 
 /** Scores tiles by how far round the target they are from the rest of the pack. */
@@ -107,7 +111,7 @@ function flank(enemy: Enemy, target: Player, closerThan: number, allies: Enemy[]
   return (tile: Vec, walk: number): number => {
     const dx = tile.x - target.x;
     const dy = tile.y - target.y;
-    if (canBite) return distance(tile, target) === 1 ? 1000 - ((dx * px + dy * py) / length) * 20 : 0;
+    if (canBite) return touching(tile, target) ? 1000 - ((dx * px + dy * py) / length) * 20 : 0;
     if (walk >= closerThan) return -1000 - walk * 10;
     const sideways = Math.min(4, Math.abs(dx * py - dy * px) / length);
     return -walk * 4 + sideways * 6 + (inCover(crates, target, tile) ? 12 : 0) + (tile.x === enemy.x && tile.y === enemy.y ? -8 : 0);
@@ -136,22 +140,55 @@ function bestTile(reach: Uint8Array, field: Uint8Array, score: (tile: Vec, walk:
   return best;
 }
 
-/** The tile the brute faces and the two beside it. */
+/** The tile the brute faces and the two beside it. On a diagonal, that wraps round its corner. */
 function smashTiles(brute: Vec, target: Vec): Vec[] {
   const dx = target.x - brute.x;
   const dy = target.y - brute.y;
-  return [
-    { x: target.x, y: target.y },
-    { x: target.x + dy, y: target.y + dx },
-    { x: target.x - dy, y: target.y - dx },
-  ].filter((t) => inBounds(t.x, t.y));
+  const sides =
+    dx && dy
+      ? [{ x: target.x, y: brute.y }, { x: brute.x, y: target.y }]
+      : [{ x: target.x + dy, y: target.y + dx }, { x: target.x - dy, y: target.y - dx }];
+  return [{ x: target.x, y: target.y }, ...sides].filter((t) => inBounds(t.x, t.y));
 }
 
-function smash(state: FightState, brute: Enemy, events: GameEvent[]): void {
+/** The straight line a brute would charge down to reach `target`, or null if there is none. */
+function lane(from: Vec, target: Vec, crates: Uint8Array): Vec[] | null {
+  const gap = distance(from, target);
+  if (gap < 2 || gap > CHARGE || (from.x !== target.x && from.y !== target.y)) return null;
+  const dx = Math.sign(target.x - from.x);
+  const dy = Math.sign(target.y - from.y);
+  const tiles: Vec[] = [];
+  // The line runs on past the target, so backing straight away is no escape.
+  for (let i = 1; i <= CHARGE; i++) {
+    const t = { x: from.x + dx * i, y: from.y + dy * i };
+    if (!inBounds(t.x, t.y) || crates[tileIndex(t.x, t.y)]) break;
+    tiles.push(t);
+  }
+  return tiles.length >= gap ? tiles : null;
+}
+
+/** Lands the smash or charge from last turn. It hits everyone on those tiles, other enemies included. */
+function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
   const tiles = brute.windup!;
   brute.windup = null;
-  const hits = standing(state)
-    .filter((p) => tiles.some((t) => t.x === p.x && t.y === p.y))
-    .map((p) => hurt(p, ENEMY.brute.damage, false));
-  events.push({ type: 'smash', id: brute.id, tiles, hits });
+  const on = (u: Vec) => tiles.some((t) => t.x === u.x && t.y === u.y);
+  const hits = [...standing(state), ...state.enemies.filter((e) => e !== brute && e.hp > 0)]
+    .filter(on)
+    .map((u) => hurt(u, ENEMY.brute.damage, false));
+
+  if (!brute.charging) events.push({ type: 'smash', id: brute.id, tiles, hits });
+  else {
+    brute.charging = false;
+    const alive = state.enemies.filter((e) => e.hp > 0);
+    const blocked = (t: Vec) => [...state.players, ...alive].some((u) => u.x === t.x && u.y === t.y);
+    const stop = tiles.findIndex(blocked);
+    const path = stop < 0 ? tiles : tiles.slice(0, stop);
+    events.push({ type: 'charge', id: brute.id, path, hits });
+    const end = path.at(-1);
+    if (end) {
+      brute.x = end.x;
+      brute.y = end.y;
+    }
+  }
+  clearFallen(state, events);
 }

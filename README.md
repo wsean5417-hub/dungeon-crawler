@@ -35,9 +35,15 @@ npm run dev
 - **Weapon range belongs to the weapon.** Players and enemies holding the same weapon reach equally far. Only a future upgrade may change that.
 - **Tapping a tile while an enemy is chosen** only closes the attack box, to prevent accidental moves.
 - **Undo in co-op:** any teammate's action other than a move clears everyone's undo.
+- **Melee reaches the 8 squares around you**, diagonals included, for players and enemies alike.
 - **Many ways to win.** No fight may depend on one set of tactics. `tests/variety.test.ts` plays every fight in eight styles, with mistakes, and fails if one stops being viable.
 - **No predictions.** The game does not say what enemies will do or how much damage is coming. The one exception is the brute's red tiles, because its smash is meant to be dodged.
 - **Enemies are individuals.** Two of the same kind can think differently: see `Nature` in `src/engine/types.ts`.
+- **Rewards for bold play.** Finishing an enemy gives the action back. Aliens drop med cells (3 health); troopers do not.
+- **The brute keeps up the pressure.** It charges down straight lines, readies a new attack in the same turn it lands one, and hits its own side too.
+- **Easy must not mean dull.** Early rooms stay simple but should still ask for choices, including for upgraded characters. Stage 2 should add optional goals or twists to early rooms, and stage 3 should scale enemies with upgrades.
+- **Planned: parry.** Being hit while defending triggers a counter. Probably an upgrade players buy, so stage 3.
+- **Planned: ready to fire (overwatch).** Spend your turn aiming a cone; the first enemy to move into it gets shot. The stage it lands in is still to be agreed.
 - **Restart button (T)** is for testing only. Remove it before release.
 - **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
 - **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.

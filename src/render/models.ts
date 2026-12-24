@@ -124,6 +124,13 @@ export const roomGeometry = (w: number, h: number) =>
     ...[1.5, 5, 8.5].map((x): Part => [box(1, 0.16, 0.06), 0xfff3c9, x, 1.05, 0.02]),
   ]);
 
+export const medCellGeometry = () =>
+  build([
+    [tube(0.2, 0.12), 0xf3efe2, 0, 0.1, 0],
+    [box(0.3, 0.1, 0.1), 0x4fd06a, 0, 0.17, 0],
+    [box(0.1, 0.1, 0.3), 0x4fd06a, 0, 0.17, 0],
+  ]);
+
 export const doorGeometry = () =>
   build([
     [box(0.2, 1.05, 1.98), 0xb8481a, 0, 0.52, 0],
