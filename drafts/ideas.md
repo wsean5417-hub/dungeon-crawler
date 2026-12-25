@@ -10,7 +10,7 @@ How worlds and bosses fit together:
 
 - The first world is always the space ship. Every world after it has a random theme.
 - The bosses of those later worlds are picked at random from the list below, whatever the theme.
-- The first world's boss is one of two: the Hive Queen or one other, not decided yet. Claude suggests the Commander, because the space ship has both aliens and troopers. Build the Hive Queen first.
+- The first world's boss is one of two: the Hive Queen, who calls crawlers, or the Commander, who calls troopers (decided). Build the Hive Queen first.
 - Each world always has its own main enemies. The user's examples: space ship, aliens and troopers; jungle, bugs; shipwreck (the pirate ship), pirates and crabs.
 - What follows from that (Claude's notes, not the user's): a boss that calls help should call the enemies of the world it is in, bosses must be fair in any world, and difficulty has to follow how far the run has got, not the theme.
 
