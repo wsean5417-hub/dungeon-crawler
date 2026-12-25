@@ -2,6 +2,7 @@
 import type { Group } from '../../types';
 import { bosses } from './bosses';
 import { guns } from './guns';
+import { classes, gadgets } from './gear';
 import { melee } from './melee';
 import { thrown } from './thrown';
 import { worlds } from './worlds';
@@ -18,6 +19,8 @@ const LIST: Omit<Group, 'idea'>[] = [
     sounds: bosses,
   },
   ...worlds,
+  { id: 'gadgets', name: 'Gadgets', intro: 'Grenades are with the weapons.', sounds: gadgets },
+  { id: 'classes', name: 'Classes', intro: 'Heard when you choose who to play as.', sounds: classes },
 ];
 
 export const IDEAS: Group[] = LIST.map((g) => ({ ...g, idea: true, sounds: g.sounds.map((s) => ({ ...s, batch: 2 })) }));

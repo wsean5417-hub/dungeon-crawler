@@ -326,6 +326,30 @@ A star means it stays the same in every world.
 | Drone flies | `drone-move` | idea: enemy moves | Four thin rotors, Tiny helicopter |
 | Drone zaps | `drone-attack` | idea: enemy attacks | Dip and zap, Lock and pulse |
 | Drone crashes | `drone-death` | idea: enemy dies | Stall and shatter, Error tone |
+
+### Gadgets
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Flash | `flash` | idea: gadget used | Bulb pops, White-out |
+| Medkit | `medkit` | idea: gadget used | Zip and spray, Tape and relief |
+| Grapple | `grapple` | idea: gadget used | Hook and reel, Winch at full speed |
+| Swap places | `swap` | idea: gadget used | Two notes trading places, Folded space |
+| Frost | `frost` | idea: gadget used | Ice running outward, Cold breath |
+| Decoy plays | `decoy` | idea: each turn while the decoy stands | Broken toy tune, Wind-up duck |
+| Decoy is smashed | `decoy-broken` | idea: the decoy breaks | Tune sags and stops, Spring pops out |
+
+### Classes
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Marine * | `class-marine` | idea: class chosen | Roll and halt, Rack and ready |
+| Breaker * | `class-breaker` | idea: class chosen | Knuckles and door, Three hits, then through |
+| Sharpshooter * | `class-sharpshooter` | idea: class chosen | Breath, click, far shot, Focus and ricochet |
+| Scout * | `class-scout` | idea: class chosen | Quick steps and blade, Gone in a blink |
+| Medic * | `class-medic` | idea: class chosen | Heartbeat steadies, Back from the edge |
+| Engineer * | `class-engineer` | idea: class chosen | Ratchet and start-up, Third try |
+| Demolitions * | `class-demolitions` | idea: class chosen | Fuse and laughing sparks, Three, two, one |
 <!-- end of list -->
 
 ## Still missing
