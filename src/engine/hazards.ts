@@ -23,17 +23,24 @@ export function caught(state: FightState, barrel: Barrel, tile: Vec): boolean {
 /** Sets off a barrel and any others in reach. Everyone standing nearby is hurt, whichever side they are on. */
 export function explode(state: FightState, first: Barrel, events: GameEvent[]): void {
   const walls = cratesOnly(state);
+  const calm = state.status === 'exploring';
   for (const barrel of chain(state, first)) {
     const { x, y, leaves } = barrel;
     state.barrels = state.barrels.filter((b) => b !== barrel);
     const near = [...state.players, ...state.enemies].filter((u) => u.hp > 0 && inBlast(barrel, u));
-    const hits = near.map((u) => hurt(u, BARREL.damage, false));
+    const hits = near.map((u) => {
+      const hit = hurt(u, BARREL.damage, false);
+      // Once the room is clear it can hurt, but never put anyone down.
+      if (calm) u.hp = hit.hp = Math.max(1, hit.hp);
+      return hit;
+    });
     // The spill is smaller than the blast: the barrel's own tile and the four beside it.
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const t = { x: x + dx, y: y + dy };
       if (!inRoom(state, t.x, t.y) || walls[tileIndex(t.x, t.y)]) continue;
       const old = state.floor.find((f) => same(f, t));
-      if (old?.kind === 'water' && leaves === 'fire') continue;
+      // Nothing burns once the room is clear, because there are no turns for it to burn in.
+      if (leaves === 'fire' && (calm || old?.kind === 'water')) continue;
       state.floor = [...state.floor.filter((f) => f !== old), { ...t, kind: leaves, left: leaves === 'fire' ? FIRE_ROUNDS : null }];
     }
     events.push({ type: 'blast', x, y, hits, floor: state.floor });

@@ -1,5 +1,6 @@
 import { CHARGE, ENEMY, GRID_H, GRID_W, READY, WEAPONS } from './balance';
-import { blockedTiles, cone, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, sees, tileIndex, touching, UNREACHED } from './grid';
+import { blockedTiles, cone, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, patrolSteps, sees, tileIndex, touching, UNREACHED } from './grid';
+import { dice, mix } from './random';
 import { burn, caught, explode, touchFloor } from './hazards';
 import { clearFallen, hurt } from './damage';
 import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
@@ -24,8 +25,26 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
     if (enemy.windup) release(state, enemy, events);
     if (standing(state).length === 0) return;
     if (enemy.hp <= 0) continue;
+    const gap = () => Math.min(...standing(state).map((p) => distance(enemy, p)));
+    const before = gap();
     act(state, enemy, crates, events);
+    // Pacing about out of reach is still holding back. Coming closer another way is not.
+    if (gap() < before) enemy.waited = false;
   }
+}
+
+/** Enemies who have noticed nobody each take one step, never far from where they started. */
+export function patrol(state: FightState, events: GameEvent[]): void {
+  const steps: { id: string; to: Vec }[] = [];
+  for (const enemy of state.enemies) {
+    const open = patrolSteps(state, enemy);
+    if (!open.length) continue;
+    // Looks aimless, but the same fight always plays out the same way.
+    const to = open[dice(mix(state.round * 97 + enemy.number, tileIndex(enemy.post.x, enemy.post.y)))(open.length)]!;
+    Object.assign(enemy, to);
+    steps.push({ id: enemy.id, to });
+  }
+  if (steps.length) events.push({ type: 'patrol', steps });
 }
 
 function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEvent[]): void {
@@ -53,12 +72,18 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   // Nobody walks into fire. It goes out soon enough.
   for (const f of state.floor) if (f.kind === 'fire') blocked[tileIndex(f.x, f.y)] = 1;
   let reach = distanceField(enemy, blocked, stats.move);
-  if (enemy.nature === 'flanker' || enemy.nature === 'hunter') {
-    // The clever ones go round anywhere a player is aiming, unless that would keep them out of the fight for good.
-    for (const p of targets) if (p.aiming) for (const t of cone(state, p, p.aiming)) blocked[tileIndex(t.x, t.y)] = 1;
-    const safe = distanceField(enemy, blocked, stats.move);
+  const held = enemy.waited;
+  enemy.waited = false;
+  if ((enemy.nature === 'flanker' || enemy.nature === 'hunter') && targets.some((p) => p.aiming)) {
+    // The clever ones go round anywhere a player is aiming. With no way round, they sometimes hang back
+    // for a turn, but never two running, and some turns they simply risk it.
+    const dodging = blocked.slice();
+    for (const p of targets) if (p.aiming) for (const t of cone(state, p, p.aiming)) dodging[tileIndex(t.x, t.y)] = 1;
+    const safe = distanceField(enemy, dodging, stats.move);
     const canAttack = (t: Vec) => (stats.weapon === 'gun' ? distance(t, target) <= range && sees(state, t, target) : touching(t, target));
-    if (patient(state) || someTile(safe, canAttack)) reach = safe;
+    const careful = patient(state) && !held && (state.round + enemy.number) % 2 === 0;
+    if (careful || someTile(safe, canAttack)) reach = safe;
+    enemy.waited = careful;
   }
   /** Returns false if someone's shot stopped it, which ends its turn. */
   const step = (score: (tile: Vec, walk: number) => number): boolean => {

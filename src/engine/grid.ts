@@ -1,5 +1,5 @@
-import { GRID_H, GRID_W, NOTICE, WEAPONS } from './balance';
-import type { Dir, FightState, Unit, Vec } from './types';
+import { GRID_H, GRID_W, NOTICE, PATROL, WEAPONS } from './balance';
+import type { Dir, Enemy, FightState, Unit, Vec } from './types';
 
 const SIZE = GRID_W * GRID_H;
 export const UNREACHED = 255;
@@ -126,10 +126,35 @@ export function noticed(state: FightState): Uint8Array {
   if (state.alertedAt !== null) return zone;
   for (let y = 0; y < state.h; y++) {
     for (let x = 0; x < state.w; x++) {
-      if (state.enemies.some((e) => distance(e, { x, y }) <= NOTICE && sees(state, e, { x, y }))) zone[tileIndex(x, y)] = 1;
+      if (state.enemies.some((e) => spots(state, e, { x, y }))) zone[tileIndex(x, y)] = 1;
     }
   }
   return zone;
+}
+
+const spots = (state: FightState, eye: Vec, tile: Vec) => distance(eye, tile) <= NOTICE && sees(state, eye, tile);
+
+/** Tiles that are safe now, but where an enemy's next step could notice a player. */
+export function risky(state: FightState): Uint8Array {
+  const zone = new Uint8Array(SIZE);
+  if (state.alertedAt !== null) return zone;
+  const now = noticed(state);
+  const eyes = state.enemies.flatMap((e) => patrolSteps(state, e));
+  for (let y = 0; y < state.h; y++) {
+    for (let x = 0; x < state.w; x++) {
+      const i = tileIndex(x, y);
+      if (!now[i] && eyes.some((eye) => spots(state, eye, { x, y }))) zone[i] = 1;
+    }
+  }
+  return zone;
+}
+
+/** The tiles an enemy who has noticed nobody could wander to next. */
+export function patrolSteps(state: FightState, enemy: Enemy): Vec[] {
+  const blocked = blockedTiles(state, enemy);
+  return DIRS.map(([dx, dy]) => ({ x: enemy.x + dx, y: enemy.y + dy })).filter(
+    (t) => inRoom(state, t.x, t.y) && blocked[tileIndex(t.x, t.y)] !== 1 && distance(t, enemy.post) <= PATROL,
+  );
 }
 
 /** The tiles covered by someone ready to fire: one tile wide in front of them, then widening, as far as the handgun reaches. */

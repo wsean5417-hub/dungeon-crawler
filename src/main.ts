@@ -2,11 +2,12 @@ import { GRID_H, GRID_W, LIVES, PLAYER, WEAPONS } from './engine/balance';
 import { threatened } from './engine/ai';
 import { caught } from './engine/hazards';
 import { applyAction, cannotShove, carefulField, moveField, pathToExit, previewAttack } from './engine/fight';
-import { cone, cratesOnly, distance, distanceField, FACING, noticed, sees, tileIndex, touching, UNREACHED } from './engine/grid';
+import { cone, cratesOnly, distance, distanceField, FACING, noticed, risky, sees, tileIndex, touching, UNREACHED } from './engine/grid';
 import { ROOMS } from './engine/rooms';
 import { enterRoom, loseLife, nextRoom, startRun, type Run } from './engine/run';
 import { createFight } from './engine/scenarios';
 import type { Action, Barrel, Dir, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
+import { nextTip } from './ui/tips';
 import { playEvents } from './render/playback';
 import { View } from './render/view';
 
@@ -40,6 +41,10 @@ let aimDir: Dir | null = null;
 let bonus = false;
 /** The same, before the first move that can still be undone. */
 let bonusBefore = false;
+/** Set while End turn waits for a second press, because there are actions left. */
+let ending = 0;
+/** One thing worth knowing about this room, shown until the first turn ends. */
+let tip = '';
 /** Enemy whose name is showing above it. */
 let named = '';
 /** When the room was cleared. For a moment afterwards, pressing End turn out of habit must not leave the room. */
@@ -130,7 +135,7 @@ function init() {
   };
   button('end').onclick = () => {
     if (state?.status !== 'exploring') {
-      if (performance.now() - enteredAt > 1000) void act({ type: 'end' });
+      if (performance.now() - enteredAt > 1000) endTurn();
     }
     else if (performance.now() - clearedAt > 1000) leave();
   };
@@ -173,7 +178,8 @@ function init() {
     if (step) {
       e.preventDefault();
       if (aiming) {
-        aimDir = (Object.keys(FACING) as Dir[]).find((d) => FACING[d][0] === step[0] && FACING[d][1] === step[1])!;
+        const [dx, dy] = onScreen(...step);
+        aimDir = (Object.keys(FACING) as Dir[]).find((d) => FACING[d][0] === dx && FACING[d][1] === dy)!;
         paint();
       } else moveCursor(...step);
       return;
@@ -224,6 +230,8 @@ function startPractice(scenario: ScenarioId) {
 function begin(fight: FightState) {
   if (busy) return;
   state = fight;
+  keepTurn();
+  tip = nextTip(fight);
   selected = null;
   hover = cursor = -1;
   aiming = bonus = false;
@@ -240,7 +248,23 @@ function begin(fight: FightState) {
 type Target = Enemy | Barrel;
 const isBarrel = (t: Target): t is Barrel => 'leaves' in t;
 /** Everything that can be attacked. */
-const targets = (s: FightState): Target[] => (s.status === 'fighting' ? [...s.enemies, ...s.barrels] : []);
+const targets = (s: FightState): Target[] => [...s.enemies, ...s.barrels];
+
+/** Asks once more if there are actions left. */
+function endTurn() {
+  const left = state ? me(state).ap : 0;
+  if (busy || !left || ending) return void act({ type: 'end' });
+  ending = window.setTimeout(keepTurn, 3000);
+  $('end-label').textContent = `End with ${left} left?`;
+  button('end').classList.add('sure');
+}
+
+function keepTurn() {
+  clearTimeout(ending);
+  ending = 0;
+  button('end').classList.remove('sure');
+  if (state?.status === 'fighting') $('end-label').textContent = 'End turn';
+}
 
 const over = (s: FightState) => s.status === 'left' || s.status === 'lost';
 const atDoor = (e: PointerEvent) => state?.status === 'exploring' && view.onDoor(e.clientX, e.clientY);
@@ -282,8 +306,12 @@ function choose(tile: Vec | null, enemy: Target | null) {
   else if (tile && canReach(tile)) void act({ type: 'move', x: tile.x, y: tile.y });
 }
 
+/** Turns a direction on the screen into one in the room. */
+const onScreen = (dx: number, dy: number): [number, number] => (view.turned ? [-dy, dx] : [dx, dy]);
+
 function moveCursor(dx: number, dy: number) {
   if (!state) return;
+  [dx, dy] = onScreen(dx, dy);
   const from = cursor < 0 ? tileIndex(me(state).x, me(state).y) : cursor;
   const x = Math.max(0, Math.min(state.w - 1, (from % GRID_W) + dx));
   const y = Math.max(0, Math.min(state.h - 1, Math.floor(from / GRID_W) + dy));
@@ -306,6 +334,8 @@ async function act(action: Action) {
     return;
   }
   busy = true;
+  keepTurn();
+  if (action.type === 'end') tip = '';
   aiming = false;
   aimDir = null;
   button('aim').setAttribute('aria-pressed', 'false');
@@ -412,7 +442,7 @@ function select(id: string | null) {
     return;
   }
   const mine = isBarrel(enemy) && caught(state, enemy, me(state));
-  $('target-name').textContent = isBarrel(enemy) ? `${BARRELS[enemy.leaves].name}${mine ? ', too close to you!' : ''}` : `${enemy.name}, ${enemy.hp} health`;
+  $('target-name').textContent = isBarrel(enemy) ? `${BARRELS[enemy.leaves].name}, leaves ${enemy.leaves}.${mine ? ' You are too close!' : ' Hurts everyone on the red tiles.'}` : `${enemy.name}, ${enemy.hp} health`;
   for (const [weapon, name] of [['sword', 'Sword'], ['gun', 'Handgun']] as const) {
     const b = button(`use-${weapon}`);
     const p = previewAttack(state, me(state), enemy, weapon);
@@ -439,7 +469,8 @@ function placeTarget(enemy: Target | undefined = state ? targets(state).find((e)
   const box = $('target');
   const stage = $('stage');
   const p = view.toScreen(enemy.x, enemy.y, 0.5);
-  const gap = 44;
+  // Beside a barrel, clear of the tiles it would hit.
+  const gap = isBarrel(enemy) ? Math.abs(view.toScreen(enemy.x + (view.turned ? 0 : 1.6), enemy.y + (view.turned ? 1.6 : 0), 0).x - p.x) : 44;
   let x = p.x + gap;
   if (x + box.offsetWidth > stage.clientWidth - 4) x = p.x - gap - box.offsetWidth;
   x = Math.max(4, Math.min(x, stage.clientWidth - box.offsetWidth - 4));
@@ -458,7 +489,8 @@ const describeReach = (e: Enemy) =>
 
 const restingHint = () => {
   if (aiming) return 'Pick a direction. The first enemy to move there gets shot.';
-  if (state?.alertedAt === null) return 'They have not noticed you. Purple tiles give you away.';
+  if (tip) return tip;
+  if (state?.alertedAt === null) return 'Bright eyes give you away. Dim ones might, once they have moved.';
   return state && !me(state).ap ? 'End your turn when you are ready' : '';
 };
 
@@ -535,9 +567,21 @@ function paint(s = state) {
     view.setStatus(shown, s.enemies.find((e) => e.id === shown)?.name ?? '');
     named = shown;
   }
-  const close = noticed(s);
+  // Where the player would be noticed, straight away or once the enemies have moved.
+  const eyes = new Map<number, 'now' | 'soon'>();
+  if (s.alertedAt === null && s.status === 'fighting') {
+    const [now, soon] = [noticed(s), risky(s)];
+    const walls = cratesOnly(s);
+    for (let i = 0; i < now.length; i++) {
+      if (walls[i] || targets(s).some((t) => tileIndex(t.x, t.y) === i)) continue;
+      // Some tiles look safe, but can only be reached by being noticed on the way.
+      if (now[i] || (canReach(at(i)) && careful?.[i] === UNREACHED)) eyes.set(i, 'now');
+      else if (soon[i]) eyes.set(i, 'soon');
+    }
+  }
+  view.setEyes(eyes);
   const from = target ? me(s) : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
-  if (!busy && s.status === 'fighting') hint(barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
+  if (!busy && (s.status === 'fighting' || barrel)) hint(barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
   view.paint(
     (i) => !target && !under && !aiming && canReach(at(i)),
     (i) =>
@@ -545,8 +589,6 @@ function paint(s = state) {
       : barrel ? (caught(s, barrel, at(i)) ? 'blast' : null)
       : watched.has(i) && !from ? 'aim'
       : choices.has(i) ? 'gun'
-      // Enemies always stand on purple, so the ones in reach from here must show through it.
-      : (close[i] || (s.alertedAt === null && canReach(at(i)) && careful?.[i] === UNREACHED)) && !(from && s.enemies.some((e) => tileIndex(e.x, e.y) === i)) ? 'close'
       : !from ? null
       : touching(from, at(i)) ? 'sword'
       : distance(from, at(i)) <= WEAPONS.gun.range && sees(s, from, at(i)) ? 'gun'
@@ -650,6 +692,10 @@ if (import.meta.env.MODE === 'e2e') {
       get run() {
         return run;
       },
+      redraw: () => {
+        view.load(state!);
+        refresh();
+      },
       practise: startPractice,
       visit: (room: number, seed: number) => {
         run = { ...startRun(seed, [{ id: ME, name: 'You' }]), room };
@@ -666,6 +712,11 @@ if (import.meta.env.MODE === 'e2e') {
         });
         return { x: best % GRID_W, y: Math.floor(best / GRID_W) };
       },
+      get turned() {
+        return view.turned;
+      },
+      /** Which target a press would choose. */
+      pick: (x: number, y: number) => view.pick(x, y, targets(state!)).enemy?.id,
       at: (x: number, y: number, up = 0) => view.toScreen(x, y, up),
     },
   });

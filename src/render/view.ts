@@ -27,7 +27,7 @@ import {
 } from 'three';
 import { GRID_H, GRID_W } from '../engine/balance';
 import type { Barrel, Enemy, FightState, FloorKind, FloorTile, Player, Vec, Weapon } from '../engine/types';
-import { barrelGeometry, crateGeometry, flameGeometry, tallCrateGeometry, doorGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
+import { barrelGeometry, crateGeometry, eyeGeometry, flameGeometry, tallCrateGeometry, doorGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
 
 const TILES = GRID_W * GRID_H;
 const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
@@ -36,6 +36,8 @@ const MOVE = new Color(0x79c7b8);
 const RANGE = { gun: new Color(0xffd166), sword: new Color(0xff7a3d) };
 const THREAT = new Color(0xb478f0);
 const HOVER = new Color(0xf3efe2);
+/** Tiles that give you away now, and those that might after the enemies' next step. */
+const EYE = { now: new Color(0xf3efe2), soon: new Color(0x6f9a9b) };
 
 const SPILL: Record<FloorKind, Color> = { fire: new Color(0x8a3a16), ice: new Color(0xcdeeff), water: new Color(0x2f7fd6) };
 const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0) };
@@ -46,7 +48,7 @@ const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };
 const matrix = new Matrix4();
 const v3 = new Vector3();
 
-type Range = Weapon | 'threat' | 'close' | 'aim' | 'blast' | null;
+type Range = Weapon | 'threat' | 'aim' | 'blast' | null;
 
 export interface UnitView {
   id: string;
@@ -78,6 +80,7 @@ export class View {
   private readonly medCells: InstancedMesh;
   private readonly barrels: InstancedMesh;
   private readonly flames: InstancedMesh;
+  private readonly eyes: InstancedMesh;
   private readonly boom = new Mesh(new SphereGeometry(1, 16, 10), new MeshBasicMaterial({ color: 0xffd166, transparent: true, depthWrite: false }));
   private barrelList: Barrel[] = [];
   private readonly spills = new Map<number, FloorKind>();
@@ -93,6 +96,8 @@ export class View {
   /** Size of the current room in tiles. */
   private w = 0;
   private h = 0;
+  /** On a tall, narrow screen the room is seen from the left, so that it runs up the screen and the tiles are bigger. */
+  turned = false;
   private width = 1;
   private height = 1;
   private maxRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -139,7 +144,10 @@ export class View {
     this.flames = new InstancedMesh(flameGeometry(), new MeshBasicMaterial({ vertexColors: true }), TILES);
     this.barrels.frustumCulled = this.flames.frustumCulled = false;
     this.boom.visible = false;
-    this.scene.add(this.barrels, this.flames, this.boom);
+    this.eyes = new InstancedMesh(eyeGeometry(), new MeshBasicMaterial(), TILES);
+    this.eyes.frustumCulled = false;
+    this.eyes.visible = false;
+    this.scene.add(this.barrels, this.flames, this.eyes, this.boom);
     this.door = new Mesh(doorGeometry(), this.toonMaterial());
     this.scene.add(this.floor, this.crates, this.tall, this.medCells, this.door, this.bolt);
     this.bolt.visible = false;
@@ -179,7 +187,13 @@ export class View {
     }
     this.floor.instanceMatrix.needsUpdate = true;
     this.doorway.position.set(w + 0.33, 0.006, h / 2);
-    this.camera.position.set(w / 2, 15, h / 2 + 13.5);
+    this.placeCamera();
+  }
+
+  private placeCamera(): void {
+    const { w, h } = this;
+    if (this.turned) this.camera.position.set(w / 2 - 8, 17, h / 2);
+    else this.camera.position.set(w / 2, 15, h / 2 + 13.5);
     this.camera.lookAt(w / 2, 0, h / 2);
     this.camera.updateMatrixWorld();
   }
@@ -190,12 +204,16 @@ export class View {
     if (!w || !h) return;
     this.width = w;
     this.height = h;
+    if (w < h !== this.turned) {
+      this.turned = w < h;
+      this.placeCamera();
+    }
     this.renderer.setPixelRatio(this.maxRatio);
     this.renderer.setSize(w, h, false);
 
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const x of [-0.4, this.w + 0.45]) {
-      for (const [y, z] of [[2.15, 0], [1.6, -0.4], [-0.4, this.h + 0.4]] as const) {
+      for (const [y, z] of [[2.15, 0], [1.6, -0.4], [-0.4, -0.4], [-0.4, this.h + 0.4]] as const) {
         v3.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse).applyMatrix4(this.baseProjection);
         x0 = Math.min(x0, v3.x);
         x1 = Math.max(x1, v3.x);
@@ -371,6 +389,20 @@ export class View {
     this.repaint();
   }
 
+  /** Shows where the player would be noticed. */
+  setEyes(tiles: Map<number, 'now' | 'soon'>): void {
+    let n = 0;
+    for (const [i, when] of tiles) {
+      this.eyes.setMatrixAt(n, matrix.makeTranslation((i % GRID_W) + 0.5, 0.01, Math.floor(i / GRID_W) + 0.5));
+      this.eyes.setColorAt(n++, EYE[when]);
+    }
+    this.eyes.count = n;
+    this.eyes.visible = n > 0;
+    this.eyes.instanceMatrix.needsUpdate = true;
+    if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
+    this.invalidate();
+  }
+
   /** The bang, then what it leaves behind. */
   async blast(x: number, y: number, floor: FloorTile[]): Promise<void> {
     this.setBarrels(this.barrelList.filter((b) => b.x !== x || b.y !== y));
@@ -428,7 +460,6 @@ export class View {
       if (reachable(i)) color.lerp(MOVE, spill ? 0.3 : 0.65);
       const weapon = inRange(i);
       if (weapon === 'threat') color.lerp(THREAT, 0.55);
-      else if (weapon === 'close') color.lerp(THREAT, 0.28);
       else if (weapon === 'blast') color.lerp(DANGER, 0.5);
       else if (weapon === 'aim') color.lerp(RANGE.gun, 0.65);
       else if (weapon) color.lerp(RANGE[weapon], weapon === 'sword' ? 0.7 : 0.4);
@@ -506,10 +537,11 @@ export class View {
         }
       }
     }
-    return px > x0 && px < x1 + slack && py > y0 - slack && py < y1 + slack;
+    // No slack on the side facing the room, where the nearest tiles are.
+    return px > x0 - (this.turned ? slack : 0) && px < x1 + slack && py > y0 - slack && py < y1 + (this.turned ? 0 : slack);
   }
 
-  /** Works out what is under the pointer: an enemy's body first, otherwise the tile. */
+  /** Works out what is under the pointer: something that can be attacked first, otherwise the tile. */
   pick<T extends Enemy | Barrel>(clientX: number, clientY: number, enemies: T[]): { tile: Vec | null; enemy: T | null } {
     const r = this.canvas.getBoundingClientRect();
     const px = clientX - r.left;
@@ -519,15 +551,18 @@ export class View {
     let tile: Vec | null = null;
     if (at && at.x >= 0 && at.z >= 0 && at.x < this.w && at.z < this.h) tile = { x: Math.floor(at.x), y: Math.floor(at.z) };
 
-    // Whoever is drawn in front wins, so a press on a body never picks the enemy standing behind it.
+    // Bodies overlap on screen, so the one whose middle is nearest wins, wherever it stands.
     let enemy: T | null = null;
+    let nearest = Infinity;
     for (const e of enemies) {
       const foot = this.toScreen(e.x, e.y, 0);
-      const head = this.toScreen(e.x, e.y, ('kind' in e ? HEIGHT[e.kind] : BARREL_HEIGHT) * 0.85);
-      const half = Math.abs(this.toScreen(e.x + 0.3, e.y, 0).x - foot.x);
-      if (Math.abs(px - foot.x) < half && py > head.y && py < foot.y && (!enemy || e.y > enemy.y)) enemy = e;
+      const head = this.toScreen(e.x, e.y, ('kind' in e ? HEIGHT[e.kind] : BARREL_HEIGHT) * 0.75);
+      const half = Math.max(...[[0.3, 0], [0, 0.3]].map(([dx, dy]) => Math.abs(this.toScreen(e.x + dx!, e.y + dy!, 0).x - foot.x)));
+      const onBody = Math.abs(px - foot.x) < half && py > head.y && py < foot.y;
+      if (!onBody && (e.x !== tile?.x || e.y !== tile.y)) continue;
+      const gap = Math.hypot(px - foot.x, py - (head.y + foot.y) / 2);
+      if (gap < nearest) [nearest, enemy] = [gap, e];
     }
-    enemy ??= enemies.find((e) => e.x === tile?.x && e.y === tile.y) ?? null;
     return { tile, enemy };
   }
 

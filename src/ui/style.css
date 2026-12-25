@@ -307,14 +307,15 @@ kbd {
 }
 /* Nobody has noticed the player yet. */
 .unit .status.unaware {
-  background: #6d47b8;
-  color: #fff;
+  background: var(--ink);
+  color: #14282c;
   font-weight: 700;
 }
 #turn.unnoticed {
   padding: 4px 10px;
   border-radius: 8px;
-  background: #6d47b8;
+  background: var(--ink);
+  color: #14282c;
 }
 .float {
   position: absolute;
@@ -442,6 +443,17 @@ kbd {
     opacity: 0;
   }
 }
+#end.sure {
+  border-color: #ffd166;
+  background: #ffd166;
+  color: #14282c;
+}
+#howto summary {
+  margin-top: 16px;
+  padding: 8px 0;
+  color: var(--dim);
+  cursor: pointer;
+}
 #aim[aria-pressed='true'] {
   border-color: #ffd166;
   color: #ffd166;
@@ -471,7 +483,7 @@ kbd {
   margin: 12px 0;
 }
 #panel ul {
-  margin: 20px 0 0;
+  margin: 4px 0 0;
   padding-left: 20px;
   color: var(--dim);
 }
@@ -530,12 +542,16 @@ kbd {
     flex-basis: 100%;
     justify-content: center;
   }
-  /* The room is short here, and all three buttons have to fit. */
+  /* Over the other buttons, so that it never hides the room. */
   #target {
-    width: 270px;
-    padding: 6px;
-    gap: 4px;
-    font-size: 14px;
+    position: fixed;
+    z-index: 2;
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    transform: none !important;
   }
   #banner {
     font-size: 32px;
@@ -592,6 +608,23 @@ kbd {
   #status .quiet {
     padding: 0;
   }
+  /* Over the other buttons, so that it hides little of the room. */
+  #target {
+    position: fixed;
+    z-index: 2;
+    left: auto;
+    right: calc(8px + env(safe-area-inset-right));
+    top: auto;
+    bottom: 8px;
+    /* No wider than the column of buttons. */
+    width: 124px;
+    padding: 6px;
+    font-size: 13px;
+    transform: none !important;
+  }
+  #target button {
+    line-height: 1.15;
+  }
   #actions {
     flex-flow: column nowrap;
     justify-content: flex-end;
@@ -634,8 +667,8 @@ kbd {
   #panel p {
     margin: 6px 0;
   }
-  #panel ul {
-    margin-top: 12px;
+  #howto summary {
+    margin-top: 6px;
   }
 }
 

@@ -105,7 +105,12 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         view.floatText(e.id, 'Stunned', '#ffd166');
         await view.wait(350);
         break;
+      case 'patrol':
+        // All at once, so waiting for them is quick.
+        await Promise.all(e.steps.map((s) => walk(view, view.units.get(s.id), [s.to], 260)));
+        break;
       case 'alert':
+        view.setEyes(new Map());
         for (const id of e.ids) {
           view.setMood(id, 'normal');
           view.setStatus(id, '');

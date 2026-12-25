@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENEMY, GRID_H, GRID_W, PLAYER, READY, WEAPONS } from '../src/engine/balance';
 import { threatened } from '../src/engine/ai';
 import { applyAction, previewAttack } from '../src/engine/fight';
-import { cone, cratesOnly, distanceField, ground, inCover, noticed, sees, tileIndex, touching, UNREACHED } from '../src/engine/grid';
+import { blockedTiles, cone, cratesOnly, distanceField, ground, inCover, noticed, risky, sees, tileIndex, touching, UNREACHED } from '../src/engine/grid';
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
 import { dice } from '../src/engine/random';
 import { makeRoom, ROOMS } from '../src/engine/rooms';
@@ -18,7 +18,7 @@ function arena(player: [number, number], enemies: [EnemyKind, number, number, Na
   const s = createFight('standard', team(1), 1);
   Object.assign(s.players[0]!, { x: player[0], y: player[1] });
   s.crates = crates.map(([x, y]) => ({ x, y }));
-  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, number: i + 1, name: `Enemy ${i + 1}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, burning: 0, windup: null, charging: false, stunned: false }));
+  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, number: i + 1, name: `Enemy ${i + 1}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false }));
   return s;
 }
 function ok(s: FightState, action: unknown, id = 'p0') {
@@ -287,6 +287,49 @@ describe('tall crates', () => {
   });
 });
 
+describe('dodging a player who is aiming', () => {
+  // Boxed into a corridor, so the only way in is through the cone.
+  const corridor = (number: number) => {
+    const crates: [number, number][] = [];
+    for (let x = 0; x < 10; x++) crates.push([x, 3], [x, 5]);
+    const s = arena([1, 4], [['crawler', 8, 4, 'flanker'], ['brute', 0, 0]], crates);
+    s.enemies[0]!.number = number;
+    return s;
+  };
+  const turn = (s: FightState) => ok(s.players[0]!.aiming ? s : ok(s, { type: 'aim', dir: 'right' }).state, { type: 'end' }).state;
+
+  it('clever crawlers sometimes hang back, but never two turns running', () => {
+    const waits: number[] = [];
+    for (const number of [1, 2]) {
+      let s = corridor(number);
+      let still = 0;
+      for (let i = 0; i < 4 && s.enemies.some((e) => e.id === 'e0'); i++) {
+        const x = s.enemies[0]!.x;
+        s = turn(s);
+        const same = s.enemies[0]!.id === 'e0' && s.enemies[0]!.x >= x;
+        if (same) waits.push(number);
+        still = same ? still + 1 : 0;
+        expect(still).toBeLessThan(2);
+      }
+    }
+    expect(waits.length).toBeGreaterThan(0);
+  });
+
+  it('ice in the cone does not break their path', () => {
+    const s = arena([1, 4], [['crawler', 8, 4, 'flanker'], ['brute', 0, 0]]);
+    s.round = 9;
+    s.floor = Array.from({ length: 80 }, (_, i) => ({ x: i % 10, y: Math.floor(i / 10), kind: 'ice' as const, left: null }));
+    for (const e of ok(ok(s, { type: 'aim', dir: 'right' }).state, { type: 'end' }).events) {
+      if (e.type !== 'move') continue;
+      let at: Vec = s.enemies.find((u) => u.id === e.id)!;
+      for (const t of e.path) {
+        expect(Math.abs(t.x - at.x) + Math.abs(t.y - at.y)).toBe(1);
+        at = t;
+      }
+    }
+  });
+});
+
 describe('barrels', () => {
   const withBarrel = (leaves: FloorKind, at: [number, number], player: [number, number], ...enemies: Parameters<typeof arena>[1]) => {
     const s = arena(player, enemies);
@@ -348,6 +391,17 @@ describe('barrels', () => {
     expect(out.events.filter((e) => e.type === 'burn')).toHaveLength(1);
     // Going past goes round.
     expect(ok(s, { type: 'move', x: 4, y: 4 }).state.players[0]!.burning).toBe(0);
+  });
+
+  it('can still be set off once the room is clear, without putting anyone down', () => {
+    const s = withBarrel('fire', [5, 4], [4, 4]);
+    s.status = 'exploring';
+    Object.assign(s.players[0]!, { hp: 3, ap: 0 });
+    const r = ok(s, shoot).state;
+    expect(r).toMatchObject({ status: 'exploring', barrels: [], floor: [], players: [{ hp: 1, burning: 0, ammo: 3 }] });
+    expect(reason(s, { type: 'attack', weapon: 'laser', target: 'b' })).toBe('Unknown target');
+    expect(reason({ ...s, players: [{ ...s.players[0]!, x: 0, y: 0 }] }, shoot)).toBe('9 tiles away, reaches 6');
+    expect(ok({ ...s, barrels: [{ ...s.barrels[0]!, leaves: 'ice' }] }, shoot).state.floor).toHaveLength(5);
   });
 
   it('ice takes two steps a tile', () => {
@@ -416,11 +470,52 @@ describe('unaware enemies', () => {
     return s;
   };
 
-  it('stay put until a player comes close, which cannot be undone', () => {
-    let s = ok(quiet(0), { type: 'move', x: 4, y: 4 }).state;
+  it('wander one tile a turn, never far from their post', () => {
+    let s = quiet(0);
+    const places = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      const next = ok(s, { type: 'end' }).state;
+      next.enemies.forEach((e, n) => {
+        expect(Math.abs(e.x - s.enemies[n]!.x) + Math.abs(e.y - s.enemies[n]!.y)).toBe(1);
+        expect(Math.abs(e.x - e.post.x) + Math.abs(e.y - e.post.y)).toBeLessThanOrEqual(2);
+      });
+      places.add(`${next.enemies[0]!.x},${next.enemies[0]!.y}`);
+      s = next;
+    }
+    expect(places.size).toBeGreaterThan(3);
+    expect(s).toMatchObject({ alertedAt: null, players: [{ hp: 20 }] });
+  });
+
+  it('can walk into you, but only where you were warned, and you get a turn before they act', () => {
+    let caught = 0;
+    for (let seed = 1; seed < 200; seed++) {
+      let s = makeRoom(seed, 1 + (seed % 5), seed, team(1));
+      const pick = dice(seed);
+      for (let i = 0; i < 6 && s.alertedAt === null; i++) {
+        const maybe = risky(s);
+        const spots = [...maybe.keys()].filter((t) => maybe[t] && blockedTiles(s)[t] !== 1);
+        if (spots.length) {
+          const t = spots[pick(spots.length)]!;
+          s = { ...s, players: [{ ...s.players[0]!, x: t % GRID_W, y: Math.floor(t / GRID_W) }] };
+        }
+        const safe = noticed(s)[tileIndex(s.players[0]!.x, s.players[0]!.y)] === 0;
+        const warned = maybe[tileIndex(s.players[0]!.x, s.players[0]!.y)] === 1;
+        const next = ok(s, { type: 'end' }).state;
+        if (safe && next.alertedAt !== null) {
+          expect(warned).toBe(true);
+          expect(next).toMatchObject({ round: s.round + 1, players: [{ hp: 20, ap: 2 }] });
+          caught++;
+        }
+        s = next;
+      }
+    }
+    expect(caught).toBeGreaterThan(10);
+  });
+
+  it('wake when a player comes close, which cannot be undone', () => {
+    const s = ok(ok(quiet(0), { type: 'move', x: 4, y: 4 }).state, { type: 'move', x: 3, y: 4 }).state;
     expect(s.alertedAt).toBeNull();
-    s = ok(s, { type: 'end' }).state;
-    expect(s.enemies).toMatchObject([{ x: 8, y: 4 }, { x: 9, y: 0 }]);
+    s.players[0]!.ap = 1;
     const r = ok(s, { type: 'move', x: 5, y: 4 });
     expect(r.events.at(-1)).toEqual({ type: 'alert', ids: ['e0', 'e1'] });
     expect(reason(r.state, { type: 'undo' })).toBe('Nothing to undo');

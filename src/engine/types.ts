@@ -82,6 +82,10 @@ export interface Enemy extends Unit {
   charging: boolean;
   /** Shoved into something solid: it has one action less on its next turn. */
   stunned: boolean;
+  /** Where it stands guard. It wanders around here until it notices someone. */
+  post: Vec;
+  /** Held back last turn because a player was aiming its way. It does not do that twice running. */
+  waited: boolean;
 }
 
 /** Plain JSON, so it can be saved or sent over the network as is. */
@@ -140,6 +144,8 @@ export type GameEvent =
   | { type: 'shove'; id: string; target: string; to: Vec; hits: Hit[]; stunned: boolean }
   /** A stunned enemy lost an action. */
   | { type: 'stunned'; id: string }
+  /** Enemies who have noticed nobody wander about, all at once. */
+  | { type: 'patrol'; steps: { id: string; to: Vec }[] }
   /** The enemies have noticed the players. */
   | { type: 'alert'; ids: string[] }
   /** Someone hits a barrel. */

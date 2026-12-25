@@ -52,6 +52,18 @@ async function playOn([name, options]) {
     return spot;
   };
 
+  // On a tall screen the room runs up the screen, so the keys that mean right and down in the room differ.
+  const keyFor = async (way) => {
+    const turned = await page.evaluate(() => window.__game.turned);
+    return (turned ? { right: 'ArrowUp', left: 'ArrowDown', up: 'ArrowLeft', down: 'ArrowRight' } : { right: 'ArrowRight', left: 'ArrowLeft', up: 'ArrowUp', down: 'ArrowDown' })[way];
+  };
+  // With actions left, End turn asks for a second press.
+  const endTurn = async () => {
+    const left = (await game()).s.players[0].ap;
+    await press('#end');
+    if (left) await press('#end');
+  };
+
   await page.goto('http://127.0.0.1:4199/');
   await page.waitForTimeout(300);
   await shot('start');
@@ -135,7 +147,7 @@ async function playOn([name, options]) {
   if ((await page.locator('#order li').count()) !== (await game()).s.enemies.length + 1) errors.push('Turn order is incomplete');
 
   // The same by keyboard: WASD chooses a tile, Enter moves, Z undoes.
-  for (const key of ['d', 'w', 'Enter']) await page.keyboard.press(key);
+  for (const key of [await keyFor('right'), await keyFor('up'), 'Enter']) await page.keyboard.press(key);
   await settle();
   const walked = (await game()).s.players[0];
   if (walked.x !== 1 || walked.y !== 2) errors.push('Keyboard could not move the player');
@@ -144,8 +156,8 @@ async function playOn([name, options]) {
   if ((await game()).s.players[0].x !== 0) errors.push('Keyboard undo failed');
   // Walk the cursor onto the trooper, which is out of range: its box opens and arrows close it again.
   const foe = (await game()).s.enemies[2];
-  for (let x = 1; x < foe.x; x++) await page.keyboard.press('ArrowRight');
-  for (let y = 2; y < foe.y; y++) await page.keyboard.press('ArrowDown');
+  for (let x = 1; x < foe.x; x++) await page.keyboard.press(await keyFor('right'));
+  for (let y = 2; y < foe.y; y++) await page.keyboard.press(await keyFor('down'));
   await page.keyboard.press('Enter');
   if (!(await page.isVisible('#target'))) errors.push('Keyboard could not choose an enemy');
   await shot('range');
@@ -169,12 +181,19 @@ async function playOn([name, options]) {
   await shot('ready');
   await press('#restart');
   await page.keyboard.press('q');
-  await page.keyboard.press('w');
+  await page.keyboard.press(await keyFor('up'));
   await mark();
   await page.keyboard.press('Enter');
   await landed();
   if ((await game()).s.players[0].aiming !== 'up') errors.push('Aiming by keyboard did not work');
   if (!(await page.textContent('#moves-text')).startsWith('1 action left')) errors.push('The action count is wrong');
+  await press('#restart');
+
+  // One press of End turn with actions left only asks.
+  await press('#end');
+  await settle();
+  if ((await game()).s.round !== 1 || !(await page.textContent('#end-label')).includes('2 left')) errors.push('End turn did not ask first');
+  await shot('sure');
   await press('#restart');
 
   // Restart puts the fight back to the beginning.
@@ -212,7 +231,7 @@ async function playOn([name, options]) {
       }
       if ((await game()).s.status !== 'fighting') break;
       await mark();
-      await press('#end');
+      await endTurn();
       await landed();
     }
     if (fight && !cheered) errors.push('A kill did not announce the bonus action');
@@ -250,7 +269,7 @@ async function playOn([name, options]) {
   await leave();
   if ((await run())?.room !== 1 || (await page.isVisible('#overlay'))) errors.push('Leaving did not lead to room 2');
   // Pressing End turn once too often on the way out must not cost the first turn here.
-  await press('#end');
+  await endTurn();
   await settle();
   if ((await game()).s.round !== 1) errors.push('A late press ended the first turn of the next room');
   await shot('room2');
@@ -284,10 +303,46 @@ async function playOn([name, options]) {
     await press('#use-gun');
     await landed();
     const after = (await game()).s;
+    // Whatever stands behind a brute can still be chosen, by pressing the part of it that shows.
+    const hidden = await page.evaluate(() => {
+      const g = window.__game, s = g.state, first = s.enemies[0], old = { ...first, behind: { ...s.enemies[1] } };
+      Object.assign(first, { kind: 'brute', x: 6, y: 5 });
+      const [dx, dy] = g.turned ? [1, 0] : [0, -1];
+      Object.assign(s.enemies[1], { x: 6 + dx, y: 5 + dy });
+      const box = document.getElementById('view').getBoundingClientRect();
+      const got = [[6 + dx, 5 + dy, 0.45], [6, 5, 0.5]].map(([x, y, up]) => { const p = g.at(x, y, up); return g.pick(box.x + p.x, box.y + p.y); });
+      const right = got[0] === s.enemies[1].id && got[1] === first.id;
+      Object.assign(s.enemies[1], old.behind);
+      delete old.behind;
+      Object.assign(first, old);
+      return right;
+    });
+    if (!hidden) errors.push('Pressing something behind a brute chose the wrong one');
     if (after.alertedAt === null || after.barrels.some((b) => b.id === barrel.id) || !after.floor.length) errors.push('The barrel did not go off');
     if (await page.locator('.status.unaware:visible').count()) errors.push('Enemies still look unaware after a blast');
     await shot('blast');
   } else errors.push('Could not shoot a barrel in range');
+  // Barrels still go off in a cleared room.
+  await page.evaluate(() => {
+    for (let seed = 1; ; seed++) {
+      window.__game.visit(1, seed);
+      const s = window.__game.state;
+      const b = s.barrels[0];
+      if (!b || Math.abs(b.x - s.players[0].x) + Math.abs(b.y - s.players[0].y) > 6) continue;
+      s.enemies = [];
+      s.status = 'exploring';
+      window.__game.redraw();
+      return;
+    }
+  });
+  const last = (await game()).s.barrels[0];
+  await point(last.x, last.y, 0.2);
+  if (await page.isEnabled('#use-gun')) {
+    await mark();
+    await press('#use-gun');
+    await landed();
+    if ((await game()).s.barrels.length || (await game()).s.status !== 'exploring') errors.push('A barrel in a cleared room did not go off');
+  } else errors.push('Could not shoot a barrel in a cleared room');
   await practise('hard');
   await shot('hard');
 
@@ -310,7 +365,7 @@ async function playOn([name, options]) {
     };
     requestAnimationFrame(tick);
   });
-  await press('#end');
+  await endTurn();
   await settle();
   const gaps = (await page.evaluate(() => window.__gaps)).slice(1).sort((a, b) => a - b);
   const { stats } = await game();

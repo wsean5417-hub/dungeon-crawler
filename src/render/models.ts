@@ -3,9 +3,11 @@ import {
   BufferAttribute,
   type BufferGeometry,
   CapsuleGeometry,
+  CircleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
+  RingGeometry,
   SphereGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -174,6 +176,10 @@ export const barrelGeometry = () =>
     [tube(0.33, 0.08), 0x25363a, 0, 0.38, 0],
     [tube(0.33, 0.08), 0x25363a, 0, 0.05, 0],
   ]);
+
+/** Marks a tile where a player would be noticed. */
+export const eyeGeometry = () =>
+  mergeGeometries([new RingGeometry(0.15, 0.2, 20), new CircleGeometry(0.07, 12)].map((g) => g.scale(1.25, 0.85, 1).rotateX(-Math.PI / 2)));
 
 export const flameGeometry = () =>
   build([

@@ -36,7 +36,7 @@ npm run dev
 - **Tapping a tile while an enemy is chosen** only closes the attack box, to prevent accidental moves.
 - **Undo in co-op:** any teammate's action other than a move clears everyone's undo.
 - **Melee reaches the 8 squares around you**, diagonals included, for players and enemies alike.
-- **Many ways to win.** No fight may depend on one set of tactics. `tests/variety.test.ts` plays every fight in eight styles, with mistakes, and fails if one stops being viable.
+- **Many ways to win.** No fight may depend on one set of tactics. `tests/variety-*.test.ts` plays every fight in eight styles, with mistakes, and fails if one stops being viable.
 - **No predictions.** The game does not say what enemies will do or how much damage is coming. The one exception is the brute's red tiles, because its smash is meant to be dodged.
 - **Enemies are individuals.** Two of the same kind can think differently: see `Nature` in `src/engine/types.ts`.
 - **Rewards for bold play.** Finishing an enemy gives the action back. Aliens drop med cells (3 health); troopers do not.
@@ -47,7 +47,10 @@ npm run dev
 - **Healing.** Leaving a room heals a third of missing health, on top of any med cells picked up.
 - **Rooms are random,** laid out from a seed in `src/engine/rooms.ts` and thrown away until they are fair. Rooms get harder in order.
 - **Shove.** One action pushes an enemy beside you one tile straight back. A crate or wall does 2 damage and stuns: one action less on its next turn (a crawler can move or bite, a trooper loses its turn). Another enemy in the way: both take 2. Brutes are too heavy.
-- **Unaware enemies.** One or two rooms per run are bigger, and nobody has noticed the players. Attacking, or coming within 3 tiles in plain sight, wakes them all.
+- **Unaware enemies.** One or two rooms per run are bigger, and nobody has noticed the players. Attacking, or coming within 3 tiles in plain sight, wakes them all. They wander one tile a turn, within 2 tiles of their post. Bright eyes on the floor mark where a player is noticed now, dim ones where the next step could notice them. Being walked into still leaves the player a full turn first.
+- **Clever crawlers respect an aiming player, but not always.** They go round if they can, sometimes hang back for a turn, never two turns running, and otherwise risk it.
+- **Barrels work after the fight too.** In a cleared room they cost nothing to set off, leave no fire and cannot put anyone down. Secrets may use this later.
+- **One colour, one meaning.** Purple is only what an enemy can hit. Being noticed is shown with eyes.
 - **Tall crates** stop every shot both ways, ready to fire included. They turn up from room 3, and are drawn slightly see-through so nobody is hidden behind them.
 - **Enemies have names.** Ordinary ones get everyday names (Space trooper Steven, Crawler Joe). Bosses and specialised enemies get over the top ones (Jason the Bloodthirsty).
 - **Enemies are numbered in turn order.** The number is fixed for the fight and shown on the board and in the turn order. Pointing at an enemy shows everywhere it could reach, never what it plans to do.
@@ -56,7 +59,8 @@ npm run dev
 - **Ready to fire.** Aim one of four ways for one action. The first enemy to move inside the gold tiles is shot for 8 (a healthy crawler dies) and its turn ends, though a brute keeps coming. It uses a bullet, follows you if you walk, and lasts until your next turn. Flankers and hunters go round the gold tiles when they can.
 - **Every enemy is slower than the player,** so keeping your distance and picking your ground pays off.
 - **Looks tell enemies apart.** Each `Nature` has its own model, so players can learn who does what. The game never explains it or says what comes next.
-- **Actions must be impossible to miss.** The count is in words beside the buttons, a kill announces its bonus action, and End turn only lights up when no actions are left.
+- **Actions must be impossible to miss.** The count is in words beside the buttons, a kill announces its bonus action, End turn only lights up when no actions are left, and asks once more if some are.
+- **Rules are learned on the way.** The start screen has one paragraph. Rooms give one tip each, and the full list is folded away.
 - **Restart button (T)** is for testing only. Remove it before release.
 - **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
 - **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.
@@ -87,7 +91,7 @@ npm run dev
 ## Stage 2, part by part
 
 1. Done: runs of random rooms, lives, healing, bigger rooms, tall crates, shove, unaware enemies.
-2. Explosive barrels, and burning, icy and wet floors. Barrels blow up when hit, hurting everything around, and enemies can set them off too. Fire burns whoever stands in it, ice slows movement, water puts fire out. Few and far between.
+2. Done: explosive barrels, and burning, icy and wet floors. Barrels blow up when hit, hurting everything around, and enemies can set them off too. Fire burns whoever stands in it, ice slows movement, water puts fire out. Few and far between.
 3. Choosing between two doors. Each has a hint, never an answer, and what a hint means changes every run: guided luck. Optional goals.
 4. Two puzzle rooms.
 5. The Hive Queen.

@@ -48,6 +48,8 @@ export const FIRE_ROUNDS = 3;
 
 /** How close a player can come before enemies that have not noticed them do. */
 export const NOTICE = 3;
+/** How far an enemy who has noticed nobody wanders from its post, one tile a turn. */
+export const PATROL = 2;
 
 /** Lives at the start of each world. */
 export const LIVES = 3;

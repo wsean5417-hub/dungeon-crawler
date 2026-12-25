@@ -1,4 +1,4 @@
-import { runEnemies } from './ai';
+import { patrol, runEnemies } from './ai';
 import { BARREL, MED_CELL, PLAYER, SHOVE, WEAPONS } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { burn, explode, fadeFires, touchFloor } from './hazards';
@@ -25,7 +25,7 @@ export function previewAttack(
   target: Enemy | Barrel,
   weapon: Weapon,
 ): { ok: true; damage: number; cover: boolean } | { ok: false; reason: string } {
-  if (player.ap < 1) return { ok: false, reason: 'No actions left' };
+  if (player.ap < 1 && state.status !== 'exploring') return { ok: false, reason: 'No actions left' };
   const gap = distance(player, target);
   const barrel = 'leaves' in target;
   if (weapon === 'sword') {
@@ -275,6 +275,16 @@ function explore(state: FightState, player: Player, a: Record<string, unknown>, 
     events.push({ type: 'stay', id: player.id });
     return { ok: true, state, events };
   }
+  if (a.type === 'attack') {
+    // Barrels can still be set off, free of charge.
+    const barrel = state.barrels.find((b) => b.id === a.target);
+    if (!barrel || (a.weapon !== 'sword' && a.weapon !== 'gun')) return fail('Unknown target');
+    const preview = previewAttack(state, player, barrel, a.weapon);
+    if (!preview.ok) return preview;
+    events.push({ type: 'burst', id: player.id, style: a.weapon, x: barrel.x, y: barrel.y });
+    explode(state, barrel, events);
+    return { ok: true, state, events };
+  }
   if (a.type !== 'exit') return fail('The fight is over');
   const exit = state.exits.find((e) => e.id === a.exit);
   if (!exit) return fail('Unknown exit');
@@ -309,6 +319,12 @@ function collect(state: FightState, player: Player, path: Vec[], events: GameEve
 function enemyPhase(state: FightState, events: GameEvent[]): void {
   events.push({ type: 'enemyPhase' });
   if (state.alertedAt !== null) runEnemies(state, events);
+  else {
+    patrol(state, events);
+    // Walking into a player wakes them, but they act only after the player's next turn.
+    const seen = noticed(state);
+    if (state.players.some((p) => p.hp > 0 && seen[tileIndex(p.x, p.y)])) alert(state, events);
+  }
   if (state.players.every((p) => p.hp <= 0)) return lose(state, events);
   // The last enemy can walk into someone's line of fire.
   if (state.enemies.length === 0) return clearRoom(state, events);

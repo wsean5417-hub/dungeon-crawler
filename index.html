@@ -51,25 +51,28 @@
     <div id="overlay">
       <div id="panel">
         <h1 id="panel-title">Clear the ship</h1>
-        <p id="panel-text">Six rooms, three lives, and no two runs the same. Clear a room to open its door, then look around as long as you like. You get two actions a turn. Enemies that look different think differently, so watch how each one moves.</p>
+        <p id="panel-text">Six rooms, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.</p>
         <div class="choices">
           <button id="play-run" class="primary" type="button">Start a run</button>
           <!-- For testing only: remove before release. -->
           <button id="play-practice" type="button">Practice the harder fight</button>
         </div>
-        <ul id="howto">
-          <li><b>Tap a lit tile</b> to move up to 4 tiles. <span class="touch">Hold first</span><span class="mouse">Hover first</span> to see your reach from there.</li>
-          <li><b>Tap an enemy</b> to attack it. Orange tiles are in reach of your sword, gold of your handgun.</li>
-          <li><b><span class="touch">Hold</span><span class="mouse">Hover over</span> an enemy</b> to see its reach in purple. Numbers show turn order.</li>
-          <li><b>Aim</b> to be ready to fire. The first enemy to move into the gold tiles is shot for 8 and stopped, though a brute keeps coming.</li>
-          <li><b>Crates</b> halve handgun damage from the far side, for you and for them. Tall steel ones stop shots completely.</li>
-          <li><b>Shove</b> an enemy beside you one tile back. A crate or wall hurts and stuns it, so it has one action less.</li>
-          <li><b>Barrels</b> blow up when hit, hurting everyone within a tile. Red ones leave fire, white ones ice, blue ones water. Troopers will shoot one beside you.</li>
-          <li><b>Greyed out, unaware enemies</b> have not noticed you. Get into position first: attacking, or stepping on a purple tile, wakes them all.</li>
-          <li><b>Finish an enemy</b> for a bonus action. Fallen aliens drop med cells that heal 3.</li>
-          <li><b>Red tiles</b> are about to be hit by the brute. It hurts aliens too, so lure them in.</li>
-          <li class="keys"><b>On a keyboard,</b> WASD or arrow keys choose a tile and Enter uses it.</li>
-        </ul>
+        <details id="howto">
+          <summary>All the rules</summary>
+          <ul>
+            <li><b>Tap a lit tile</b> to move up to 4 tiles. <span class="touch">Hold first</span><span class="mouse">Hover first</span> to see your reach from there.</li>
+            <li><b>Tap an enemy</b> to attack it. Orange tiles are in reach of your sword, gold of your handgun.</li>
+            <li><b><span class="touch">Hold</span><span class="mouse">Hover over</span> an enemy</b> to see its reach in purple. Numbers show turn order.</li>
+            <li><b>Aim</b> to be ready to fire. The first enemy to move into the gold tiles is shot for 8 and stopped, though a brute keeps coming.</li>
+            <li><b>Crates</b> halve handgun damage from the far side, for you and for them. Tall steel ones stop shots completely.</li>
+            <li><b>Shove</b> an enemy beside you one tile back. A crate or wall hurts and stuns it, so it has one action less.</li>
+            <li><b>Barrels</b> blow up when hit, hurting everyone within a tile. Red ones leave fire, white ones ice, blue ones water. Troopers will shoot one beside you.</li>
+            <li><b>Greyed out, unaware enemies</b> have not noticed you. Get into position first: attacking, or stepping on a bright eye, wakes them all. They wander a tile a turn.</li>
+            <li><b>Finish an enemy</b> for a bonus action. Fallen aliens drop med cells that heal 3.</li>
+            <li><b>Red tiles</b> are about to be hit by the brute. It hurts aliens too, so lure them in.</li>
+            <li class="keys"><b>On a keyboard,</b> WASD or arrow keys choose a tile and Enter uses it.</li>
+          </ul>
+        </details>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
