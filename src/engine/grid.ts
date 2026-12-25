@@ -1,13 +1,18 @@
 import { GRID_H, GRID_W, NOTICE, PATROL, WEAPONS } from './balance';
-import type { Dir, Enemy, FightState, Unit, Vec } from './types';
+import type { Crate, Enemy, FightState, Unit, Vec } from './types';
 
 const SIZE = GRID_W * GRID_H;
 export const UNREACHED = 255;
 
 export const tileIndex = (x: number, y: number) => y * GRID_W + x;
 export const inBounds = (x: number, y: number) => x >= 0 && y >= 0 && x < GRID_W && y < GRID_H;
-/** True for the 8 squares around a unit, which is as far as any melee weapon reaches. */
+/** True for the 8 squares around a tile. */
 export const touching = (a: Vec, b: Vec) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) === 1;
+/** True if both ways round the corner between two diagonal neighbours are blocked. `tiles` comes from `ground`. */
+export const pinched = (tiles: Uint8Array, a: Vec, b: Vec) =>
+  a.x !== b.x && a.y !== b.y && tiles[tileIndex(a.x, b.y)] === 1 && tiles[tileIndex(b.x, a.y)] === 1;
+/** Whether a melee weapon reaches from one tile to another: any of the 8 around, but not through a gap nobody could walk through. */
+export const strikes = (tiles: Uint8Array, a: Vec, b: Vec) => touching(a, b) && !pinched(tiles, a, b);
 /** Steps between two tiles, which is also how gun range is counted. */
 export const distance = (a: Vec, b: Vec) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
@@ -93,13 +98,30 @@ export function pathTo(dist: Uint8Array, to: Vec, blocked: Uint8Array): Vec[] {
   return path.reverse();
 }
 
-export const FACING: Record<Dir, readonly [dx: number, dy: number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-
 /** True unless a tall crate stands on the straight line between two tiles. The same in both directions. */
 export function sees(state: FightState, a: Vec, b: Vec): boolean {
   // Always measured from the same end, so rounding cannot make one side see and not the other.
   const [p, q] = tileIndex(a.x, a.y) < tileIndex(b.x, b.y) ? [a, b] : [b, a];
-  return !state.crates.some((c) => c.tall && crosses(p, q, c));
+  const { tall, gaps } = walls(state.crates);
+  return !tall.some((c) => crosses(p, q, c)) && !gaps.some(([c, d]) => cuts(p, q, c, d));
+}
+
+const known = new WeakMap<Crate[], { tall: Crate[]; gaps: [Crate, Crate][] }>();
+/** What stops shots: tall crates, and the gap between two that touch corner to corner. Crates never change, so it is worked out once a room. */
+function walls(crates: Crate[]) {
+  let found = known.get(crates);
+  if (!found) {
+    const tall = crates.filter((c) => c.tall);
+    const gaps = tall.flatMap((c, i) => tall.slice(i + 1).filter((d) => c.x !== d.x && c.y !== d.y && touching(c, d)).map((d): [Crate, Crate] => [c, d]));
+    known.set(crates, (found = { tall, gaps }));
+  }
+  return found;
+}
+
+/** Whether the line from `a` to `b` crosses the one from `c` to `d`. */
+function cuts(a: Vec, b: Vec, c: Vec, d: Vec): boolean {
+  const side = (p: Vec, q: Vec, t: Vec) => Math.sign((q.x - p.x) * (t.y - p.y) - (q.y - p.y) * (t.x - p.x));
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
 }
 
 /** Whether the line between two tile centres passes through a crate, with its corners shaved off a little. */
@@ -157,16 +179,33 @@ export function patrolSteps(state: FightState, enemy: Enemy): Vec[] {
   );
 }
 
-/** The tiles covered by someone ready to fire: one tile wide in front of them, then widening, as far as the handgun reaches. */
-export function cone(state: FightState, from: Vec, dir: Dir): Vec[] {
-  const [dx, dy] = FACING[dir];
+/** The direction from one tile to another in lowest terms, so that the same angle always looks the same. */
+export function heading(from: Vec, to: Vec): Vec {
+  const [x, y] = [to.x - from.x, to.y - from.y];
+  let [a, b] = [Math.abs(x), Math.abs(y)];
+  while (b) [a, b] = [b, a % b];
+  return { x: x / (a || 1), y: y / (a || 1) };
+}
+
+/** Whether someone ready to fire covers a tile: within 45 degrees of where they aim, as far as the handgun reaches. */
+export function covers(state: FightState, from: Vec, dir: Vec, tile: Vec): boolean {
+  const [x, y] = [tile.x - from.x, tile.y - from.y];
+  const along = x * dir.x + y * dir.y;
+  return (
+    along > 0 &&
+    distance(from, tile) <= WEAPONS.gun.range &&
+    2 * along * along > (x * x + y * y) * (dir.x * dir.x + dir.y * dir.y) &&
+    inRoom(state, tile.x, tile.y) &&
+    sees(state, from, tile)
+  );
+}
+
+/** Every tile covered by someone ready to fire. */
+export function cone(state: FightState, from: Vec, dir: Vec): Vec[] {
   const tiles: Vec[] = [];
-  for (let ahead = 1; ahead <= WEAPONS.gun.range; ahead++) {
-    const wide = Math.min(ahead - 1, WEAPONS.gun.range - ahead);
-    for (let side = -wide; side <= wide; side++) {
-      const t = { x: from.x + dx * ahead + dy * side, y: from.y + dy * ahead + dx * side };
-      if (inRoom(state, t.x, t.y) && sees(state, from, t)) tiles.push(t);
-    }
+  const far = WEAPONS.gun.range;
+  for (let y = from.y - far; y <= from.y + far; y++) {
+    for (let x = from.x - far; x <= from.x + far; x++) if (covers(state, from, dir, { x, y })) tiles.push({ x, y });
   }
   return tiles;
 }

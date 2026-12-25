@@ -188,15 +188,18 @@ async function playOn([name, options]) {
   await point(3, 3, 0);
   await landed();
   const ready = (await game()).s.players[0];
-  if (ready.aiming !== 'right' || ready.x !== 0) errors.push('Aiming did not work');
+  if (ready.aiming?.x !== 1 || ready.aiming.y !== 0 || ready.x !== 0) errors.push('Aiming did not work');
   await shot('ready');
   await press('#restart');
   await page.keyboard.press('q');
-  await page.keyboard.press(await keyFor('up'));
+  for (const way of ['up', 'right', 'right']) await page.keyboard.press(await keyFor(way));
   await mark();
   await page.keyboard.press('Enter');
   await landed();
-  if ((await game()).s.players[0].aiming !== 'up') errors.push('Aiming by keyboard did not work');
+  // Once up, then twice right, is a slanted aim.
+  const slant = (await game()).s.players[0].aiming;
+  if (slant?.x !== 2 || slant.y !== -1) errors.push('Aiming by keyboard did not work');
+  await shot('slant');
   if (!(await page.textContent('#moves-text')).startsWith('1 action left')) errors.push('The action count is wrong');
   await press('#restart');
 
@@ -229,6 +232,7 @@ async function playOn([name, options]) {
           const e = [...enemies, ...barrels].find((e) => e.id === a.target);
           await point(e.x, e.y, 0.4);
           if (!shown) await shot('attack');
+          if (!shown && (await page.evaluate(() => getComputedStyle(document.getElementById('labels')).isolation)) !== 'isolate') errors.push('Names can show through the attack box');
           shown = true;
           await press(a.type === 'shove' ? '#use-shove' : a.weapon === 'sword' ? '#use-sword' : '#use-gun');
           if (!cheered && a.weapon && e.hp <= (a.weapon === 'sword' ? 6 : 4)) {

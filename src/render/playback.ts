@@ -1,4 +1,3 @@
-import { FACING } from '../engine/grid';
 import type { GameEvent, Hit, Vec } from '../engine/types';
 import type { UnitView, View } from './view';
 
@@ -154,8 +153,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         break;
       case 'aim': {
         const u = view.units.get(e.id);
-        const [dx, dy] = FACING[e.dir];
-        if (u) face(u, u.body.position.x + dx, u.body.position.z + dy);
+        if (u) face(u, u.body.position.x + e.dir.x, u.body.position.z + e.dir.y);
         break;
       }
       case 'reload':

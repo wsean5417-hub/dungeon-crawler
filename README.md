@@ -35,7 +35,8 @@ npm run dev
 - **Weapon range belongs to the weapon.** Players and enemies holding the same weapon reach equally far. Only a future upgrade may change that.
 - **Tapping a tile while an enemy is chosen** only closes the attack box, to prevent accidental moves.
 - **Undo in co-op:** any teammate's action other than a move clears everyone's undo.
-- **Melee reaches the 8 squares around you**, diagonals included, for players and enemies alike.
+- **Melee reaches the 8 squares around you**, diagonals included, for players and enemies alike. Not through the gap between two crates (or barrels) that touch at a corner, because nobody can walk through it. Two tall ones stop shots there as well.
+- **Nobody stays stuck.** Enemies go round fire if there is a way. If not, they wait one turn at most and then walk through it. After a turn of getting nowhere they also look for a way round their own side.
 - **Many ways to win.** No fight may depend on one set of tactics. `tests/variety-*.test.ts` plays every fight in eight styles, with mistakes, and fails if one stops being viable.
 - **No predictions.** The game does not say what enemies will do or how much damage is coming. The one exception is the brute's red tiles, because its smash is meant to be dodged.
 - **Enemies are individuals.** Two of the same kind can think differently: see `Nature` in `src/engine/types.ts`.
@@ -56,7 +57,7 @@ npm run dev
 - **Enemies are numbered in turn order.** The number is fixed for the fight and shown on the board and in the turn order. Pointing at an enemy shows everywhere it could reach, never what it plans to do.
 - **Three lives per world.** A world is six rooms and a boss. Going down costs a life and restarts that room with the health you came in with, but never less than half, so losing is never a way to heal. Losing the third ends the run; XP is kept either way. Later, extra lives can be found in rooms, above all in secret ones. Still to agree in stage 4: whether a team shares its lives.
 - **Planned: parry.** Being hit while defending triggers a counter. Probably an upgrade players buy, so stage 3.
-- **Ready to fire.** Aim one of four ways for one action. The first enemy to move inside the gold tiles is shot for 8 (a healthy crawler dies) and its turn ends, though a brute keeps coming. It uses a bullet, follows you if you walk, and lasts until your next turn. Flankers and hunters go round the gold tiles when they can.
+- **Ready to fire.** Aim at any tile for one action, at any angle. It covers what is within 45 degrees of that line and in handgun range. The first enemy to move inside the gold tiles is shot for 8 (a healthy crawler dies) and its turn ends, though a brute keeps coming. It uses a bullet, follows you if you walk, and lasts until your next turn. Flankers and hunters go round the gold tiles when they can.
 - **Every enemy is slower than the player,** so keeping your distance and picking your ground pays off.
 - **Looks tell enemies apart.** Each `Nature` has its own model, so players can learn who does what. The game never explains it or says what comes next.
 - **Actions must be impossible to miss.** The count is in words beside the buttons, a kill announces its bonus action, End turn only lights up when no actions are left, and asks once more if some are.
@@ -65,6 +66,7 @@ npm run dev
 - **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
 - **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.
 - **Turn order and overhead bars, for stage 5:** the user does not like how the turn order strip or the health bars above players and enemies look. Redesign both, not just recolour them.
+- **Spitter, planned enemy:** fires acid that stays on a tile for a couple of turns. Floor tiles that fade, as fire does, already exist to build it on.
 - **Kill feed, planned:** short, entertaining lines when something dies, using the names, such as "Sean sliced Crawler Joe down the middle", with some goofy ones mixed in. Vary by weapon and enemy. Computer screens only: phones are cluttered enough, and it adds no information a player needs.
 - **Movement and range tiles, for stage 5:** the current solid colours are too in your face. Make the move, sword and handgun markings subtle, and restyle the floor tiles so they match. They must still be easy to tell apart, including on a phone and for colour-blind players.
 

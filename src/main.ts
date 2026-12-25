@@ -2,11 +2,11 @@ import { GRID_H, GRID_W, LIVES, PLAYER, WEAPONS } from './engine/balance';
 import { threatened } from './engine/ai';
 import { caught } from './engine/hazards';
 import { applyAction, cannotShove, carefulField, moveField, pathToExit, previewAttack } from './engine/fight';
-import { cone, cratesOnly, distance, distanceField, FACING, noticed, risky, sees, tileIndex, touching, UNREACHED } from './engine/grid';
+import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, UNREACHED } from './engine/grid';
 import { ROOMS } from './engine/rooms';
 import { enterRoom, loseLife, nextRoom, startRun, type Run } from './engine/run';
 import { createFight } from './engine/scenarios';
-import type { Action, Barrel, Dir, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
+import type { Action, Barrel, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
 import { nextTip } from './ui/tips';
 import { playEvents } from './render/playback';
 import { View } from './render/view';
@@ -34,9 +34,9 @@ const DOOR = GRID_W * GRID_H;
 /** Tile chosen with the arrow keys, or -1 while the pointer is in use. */
 let cursor = -1;
 let busy = false;
-/** True while choosing where to be ready to fire, and the direction pointed at so far. */
+/** True while choosing where to be ready to fire, and the tile pointed at so far. */
 let aiming = false;
-let aimDir: Dir | null = null;
+let aimTile: Vec | null = null;
 /** True while the player still has the action a kill gave back. */
 let bonus = false;
 /** The same, before the first move that can still be undone. */
@@ -60,10 +60,10 @@ function init() {
   const point = (e: PointerEvent) => {
     if (busy || !state || over(state)) return;
     if (aiming) {
-      const dir = dirTo(view.pick(e.clientX, e.clientY, []).tile);
-      canvas.style.cursor = dir ? 'pointer' : '';
-      if (dir === aimDir) return;
-      aimDir = dir;
+      const spot = aimSpot(e);
+      canvas.style.cursor = spot ? 'pointer' : '';
+      if (spot?.x === aimTile?.x && spot?.y === aimTile?.y) return;
+      aimTile = spot;
       paint();
       return;
     }
@@ -92,9 +92,8 @@ function init() {
     pressed = -1;
     if (busy || !state || over(state)) return;
     if (aiming) {
-      const dir = dirTo(view.pick(e.clientX, e.clientY, []).tile);
       // Pressing yourself, or outside the grid, calls it off.
-      aimAt(dir);
+      aimAt(aimSpot(e));
       return;
     }
     const { tile, enemy } = view.pick(e.clientX, e.clientY, targets(state));
@@ -111,8 +110,8 @@ function init() {
   canvas.addEventListener('pointerleave', (e) => {
     // Letting go outside the grid sends a mouse's release elsewhere, so the press must not linger.
     if (e.pointerId === pressed) pressed = -1;
-    if (aimDir) {
-      aimDir = null;
+    if (aimTile) {
+      aimTile = null;
       paint();
     }
     if (hover < 0) return;
@@ -178,9 +177,7 @@ function init() {
     if (step) {
       e.preventDefault();
       if (aiming) {
-        const [dx, dy] = onScreen(...step);
-        aimDir = (Object.keys(FACING) as Dir[]).find((d) => FACING[d][0] === dx && FACING[d][1] === dy)!;
-        paint();
+        steerAim(...step);
       } else moveCursor(...step);
       return;
     }
@@ -195,7 +192,7 @@ function init() {
     if ((e.key === 'Enter' || e.key === ' ') && !(document.activeElement instanceof HTMLButtonElement)) {
       e.preventDefault();
       if (aiming) {
-        if (aimDir) aimAt(aimDir);
+        if (aimTile) aimAt(aimTile);
         return;
       }
       if (cursor < 0 || !state) return;
@@ -235,7 +232,7 @@ function begin(fight: FightState) {
   selected = null;
   hover = cursor = -1;
   aiming = bonus = false;
-  aimDir = null;
+  aimTile = null;
   button('aim').setAttribute('aria-pressed', 'false');
   $('banner').hidden = true;
   named = '';
@@ -275,27 +272,38 @@ const canReach = (t: Vec) => {
   return steps > 0 && steps !== UNREACHED;
 };
 
-/** The direction from the player to a tile, whichever way it lies furthest. */
-function dirTo(tile: Vec | null): Dir | null {
-  if (!tile || !state) return null;
-  const dx = tile.x - me(state).x;
-  const dy = tile.y - me(state).y;
-  if (!dx && !dy) return null;
-  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
-  return dy > 0 ? 'down' : 'up';
+/** The tile or target under the pointer to aim at, or null for the player's own tile or outside the room. */
+function aimSpot(e: PointerEvent): Vec | null {
+  if (!state) return null;
+  const { tile, enemy } = view.pick(e.clientX, e.clientY, targets(state));
+  const at = enemy ?? tile;
+  return at && !(at.x === me(state).x && at.y === me(state).y) ? { x: at.x, y: at.y } : null;
+}
+
+/** Moves the tile aimed at with the keyboard, starting from the player, so any angle can be reached. */
+function steerAim(dx: number, dy: number) {
+  if (!state) return;
+  [dx, dy] = onScreen(dx, dy);
+  const { x, y } = me(state);
+  const from = aimTile ?? { x, y };
+  const to = { x: Math.max(0, Math.min(state.w - 1, from.x + dx)), y: Math.max(0, Math.min(state.h - 1, from.y + dy)) };
+  aimTile = to.x === x && to.y === y ? null : to;
+  paint();
 }
 
 function setAiming(on: boolean) {
   aiming = on;
-  aimDir = null;
+  aimTile = null;
   hover = cursor = -1;
   button('aim').setAttribute('aria-pressed', String(on));
   select(null);
 }
 
 /** Settles on a direction. None, or the one already chosen, just closes the choice. */
-function aimAt(dir: Dir | null) {
-  if (dir && state && dir !== me(state).aiming) void act({ type: 'aim', dir });
+function aimAt(tile: Vec | null) {
+  const now = state && me(state).aiming;
+  const dir = tile && state && heading(me(state), tile);
+  if (dir && tile && !(dir.x === now?.x && dir.y === now.y)) void act({ type: 'aim', x: tile.x, y: tile.y });
   else setAiming(false);
 }
 
@@ -337,7 +345,7 @@ async function act(action: Action) {
   keepTurn();
   if (action.type === 'end') tip = '';
   aiming = false;
-  aimDir = null;
+  aimTile = null;
   button('aim').setAttribute('aria-pressed', 'false');
   hover = -1;
   selected = null;
@@ -453,7 +461,7 @@ function select(id: string | null) {
   }
   const shove = button('use-shove');
   shove.hidden = isBarrel(enemy);
-  const why = isBarrel(enemy) ? null : cannotShove(me(state), enemy);
+  const why = isBarrel(enemy) ? null : cannotShove(state, me(state), enemy);
   shove.disabled = why !== null;
   const key = document.createElement('kbd');
   key.textContent = '3';
@@ -470,11 +478,13 @@ function placeTarget(enemy: Target | undefined = state ? targets(state).find((e)
   const stage = $('stage');
   const p = view.toScreen(enemy.x, enemy.y, 0.5);
   // Beside a barrel, clear of the tiles it would hit.
-  const gap = isBarrel(enemy) ? Math.abs(view.toScreen(enemy.x + (view.turned ? 0 : 1.6), enemy.y + (view.turned ? 1.6 : 0), 0).x - p.x) : 44;
-  let x = p.x + gap;
-  if (x + box.offsetWidth > stage.clientWidth - 4) x = p.x - gap - box.offsetWidth;
-  x = Math.max(4, Math.min(x, stage.clientWidth - box.offsetWidth - 4));
+  const gap = isBarrel(enemy) ? Math.abs(view.toScreen(enemy.x + (view.turned ? 0 : 1.6), enemy.y + (view.turned ? 1.6 : 0), 0).x - p.x) : 64;
   const y = Math.max(4, Math.min(p.y - box.offsetHeight / 2, stage.clientHeight - box.offsetHeight - 4));
+  // Whichever side hides fewer of the others, and the right if it makes no difference.
+  const others = targets(state!).filter((t) => t !== enemy).map((t) => view.toScreen(t.x, t.y, 0.5));
+  const hides = (x: number) => others.filter((o) => o.x > x - 20 && o.x < x + box.offsetWidth + 20 && o.y > y - 20 && o.y < y + box.offsetHeight + 20).length;
+  const fits = [p.x + gap, p.x - gap - box.offsetWidth].filter((x) => x >= 4 && x + box.offsetWidth <= stage.clientWidth - 4);
+  const x = fits.sort((a, b) => hides(a) - hides(b))[0] ?? Math.max(4, Math.min(p.x + gap, stage.clientWidth - box.offsetWidth - 4));
   box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
 }
 
@@ -494,7 +504,7 @@ const canLeave = (s: FightState) => s.status === 'exploring' && pathToExit(s, me
 
 const restingHint = () => {
   if (state?.status === 'exploring') return `Look around, ${canLeave(state) ? 'or leave by the door' : 'then head for the door'}`;
-  if (aiming) return 'Pick a direction. The first enemy to move there gets shot.';
+  if (aiming) return 'Pick any tile to aim at. The first enemy to step into the gold gets shot.';
   if (tip) return tip;
   if (state?.alertedAt === null) return 'Bright eyes give you away. Dim ones might, once they have moved.';
   return state && !me(state).ap ? 'End your turn when you are ready' : '';
@@ -556,17 +566,16 @@ function paint(s = state) {
   if (!s) return;
   const target = targets(s).find((e) => e.id === selected);
   const at = (i: number) => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) });
-  const lit = target ? tileIndex(target.x, target.y) : busy ? -1 : cursor >= 0 ? cursor : hover;
+  const lit = target ? tileIndex(target.x, target.y) : busy ? -1 : aiming ? (aimTile ? tileIndex(aimTile.x, aimTile.y) : -1) : cursor >= 0 ? cursor : hover;
   // Pointing at a tile shows what you could hit from there, choosing an enemy shows what you can hit from
   // here, and pointing at an enemy shows what it could hit.
-  const under = target ? undefined : targets(s).find((e) => tileIndex(e.x, e.y) === lit);
+  const under = target || aiming ? undefined : targets(s).find((e) => tileIndex(e.x, e.y) === lit);
   const pointed = under && !isBarrel(under) ? under : undefined;
   const zone = pointed && threatened(s, pointed);
   const barrel = [target, under].find((t) => t && isBarrel(t)) as Barrel | undefined;
-  // Where the player is ready to fire. While choosing, all four options show until one is pointed at.
-  const facing = aiming ? aimDir : me(s).aiming;
+  // Where the player is ready to fire. While choosing, everything in range shows until a tile is pointed at.
+  const facing = aiming ? aimTile && heading(me(s), aimTile) : me(s).aiming;
   const watched = new Set((facing ? cone(s, me(s), facing) : []).map((t) => tileIndex(t.x, t.y)));
-  const choices = new Set((aiming && !aimDir ? (Object.keys(FACING) as Dir[]).flatMap((d) => cone(s, me(s), d)) : []).map((t) => tileIndex(t.x, t.y)));
   const shown = (target && !isBarrel(target) ? target.id : undefined) ?? (pointed && !busy ? pointed.id : '');
   if (shown !== named) {
     showCondition(s, named);
@@ -586,7 +595,8 @@ function paint(s = state) {
     }
   }
   view.setEyes(eyes);
-  const from = target ? me(s) : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
+  const open = ground(s);
+  const from = target ? me(s) : aiming ? null : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
   if (!busy && !over(s)) hint(barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
   view.paint(
     (i) => !target && !under && !aiming && canReach(at(i)),
@@ -594,9 +604,9 @@ function paint(s = state) {
       zone ? (zone[i] ? 'threat' : null)
       : barrel ? (caught(s, barrel, at(i)) ? 'blast' : null)
       : watched.has(i) && !from ? 'aim'
-      : choices.has(i) ? 'gun'
+      : aiming ? (!aimTile && distance(me(s), at(i)) > 0 && distance(me(s), at(i)) <= WEAPONS.gun.range && sees(s, me(s), at(i)) ? 'gun' : null)
       : !from ? null
-      : touching(from, at(i)) ? 'sword'
+      : strikes(open, from, at(i)) ? 'sword'
       : distance(from, at(i)) <= WEAPONS.gun.range && sees(s, from, at(i)) ? 'gun'
       : null,
     s.enemies.flatMap((e) => e.windup ?? []),

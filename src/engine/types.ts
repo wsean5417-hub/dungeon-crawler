@@ -43,7 +43,6 @@ export type Nature =
   | 'hunter'
   | 'smasher';
 export type Weapon = 'sword' | 'gun';
-export type Dir = 'up' | 'down' | 'left' | 'right';
 
 export interface Unit {
   id: string;
@@ -62,8 +61,8 @@ export interface Player extends Unit {
   ap: number;
   ammo: number;
   defending: boolean;
-  /** Ready to fire this way until the next turn, or null. */
-  aiming: Dir | null;
+  /** Ready to fire this way until the next turn, or null. Steps across and down, in lowest terms, so it can be any angle. */
+  aiming: Vec | null;
   /** True once this player has finished their part of the current round. */
   ended: boolean;
   /** The exit this player is waiting at, or null. The team leaves once everyone standing has picked the same one. */
@@ -84,7 +83,7 @@ export interface Enemy extends Unit {
   stunned: boolean;
   /** Where it stands guard. It wanders around here until it notices someone. */
   post: Vec;
-  /** Held back last turn because a player was aiming its way. It does not do that twice running. */
+  /** Got nowhere last turn, because of fire, a player's aim or its own side. It does not put up with that twice running. */
   waited: boolean;
 }
 
@@ -120,7 +119,8 @@ export type Action =
   | { type: 'shove'; target: string }
   | { type: 'reload' }
   | { type: 'defend' }
-  | { type: 'aim'; dir: Dir }
+  /** Be ready to fire towards a tile. */
+  | { type: 'aim'; x: number; y: number }
   | { type: 'undo' }
   | { type: 'end' }
   | { type: 'exit'; exit: string }
@@ -159,7 +159,7 @@ export type GameEvent =
   | { type: 'burn'; hit: Hit }
   | { type: 'reload'; id: string }
   | { type: 'defend'; id: string }
-  | { type: 'aim'; id: string; dir: Dir }
+  | { type: 'aim'; id: string; dir: Vec }
   /** A player who was ready to fire shot an enemy that moved. */
   | { type: 'snap'; id: string; hit: Hit }
   | { type: 'windup'; id: string; tiles: Vec[] }

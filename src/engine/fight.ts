@@ -2,8 +2,8 @@ import { patrol, runEnemies } from './ai';
 import { BARREL, MED_CELL, PLAYER, SHOVE, WEAPONS } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { burn, explode, fadeFires, touchFloor } from './hazards';
-import { blockedTiles, cratesOnly, distance, distanceField, FACING, inBounds, inCover, inRoom, noticed, pathTo, sees, tileIndex, touching, UNREACHED } from './grid';
-import type { Barrel, Dir, Enemy, Exit, FightState, GameEvent, Hit, Player, Result, Vec, Weapon } from './types';
+import { blockedTiles, cratesOnly, distance, distanceField, ground, heading, inBounds, inCover, inRoom, noticed, pathTo, pinched, sees, strikes, tileIndex, touching, UNREACHED } from './grid';
+import type { Barrel, Enemy, Exit, FightState, GameEvent, Hit, Player, Result, Vec, Weapon } from './types';
 
 const fail = (reason: string): Result => ({ ok: false, reason });
 
@@ -29,7 +29,8 @@ export function previewAttack(
   const gap = distance(player, target);
   const barrel = 'leaves' in target;
   if (weapon === 'sword') {
-    if (!touching(player, target)) return { ok: false, reason: 'Too far' };
+    const why = outOfReach(state, player, target);
+    if (why) return { ok: false, reason: why };
     return { ok: true, damage: barrel ? BARREL.damage : PLAYER.swordDamage, cover: false };
   }
   if (player.ammo < 1) return { ok: false, reason: 'Reload first' };
@@ -38,6 +39,12 @@ export function previewAttack(
   if (barrel) return { ok: true, damage: BARREL.damage, cover: false };
   const cover = inCover(cratesOnly(state), player, target);
   return { ok: true, damage: finalDamage(WEAPONS.gun.damage, cover, false), cover };
+}
+
+/** Why a melee attack cannot reach, or null if it can. */
+function outOfReach(state: FightState, from: Vec, to: Vec): string | null {
+  if (!touching(from, to)) return 'Too far';
+  return strikes(ground(state), from, to) ? null : 'Crates in the way';
 }
 
 /** Steps to every tile this player can move to with one action. */
@@ -120,7 +127,7 @@ export function applyAction(state: FightState, playerId: string, action: unknown
     case 'shove': {
       const enemy = next.enemies.find((e) => e.id === a.target);
       if (!enemy) return fail('Unknown target');
-      const reason = cannotShove(player, enemy);
+      const reason = cannotShove(next, player, enemy);
       if (reason) return fail(reason);
       alert(next, events);
       shove(next, player, enemy, events);
@@ -140,15 +147,19 @@ export function applyAction(state: FightState, playerId: string, action: unknown
       events.push({ type: 'defend', id: player.id });
       next.undo = [];
       break;
-    case 'aim':
-      if (typeof a.dir !== 'string' || !Object.hasOwn(FACING, a.dir)) return fail('Unknown direction');
+    case 'aim': {
+      const { x, y } = a;
+      if (!Number.isInteger(x) || !Number.isInteger(y) || !inRoom(next, x as number, y as number)) return fail('Not a tile');
+      const dir = heading(player, { x: x as number, y: y as number });
+      if (!dir.x && !dir.y) return fail('Pick another tile');
       if (player.ammo < 1) return fail('Reload first');
-      if (player.aiming === a.dir) return fail('Already aiming there');
+      if (player.aiming?.x === dir.x && player.aiming.y === dir.y) return fail('Already aiming there');
       if (player.aiming) player.ap++;
-      player.aiming = a.dir as Dir;
-      events.push({ type: 'aim', id: player.id, dir: player.aiming });
+      player.aiming = dir;
+      events.push({ type: 'aim', id: player.id, dir });
       next.undo = [];
       break;
+    }
     default:
       return fail('Unknown action');
   }
@@ -171,16 +182,15 @@ function reward(state: FightState, player: Player, events: GameEvent[]): void {
 }
 
 /** Why a shove is not possible, or null if it is. */
-export function cannotShove(player: Player, enemy: Enemy): string | null {
+export function cannotShove(state: FightState, player: Player, enemy: Enemy): string | null {
   if (player.ap < 1) return 'No actions left';
-  if (!touching(player, enemy)) return 'Too far';
-  return enemy.kind === 'brute' ? 'Too heavy' : null;
+  return outOfReach(state, player, enemy) ?? (enemy.kind === 'brute' ? 'Too heavy' : null);
 }
 
 /** Pushes an enemy one tile straight back. Anything in the way hurts it, and a crate or wall stuns it too. */
 function shove(state: FightState, player: Player, enemy: Enemy, events: GameEvent[]): void {
   const to = { x: enemy.x * 2 - player.x, y: enemy.y * 2 - player.y };
-  const solid = !inRoom(state, to.x, to.y) || cratesOnly(state)[tileIndex(to.x, to.y)] === 1;
+  const solid = !inRoom(state, to.x, to.y) || cratesOnly(state)[tileIndex(to.x, to.y)] === 1 || pinched(ground(state), enemy, to);
   const other = [...state.players, ...state.enemies].find((u) => u.x === to.x && u.y === to.y);
   const hits: Hit[] = [];
   const barrel = state.barrels.find((b) => b.x === to.x && b.y === to.y);

@@ -46,9 +46,13 @@ export function random(seed: number) {
   return () => Math.sqrt(-2 * Math.log(next() + 1e-9)) * Math.cos(2 * Math.PI * next());
 }
 
+/** Straight and diagonal. Players can aim at any angle, but these are enough to play well. */
+const AIMS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
+
 export function options(s: FightState, style: Style): Action[] {
+  const p = s.players[0]!;
   const list: Action[] = [{ type: 'reload' }];
-  if (style.gun !== false) for (const dir of ['up', 'down', 'left', 'right'] as const) list.push({ type: 'aim', dir });
+  if (style.gun !== false) for (const [dx, dy] of AIMS) list.push({ type: 'aim', x: p.x + dx, y: p.y + dy });
   if (style.defend !== false) list.push({ type: 'defend' });
   for (const { id: target } of s.enemies) {
     if (style.sword !== false) list.push({ type: 'attack', weapon: 'sword', target }, { type: 'shove', target });
@@ -104,7 +108,7 @@ export function wins(scenario: ScenarioId, style: Style, seed: number, mistakes:
     const seen = new Map<string, FightState>();
     const add = (state: FightState) => {
       const p = state.players[0]!;
-      const key = [p.x, p.y, p.ammo, p.defending, p.aiming, p.ap, p.hp, p.burning, s.barrels.length, ...state.enemies.map((e) => [e.id, e.hp, e.x, e.y, e.stunned, e.burning])].join();
+      const key = [p.x, p.y, p.ammo, p.defending, p.aiming?.x, p.aiming?.y, p.ap, p.hp, p.burning, s.barrels.length, ...state.enemies.map((e) => [e.id, e.hp, e.x, e.y, e.stunned, e.burning])].join();
       if (!seen.has(key)) seen.set(key, state);
     };
     add(s);

@@ -255,6 +255,8 @@ kbd {
 #labels {
   position: absolute;
   inset: 0;
+  /* Names stay below the attack box, whatever order they have among themselves. */
+  isolation: isolate;
   pointer-events: none;
 }
 .unit {

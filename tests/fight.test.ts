@@ -58,9 +58,9 @@ describe('player actions', () => {
     for (let x = 3; x <= 5; x++) {
       for (let y = 3; y <= 5; y++) {
         if (x === 4 && y === 4) continue;
-        // Crates everywhere else, so nobody can shift to a better square first.
+        // Crates everywhere else, apart from the way round a corner.
         const crates: [number, number][] = [];
-        for (let cx = 2; cx <= 6; cx++) for (let cy = 2; cy <= 6; cy++) if ((cx !== 4 || cy !== 4) && (cx !== x || cy !== y)) crates.push([cx, cy]);
+        for (let cx = 2; cx <= 6; cx++) for (let cy = 2; cy <= 6; cy++) if ((cx !== 4 || cy !== 4) && (cx !== x || cy !== y) && (cx !== x || cy !== 4)) crates.push([cx, cy]);
         const s = arena([4, 4], [['crawler', x, y]], crates);
         s.enemies[0]!.maxHp = s.enemies[0]!.hp = 20;
         expect(ok(s, { type: 'attack', weapon: 'sword', target: 'e0' }).state.enemies[0]!.hp).toBe(14);
@@ -137,7 +137,7 @@ describe('player actions', () => {
 });
 
 describe('ready to fire', () => {
-  const aim = (dir: string) => ({ type: 'aim', dir });
+  const aim = (way: 'right' | 'up') => ({ type: 'aim', ...(way === 'up' ? { x: 0, y: 0 } : { x: 9, y: 4 }) });
 
   it('shoots and stops the first enemy to move into the cone, and only that one', () => {
     const s = ok(arena([0, 4], [['crawler', 7, 4], ['crawler', 7, 5]]), aim('right')).state;
@@ -192,9 +192,9 @@ describe('ready to fire', () => {
     let s = ok(arena([0, 4], [['crawler', 9, 0]]), aim('right')).state;
     expect(s.players[0]!.ap).toBe(1);
     s = ok(s, { type: 'move', x: 0, y: 3 }).state;
-    expect(s.players[0]).toMatchObject({ aiming: 'right', ap: 0 });
+    expect(s.players[0]).toMatchObject({ aiming: { x: 1, y: 0 }, ap: 0 });
     s = ok(s, aim('up')).state;
-    expect(s.players[0]).toMatchObject({ aiming: 'up', ap: 0 });
+    expect(s.players[0]).toMatchObject({ aiming: { x: 0, y: -1 }, ap: 0 });
     expect(reason(s, aim('up'))).toBe('Already aiming there');
     s.players[0]!.aiming = null;
     expect(reason(s, aim('up'))).toBe('No actions left');
@@ -206,6 +206,107 @@ describe('ready to fire', () => {
     const turn = (nature: Nature) => ok(ok(arena([0, 4], [['crawler', 7, 4, nature], ['trooper', 9, 0]]), aim('right')).state, { type: 'end' }).events;
     expect(turn('charger').some((e) => e.type === 'snap')).toBe(true);
     expect(turn('flanker').some((e) => e.type === 'snap')).toBe(false);
+  });
+});
+
+describe('aiming at any angle', () => {
+  const s = arena([4, 4], [['brute', 0, 0]]);
+  const has = (tiles: Vec[], x: number, y: number) => tiles.some((t) => t.x === x && t.y === y);
+
+  it('covers the tiles within 45 degrees, straight or not', () => {
+    const right = cone(s, { x: 0, y: 4 }, { x: 1, y: 0 });
+    expect(right).toHaveLength(18);
+    expect([has(right, 1, 4), has(right, 1, 5), has(right, 3, 6), has(right, 6, 4), has(right, 7, 4)]).toEqual([true, false, true, true, false]);
+    const diagonal = cone(s, { x: 0, y: 0 }, { x: 1, y: 1 });
+    expect(diagonal).toHaveLength(15);
+    expect([has(diagonal, 1, 1), has(diagonal, 3, 3), has(diagonal, 1, 0), has(diagonal, 5, 1)]).toEqual([true, true, false, true]);
+  });
+
+  it('always covers the tile it was pointed at, in range, and never wraps behind', () => {
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+      if (x === 4 && y === 4) continue;
+      const next = ok(s, { type: 'aim', x, y }).state;
+      const gold = cone(next, next.players[0]!, next.players[0]!.aiming!);
+      expect(has(gold, x, y)).toBe(Math.abs(x - 4) + Math.abs(y - 4) <= WEAPONS.gun.range);
+      expect(has(gold, 8 - x, 8 - y)).toBe(false);
+    }
+  });
+
+  it('two tiles the same way are the same aim', () => {
+    const once = ok(s, { type: 'aim', x: 5, y: 6 }).state;
+    expect(once.players[0]!.aiming).toEqual({ x: 1, y: 2 });
+    expect(reason(once, { type: 'aim', x: 4, y: 4 })).toBe('Pick another tile');
+    const far = arena([0, 0], [['brute', 9, 7]]);
+    expect(reason(ok(far, { type: 'aim', x: 1, y: 1 }).state, { type: 'aim', x: 6, y: 6 })).toBe('Already aiming there');
+  });
+});
+
+describe('the gap between two crates that touch at a corner', () => {
+  const gap: [number, number][] = [[4, 3], [3, 4]];
+
+  it('stops melee and shoves, both ways, but one crate does not', () => {
+    const s = arena([3, 3], [['crawler', 4, 4]], gap);
+    expect(reason(s, { type: 'attack', weapon: 'sword', target: 'e0' })).toBe('Crates in the way');
+    expect(reason(s, { type: 'shove', target: 'e0' })).toBe('Crates in the way');
+    expect(reason(arena([3, 3], [['crawler', 4, 4]], [[4, 3]]), { type: 'attack', weapon: 'sword', target: 'e0' })).toBe('ok');
+    const { events } = ok(s, { type: 'end' });
+    // It has to walk round first, so if it bites it is from somewhere else.
+    const move = events.find((e) => e.type === 'move');
+    expect(move?.type === 'move' && move.path.length).toBeTruthy();
+  });
+
+  it('a barrel can close it too, and an enemy cannot be shoved through it', () => {
+    const s = arena([3, 3], [['crawler', 4, 4]], [[4, 3]]);
+    s.barrels = [{ id: 'b', x: 3, y: 4, leaves: 'ice' }];
+    expect(reason(s, { type: 'attack', weapon: 'sword', target: 'e0' })).toBe('Crates in the way');
+    const pushed = ok(arena([3, 3], [['crawler', 4, 4]], [[5, 4], [4, 5]]), { type: 'shove', target: 'e0' }).state;
+    expect(pushed.enemies[0]).toMatchObject({ x: 4, y: 4, hp: 6, stunned: true });
+  });
+
+  it('stops shots when both crates are tall', () => {
+    const s = arena([2, 2], [['trooper', 5, 5]], gap);
+    expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e0' })).toBe('ok');
+    s.crates = s.crates.map((c) => ({ ...c, tall: true }));
+    expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e0' })).toBe('No clear shot');
+  });
+});
+
+describe('enemies cut off by fire', () => {
+  const burning = (s: FightState, tiles: [number, number][]) => {
+    s.floor = tiles.map(([x, y]) => ({ x, y, kind: 'fire' as const, left: 9 }));
+    return s;
+  };
+  const wall = (x: number, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i): [number, number] => [x, from + i]);
+  const run = (s: FightState, turns: number) => {
+    const seen = [s.enemies[0]!];
+    for (let i = 0; i < turns && s.status === 'fighting'; i++) {
+      s = ok(s, { type: 'end' }).state;
+      if (s.enemies[0]) seen.push(s.enemies[0]);
+    }
+    return { s, seen };
+  };
+
+  it('go round straight away if there is a way, even a longer one', () => {
+    const { s, seen } = run(burning(arena([1, 4], [['brute', 7, 4]]), wall(6, 1, 7)), 3);
+    expect(seen[1]).toMatchObject({ y: 2 });
+    expect(seen.every((e) => e.burning === 0)).toBe(true);
+    expect(s.enemies[0]!.hp).toBe(24);
+  });
+
+  it('with no way round, wait one turn at most and then go through', () => {
+    for (const [kind, nature] of [['brute', 'smasher'], ['crawler', 'charger'], ['crawler', 'flanker']] as const) {
+      const { seen } = run(burning(arena([1, 4], [[kind, 7, 4, nature], ['trooper', 9, 7]]), wall(6, 0, 7)), 2);
+      expect(seen[1]!.x, nature).toBeGreaterThan(6);
+      expect(seen[2]!.x, nature).toBeLessThan(7);
+    }
+  });
+
+  it('go round their own side when it blocks the way', () => {
+    // A trooper that is happy where it is fills the short way in.
+    const crates = Array.from({ length: 7 }, (_, y): [number, number] => [5, y]).filter(([, y]) => y !== 4);
+    const s = arena([1, 4], [['crawler', 6, 4], ['trooper', 5, 4]], crates);
+    s.enemies[0]!.waited = true;
+    expect(ok(s, { type: 'end' }).state.enemies[0]!.y).toBeGreaterThan(4);
   });
 });
 
@@ -265,7 +366,7 @@ describe('tall crates', () => {
     expect(reason(s, { type: 'attack', weapon: 'gun', target: 'e0' })).toBe('No clear shot');
     expect(forecast(s).size).toBe(0);
     expect(threatened(s, s.enemies[0]!)[tileIndex(2, 4)]).toBe(0);
-    const gold = cone(s, { x: 2, y: 4 }, 'right');
+    const gold = cone(s, { x: 2, y: 4 }, { x: 1, y: 0 });
     expect(gold).toContainEqual({ x: 3, y: 4 });
     expect(gold).not.toContainEqual({ x: 6, y: 4 });
   });
@@ -296,7 +397,7 @@ describe('dodging a player who is aiming', () => {
     s.enemies[0]!.number = number;
     return s;
   };
-  const turn = (s: FightState) => ok(s.players[0]!.aiming ? s : ok(s, { type: 'aim', dir: 'right' }).state, { type: 'end' }).state;
+  const turn = (s: FightState) => ok(s.players[0]!.aiming ? s : ok(s, { type: 'aim', x: 9, y: 4 }).state, { type: 'end' }).state;
 
   it('clever crawlers sometimes hang back, but never two turns running', () => {
     const waits: number[] = [];
@@ -319,7 +420,7 @@ describe('dodging a player who is aiming', () => {
     const s = arena([1, 4], [['crawler', 8, 4, 'flanker'], ['brute', 0, 0]]);
     s.round = 9;
     s.floor = Array.from({ length: 80 }, (_, i) => ({ x: i % 10, y: Math.floor(i / 10), kind: 'ice' as const, left: null }));
-    for (const e of ok(ok(s, { type: 'aim', dir: 'right' }).state, { type: 'end' }).events) {
+    for (const e of ok(ok(s, { type: 'aim', x: 9, y: 4 }).state, { type: 'end' }).events) {
       if (e.type !== 'move') continue;
       let at: Vec = s.enemies.find((u) => u.id === e.id)!;
       for (const t of e.path) {
@@ -849,7 +950,7 @@ describe('untrusted input', () => {
     { type: 'move', x: -1, y: 0 }, { type: 'move', x: 10, y: 3 }, { type: 'move', x: NaN, y: 0 }, { type: 'move', x: '1', y: 3 },
     { type: 'move', x: 0, y: 3 }, { type: 'attack' }, { type: 'attack', weapon: 'nuke', target: 'enemy:0' },
     { type: 'attack', weapon: 'gun', target: 'p0' }, { type: 'attack', weapon: 'gun', target: { id: 1 } }, { type: 'shove' }, { type: 'shove', target: 'enemy:0' }, { type: 'shove', target: 'p0' }, { type: '__proto__' },
-    { type: 'aim' }, { type: 'aim', dir: 'toString' }, { type: 'aim', dir: ['up'] },
+    { type: 'aim' }, { type: 'aim', x: 'toString', y: 0 }, { type: 'aim', x: 1.5, y: 0 }, { type: 'aim', x: -1, y: 0 }, { type: 'aim', x: 1e9, y: 0 },
   ])('rejects %j', (action) => expect(applyAction(s, 'p0', action).ok).toBe(false));
   it('rejects unknown players and scenario names', () => {
     expect(reason(s, { type: 'end' }, 'nobody')).toBe('Unknown player');
@@ -912,7 +1013,7 @@ describe('random play', () => {
           { type: 'attack', weapon: pick(2) ? 'gun' : 'sword', target: s.barrels[0]?.id ?? target },
           { type: 'reload' },
           { type: 'defend' },
-          { type: 'aim', dir: ['up', 'down', 'left', 'right'][pick(4)] },
+          { type: 'aim', x: pick(14) - 1, y: pick(12) - 1 },
           { type: 'undo' },
           { type: 'end' },
         ];

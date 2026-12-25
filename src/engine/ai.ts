@@ -1,5 +1,5 @@
 import { CHARGE, ENEMY, GRID_H, GRID_W, READY, WEAPONS } from './balance';
-import { blockedTiles, cone, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, patrolSteps, sees, tileIndex, touching, UNREACHED } from './grid';
+import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, patrolSteps, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { dice, mix } from './random';
 import { burn, caught, explode, touchFloor } from './hazards';
 import { clearFallen, hurt } from './damage';
@@ -25,11 +25,7 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
     if (enemy.windup) release(state, enemy, events);
     if (standing(state).length === 0) return;
     if (enemy.hp <= 0) continue;
-    const gap = () => Math.min(...standing(state).map((p) => distance(enemy, p)));
-    const before = gap();
     act(state, enemy, crates, events);
-    // Pacing about out of reach is still holding back. Coming closer another way is not.
-    if (gap() < before) enemy.waited = false;
   }
 }
 
@@ -47,9 +43,26 @@ export function patrol(state: FightState, events: GameEvent[]): void {
   if (steps.length) events.push({ type: 'patrol', steps });
 }
 
+/** Who an enemy is after, and how it means to get there. */
+interface Plan {
+  targets: Player[];
+  target: Player;
+  stunned: boolean;
+  /** Everything solid, and ice. */
+  open: Uint8Array;
+  /** The same, plus whatever it has decided to walk round. */
+  ways: Uint8Array;
+  /** Walking distance to the target along those ways. */
+  field: Uint8Array;
+  blocked: Uint8Array;
+  /** Tiles it is willing to end this turn on. */
+  reach: Uint8Array;
+  /** It got nowhere last turn, so now it has to. */
+  bold: boolean;
+}
+
 function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEvent[]): void {
   const stats = ENEMY[enemy.kind];
-  const range = WEAPONS.gun.range;
   const targets = standing(state);
   const stunned = enemy.stunned;
   enemy.stunned = false;
@@ -57,34 +70,73 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
 
   // Walking distance to each player, ignoring other units so a queue of enemies still advances.
   const open = ground(state);
+  const at = tileIndex(enemy.x, enemy.y);
   let target = targets[0]!;
   let field = distanceField(target, open);
   for (const other of targets.slice(1)) {
     const f = distanceField(other, open);
-    const at = tileIndex(enemy.x, enemy.y);
     if (f[at]! < field[at]! || (f[at] === field[at] && other.hp < target.hp)) {
       target = other;
       field = f;
     }
   }
 
+  const bold = enemy.waited;
   const blocked = blockedTiles(state, enemy);
-  // Nobody walks into fire. It goes out soon enough.
-  for (const f of state.floor) if (f.kind === 'fire') blocked[tileIndex(f.x, f.y)] = 1;
+  let ways = open;
+  let cutOff = false;
+  const fire = state.floor.filter((f) => f.kind === 'fire').map((f) => tileIndex(f.x, f.y));
+  /** Tries to find a way that avoids these tiles as well. */
+  const round = (avoid: number[]): boolean => {
+    const tiles = open.slice();
+    for (const i of avoid) if (i !== at) tiles[i] = 1;
+    const f = distanceField(target, tiles);
+    if (f[at] === UNREACHED) return false;
+    ways = tiles;
+    field = f;
+    return true;
+  };
+  const block = (tiles: number[]) => tiles.forEach((i) => (blocked[i] = 1));
+  if (bold) {
+    // Round everything if it can. If not, through the fire rather than waiting any longer.
+    const allies = state.enemies.filter((e) => e !== enemy).map((e) => tileIndex(e.x, e.y));
+    if (round([...allies, ...fire])) block(fire);
+    else if (!round(allies) && round(fire)) block(fire);
+  } else if (fire.length) {
+    // With no way round, it stays out of the fire for one turn.
+    cutOff = !round(fire);
+    block(fire);
+  }
+
   let reach = distanceField(enemy, blocked, stats.move);
-  const held = enemy.waited;
-  enemy.waited = false;
+  let careful = false;
   if ((enemy.nature === 'flanker' || enemy.nature === 'hunter') && targets.some((p) => p.aiming)) {
     // The clever ones go round anywhere a player is aiming. With no way round, they sometimes hang back
     // for a turn, but never two running, and some turns they simply risk it.
+    const aimed = [...blocked.keys()].filter((i) => targets.some((p) => p.aiming && covers(state, p, p.aiming, tileAt(i))));
     const dodging = blocked.slice();
-    for (const p of targets) if (p.aiming) for (const t of cone(state, p, p.aiming)) dodging[tileIndex(t.x, t.y)] = 1;
+    for (const i of aimed) dodging[i] = 1;
     const safe = distanceField(enemy, dodging, stats.move);
-    const canAttack = (t: Vec) => (stats.weapon === 'gun' ? distance(t, target) <= range && sees(state, t, target) : touching(t, target));
-    const careful = patient(state) && !held && (state.round + enemy.number) % 2 === 0;
+    const canAttack = (t: Vec) => (stats.weapon === 'gun' ? distance(t, target) <= WEAPONS.gun.range && sees(state, t, target) : strikes(open, t, target));
+    careful = patient(state) && !bold && (state.round + enemy.number) % 2 === 0;
     if (careful || someTile(safe, canAttack)) reach = safe;
-    enemy.waited = careful;
+    if (careful) round([...aimed, ...fire]);
   }
+
+  const before = field[at]!;
+  const done = events.length;
+  carryOut(state, enemy, crates, { targets, target, stunned, open, ways, field, blocked, reach, bold }, events);
+  const acted = events.slice(done).some((e) => (e.type === 'attack' || e.type === 'windup' || e.type === 'burst') && e.id === enemy.id);
+  const closer = field[tileIndex(enemy.x, enemy.y)]! < before;
+  // Circling or working round cover is not being stuck, unless there was nothing else it could do.
+  const clever = enemy.nature === 'flanker' || enemy.nature === 'hunter';
+  enemy.waited = !stunned && !acted && !closer && (!clever || careful || cutOff);
+}
+
+function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Plan, events: GameEvent[]): void {
+  const { targets, target, stunned, open, ways, field, blocked, reach, bold } = plan;
+  const stats = ENEMY[enemy.kind];
+  const range = WEAPONS.gun.range;
   /** Returns false if someone's shot stopped it, which ends its turn. */
   const step = (score: (tile: Vec, walk: number) => number): boolean => {
     const best = bestTile(reach, field, score);
@@ -115,13 +167,13 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
     const canSee = (t: Vec) => canShoot(t) && !inCover(crates, t, target);
     if (enemy.nature === 'hunter' && !clear.length && (victim || !someTile(reach, canSee))) {
       // Keep working round the cover, even if it takes several turns. Shoot only if there is no way.
-      const walks = distanceField(enemy, open);
+      const walks = distanceField(enemy, ways);
       let goal = -1;
       walks.forEach((cost, i) => {
         if (cost !== UNREACHED && cost < (walks[goal] ?? UNREACHED) && canSee(tileAt(i))) goal = i;
       });
       if (goal >= 0) {
-        const toGoal = distanceField(tileAt(goal), open);
+        const toGoal = distanceField(tileAt(goal), ways);
         const from = { x: enemy.x, y: enemy.y };
         if (!step((tile) => -toGoal[tileIndex(tile.x, tile.y)]! * 10)) return;
         if (enemy.x !== from.x || enemy.y !== from.y) return;
@@ -144,20 +196,20 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
 
   const allies = state.enemies.filter((e) => e !== enemy);
   // Circling is free for the first few rounds. After that every step must also close in, or a flanker could stay away for good.
-  const closerThan = !patient(state) ? field[tileIndex(enemy.x, enemy.y)]! : Infinity;
+  const closerThan = bold || !patient(state) ? field[tileIndex(enemy.x, enemy.y)]! : Infinity;
   // With nobody else to keep the player busy, circling only wastes time.
   const from = { x: enemy.x, y: enemy.y };
   let going: boolean;
   // Stunned, it has one action instead of two: attack if it can, otherwise move.
-  if (stunned && targets.some((p) => touching(enemy, p))) going = true;
-  else if (enemy.nature === 'flanker' && allies.length) going = step(flank(enemy, target, closerThan, allies, crates, someTile(reach, (t) => touching(t, target))));
-  else if (enemy.kind === 'brute') going = step((tile, walk) => -walk * 10 + (touching(tile, target) ? 30 : lane(tile, target, open) ? 25 : 0));
-  else going = step((tile, walk) => (touching(tile, target) ? 0 : -walk * 10));
+  if (stunned && targets.some((p) => strikes(open, enemy, p))) going = true;
+  else if (enemy.nature === 'flanker' && allies.length) going = step(flank(enemy, target, closerThan, allies, crates, open, someTile(reach, (t) => strikes(open, t, target))));
+  else if (enemy.kind === 'brute') going = step((tile, walk) => -walk * 10 + (strikes(open, tile, target) ? 30 : lane(tile, target, open) ? 25 : 0));
+  else going = step((tile, walk) => (strikes(open, tile, target) ? 0 : -walk * 10));
   if (!going) return;
   if (stunned && !(from.x === enemy.x && from.y === enemy.y)) return;
 
   // The intended target first, then whoever else is close enough.
-  const victim = [target, ...targets].find((p) => touching(enemy, p));
+  const victim = [target, ...targets].find((p) => strikes(open, enemy, p));
   if (enemy.kind === 'brute') {
     const charge = victim ? null : lane(enemy, target, open);
     enemy.windup = victim ? smashTiles(enemy, victim) : charge;
@@ -193,7 +245,7 @@ function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[
 
 /** The first player ready to fire at this tile. */
 const watcher = (state: FightState, tile: Vec) =>
-  standing(state).find((p) => p.aiming && p.ammo > 0 && cone(state, p, p.aiming).some((t) => t.x === tile.x && t.y === tile.y));
+  standing(state).find((p) => p.aiming && p.ammo > 0 && covers(state, p, p.aiming, tile));
 
 /** One shot. Cover counts, as it does for any handgun. */
 function snap(state: FightState, shooter: Player, enemy: Enemy, events: GameEvent[]): void {
@@ -203,14 +255,14 @@ function snap(state: FightState, shooter: Player, enemy: Enemy, events: GameEven
 }
 
 /** Scores tiles by how far round the target they are from the rest of the pack. */
-function flank(enemy: Enemy, target: Player, closerThan: number, allies: Enemy[], crates: Uint8Array, canBite: boolean) {
+function flank(enemy: Enemy, target: Player, closerThan: number, allies: Enemy[], crates: Uint8Array, open: Uint8Array, canBite: boolean) {
   const px = allies.reduce((sum, e) => sum + e.x, 0) / allies.length - target.x;
   const py = allies.reduce((sum, e) => sum + e.y, 0) / allies.length - target.y;
   const length = Math.hypot(px, py) || 1;
   return (tile: Vec, walk: number): number => {
     const dx = tile.x - target.x;
     const dy = tile.y - target.y;
-    if (canBite) return touching(tile, target) ? 1000 - ((dx * px + dy * py) / length) * 20 : 0;
+    if (canBite) return strikes(open, tile, target) ? 1000 - ((dx * px + dy * py) / length) * 20 : 0;
     if (walk >= closerThan) return -1000 - walk * 10;
     const sideways = Math.min(4, Math.abs(dx * py - dy * px) / length);
     return -walk * 4 + sideways * 6 + (inCover(crates, target, tile) ? 12 : 0) + (tile.x === enemy.x && tile.y === enemy.y ? -8 : 0);
@@ -324,12 +376,13 @@ export function threatened(state: FightState, enemy: Enemy): Uint8Array {
   const { move, weapon } = ENEMY[enemy.kind];
   const zone = new Uint8Array(GRID_W * GRID_H);
   const crates = cratesOnly(state);
+  const open = ground(state);
   // Shooting takes the whole turn, so a gun reaches only from where it stands.
   const reach = WEAPONS[weapon].melee ? distanceField(enemy, blockedTiles({ ...state, enemies: [] }), move) : null;
   zone.forEach((_, i) => {
     const tile = tileAt(i);
     if (crates[i]) return;
-    const hit = reach ? someTile(reach, (t) => touching(t, tile)) : distance(enemy, tile) <= WEAPONS.gun.range && sees(state, enemy, tile);
+    const hit = reach ? someTile(reach, (t) => strikes(open, t, tile)) : distance(enemy, tile) <= WEAPONS.gun.range && sees(state, enemy, tile);
     if (hit) zone[i] = 1;
   });
   return zone;
