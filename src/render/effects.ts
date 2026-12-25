@@ -161,6 +161,7 @@ export class Effects {
     (uniforms['room']!.value as Vector3).set(this.air.nx, this.air.ny, this.air.nz).divideScalar(4);
     this.lampColours.forEach((c, i) => c.copy(lamps[Math.min(i, lamps.length - 1)]!));
     this.smoke.visible = false;
+    for (const r of this.ripples) r.z = -100;
     this.burnt.clear();
     this.blasts.clear();
     this.edge.value.set(w, h);
@@ -293,9 +294,10 @@ export class Effects {
     this.time.value += dt;
     for (const m of movers) this.passBy(m, dt);
 
-    this.owed = Math.min(this.owed + dt, 0.08);
     // At most about a quarter of the time goes to the air. On a slow phone it moves in slow motion instead.
     const each = Math.max(1 / 30, (this.cost * 4) / 1000);
+    // Never capped below one step, or smoke would stop for good after a single slow one.
+    this.owed = Math.min(this.owed + dt, Math.max(0.08, each));
     let stepped = false;
     while (this.owed >= each) {
       this.owed -= each;
@@ -360,7 +362,7 @@ export class Effects {
     const far = Math.hypot(dx, dy);
     [was.x, was.y] = [x, y];
     // Undoing a move is not walking.
-    if (far < 0.001 || far > 1.2) return;
+    if (far < 0.001 || far > 0.8) return;
     const [ux, uy] = [dx / far, dy / far];
     const push = Math.min(1.1, far * 7);
     air.stir(x + ux * 0.2, 0.45, y + uy * 0.2, 0.75, ux * push, push * 0.12, uy * push);

@@ -7,7 +7,7 @@ import { NOISE, realMaterial } from './real';
  */
 const POSES_A_SECOND = 12;
 
-type Build = 'person' | 'crawler' | 'brute';
+export type Build = 'person' | 'crawler' | 'brute';
 
 /** Models face along x, with one side at positive z and the other at negative z. All sizes are in tiles. */
 const BENDS: Record<Build, string> = {
@@ -69,7 +69,7 @@ export class Pose {
   private readonly own = Math.random() * 60;
   private last: { x: number; z: number } | null = null;
 
-  constructor(private readonly build: Build) {
+  constructor(readonly build: Build) {
     const { material } = this;
     const before = material.onBeforeCompile;
     material.customProgramCacheKey = () => `pose ${build}`;
@@ -92,6 +92,13 @@ vec3 bend(vec3 p) {
 }`)
         .replace('#include <begin_vertex>\n', '#include <begin_vertex>\ntransformed = bend(position);\n');
     };
+  }
+
+  /** Ready for someone else. Used again, because throwing the last one away means building its shader again. */
+  reset(): void {
+    this.last = null;
+    this.walk.value = 0;
+    this.material.color.set(0xffffff);
   }
 
   /** `x` and `z` are where it stands now. */

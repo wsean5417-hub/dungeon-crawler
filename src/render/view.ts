@@ -35,7 +35,7 @@ import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
 import { barrelGeometry, crateGeometry, eyeGeometry, flameGeometry, tallCrateGeometry, doorGeometry, lampGeometry, looseCrateGeometry, mirrorGeometry, plateGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
 import { Outline } from './outline';
-import { Pose } from './pose';
+import { type Build, Pose } from './pose';
 import { type Look, realProp, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
 
@@ -377,8 +377,20 @@ export class View {
 
   invalidate(): void {
     this.stale = true;
-    if (!this.frame) this.frame = requestAnimationFrame(this.render);
+    if (this.frame) return;
+    clearTimeout(this.resting);
+    this.frame = requestAnimationFrame(this.render);
   }
+
+  /** Draws again once it has been calm for long enough. Sleeps until then, because waking up for every frame uses battery. */
+  private rested(): void {
+    clearTimeout(this.resting);
+    const next = () => (this.frame ||= requestAnimationFrame(this.render));
+    const wait = this.lastFrame + this.calm - performance.now() - 6;
+    if (wait < 20) next();
+    else this.resting = window.setTimeout(next, wait);
+  }
+  private resting = 0;
 
   /** Something other than fire, smoke and water is different, so draw as soon as possible and bring the shadows up to date. */
   private stale = true;
@@ -387,11 +399,13 @@ export class View {
   /** Only the playtest sets this, because without a graphics card every frame is slow. */
   rest = 0;
   private posed = 0;
+  /** How long the last frame meant to wait for this one, in ms. */
+  private wanted = 0;
 
   private readonly render = (now: number): void => {
     this.frame = 0;
     // When nobody is doing anything, far fewer frames are plenty.
-    if (!this.stale && now - this.lastFrame < this.calm) return void (this.frame = requestAnimationFrame(this.render));
+    if (!this.stale && now - this.lastFrame < this.calm) return this.rested();
     for (const t of this.tweens) {
       // The first frame sets the start, so time spent idle never skips an animation.
       if (t.start < 0) t.start = now;
@@ -411,12 +425,13 @@ export class View {
     // Nobody moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
     this.renderer.shadowMap.autoUpdate = this.stale && !this.orbit;
     this.draw();
-    const calm = !this.stale;
     this.stale = false;
     if (this.tweens.size || alive) {
-      this.watchSpeed(now, calm ? this.calm + 30 : 36);
+      // A frame that comes after a rest is not a slow one.
+      this.watchSpeed(now, this.wanted ? this.wanted + 30 : 36);
+      this.wanted = this.tweens.size ? 0 : this.calm;
       if (this.tweens.size) this.invalidate();
-      else this.frame ||= requestAnimationFrame(this.render);
+      else this.rested();
     } else {
       this.lastFrame = 0;
     }
@@ -502,10 +517,17 @@ export class View {
     this.sizes.observe(this.canvas.parentElement!);
   }
 
+  /** Poses of those who have left. */
+  private readonly spare: Pose[] = [];
+  private poseFor(build: Build): Pose {
+    const i = this.spare.findIndex((p) => p.build === build);
+    return i < 0 ? new Pose(build) : this.spare.splice(i, 1)[0]!;
+  }
+
   private add(u: Player | Enemy): void {
     const shapeOf = this.look ? realUnit : unitGeometry;
     const geometry: BufferGeometry = u.kind === 'player' ? shapeOf('player', u.melee, u.gun) : shapeOf(u.nature);
-    const pose = this.look ? new Pose(u.kind === 'player' || u.kind === 'trooper' ? 'person' : u.kind) : null;
+    const pose = this.look ? this.poseFor(u.kind === 'player' || u.kind === 'trooper' ? 'person' : u.kind) : null;
     const material = pose?.material ?? this.toonMaterial();
     const body = new Object3D();
     const model = new Mesh(geometry, material);
@@ -547,7 +569,10 @@ export class View {
     const u = this.units.get(id);
     if (!u) return;
     this.scene.remove(u.body, u.shadow);
-    u.material.dispose();
+    if (u.pose) {
+      u.pose.reset();
+      this.spare.push(u.pose);
+    } else u.material.dispose();
     u.label.remove();
     this.units.delete(id);
     this.invalidate();

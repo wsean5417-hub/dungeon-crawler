@@ -96,6 +96,30 @@ async function playOn([name, options, kit]) {
   });
   if (Math.abs(before - after) > 0.5) errors.push(`The room went from brightness ${before.toFixed(1)} to ${after.toFixed(1)} after the graphics were lost`);
 
+  // Building shaders is slow, so starting over must not do it again. Smoke must also keep moving after one slow step.
+  const [built, steps] = await page.evaluate(() => {
+    const gl = document.getElementById('view').getContext('webgl2');
+    let links = 0;
+    const link = gl.linkProgram;
+    gl.linkProgram = (p) => (links++, link.call(gl, p));
+    document.getElementById('restart').click();
+    window.__game.rough();
+    delete gl.linkProgram;
+
+    const { effects } = window.__game.view.set;
+    effects.bang(1, 1, null);
+    effects.cost = 25;
+    const { air } = effects;
+    let count = 0;
+    air.step = () => (count++, Object.getPrototypeOf(air).step.call(air));
+    for (let i = 0, now = performance.now(); i < 30; i++) effects.tick((now += 33), []);
+    delete air.step;
+    return [links, count];
+  });
+  if (built) errors.push(`Starting over built ${built} shaders again`);
+  if (steps < 2) errors.push('The smoke stopped after one slow step');
+  await settle();
+
   // Throw a grenade first, and make sure it goes off.
   const s = await state();
   const { x, y } = s.players[0];

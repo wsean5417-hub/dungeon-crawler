@@ -27,6 +27,8 @@ export class Air {
   private pressure: Float32Array;
   private readonly spare: Float32Array[];
   private readonly solid: Uint8Array;
+  /** Room to work out how the air curls. */
+  private readonly eddies: [Float64Array, Float64Array, Float64Array];
   /** Four numbers for each cube, for the graphics card: smoke, light from above, heat, mist. */
   readonly pixels: Uint8Array;
   /** The part of the room with anything in it, in cubes, or null when the air is clear. */
@@ -41,6 +43,7 @@ export class Air {
     [this.smoke, this.mist, this.warmth, this.vx, this.vy, this.vz, this.push, this.pressure] = [grid(), grid(), grid(), grid(), grid(), grid(), grid(), grid()];
     this.spare = [grid()];
     this.gas = grid();
+    this.eddies = [new Float64Array(this.nx), new Float64Array(TALL), new Float64Array(TALL)];
     this.solid = new Uint8Array(n);
     this.pixels = new Uint8Array(n * 4);
   }
@@ -136,22 +139,31 @@ export class Air {
     this.time += 1 / 30;
     const t = this.time;
     const { vx, vy, vz } = this;
-    // Rising, sinking, and small eddies that make it curl.
-    for (let k = z0; k <= z1; k++) for (let j = 0; j <= y1; j++) for (let x = x0, i = x0 + sy * j + sz * k; x <= x1; x++, i++) {
-      if (solid[i]) {
-        vx[i] = vy[i] = vz[i] = 0;
-        continue;
+    // Rising, sinking, and small eddies that make it curl. Those are the same along whole rows, and sines are slow.
+    const swirl = 0.014;
+    const [alongX, highX, highZ] = this.eddies;
+    for (let x = x0; x <= x1; x++) alongX[x] = Math.sin(x * 0.8 - t * 1.1);
+    for (let j = 0; j <= y1; j++) {
+      highX[j] = Math.cos(j * 0.9 - t * 0.9);
+      highZ[j] = Math.cos(j * 0.8 + t * 0.7);
+    }
+    for (let k = z0; k <= z1; k++) {
+      const alongZ = Math.sin(k * 0.7 + t * 1.3);
+      for (let j = 0; j <= y1; j++) for (let x = x0, i = x0 + sy * j + sz * k; x <= x1; x++, i++) {
+        if (solid[i]) {
+          vx[i] = vy[i] = vz[i] = 0;
+          continue;
+        }
+        const stuff = smoke[i]! + mist[i]!;
+        if (stuff > 0.004) {
+          vy[i] = vy[i]! + Math.min(warmth[i]!, 0.55) * 0.13 - mist[i]! * 0.012 + smoke[i]! * 0.004;
+          vx[i] = vx[i]! + alongZ * highX[j]! * swirl;
+          vz[i] = vz[i]! + alongX[x]! * highZ[j]! * swirl;
+        }
+        vx[i] = Math.max(-FASTEST, Math.min(FASTEST, vx[i]! * 0.985));
+        vy[i] = Math.max(-FASTEST, Math.min(FASTEST, vy[i]! * 0.985));
+        vz[i] = Math.max(-FASTEST, Math.min(FASTEST, vz[i]! * 0.985));
       }
-      const stuff = smoke[i]! + mist[i]!;
-      if (stuff > 0.004) {
-        vy[i] = vy[i]! + Math.min(warmth[i]!, 0.55) * 0.13 - mist[i]! * 0.012 + smoke[i]! * 0.004;
-        const swirl = 0.014;
-        vx[i] = vx[i]! + Math.sin(k * 0.7 + t * 1.3) * Math.cos(j * 0.9 - t * 0.9) * swirl;
-        vz[i] = vz[i]! + Math.sin(x * 0.8 - t * 1.1) * Math.cos(j * 0.8 + t * 0.7) * swirl;
-      }
-      vx[i] = Math.max(-FASTEST, Math.min(FASTEST, vx[i]! * 0.985));
-      vy[i] = Math.max(-FASTEST, Math.min(FASTEST, vy[i]! * 0.985));
-      vz[i] = Math.max(-FASTEST, Math.min(FASTEST, vz[i]! * 0.985));
     }
     // Air cannot pile up, so where more flows in than out it pushes back. This is what makes smoke roll.
     for (let k = z0; k <= z1; k++) for (let j = 0; j <= y1; j++) for (let x = x0, i = x0 + sy * j + sz * k; x <= x1; x++, i++) {
@@ -173,13 +185,18 @@ export class Air {
     let p = this.pressure;
     let q = this.spare[0]!;
     for (let n = 0; n < 8; n++) {
-      for (let k = z0; k <= z1; k++) for (let j = 0; j <= y1; j++) for (let x = x0, i = x0 + sy * j + sz * k; x <= x1; x++, i++) {
-        const here = p[i]!;
-        const sum =
-          (x && !solid[i - 1] ? p[i - 1]! : here) + (x < nx - 1 && !solid[i + 1] ? p[i + 1]! : here) +
-          (j && !solid[i - sy] ? p[i - sy]! : here) + (j < ny - 1 ? (solid[i + sy] ? here : p[i + sy]!) : 0) +
-          (k && !solid[i - sz] ? p[i - sz]! : here) + (k < nz - 1 && !solid[i + sz] ? p[i + sz]! : here);
-        q[i] = (sum - push[i]!) / 6;
+      for (let k = z0; k <= z1; k++) for (let j = 0; j <= y1; j++) {
+        // This runs more often than anything else here, so what is the same along a row is worked out once.
+        const row = sy * j + sz * k;
+        const [down, up, back, front] = [j > 0 ? sy : 0, j < ny - 1, k > 0 ? sz : 0, k < nz - 1 ? sz : 0];
+        for (let i = row + x0; i <= row + x1; i++) {
+          const here = p[i]!;
+          const sum =
+            (i > row && !solid[i - 1] ? p[i - 1]! : here) + (i < row + nx - 1 && !solid[i + 1] ? p[i + 1]! : here) +
+            (solid[i - down] ? here : p[i - down]!) + (up ? (solid[i + sy] ? here : p[i + sy]!) : 0) +
+            (solid[i - back] ? here : p[i - back]!) + (solid[i + front] ? here : p[i + front]!);
+          q[i] = (sum - push[i]!) / 6;
+        }
       }
       [p, q] = [q, p];
     }
@@ -227,9 +244,13 @@ export class Air {
       b1[i] = b0[a]! * c0 + b0[a + 1]! * c1 + b0[b]! * c2 + b0[b + 1]! * c3 + b0[c]! * c4 + b0[c + 1]! * c5 + b0[d]! * c6 + b0[d + 1]! * c7;
       d1[i] = d0[a]! * c0 + d0[a + 1]! * c1 + d0[b]! * c2 + d0[b + 1]! * c3 + d0[c]! * c4 + d0[c + 1]! * c5 + d0[d]! * c6 + d0[d + 1]! * c7;
     }
-    for (let k = z0; k <= z1; k++) for (let j = 0; j <= y1; j++) {
-      const at = sy * j + sz * k;
-      from.forEach((f, n) => f.set(to[n]!.subarray(at + x0, at + x1 + 1), at + x0));
+    for (let k = z0; k <= z1; k++) for (let j = 0; j <= y1; j++) for (let i = sy * j + sz * k + x0, end = i + x1 - x0; i <= end; i++) {
+      s0[i] = s1[i]!;
+      m0[i] = m1[i]!;
+      w0[i] = w1[i]!;
+      a0[i] = a1[i]!;
+      b0[i] = b1[i]!;
+      d0[i] = d1[i]!;
     }
   }
   /** The part of the room worth working on: where there is something in the air, and a little round it. */
@@ -255,7 +276,7 @@ export class Air {
         pixels[o + 1] = light * 255;
         pixels[o + 2] = Math.max(0, Math.min(255, warmth[i]! * 170));
         pixels[o + 3] = Math.min(255, m * 255);
-        light *= Math.exp(-(s + m * 0.4) * 0.55);
+        if (s || m) light *= Math.exp(-(s + m * 0.4) * 0.55);
         if (s + m < 0.012) continue;
         if (x < min[0]) min[0] = x;
         if (j < min[1]) min[1] = j;
