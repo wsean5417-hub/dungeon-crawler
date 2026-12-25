@@ -150,7 +150,7 @@ A star means it stays the same in every world.
 | Fighting | `music-fight` | state.status is 'fighting' and alertedAt is set | Full drive, Slow burn, Breakout |
 | Boss fight | `music-boss` | planned: boss room | The hive wakes, Queen's march, Swarm |
 
-### Coming later
+### Coming soon
 
 | Sound | Id | Set off by | Versions |
 |---|---|---|---|
@@ -166,6 +166,56 @@ A star means it stays the same in every world.
 | Hive Queen roars | `queen-roar` | planned: boss entrance | Thousand throats, Shrieking bellow |
 | Hive Queen calls her brood | `queen-call` | planned: boss calls | Clicking summons, Eerie song |
 | Hive Queen dies | `queen-death` | planned: boss death | Long collapse, Bursting hive |
+
+### Weapons
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Dagger swing | `dagger-swing` | idea: weapon swing | Two flicks, Sleeve and steel |
+| Dagger hit | `dagger-hit` | idea: weapon hit | In and out, twice, Needle points |
+| Dagger finishing blow | `dagger-finish` | idea: weapon hit, target falls | Stab and twist, Three in a row |
+| Battle axe swing | `axe-swing` | idea: weapon swing | Long low arc, Heave and swing |
+| Battle axe hit | `axe-hit` | idea: weapon hit | Chop and pull free, Split log |
+| Battle axe finishing blow | `axe-finish` | idea: weapon hit, target falls | Felled like a tree, Double chop |
+| Energy sword switches on | `energy-on` | idea: weapon ready | Snap and rise, Catching, then lit |
+| Energy sword humming | `energy-hum` | idea: loop while it is held | Slow breathing hum, Restless crackle |
+| Energy sword swing | `energy-swing` | idea: weapon swing | Bending hum, Passing roar |
+| Energy sword hit | `energy-hit` | idea: weapon hit | Spitting contact, Clean burn |
+| Energy sword finishing blow | `energy-finish` | idea: weapon hit, target falls | Through and through, Overload |
+| Machine gun burst | `machine-fire` | idea: weapon fires | Soft chatter, Rattling mechanism |
+| Machine gun hits | `machine-impact` | idea: shot lands | Row of taps, Walking up the target |
+| Machine gun reload | `machine-reload` | idea: weapon reload | Feeding the belt, Drum and bolt |
+| Machine gun empty | `machine-empty` | idea: fire with no ammo | Clicks running down, Motor with no load |
+| Shotgun shot | `shotgun-fire` | idea: weapon fires | Boom, pump, shell, Barn door |
+| Shotgun hits | `shotgun-impact` | idea: shot lands | Spray of pellets, Knocked off its feet |
+| Shotgun reload | `shotgun-reload` | idea: weapon reload | Shell by shell, Break and slam |
+| Shotgun empty | `shotgun-empty` | idea: fire with no ammo | Hollow clack, Loose pump |
+| Laser rifle beam | `laser-fire` | idea: weapon fires | Whine, then beam, Three ticks, held note |
+| Laser rifle hits | `laser-impact` | idea: shot lands | Burning through, Melting edge |
+| Laser rifle reload | `laser-reload` | idea: weapon reload | Cooling vent, Turning the crystal |
+| Laser rifle empty | `laser-empty` | idea: fire with no ammo | Whine that fails, Dying blink |
+| Acid gun shot | `acidgun-fire` | idea: weapon fires | Pump, squirt, sizzle, Pressure hose |
+| Acid gun hits | `acidgun-impact` | idea: shot lands | Slap and fizz, Eating through |
+| Acid gun reload | `acidgun-reload` | idea: weapon reload | Tank filling, Canister twist |
+| Acid gun empty | `acidgun-empty` | idea: fire with no ammo | Spitting air, Last drops |
+| Frag grenade thrown | `frag-throw` | idea: grenade thrown | Pin and toss, Lever flies off |
+| Frag grenade bounces | `frag-bounce` | idea: grenade lands | Iron clinks, Heavy roll |
+| Frag grenade goes off | `frag-blast` | idea: grenade goes off | Crack and raining metal, Ripped steel |
+| Stun grenade thrown | `stun-throw` | idea: grenade thrown | Set and toss, Static toss |
+| Stun grenade bounces | `stun-bounce` | idea: grenade lands | Plastic taps, Beeping faster |
+| Stun grenade goes off | `stun-blast` | idea: grenade goes off | Bang, then ringing ears, Static web |
+| Cluster grenade thrown | `cluster-throw` | idea: grenade thrown | Rattling toss, Shaken tin |
+| Cluster grenade bounces | `cluster-bounce` | idea: grenade lands | Splits open, Marbles |
+| Cluster grenade goes off | `cluster-blast` | idea: grenade goes off | String of fireworks, Popping, then done |
+| Shockwave grenade thrown | `shock-throw` | idea: grenade thrown | Humming toss, Winding up |
+| Shockwave grenade lands | `shock-bounce` | idea: grenade lands | Magnet clamp, Rubber thump |
+| Shockwave grenade goes off | `shock-blast` | idea: grenade goes off | Breath in, push out, Bass drop ring |
+| Fireball gathers | `fireball-charge` | idea: spell starts | Growing roar, Kindling |
+| Fireball thrown | `fireball-cast` | idea: spell cast | Roaring away, Whip of flame |
+| Fireball lands | `fireball-impact` | idea: spell lands | Blooming flame, Splash of embers |
+| Ice ball gathers | `iceball-charge` | idea: spell starts | Gathering glass, Frost creeping |
+| Ice ball thrown | `iceball-cast` | idea: spell cast | Snap and streak, Cold rush |
+| Ice ball lands | `iceball-impact` | idea: spell lands | Locks solid, Shard burst |
 <!-- end of list -->
 
 ## Still missing

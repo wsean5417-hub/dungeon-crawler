@@ -147,8 +147,16 @@ function makeEcho(ctx: BaseAudioContext, { seconds, dull, gap }: Echo): AudioBuf
   return buffer;
 }
 
+/** Where a Stage sends its layers: straight on, or to an echo. */
+export interface Desk {
+  readonly ctx: BaseAudioContext;
+  readonly world: World;
+  readonly input: AudioNode;
+  echo(which: 'room' | 'hall'): AudioNode;
+}
+
 /** Everything that plays goes through one of these, so the costly echoes exist only once. */
-export class Mixer {
+export class Mixer implements Desk {
   readonly input: GainNode;
   readonly volume: GainNode;
   readonly ctx: BaseAudioContext;
@@ -177,7 +185,7 @@ export class Mixer {
     } else this.volume.connect(ctx.destination);
   }
 
-  echo(which: 'room' | 'hall'): GainNode {
+  echo(which: 'room' | 'hall'): AudioNode {
     let input = this.echoes[which];
     if (!input) {
       const echo = this.world[which];
@@ -187,6 +195,40 @@ export class Mixer {
       input.connect(convolver).connect(this.input);
       this.echoes[which] = input;
     }
+    return input;
+  }
+}
+
+/** Records what would go to the echoes on channels of its own, so that the echoes can be added later in one go. */
+export class Stems implements Desk {
+  static readonly CHANNELS = 6;
+  readonly ctx: BaseAudioContext;
+  readonly world: World;
+  readonly input: AudioNode;
+  private readonly merger: ChannelMergerNode;
+  private readonly echoes: { room?: AudioNode; hall?: AudioNode } = {};
+
+  constructor(ctx: OfflineAudioContext, world: World) {
+    this.ctx = ctx;
+    this.world = world;
+    ctx.destination.channelInterpretation = 'discrete';
+    this.merger = ctx.createChannelMerger(Stems.CHANNELS);
+    this.merger.connect(ctx.destination);
+    this.input = this.stereo(0);
+  }
+
+  echo(which: 'room' | 'hall'): AudioNode {
+    return (this.echoes[which] ??= this.stereo(which === 'room' ? 2 : 4));
+  }
+
+  private stereo(channel: number): AudioNode {
+    const input = this.ctx.createGain();
+    input.channelCount = 2;
+    input.channelCountMode = 'explicit';
+    const sides = this.ctx.createChannelSplitter(2);
+    input.connect(sides);
+    sides.connect(this.merger, 0, channel);
+    sides.connect(this.merger, 1, channel + 1);
     return input;
   }
 }
@@ -268,14 +310,14 @@ export class Stage extends Sketch {
   /** How many audio nodes it uses. */
   nodes = 0;
   readonly ctx: BaseAudioContext;
-  private readonly mixer: Mixer;
+  private readonly mixer: Desk;
   private readonly at: number;
   private readonly level: number;
   private readonly pitch: number;
   private readonly buses: Partial<Record<'dry' | 'room' | 'hall', GainNode>> = {};
 
   /** `loose` is how much the pitch may differ each time, so that repeated sounds do not grate. 0 for anything with a tune. */
-  constructor(mixer: Mixer, at: number, random: Random, level: number, loose: number) {
+  constructor(mixer: Desk, at: number, random: Random, level: number, loose: number) {
     super(mixer.world, random);
     this.mixer = mixer;
     this.ctx = mixer.ctx;

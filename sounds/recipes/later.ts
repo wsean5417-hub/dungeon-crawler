@@ -2,8 +2,9 @@ import { sound, type Group } from '../types';
 
 export const later: Group = {
   id: 'later',
-  name: 'Coming later',
-  intro: 'Planned, but not in the game yet.',
+  name: 'Coming soon',
+  idea: true,
+  intro: 'Already planned for the current world.',
   sounds: [
     sound('spit', 'Spitter spits', 'It lobs acid at you.', 'planned: spitter attack', 'effect', {
       'Hacking spit': (s) => {

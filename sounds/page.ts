@@ -2,8 +2,9 @@
 import './page.css';
 import { GROUPS, keyOf } from './catalog';
 import { Mixer } from './kit';
-import { bake, playLoop, playOnce, toNextBeat, type Looping, type Playing } from './play';
-import { BATCH, type Sound, type Version } from './types';
+import { bake, playLoop, playOnce, playSoon, toNextBeat, type Looping, type Playing } from './play';
+import { BATCH, type Group, type Sound, type Version } from './types';
+import { SHIP, type World } from './worlds';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const STORE = 'dungeon-sounds';
@@ -39,7 +40,9 @@ const choice = (s: Sound) => (mine.choices[s.id] ??= {});
 
 // Playing.
 
-let mixer: Mixer | null = null;
+let ctx: AudioContext | null = null;
+/** Each world has its own echoes. */
+const mixers = new Map<World, Mixer>();
 /** Goes up when everything is stopped, so that music still being worked out does not start afterwards. */
 let turn = 0;
 const playing = new Set<{ stop: () => void }>();
@@ -48,16 +51,18 @@ let songTurn = 0;
 const baked = new Map<string, AudioBuffer>();
 
 /** Must be called while handling a press: phones allow sound only then. */
-function audio(): Mixer {
-  mixer ??= new Mixer(new AudioContext({ latencyHint: 'interactive' }));
-  const ctx = mixer.ctx as AudioContext;
+function audio(sound?: Sound): Mixer {
+  ctx ??= new AudioContext({ latencyHint: 'interactive' });
   if (ctx.state !== 'running') void ctx.resume();
+  const world = sound?.world ?? SHIP;
+  const mixer = mixers.get(world) ?? new Mixer(ctx, { world });
+  mixers.set(world, mixer);
   setVolume();
   return mixer;
 }
 function setVolume() {
   // Squared, because that is closer to how loudness is heard.
-  if (mixer) mixer.volume.gain.setTargetAtTime((mine.volume / 70) ** 2 * 1.4, mixer.ctx.currentTime, 0.02);
+  for (const mixer of mixers.values()) mixer.volume.gain.setTargetAtTime((mine.volume / 70) ** 2 * 1.4, mixer.ctx.currentTime, 0.02);
 }
 
 function stopAll() {
@@ -68,13 +73,12 @@ function stopAll() {
 }
 
 /** How far apart steps are in the game, in seconds. Enemies are slower. */
-const PACE: Record<string, number> = { step: 0.11, 'step-ice': 0.11, 'step-water': 0.11 };
+const pace = (s: Sound) => (s.id.startsWith('step') ? 0.11 : 0.17);
 
 function playEffect(sound: Sound, version: Version, button: HTMLElement) {
-  const out = audio();
+  const out = audio(sound);
   const started = turn;
   const times = sound.kind === 'step' ? 5 : 1;
-  const pace = PACE[sound.id] ?? 0.17;
   const parts: Playing[] = [];
   const timers: number[] = [];
   const entry = {
@@ -88,10 +92,10 @@ function playEffect(sound: Sound, version: Version, button: HTMLElement) {
     if (turn === started) parts.push(playOnce(out, sound, version));
   };
   step();
-  for (let i = 1; i < times; i++) timers.push(window.setTimeout(step, i * pace * 1000));
+  for (let i = 1; i < times; i++) timers.push(window.setTimeout(step, i * pace(sound) * 1000));
   playing.add(entry);
   button.classList.add('on');
-  const length = parts[0]!.ends + (times - 1) * pace;
+  const length = parts[0]!.ends + (times - 1) * pace(sound);
   timers.push(
     window.setTimeout(() => {
       playing.delete(entry);
@@ -100,7 +104,13 @@ function playEffect(sound: Sound, version: Version, button: HTMLElement) {
   );
 }
 
-/** Works out a loop once and keeps the last few, since each takes several megabytes. */
+/** Keeps the last few loops, since each takes several megabytes. */
+function keep(key: string, buffer: AudioBuffer) {
+  baked.delete(key);
+  baked.set(key, buffer);
+  if (baked.size > 4) baked.delete(baked.keys().next().value!);
+}
+
 async function loopFor(sound: Sound, version: Version, button: HTMLElement): Promise<AudioBuffer> {
   const key = keyOf(sound, version);
   let buffer = baked.get(key);
@@ -109,45 +119,61 @@ async function loopFor(sound: Sound, version: Version, button: HTMLElement): Pro
     buffer = await bake(sound, version);
     button.classList.remove('busy');
   }
-  baked.delete(key);
-  baked.set(key, buffer);
-  if (baked.size > 4) baked.delete(baked.keys().next().value!);
+  keep(key, buffer);
   return buffer;
 }
 
-/** One piece of music at a time. Two in the same tempo change over on the beat. */
+/** Music of one world runs in step, so it can change over in time. */
+const inStep = (a: Sound, b: Sound) => a.bpm === b.bpm && a.loop === b.loop && a.world === b.world;
+
+/** One piece of music at a time. */
 async function playSong(sound: Sound, version: Version, button: HTMLElement) {
-  const out = audio();
+  const out = audio(sound);
   if (song?.button === button) return song.stop();
   const started = turn;
   const mineNow = ++songTurn;
-  const buffer = await loopFor(sound, version, button);
-  if (turn !== started || songTurn !== mineNow) return;
-  const now = out.ctx.currentTime;
-  const last = song;
-  const beat = 60 / (sound.bpm ?? 60);
-  const together = last !== null && last.sound.bpm === sound.bpm && sound.bpm !== undefined;
-  const wait = together ? toNextBeat(last.loop.position(), sound.bpm!, 1) : 0.05;
-  if (last) {
-    song = null;
-    window.setTimeout(() => last.stop(together ? beat * 2 : 0.5), Math.max(0, wait * 1000 - 20));
-  }
-  const loop = playLoop(out, buffer, { at: now + wait, from: together ? last.loop.position() + wait : 0, fade: together ? beat : 0.02 });
-  button.classList.add('on');
-  const entry = {
-    sound, loop, button,
-    stop: (fade = 0.3) => {
-      loop.stop(fade);
-      button.classList.remove('on');
-      if (song === entry) song = null;
-    },
+  const current = () => turn === started && songTurn === mineNow;
+  const key = keyOf(sound, version);
+  const begin = (loop: Looping) => {
+    button.classList.add('on');
+    const entry = {
+      sound, loop, button,
+      stop: (fade = 0.3) => {
+        loop.stop(fade);
+        button.classList.remove('on');
+        if (song === entry) song = null;
+      },
+    };
+    song = entry;
   };
-  song = entry;
+
+  if (song && inStep(song.sound, sound)) {
+    // The old piece plays on until the new one is ready. Then they change over on the beat.
+    const buffer = await loopFor(sound, version, button);
+    if (!current()) return;
+    const last = song;
+    if (last) {
+      const beat = 60 / sound.bpm!;
+      const position = last.loop.position();
+      const wait = toNextBeat(position, sound.bpm!);
+      song = null;
+      window.setTimeout(() => last.stop(beat * 2), Math.max(0, wait * 1000 - 20));
+      return begin(playLoop(out, buffer, { at: out.ctx.currentTime + wait, from: position + wait, fade: beat }));
+    }
+  }
+  song?.stop(0.5);
+  const buffer = baked.get(key);
+  if (buffer) return begin(playLoop(out, buffer));
+  button.classList.add('busy');
+  const loop = await playSoon(out, sound, version, (whole) => keep(key, whole));
+  button.classList.remove('busy');
+  if (current()) begin(loop);
+  else loop.stop(0.01);
 }
 
 const beds = new Map<HTMLElement, { stop: () => void }>();
 async function playBed(sound: Sound, version: Version, button: HTMLElement) {
-  const out = audio();
+  const out = audio(sound);
   const old = beds.get(button);
   if (old) return old.stop();
   const started = turn;
@@ -217,7 +243,6 @@ function row(sound: Sound): HTMLElement {
       <input class="note" type="text" maxlength="200" placeholder="Your note" aria-label="Note about ${sound.name}" hidden />
     </div>
   </div>`);
-  if (fresh) el.dataset.fresh = '';
   const none = el.querySelector<HTMLButtonElement>('.none')!;
   const add = el.querySelector<HTMLButtonElement>('.add')!;
   const note = el.querySelector<HTMLInputElement>('.note')!;
@@ -273,28 +298,44 @@ function row(sound: Sound): HTMLElement {
   return el;
 }
 
+const NOW = GROUPS.filter((g) => !g.idea);
+const IDEAS = GROUPS.filter((g) => g.idea);
+/** How many sounds have been chosen, such as '3 of 63'. */
+function chosen(groups: Group[]): string {
+  const sounds = groups.flatMap((g) => g.sounds);
+  return `${sounds.filter((s) => mine.choices[s.id]?.pick).length} of ${sounds.length}`;
+}
 function count() {
-  const done = ALL.filter((s) => mine.choices[s.id]?.pick).length;
-  $('count').textContent = `${done} of ${ALL.length} chosen`;
+  $('count').textContent = `${chosen(NOW)} chosen`;
+  for (const group of IDEAS) {
+    const label = document.querySelector(`#${group.id} .chosen`);
+    if (label) label.textContent = `${chosen([group])} chosen`;
+  }
 }
 
 function picksAsText(): string {
-  const lines: string[] = [];
-  let left = 0;
-  for (const group of GROUPS) {
-    const found: string[] = [];
-    for (const s of group.sounds) {
-      const { pick, note } = choice(s);
-      // A favourite that has since been taken out no longer counts.
-      const known = pick === NONE || s.versions.some((v) => v.name === pick);
-      if (!known) left++;
-      if (!known && !note?.trim()) continue;
-      const said = !known ? 'not chosen' : pick === NONE ? 'none of these' : pick;
-      found.push(`${s.name}: ${said}${note?.trim() ? ` (note: ${note.trim()})` : ''}`);
-    }
-    if (found.length) lines.push('', group.name.toUpperCase(), ...found);
-  }
-  return [`My sound picks, batch ${BATCH}`, ...(lines.length ? lines : ['', 'Nothing chosen yet.']), '', `Not chosen yet: ${left} of ${ALL.length}`].join('\n');
+  const list = (groups: Group[]) =>
+    groups.flatMap((group) => {
+      const found = group.sounds.flatMap((s) => {
+        const { pick, note } = choice(s);
+        // A favourite that has since been taken out no longer counts.
+        const known = pick === NONE || s.versions.some((v) => v.name === pick);
+        if (!known && !note?.trim()) return [];
+        const said = !known ? 'not chosen' : pick === NONE ? 'none of these' : pick;
+        return [`${s.name}: ${said}${note?.trim() ? ` (note: ${note.trim()})` : ''}`];
+      });
+      return found.length ? ['', group.name.toUpperCase(), ...found] : [];
+    });
+  const now = list(NOW);
+  const ideas = list(IDEAS);
+  return [
+    `My sound picks, batch ${BATCH}`,
+    ...(now.length || ideas.length ? now : ['', 'Nothing chosen yet.']),
+    ...(ideas.length ? ['', '--- Ideas for later ---', ...ideas] : []),
+    '',
+    `Chosen for the current game: ${chosen(NOW)}`,
+    ...(ideas.length ? [`Chosen from the ideas: ${chosen(IDEAS)}`] : []),
+  ].join('\n');
 }
 
 async function copyPicks() {
@@ -318,27 +359,40 @@ async function copyPicks() {
   $('picks-status').textContent = copied ? 'Copied. Now paste it into our chat.' : 'Select the text below, copy it, and paste it into our chat.';
 }
 
-for (const group of GROUPS) {
-  const section = make<HTMLElement>(`<section id="${group.id}"><h2>${group.name}</h2>${group.intro ? `<p class="dim">${group.intro}</p>` : ''}</section>`);
+/** The rows of a group, with a heading wherever a new part starts. */
+function rows(group: Group): HTMLElement[] {
+  let part: string | undefined;
+  return group.sounds.flatMap((s) => {
+    const heading = s.part && s.part !== part ? [make(`<h3 class="part">${s.part}</h3>`)] : [];
+    part = s.part;
+    return [...heading, row(s)];
+  });
+}
+const intro = (text?: string) => (text ? `<p class="dim">${text}</p>` : '');
+
+for (const group of NOW) {
+  const section = make<HTMLElement>(`<section id="${group.id}"><h2>${group.name}</h2>${intro(group.intro)}</section>`);
   if (group.id === 'music') {
     const button = make<HTMLButtonElement>('<button>Hear sneaking turn into fighting</button>');
     button.id = 'noticed';
     button.onclick = () => void playNoticed(button);
     section.append(button);
   }
-  section.append(...group.sounds.map(row));
+  section.append(...rows(group));
   $('groups').append(section);
   $('nav').append(make(`<a href="#${group.id}">${group.name}</a>`));
 }
 
-const onlyFresh = $<HTMLButtonElement>('only-fresh');
-$('fresh').hidden = BATCH < 2;
-onlyFresh.onclick = () => {
-  const on = onlyFresh.getAttribute('aria-pressed') !== 'true';
-  onlyFresh.setAttribute('aria-pressed', String(on));
-  for (const el of document.querySelectorAll<HTMLElement>('.sound')) el.hidden = on && el.dataset.fresh === undefined;
-  for (const el of document.querySelectorAll<HTMLElement>('main section')) el.hidden = !el.querySelector('.sound:not([hidden])');
-};
+const ideas = make<HTMLElement>(`<section id="ideas"><h2>Ideas for later</h2>
+  ${intro('None of this is in the game yet, and much of it may change. There is no hurry: open a group when you feel like it.')}</section>`);
+for (const group of IDEAS) {
+  const fold = make<HTMLDetailsElement>(`<details id="${group.id}"><summary><b>${group.name}</b>${group.sounds.some(freshness) ? '<span class="badge">New</span>' : ''} <span class="chosen dim"></span></summary>${intro(group.intro)}</details>`);
+  // The rows are only made when the group is first opened, which keeps the page quick on a phone.
+  fold.addEventListener('toggle', () => fold.append(...rows(group)), { once: true });
+  ideas.append(fold);
+}
+$('groups').append(ideas);
+$('nav').append(make('<a href="#ideas">Ideas for later</a>'));
 
 const volume = $<HTMLInputElement>('volume');
 volume.value = String(mine.volume);

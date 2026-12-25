@@ -65,6 +65,13 @@ for (const [name, options] of Object.entries(DEVICES)) {
   await press('[data-key="step/boot-on-metal"]');
   await quiet();
 
+  // Ideas are folded away until asked for, and chosen separately.
+  expect(!(await page.locator('[data-key="dagger-hit/needle-points"]').count()), 'ideas are not folded away');
+  await press('#weapons summary');
+  await press('[data-key="dagger-hit/needle-points"]');
+  await press('[aria-label="Dagger hit"] [aria-label="Pick Needle points"]');
+  await shot('ideas');
+
   // Picks, none of these, notes.
   await press('[aria-label="Pick Boot on metal"]');
   await press('[aria-label="Footsteps"] .add');
@@ -78,6 +85,9 @@ for (const [name, options] of Object.entries(DEVICES)) {
   const text = await page.inputValue('#picks-text');
   expect(text.includes('Footsteps: Boot on metal (note: a bit "softer")'), `pick missing from: ${text}`);
   expect(text.includes('Sword swing: none of these'), 'none of these missing');
+  const [now, ideas] = text.split('--- Ideas for later ---');
+  expect(ideas?.includes('Dagger hit: Needle points') && !now.includes('Dagger'), 'ideas are not listed apart');
+  expect(/current game: 2 of 63/.test(text) && /ideas: 1 of/.test(text), `counts are wrong: ${text}`);
   expect(!text.includes('Meaty chop'), 'a pick that was taken back is still there');
   expect(text === await page.evaluate(() => getSelection().toString() || document.activeElement.value), 'text to copy is not selected');
   if (name === 'desktop') expect(text === await page.evaluate(() => navigator.clipboard.readText()), 'clipboard differs');
@@ -106,6 +116,7 @@ for (const [name, options] of Object.entries(DEVICES)) {
     await page.waitForSelector('[data-key="music-fight/full-drive"].on');
     await press('#stop');
     // Every version, through the real page.
+    for (const fold of await page.locator('details:not([open]) summary').all()) await fold.click();
     const buttons = page.locator('.play:not(.loops)');
     for (let i = 0; i < await buttons.count(); i++) await buttons.nth(i).evaluate((b) => b.click());
     await press('#stop');

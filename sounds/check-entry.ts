@@ -30,6 +30,12 @@ export interface Report {
   shape: number[];
   /** From 0 for hiss to 1 for a clear note. */
   pitched: number;
+  idea: boolean;
+  /** Which group it is in. */
+  group: string;
+  /** Loudness from 300 to 3000 Hz, where warnings are heard: its height, and how it goes, every 50 ms. */
+  middle: number;
+  course: number[];
 }
 
 interface Biquad { b: [number, number, number]; a: [number, number] }
@@ -125,6 +131,14 @@ function pitched(x: Float32Array, middle: number, rate: number): number {
   return best;
 }
 
+function lowpass(f: number, rate: number): Biquad {
+  const w = (2 * Math.PI * f) / rate;
+  const alpha = Math.sin(w) / Math.SQRT2;
+  const c = Math.cos(w);
+  const a0 = 1 + alpha;
+  return { b: [(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0], a: [(-2 * c) / a0, (1 - alpha) / a0] };
+}
+
 function analyse(s: Sound, v: Version, sides: Float32Array[], rate: number, nodes: number): Report {
   const mono = sides[0]!.map((x, i) => (x + sides[1]![i]!) / 2);
   const step = Math.floor(rate * 0.005);
@@ -160,7 +174,13 @@ function analyse(s: Sound, v: Version, sides: Float32Array[], rate: number, node
     const usual = Math.max(jumps[Math.floor(jumps.length * 0.99)]!, Math.max(...near), 1e-5);
     seam = Math.max(1, Math.abs(mono[0]! - mono.at(-1)!) / usual);
   }
+  const middle = sides.map((x) => run(run(x, highpass(300, rate)), lowpass(3000, rate)));
+  const group = GROUPS.find((g) => g.sounds.includes(s))!;
   return {
+    idea: group.idea ?? false, group: group.id,
+    middle: loop ? 0 : loudness(middle, rate, 0.2),
+    course: loop ? [] : Array.from({ length: Math.floor(middle[0]!.length / rate / 0.05) }, (_, i) =>
+      loudness(middle.map((x) => x.subarray(Math.floor(i * 0.05 * rate), Math.floor((i + 1) * 0.05 * rate))), rate, 0.05)),
     key: keyOf(s, v), kind: s.kind, target: KINDS[s.kind].loudness, longest: KINDS[s.kind].longest, loop,
     loudness: loudness(sides, rate, loop ? null : 0.2),
     small: loudness(sides, rate, loop ? null : 0.2, true),
@@ -183,19 +203,20 @@ const find = (key: string) => {
 export async function effect(key: string, seed: number, levelled: boolean): Promise<Report> {
   const [s, v] = find(key);
   const ctx = new OfflineAudioContext(2, SECONDS * RATE, RATE);
-  const stage = new Stage(new Mixer(ctx, { limit: false }), 0, seeded(seed), levelled ? levelOf(s, v) : 1, looseness(s));
+  const stage = new Stage(new Mixer(ctx, { limit: false, world: s.world }), 0, seeded(seed), levelled ? levelOf(s, v) : 1, looseness(s));
   v.play(stage);
   const { nodes } = stage;
   const played = await ctx.startRendering();
   return analyse(s, v, [played.getChannelData(0), played.getChannelData(1)], RATE, nodes);
 }
 
-export async function loop(key: string): Promise<Report & { bakeMs: number }> {
+export async function loop(key: string): Promise<Report & { bakeMs: number; firstMs: number }> {
   const [s, v] = find(key);
   const start = performance.now();
-  const buffer = await bake(s, v);
+  let firstMs = 0;
+  const buffer = await bake(s, v, () => (firstMs ||= performance.now() - start));
   const bakeMs = performance.now() - start;
-  return { ...analyse(s, v, [buffer.getChannelData(0), buffer.getChannelData(1)], buffer.sampleRate, 0), bakeMs };
+  return { firstMs, ...analyse(s, v, [buffer.getChannelData(0), buffer.getChannelData(1)], buffer.sampleRate, 0), bakeMs };
 }
 
 

@@ -280,3 +280,42 @@ textarea {
     display: none;
   }
 }
+
+details {
+  margin: 12px 0;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+}
+details > :not(summary) {
+  margin-inline: 14px;
+}
+summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 18px;
+  cursor: pointer;
+}
+summary::before {
+  content: '';
+  width: 12px;
+  height: 14px;
+  background: var(--suit);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+details[open] > summary::before {
+  transform: rotate(90deg);
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+.part {
+  margin-block: 26px 0;
+  padding-bottom: 4px;
+  color: var(--gold);
+  font-size: 19px;
+}
