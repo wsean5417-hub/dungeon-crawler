@@ -230,7 +230,9 @@ async function playOn([name, options]) {
   if (fresh.players[0].ap !== 2 || fresh.players[0].defending) errors.push('Restart did not reset the fight');
 
   // Win by carrying out the test bot's plan with real presses. Lose by doing nothing.
-  const outcome = async (fight) => {
+  const outcome = async (fight, times = fight ? 1 : 6) => {
+    // Nothing is checked along the way when losing, so there is no need to watch it at full length.
+    await page.evaluate((times) => window.__game.hurry(times), times);
     let shown = false;
     let cheered = false;
     for (let round = 0; round < 30; round++) {
@@ -275,8 +277,9 @@ async function playOn([name, options]) {
     }
     await shot('door');
     await mark();
-    const { w, h } = (await game()).s;
-    await point(w - 0.25, h / 2 - 0.5, 0.3);
+    const { w, exits } = (await game()).s;
+    if ((await page.locator('.sign.open:visible').count()) !== exits.filter((e) => e.sign !== undefined).length) errors.push('The doors do not show their signs');
+    await point(w - 0.25, exits[0].tiles[0].y + 0.5, 0.3);
     await landed();
   };
   let won = await outcome(true);
@@ -292,9 +295,14 @@ async function playOn([name, options]) {
   await press('#play-run');
   const run = () => page.evaluate(() => window.__game.run);
   await shot('run');
-  if ((await outcome(true)) !== 'exploring') errors.push('Could not clear room 1');
+  // The first fight has been watched at full length already.
+  if ((await outcome(true, 3)) !== 'exploring') errors.push('Could not clear room 1');
+  await page.evaluate(() => window.__game.hurry(1));
+  const offered = await page.evaluate(() => window.__game.behind()[0]);
   await leave();
-  if ((await run())?.room !== 1 || (await page.isVisible('#overlay'))) errors.push('Leaving did not lead to room 2');
+  const second = await run();
+  if (second?.room !== 1 || (await page.isVisible('#overlay'))) errors.push('Leaving did not lead to room 2');
+  if (second?.path[1] !== offered) errors.push(`The first door led to ${second?.path[1]}, not ${offered}`);
   // Pressing End turn once too often on the way out must not cost the first turn here.
   await endTurn();
   await settle();
@@ -306,15 +314,66 @@ async function playOn([name, options]) {
   await shot('retry');
   await press('#play-run');
   if ((await run()).room !== 1 || (await game()).s.status !== 'fighting') errors.push('Could not try the room again');
-  for (const [name, room, seed] of [['tall', 5, 3], ['big', 4, 2]]) {
-    await page.evaluate(([room, seed]) => window.__game.visit(room, seed), [room, seed]);
+  for (const [name, room, seed, kind] of [['tall', 5, 3, 'plain'], ['big', 4, 2, 'quiet'], ['lair', 3, 2, 'lair'], ['medbay', 2, 2, 'medbay']]) {
+    await page.evaluate(([room, seed, kind]) => window.__game.visit(room, seed, kind), [room, seed, kind]);
     await page.waitForTimeout(shots ? 1500 : 0);
     await shot(name);
   }
+  // Every goal has to fit on the screen, also with a crowd in the turn order.
+  const cramped = await page.evaluate(() => {
+    const { height } = document.getElementById('stage').getBoundingClientRect();
+    const out = new Set();
+    const seen = new Set();
+    for (let seed = 1; seed < 40; seed++) {
+      window.__game.visit(5, seed, ['nest', 'guards', 'lair'][seed % 3]);
+      const { goal } = window.__game.state;
+      if (seen.has(goal.kind)) continue;
+      seen.add(goal.kind);
+      if (document.getElementById('stage').getBoundingClientRect().height < height) out.add(`stage with ${goal.kind}`);
+      for (const id of ['hint', 'status']) {
+        const el = document.getElementById(id);
+        if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) out.add(`${id} with ${goal.kind}`);
+      }
+    }
+    return [...out, ...(seen.size < 6 ? [`only ${seen.size} goals seen`] : [])];
+  });
+  // Nor may the hints about doors be cut off, and the sign has to work, also from too far away.
+  const cut = await page.evaluate(async () => {
+    for (let seed = 5; seed === 5 || window.__game.state.exits.length < 2; seed++) window.__game.visit(3, seed);
+    const s = window.__game.state;
+    Object.assign(s, { enemies: [], barrels: [], pickups: [], status: 'exploring' });
+    Object.assign(s.players[0], { x: 0, y: 3 });
+    window.__game.redraw();
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    const hint = document.getElementById('hint');
+    return hint.getBoundingClientRect().top < 0 || hint.scrollHeight > hint.clientHeight + 1;
+  });
+  if (cut) errors.push('The hint about the doors is cut off');
+  const signBox = await page.locator('.sign:visible').boundingBox();
+  const middle = [signBox.x + signBox.width / 2, signBox.y + signBox.height / 2];
+  await (touch ? page.touchscreen.tap(...middle) : page.mouse.click(...middle));
+  if (!(await page.textContent('#hint')).startsWith('Move closer')) errors.push('Pressing the sign of a far door explains nothing');
+  // Up close, the special door leads to the special room.
+  const behind = await page.evaluate(() => {
+    const s = window.__game.state;
+    const i = s.exits.findIndex((e) => e.sign !== undefined);
+    Object.assign(s.players[0], s.exits[i].tiles[0]);
+    window.__game.redraw();
+    return window.__game.behind()[i];
+  });
+  await shot('choice');
+  await mark();
+  const closeSign = await page.locator('.sign:visible').boundingBox();
+  const target = [closeSign.x + closeSign.width / 2, closeSign.y + closeSign.height / 2];
+  await (touch ? page.touchscreen.tap(...target) : page.mouse.click(...target));
+  await landed();
+  if ((await run()).path.at(-1) !== behind) errors.push(`The special door led to ${(await run()).path.at(-1)}, not ${behind}`);
+  if (cramped.length) errors.push(`Does not fit: ${cramped.join(', ')}`);
+  await shot('crowd');
   // Nobody has noticed the player, until a barrel goes up.
   await page.evaluate(() => {
     for (let seed = 1; ; seed++) {
-      window.__game.visit(4, seed);
+      window.__game.visit(4, seed, 'quiet');
       const { alertedAt, barrels, players } = window.__game.state;
       if (alertedAt === null && barrels.some((b) => Math.abs(b.x - players[0].x) + Math.abs(b.y - players[0].y) <= 6)) return;
     }
@@ -352,7 +411,7 @@ async function playOn([name, options]) {
   // Barrels still go off in a cleared room.
   await page.evaluate(() => {
     for (let seed = 1; ; seed++) {
-      window.__game.visit(1, seed);
+      window.__game.visit(1, seed, 'store');
       const s = window.__game.state;
       const b = s.barrels[0];
       if (!b || Math.abs(b.x - s.players[0].x) + Math.abs(b.y - s.players[0].y) > 6) continue;
@@ -366,14 +425,15 @@ async function playOn([name, options]) {
   await point(last.x, last.y, 0.2);
   // The hint must not stay on the barrel once the box is closed.
   await page.keyboard.press('Escape');
-  if (!(await page.textContent('#hint')).startsWith('Look around')) errors.push('The hint is stuck on a barrel');
+  if (!(await page.textContent('#hint')).match(/^(Look around|Take the ordinary)/)) errors.push('The hint is stuck on a barrel');
   await point(last.x, last.y, 0.2);
   if (await page.isEnabled('#use-gun')) {
     await mark();
     await press('#use-gun');
     await landed();
-    if ((await game()).s.barrels.length || (await game()).s.status !== 'exploring') errors.push('A barrel in a cleared room did not go off');
+    if ((await game()).s.barrels.some((b) => b.id === last.id) || (await game()).s.status !== 'exploring') errors.push('A barrel in a cleared room did not go off');
   } else errors.push('Could not shoot a barrel in a cleared room');
+  await page.evaluate(() => window.__game.hurry(1));
   await practise('hard');
   await shot('hard');
 

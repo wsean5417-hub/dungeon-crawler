@@ -7,6 +7,35 @@ export interface Exit {
   id: string;
   /** Tiles you can step through it from. */
   tiles: Vec[];
+  /** Which sign hangs over it, if any. What signs mean is part of the run, not the fight. */
+  sign?: number;
+}
+
+/** What a room is like. Three are safer than usual, and three are harder but come with a goal. */
+export type RoomKind = 'plain' | 'quiet' | 'medbay' | 'store' | 'nest' | 'guards' | 'lair';
+
+export type GoalKind =
+  /** Clear the room without losing health. */
+  | 'unhurt'
+  /** Finish an enemy with a barrel. */
+  | 'barrel'
+  /** Get the brute to hit its own side. */
+  | 'turncoat'
+  /** Shove different enemies into a crate or wall. */
+  | 'stun'
+  /** Finish enemies with the sword. */
+  | 'sword'
+  /** Finish an enemy with the shot you get for aiming. */
+  | 'ready';
+
+/** Something extra to do in a room. It is never needed to get out. */
+export interface Goal {
+  kind: GoalKind;
+  done: number;
+  need: number;
+  /** Ids of the enemies already counted, for goals where each one counts once. */
+  counted?: string[];
+  status: 'open' | 'won' | 'failed';
 }
 
 /** Low crates halve handgun damage. Tall ones stop shots, and hide you. */
@@ -107,6 +136,8 @@ export interface FightState {
   status: 'fighting' | 'exploring' | 'left' | 'lost';
   /** Ways out. Only one for now; secret doors can join the list later. */
   exits: Exit[];
+  /** The team's bonus goal, or null in rooms without one. */
+  goal: Goal | null;
   /** Moves that can still be undone, oldest first. Cleared by anything that is not a move. */
   undo: { id: string; x: number; y: number }[];
 }
@@ -140,8 +171,8 @@ export type GameEvent =
   | { type: 'move'; id: string; path: Vec[] }
   | { type: 'undo'; id: string; x: number; y: number }
   | { type: 'attack'; id: string; style: 'sword' | 'gun' | 'bite'; hit: Hit }
-  /** `to` is where the target ends up. `hits` is empty when it had room to move. */
-  | { type: 'shove'; id: string; target: string; to: Vec; hits: Hit[]; stunned: boolean }
+  /** `to` is where the target ends up. `hits` is empty when it had room to move. `solid` if it hit a crate or wall, even if that finished it. */
+  | { type: 'shove'; id: string; target: string; to: Vec; hits: Hit[]; solid: boolean; stunned: boolean }
   /** A stunned enemy lost an action. */
   | { type: 'stunned'; id: string }
   /** Enemies who have noticed nobody wander about, all at once. */
@@ -177,7 +208,9 @@ export type GameEvent =
   | { type: 'exit'; id: string; exit: string; path: Vec[] }
   | { type: 'stay'; id: string }
   /** Everyone is at the exit and walks out. */
-  | { type: 'left'; ids: string[] }
+  | { type: 'left'; ids: string[]; exit: string }
+  /** The bonus goal moved on, was reached, or cannot be reached any more. */
+  | { type: 'goal'; goal: Goal }
   | { type: 'lost' };
 
 export type Result =

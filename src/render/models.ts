@@ -152,21 +152,26 @@ export const tallCrateGeometry = () =>
     [box(0.4, 0.14, 0.88), 0xff7a3d, 0, 1, 0],
   ]);
 
-export const roomGeometry = (w: number, h: number) =>
-  build([
+/** `doors` are the middles of the gaps in the right wall, from the back forwards. Each is two tiles wide. */
+export const roomGeometry = (w: number, h: number, doors: number[]) => {
+  const edges = [-0.4, ...doors.flatMap((d) => [d - 1, d + 1]), h + 0.4];
+  const wall: Part[] = [];
+  for (let i = 0; i < edges.length; i += 2) {
+    const [from, to] = [edges[i]!, edges[i + 1]!];
+    wall.push([box(0.3, 0.32, to - from), 0x2a5257, w + 0.25, 0.08, (from + to) / 2]);
+  }
+  return build([
     [box(w + 0.8, 0.5, h + 0.8), 0x1d3a3f, w / 2, -0.32, h / 2],
     [box(w + 0.8, 1.5, 0.4), 0x4e8a8c, w / 2, 0.68, -0.2],
     [box(w + 0.8, 0.14, 0.5), 0x2a5257, w / 2, 1.48, -0.2],
     [box(w + 0.8, 0.12, 0.44), 0xff7a3d, w / 2, 0.42, -0.19],
     [box(0.3, 0.32, h + 0.8), 0x2a5257, -0.25, 0.08, h / 2],
-    // Right wall, with a gap for the door.
-    [box(0.3, 0.32, h / 2 - 0.6), 0x2a5257, w + 0.25, 0.08, h / 4 - 0.7],
-    [box(0.3, 0.32, h / 2 - 0.6), 0x2a5257, w + 0.25, 0.08, (h * 3) / 4 + 0.7],
-    [box(0.36, 1.3, 0.24), 0x4e8a8c, w + 0.25, 0.57, h / 2 - 1.1],
-    [box(0.36, 1.3, 0.24), 0x4e8a8c, w + 0.25, 0.57, h / 2 + 1.1],
+    ...wall,
+    ...doors.flatMap((d) => [d - 1.1, d + 1.1]).map((z): Part => [box(0.36, 1.3, 0.24), 0x4e8a8c, w + 0.25, 0.57, z]),
     // Ceiling lamps on the back wall.
     ...[0.15, 0.5, 0.85].map((at) => at * w).map((x): Part => [box(1, 0.16, 0.06), 0xfff3c9, x, 1.05, 0.02]),
   ]);
+};
 
 /** The white parts take the colour of what is inside. */
 export const barrelGeometry = () =>

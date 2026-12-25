@@ -1,4 +1,4 @@
-import type { GameEvent, Hit, Vec } from '../engine/types';
+import type { GameEvent, Goal, Hit, Vec } from '../engine/types';
 import type { UnitView, View } from './view';
 
 const ease = (t: number) => t * (2 - t);
@@ -10,6 +10,7 @@ export interface Listeners {
   bonus: () => void;
   /** A player who was ready has fired, so they no longer are. */
   snap: (id: string) => void;
+  goal: (goal: Goal) => void;
 }
 
 /** Plays a list of events in order. Resolves once the last one has finished. */
@@ -176,7 +177,11 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         );
         break;
       case 'cleared':
-        await view.openDoor();
+        await view.openDoors();
+        break;
+      case 'goal':
+        on.goal(e.goal);
+        if (e.goal.status !== 'open') await view.wait(e.goal.status === 'won' ? 700 : 200);
         break;
       case 'lost':
         await view.wait(500);

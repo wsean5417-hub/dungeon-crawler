@@ -54,6 +54,9 @@ export const PATROL = 2;
 /** Lives at the start of each world. */
 export const LIVES = 3;
 
+/** Extra health for the next room, on top of full health, for reaching a room's goal. */
+export const GOAL_HEALTH = 4;
+
 /** Health a med cell restores. */
 export const MED_CELL = 3;
 

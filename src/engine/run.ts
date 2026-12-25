@@ -1,42 +1,106 @@
-import { LIVES, PLAYER } from './balance';
-import { mix } from './random';
-import { makeRoom, ROOMS } from './rooms';
-import type { FightState } from './types';
+import { GOAL_HEALTH, LIVES, PLAYER } from './balance';
+import { dice, mix } from './random';
+import { makeRoom, ROOMS, type Door } from './rooms';
+import type { FightState, RoomKind } from './types';
 
 /** One attempt at a world. Plain JSON, so it can be saved or sent as is. */
 export interface Run {
   seed: number;
   /** Counts from 0. */
   room: number;
+  /** What the room is like, and those before it, in order. */
+  path: RoomKind[];
   lives: number;
   players: { id: string; name: string; hp: number }[];
   status: 'playing' | 'cleared' | 'over';
 }
 
+const SAFER = ['quiet', 'medbay', 'store'] as const;
+const HARDER = ['nest', 'guards', 'lair'] as const;
+export const isHarder = (kind: RoomKind) => (HARDER as readonly RoomKind[]).includes(kind);
+
 export const startRun = (seed: number, players: { id: string; name: string }[]): Run => ({
   seed,
   room: 0,
+  path: ['plain'],
   lives: LIVES,
   players: players.map(({ id, name }) => ({ id, name, hp: PLAYER.hp })),
   status: 'playing',
 });
 
+function shuffled<T>(items: readonly T[], roll: (n: number) => number): T[] {
+  const left = items.slice();
+  return items.map(() => left.splice(roll(left.length), 1)[0]!);
+}
+
+/** What each sign means this run, by number. Players have to find out for themselves, so a server must never send this. */
+export const meanings = (seed: number): RoomKind[] => shuffled([...SAFER, ...HARDER], dice(mix(seed, 101)));
+
+/** What is behind the doors of a room. `special` is the one with a sign, if there is one. */
+export interface Offer {
+  usual: RoomKind;
+  special: RoomKind | null;
+  /** Whether the special door is the first of the two. */
+  first: boolean;
+}
+
+/**
+ * There is always an ordinary door. Two or three times a run there is a special one beside it, with a sign.
+ * The last special door always has the same sign as the first, so it pays to remember what was behind it. When there
+ * is a third in between, it has a sign of the other sort: harder if the first was safer, and safer if it was harder.
+ */
+export function offer(seed: number, room: number): Offer {
+  const roll = dice(mix(seed, 102));
+  const [a, b] = shuffled([shuffled(SAFER, roll)[0]!, shuffled(HARDER, roll)[0]!], roll);
+  const start = roll(2);
+  const end = 3 + roll(2);
+  const between = roll(2) === 1;
+  const specialIn = (r: number) => (r === start || r === end ? a! : r === 2 && between ? b! : null);
+  const special = specialIn(room);
+  // Once a run, an ordinary door leads to enemies who have not noticed anyone, but never beside a special door that does too.
+  const calm = [1, 2, 3, 4].filter((r) => specialIn(r) !== 'quiet');
+  const usual = room === calm[roll(calm.length)] ? 'quiet' : 'plain';
+  return { usual, special, first: dice(mix(seed, 200 + room))(2) === 1 };
+}
+
+/** The same, in the order of the doors. */
+export function behind(seed: number, room: number): RoomKind[] {
+  const { usual, special, first } = offer(seed, room);
+  return special === null ? [usual] : first ? [special, usual] : [usual, special];
+}
+
 /** Sets up the room the run has reached. Trying a room again gives the same layout. */
 export function enterRoom(run: Run): FightState {
-  const state = makeRoom(run.seed, run.room, mix(run.seed, run.room), run.players);
-  state.players.forEach((p, i) => (p.hp = run.players[i]!.hp));
+  const { special } = offer(run.seed, run.room);
+  const doors: Door[] | undefined =
+    run.room < ROOMS - 1
+      ? behind(run.seed, run.room).map((kind, i) => (kind === special ? { id: `door:${i}`, sign: meanings(run.seed).indexOf(kind) } : { id: `door:${i}` }))
+      : undefined;
+  const state = makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors);
+  state.players.forEach((p, i) => {
+    p.hp = run.players[i]!.hp;
+    p.maxHp = Math.max(p.maxHp, p.hp);
+  });
   return state;
 }
 
-/** Moves on after leaving a cleared room, healing a third of whatever health is missing. */
+/**
+ * Moves on after leaving a cleared room, through the door the team picked. Heals a third of whatever health is
+ * missing, and adds a bit extra for reaching the room's goal.
+ */
 export function nextRoom(run: Run, fight: FightState): Run {
   if (run.status !== 'playing' || fight.status !== 'left') return run;
+  const bonus = fight.goal?.status === 'won' ? GOAL_HEALTH : 0;
   const players = run.players.map((p) => {
     const hp = fight.players.find((q) => q.id === p.id)?.hp ?? p.hp;
-    return { ...p, hp: hp + Math.ceil((PLAYER.hp - hp) / 3) };
+    // Extra health lasts for one room.
+    const rested = Math.min(PLAYER.hp, hp + Math.ceil(Math.max(0, PLAYER.hp - hp) / 3));
+    return { ...p, hp: rested + bonus };
   });
-  const last = run.room === ROOMS - 1;
-  return { ...run, players, room: last ? run.room : run.room + 1, status: last ? 'cleared' : 'playing' };
+  if (run.room === ROOMS - 1) return { ...run, players, status: 'cleared' };
+  const chosen = fight.players.find((p) => p.leaving)?.leaving;
+  const door = Math.max(0, fight.exits.findIndex((e) => e.id === chosen));
+  return { ...run, players, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };
 }
 
 /** Costs a life. The room starts again at the health it was entered with, or half if that is more, so that losing never pays. */

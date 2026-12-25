@@ -46,9 +46,11 @@ npm run dev
 - **Players leave when they choose.** Once a room is clear there are no turns: walk 4 tiles at a time, pick things up, then click the door when it is within one move. `exits` is a list so secret doors can be added.
 - **Teams leave together.** Everyone standing must click the same exit. Walking off or cancelling takes you back out, so a teammate can go after a secret. Stage 4 adds the buttons, shows who is waiting, and gives a 3-second countdown anyone can cancel.
 - **Healing.** Leaving a room heals a third of missing health, on top of any med cells picked up.
+- **Special doors.** There is always an ordinary door. Two or three times a run a special one stands beside it, with a sign. It leads to a safer room (unaware enemies, a med bay with 2 med cells, or a barrel store with 3 barrels) or a harder one (crawler nest, guard post, or brute's lair) with a bonus goal. What signs mean is dealt out anew every run and never shown, not even after going in: remembering is the player's job. The room's name shows for a moment on entering. The last special door always repeats the first one's sign, so remembering pays off. Once a run an ordinary door leads to unaware enemies. In stage 4 the server must keep `meanings`, `offer` and the run's seed to itself, and use a separate secret for them, because a seed could be worked out from a room's layout.
+- **Bonus goals** are never needed to get out. The first room always has one, and so do the harder rooms and about half of the plain ones. For now they give 4 extra health, which can go above full, for the next room only. Stage 3 can add XP. There is no "win within so many rounds", because the game should not rush anyone.
 - **Rooms are random,** laid out from a seed in `src/engine/rooms.ts` and thrown away until they are fair. Rooms get harder in order.
 - **Shove.** One action pushes an enemy beside you one tile straight back. A crate or wall does 2 damage and stuns: one action less on its next turn (a crawler can move or bite, a trooper loses its turn). Another enemy in the way: both take 2. Brutes are too heavy.
-- **Unaware enemies.** One or two rooms per run are bigger, and nobody has noticed the players. Attacking, or coming within 4 tiles in plain sight, wakes them all. They wander one tile a turn, within 2 tiles of their post. Bright eyes on the floor mark where a player is noticed now, dim ones where the next step could notice them. Being walked into still leaves the player a full turn first.
+- **Unaware enemies.** Some rooms, found behind doors, are bigger, and nobody has noticed the players. Attacking, or coming within 4 tiles in plain sight, wakes them all. They wander one tile a turn, within 2 tiles of their post. Bright eyes on the floor mark where a player is noticed now, dim ones where the next step could notice them. Being walked into still leaves the player a full turn first.
 - **Clever crawlers respect an aiming player, but not always.** They go round if they can, sometimes hang back for a turn, never two turns running, and otherwise risk it.
 - **Barrels work after the fight too.** In a cleared room they cost nothing to set off, leave no fire and cannot put anyone down. Secrets may use this later.
 - **One colour, one meaning.** Purple is only what an enemy can hit. Being noticed is shown with eyes.
@@ -68,6 +70,7 @@ npm run dev
 - **Turn order and overhead bars, for stage 5:** the user does not like how the turn order strip or the health bars above players and enemies look. Redesign both, not just recolour them.
 - **Spitter, planned enemy:** fires acid that stays on a tile for a couple of turns. Floor tiles that fade, as fire does, already exist to build it on.
 - **Kill feed, planned:** short, entertaining lines when something dies, using the names, such as "Sean sliced Crawler Joe down the middle", with some goofy ones mixed in. Vary by weapon and enemy. Computer screens only: phones are cluttered enough, and it adds no information a player needs.
+- **Realistic, not cartoon.** The finished game should look and sound realistic. The cartoon art and the sounds made in code are placeholders. Bosses and worlds are described in `drafts/ideas.md` on the `draft` branch.
 - **Movement and range tiles, for stage 5:** the current solid colours are too in your face. Make the move, sword and handgun markings subtle, and restyle the floor tiles so they match. They must still be easy to tell apart, including on a phone and for colour-blind players.
 
 ## Targets
@@ -94,7 +97,7 @@ npm run dev
 
 1. Done: runs of random rooms, lives, healing, bigger rooms, tall crates, shove, unaware enemies.
 2. Done: explosive barrels, and burning, icy and wet floors. Barrels blow up when hit, hurting everything around, and enemies can set them off too. Fire burns whoever stands in it, ice slows movement, water puts fire out. Few and far between.
-3. Choosing between two doors. Each has a hint, never an answer, and what a hint means changes every run: guided luck. Optional goals.
+3. Done: special doors with signs that change meaning every run, and bonus goals.
 4. Two puzzle rooms.
 5. The Hive Queen.
 

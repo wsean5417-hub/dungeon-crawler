@@ -80,7 +80,7 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 24px;
+  gap: 4px 16px;
   padding: 10px 20px;
 }
 .stat {
@@ -94,7 +94,7 @@ button:disabled {
 }
 .bar {
   position: relative;
-  width: 140px;
+  width: 100px;
   height: 14px;
   border-radius: 7px;
   background: #0b181b;
@@ -209,6 +209,71 @@ button:disabled {
 }
 #turn {
   margin-left: auto;
+}
+/* Kept together, so that a crowded bar never puts one of them on a line of its own. */
+#menu {
+  display: flex;
+  gap: 8px;
+}
+#goal {
+  color: #ffd166;
+}
+#goal.won {
+  color: var(--good);
+}
+#goal.failed {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+/* The sign over a door. Quiet during a fight, and clear once it matters. */
+.sign {
+  position: absolute;
+  /* Behind the enemies' own labels. */
+  z-index: -1;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: #0b181bd9;
+  color: #ffd166;
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+.sign.open {
+  opacity: 1;
+}
+.sign.near {
+  outline: 2px solid var(--ink);
+}
+.sign svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sign.open svg {
+  width: 32px;
+  height: 32px;
+}
+/* The room is so small here that a big sign would cover the other door. */
+@media (max-width: 374px) {
+  .sign {
+    padding: 2px 4px;
+    font-size: 11px;
+  }
+  .sign.open svg {
+    width: 20px;
+    height: 20px;
+  }
 }
 
 #restart + #quit {
@@ -522,15 +587,20 @@ kbd {
     width: 90px;
   }
   #turn {
-    /* A row of its own, so the room does not change size when the message does. */
+    /* A row for this and the goal, so the room does not change size when the message does. */
     order: 2;
-    flex-basis: 100%;
+    flex: 1;
     margin-left: 0;
+    white-space: nowrap;
+  }
+  #goal {
+    order: 3;
+    white-space: nowrap;
   }
   #restart + #quit {
     margin-left: 0;
   }
-  #restart {
+  #menu {
     margin-left: auto;
   }
   #status .quiet {
@@ -604,8 +674,18 @@ kbd {
   #restart + #quit {
     margin-left: 0;
   }
+  /* Side by side, to leave room for the rest. */
+  #menu {
+    display: flex;
+    gap: 14px;
+    margin-top: auto;
+  }
   #restart {
-    margin: auto 0 0;
+    margin: 0;
+  }
+  #goal {
+    font-size: 13px;
+    line-height: 1.2;
   }
   #status .quiet {
     padding: 0;
@@ -637,7 +717,8 @@ kbd {
     flex: 1 1 0;
     overflow: hidden;
     text-align: left;
-    font-size: 14px;
+    font-size: 13px;
+    line-height: 1.15;
   }
   #moves {
     min-width: 0;
@@ -646,6 +727,11 @@ kbd {
     gap: 6px;
     font-size: 14px;
     line-height: 1.2;
+  }
+  /* No use in a cleared room, where the hints about doors need the space. */
+  #moves.idle,
+  #moves.idle ~ button:not(#end) {
+    display: none;
   }
   #moves .pips i {
     width: 15px;

@@ -1,6 +1,7 @@
 import { patrol, runEnemies } from './ai';
 import { BARREL, MED_CELL, PLAYER, SHOVE, WEAPONS } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
+import { trackGoal } from './goals';
 import { burn, explode, fadeFires, touchFloor } from './hazards';
 import { blockedTiles, cratesOnly, distance, distanceField, ground, heading, inBounds, inCover, inRoom, noticed, pathTo, pinched, sees, strikes, tileIndex, touching, UNREACHED } from './grid';
 import type { Barrel, Enemy, Exit, FightState, GameEvent, Hit, Player, Result, Vec, Weapon } from './types';
@@ -57,6 +58,12 @@ export function moveField(state: FightState, player: Player): Uint8Array {
  * will come from other people's browsers, so nothing about it is trusted. `state` is never modified.
  */
 export function applyAction(state: FightState, playerId: string, action: unknown): Result {
+  const result = carryOut(state, playerId, action);
+  if (result.ok && state.status === 'fighting') trackGoal(result.state, result.events);
+  return result;
+}
+
+function carryOut(state: FightState, playerId: string, action: unknown): Result {
   if (state.status === 'left' || state.status === 'lost') return fail('The fight is over');
   if (typeof action !== 'object' || action === null) return fail('Unknown action');
   const a = action as Record<string, unknown>;
@@ -198,7 +205,7 @@ function shove(state: FightState, player: Player, enemy: Enemy, events: GameEven
   else Object.assign(enemy, to);
   if (other && other.kind !== 'player') hits.push(hurt(other, SHOVE.damage, false));
   if (solid) enemy.stunned = true;
-  events.push({ type: 'shove', id: player.id, target: enemy.id, to: { x: enemy.x, y: enemy.y }, hits, stunned: solid && enemy.hp > 0 });
+  events.push({ type: 'shove', id: player.id, target: enemy.id, to: { x: enemy.x, y: enemy.y }, hits, solid, stunned: solid && enemy.hp > 0 });
   if (barrel) explode(state, barrel, events);
   else if (!hits.length) touchFloor(state, enemy, [enemy], events);
 }
@@ -309,7 +316,7 @@ function explore(state: FightState, player: Player, a: Record<string, unknown>, 
   const team = state.players.filter((p) => p.hp > 0);
   if (team.every((p) => p.leaving === exit.id)) {
     state.status = 'left';
-    events.push({ type: 'left', ids: team.map((p) => p.id) });
+    events.push({ type: 'left', ids: team.map((p) => p.id), exit: exit.id });
   }
   return { ok: true, state, events };
 }

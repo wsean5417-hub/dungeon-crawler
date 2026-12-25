@@ -21,10 +21,13 @@
         <div class="stat"><span class="label">Ammo</span><span class="pips ammo" id="ammo"></span></div>
         <div class="stat"><span class="label" id="room"></span><span class="pips lives" id="lives"></span></div>
         <ol id="order" aria-label="Turn order"></ol>
+        <div id="goal" role="status" hidden></div>
         <div id="turn" role="status"></div>
-        <!-- For testing only: remove before release. -->
-        <button id="restart" class="quiet" type="button">Restart<kbd>T</kbd></button>
-        <button id="quit" class="quiet" type="button">Quit</button>
+        <div id="menu">
+          <!-- For testing only: remove before release. -->
+          <button id="restart" class="quiet" type="button">Restart<kbd>T</kbd></button>
+          <button id="quit" class="quiet" type="button">Quit</button>
+        </div>
       </header>
       <main id="stage">
         <canvas id="view" tabindex="0" aria-label="Battle grid. WASD or arrow keys choose a tile, Enter moves or attacks."></canvas>
@@ -69,6 +72,8 @@
             <li><b>Barrels</b> blow up when hit, hurting everyone within a tile. Red ones leave fire, white ones ice, blue ones water. Troopers will shoot one beside you.</li>
             <li><b>Greyed out, unaware enemies</b> have not noticed you. Get into position first: attacking, or stepping on a bright eye, wakes them all. They wander a tile a turn.</li>
             <li><b>Finish an enemy</b> for a bonus action. Fallen aliens drop med cells that heal 3.</li>
+            <li><b>Doors with a sign</b> turn up now and then, beside the ordinary one. The room behind is safer than usual, or harder with a bonus goal. A sign means the same for the whole run, so remember what you found.</li>
+            <li><b>Bonus goals</b> are optional, and give 4 extra health in the next room.</li>
             <li><b>Red tiles</b> are about to be hit by the brute. It hurts aliens too, so lure them in.</li>
             <li class="keys"><b>On a keyboard,</b> WASD or arrow keys choose a tile and Enter uses it.</li>
           </ul>

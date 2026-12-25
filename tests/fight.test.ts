@@ -6,12 +6,16 @@ import { blockedTiles, cone, cratesOnly, distanceField, ground, inCover, noticed
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
 import { dice } from '../src/engine/random';
 import { makeRoom, ROOMS } from '../src/engine/rooms';
-import type { Enemy, EnemyKind, FightState, FloorKind, Nature, ScenarioId, Vec } from '../src/engine/types';
+import type { Enemy, EnemyKind, FightState, FloorKind, GoalKind, Nature, RoomKind, ScenarioId, Vec } from '../src/engine/types';
 import { forecast } from './forecast';
 import { botTurn, carelessTurn, play } from './bot';
 
 const team = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
 
+/** Every kind of room in turn. The first room of a run is always plain. */
+const ROOM_KINDS: RoomKind[] = ['plain', 'quiet', 'medbay', 'store', 'nest', 'guards', 'lair'];
+const kindFor = (seed: number) => (seed % ROOMS ? ROOM_KINDS[seed % 7]! : 'plain');
+const DOORS = [{ id: 'door:0', sign: 0 }, { id: 'door:1', sign: 1 }];
 const PLAIN: Record<EnemyKind, Nature> = { crawler: 'charger', trooper: 'marksman', brute: 'smasher' };
 
 function arena(player: [number, number], enemies: [EnemyKind, number, number, Nature?][], crates: [number, number][] = []): FightState {
@@ -387,7 +391,7 @@ describe('tall crates', () => {
   });
 
   it('sight is the same from both ends', () => {
-    const s = makeRoom(5, 5, 5, team(1));
+    const s = makeRoom(5, 'plain', 5, team(1));
     for (let a = 0; a < 120; a += 7) for (let b = 0; b < 120; b++) {
       const [p, q] = [a, b].map((i) => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) })) as [Vec, Vec];
       expect(sees(s, p, q)).toBe(sees(s, q, p));
@@ -572,7 +576,7 @@ describe('barrels', () => {
   });
 
   it('going down after everyone else has finished starts the enemy turn', () => {
-    const s = makeRoom(1, 0, 1, team(2));
+    const s = makeRoom(0, 'plain', 1, team(2));
     s.players[1]!.ended = true;
     Object.assign(s.players[0]!, { x: 4, y: 4, hp: 1 });
     s.crates = [];
@@ -607,7 +611,7 @@ describe('unaware enemies', () => {
   it('can walk into you, but only where you were warned, and you get a turn before they act', () => {
     let caught = 0;
     for (let seed = 1; seed < 200; seed++) {
-      let s = makeRoom(seed, 1 + (seed % 5), seed, team(1));
+      let s = makeRoom(1 + (seed % 5), 'quiet', seed, team(1));
       const pick = dice(seed);
       for (let i = 0; i < 6 && s.alertedAt === null; i++) {
         const maybe = risky(s);
@@ -642,7 +646,7 @@ describe('unaware enemies', () => {
 
   it('are never close enough at the start to notice you with their first step', () => {
     for (let seed = 1; seed <= 300; seed++) {
-      const s = makeRoom(seed, 2 + (seed % 4), seed, team(1 + (seed % 4)));
+      const s = makeRoom(1 + (seed % 5), 'quiet', seed, team(1 + (seed % 4)));
       if (s.alertedAt !== null) continue;
       const near = [noticed(s), risky(s)];
       for (const p of s.players) expect(near.some((zone) => zone[tileIndex(p.x, p.y)])).toBe(false);
@@ -674,16 +678,22 @@ describe('random rooms', () => {
     let barrels = 0;
     for (let seed = 0; seed < 300; seed++) {
       const n = (seed % 4) + 1;
-      const s = makeRoom(seed, seed % ROOMS, seed, team(n));
-      expect(makeRoom(seed, seed % ROOMS, seed, team(n))).toEqual(s);
+      const s = makeRoom(seed % ROOMS, kindFor(seed), seed, team(n), DOORS);
+      expect(makeRoom(seed % ROOMS, kindFor(seed), seed, team(n), DOORS)).toEqual(s);
       seen.add(JSON.stringify(s.crates));
       if (s.alertedAt === null) quiet++;
       const units = [...s.players, ...s.enemies, ...s.crates, ...s.barrels].map((u) => tileIndex(u.x, u.y));
       expect(new Set(units).size).toBe(units.length);
       const walks = distanceField(s.players[0]!, ground(s));
       if (s.barrels.length) barrels++;
-      expect(s.barrels.length).toBeLessThanOrEqual(seed % ROOMS ? 2 : 0);
-      for (const e of [...s.players, ...s.enemies, ...s.exits[0]!.tiles]) {
+      expect(s.barrels.length).toBeLessThanOrEqual(kindFor(seed) === 'store' ? 3 : seed % ROOMS ? 2 : 0);
+      const kind = kindFor(seed);
+      if (kind === 'store') expect(s.barrels).toHaveLength(3);
+      expect(s.pickups).toHaveLength(kind === 'medbay' ? 2 : 0);
+      expect(s.alertedAt === null).toBe(kind === 'quiet');
+      if (seed % ROOMS === 0 || ['nest', 'guards', 'lair'].includes(kind)) expect(s.goal).not.toBeNull();
+      else if (kind !== 'plain') expect(s.goal).toBeNull();
+      for (const e of [...s.players, ...s.enemies, ...s.exits.flatMap((e) => e.tiles)]) {
         expect(e.x >= 0 && e.y >= 0 && e.x < s.w && e.y < s.h).toBe(true);
         expect(walks[tileIndex(e.x, e.y)]).toBeLessThan(UNREACHED);
       }
@@ -699,6 +709,106 @@ describe('random rooms', () => {
     expect(quiet).toBeGreaterThan(30);
     expect(barrels).toBeGreaterThan(100);
     expect(barrels).toBeLessThan(230);
+  });
+});
+
+describe('bonus goals', () => {
+  const aimed = (kind: GoalKind, need: number, s: FightState): FightState => ({ ...s, goal: { kind, need, done: 0, status: 'open' } });
+  const weak = (s: FightState, hp = 1) => {
+    s.enemies.forEach((e) => (e.hp = hp));
+    return s;
+  };
+  const sword = { type: 'attack', weapon: 'sword', target: 'e0' };
+
+  it('count sword kills, and only those', () => {
+    let s = aimed('sword', 2, weak(arena([4, 4], [['crawler', 5, 4], ['crawler', 4, 5], ['crawler', 9, 0]])));
+    const first = ok(s, sword);
+    expect(first.events.at(-1)).toEqual({ type: 'goal', goal: { kind: 'sword', need: 2, done: 1, status: 'open' } });
+    s = ok(first.state, { ...sword, weapon: 'gun', target: 'e1' }).state;
+    expect(s.goal).toMatchObject({ done: 1, status: 'open' });
+    const won = ok(first.state, { ...sword, target: 'e1' });
+    expect(won.state.goal).toMatchObject({ done: 2, status: 'won' });
+  });
+
+  it('fail when the room ends without them, and never stop you leaving', () => {
+    const s = ok(aimed('sword', 2, weak(arena([4, 3], [['crawler', 5, 3]]))), sword).state;
+    expect(s).toMatchObject({ status: 'exploring', goal: { done: 1, status: 'failed' } });
+    s.players[0]!.x = 8;
+    expect(ok(s, { type: 'exit', exit: 'door' }).state.status).toBe('left');
+  });
+
+  it('unhurt is lost with the first hit and won when the room is clear', () => {
+    const s = aimed('unhurt', 1, weak(arena([4, 4], [['crawler', 5, 4]])));
+    expect(ok(s, sword).state.goal!.status).toBe('won');
+    expect(ok(s, { type: 'end' }).state.goal!.status).toBe('failed');
+  });
+
+  it('barrel, ready shot, stun and turncoat each count what they say', () => {
+    const boom = aimed('barrel', 1, weak(arena([0, 4], [['crawler', 6, 4], ['brute', 9, 0]])));
+    boom.barrels = [{ id: 'b', x: 5, y: 4, leaves: 'ice' }];
+    boom.enemies[1]!.hp = 24;
+    expect(ok(boom, { type: 'attack', weapon: 'gun', target: 'b' }).state.goal!.status).toBe('won');
+
+    const ready = aimed('ready', 1, arena([0, 4], [['crawler', 7, 4], ['trooper', 9, 0]]));
+    expect(ok(ok(ready, { type: 'aim', x: 9, y: 4 }).state, { type: 'end' }).state.goal!.status).toBe('won');
+
+    const wall = aimed('stun', 1, arena([8, 4], [['crawler', 9, 4]]));
+    expect(ok(wall, { type: 'shove', target: 'e0' }).state.goal!.status).toBe('won');
+    expect(ok(aimed('stun', 1, arena([4, 4], [['crawler', 5, 4]])), { type: 'shove', target: 'e0' }).state.goal!.status).toBe('open');
+
+    const brute = aimed('turncoat', 1, arena([0, 0], [['brute', 5, 5], ['trooper', 5, 4]]));
+    brute.enemies[0]!.windup = [{ x: 5, y: 4 }];
+    expect(ok(brute, { type: 'end' }).state.goal!.status).toBe('won');
+  });
+
+  it('stuns count each enemy once, also one the crate finishes off', () => {
+    const shove = (target: string) => ({ type: 'shove', target });
+    const s = aimed('stun', 2, arena([8, 4], [['crawler', 9, 4], ['crawler', 9, 3], ['trooper', 0, 0]]));
+    const once = ok(s, shove('e0')).state;
+    expect(ok(once, shove('e0')).state.goal).toMatchObject({ done: 1, status: 'open' });
+    expect(once.goal).toMatchObject({ done: 1 });
+    once.enemies[1]!.hp = 2;
+    expect(ok(once, shove('e1')).state.goal).toMatchObject({ done: 2, status: 'won' });
+  });
+
+  it('are missed as soon as nothing left in the room could reach them', () => {
+    const far: [EnemyKind, number, number] = ['trooper', 9, 0];
+    const kill = (kind: GoalKind, need: number, enemies: [EnemyKind, number, number][]) => ok(aimed(kind, need, weak(arena([4, 4], enemies))), { ...sword, weapon: 'gun' }).state.goal!.status;
+    expect(kill('sword', 2, [['crawler', 5, 4], far])).toBe('failed');
+    expect(kill('stun', 2, [['crawler', 5, 4], far])).toBe('failed');
+    expect(kill('turncoat', 1, [['brute', 5, 4], far])).toBe('failed');
+    expect(kill('sword', 2, [['crawler', 5, 4], far, ['crawler', 9, 7]])).toBe('open');
+    const used = aimed('barrel', 1, arena([0, 4], [far]));
+    used.barrels = [{ id: 'b', x: 5, y: 4, leaves: 'ice' }];
+    expect(ok(used, { type: 'attack', weapon: 'gun', target: 'b' }).state.goal!.status).toBe('failed');
+  });
+
+  it('own barrels, fires and a last kill that hurts all break unhurt, and nothing after the fight does', () => {
+    const own = aimed('unhurt', 1, weak(arena([4, 4], [['crawler', 6, 4]])));
+    own.barrels = [{ id: 'b', x: 5, y: 4, leaves: 'ice' }];
+    expect(ok(own, { type: 'attack', weapon: 'sword', target: 'b' }).state).toMatchObject({ status: 'exploring', goal: { status: 'failed' } });
+    const fire = aimed('unhurt', 1, arena([4, 4], [['brute', 9, 0]]));
+    fire.players[0]!.burning = 2;
+    expect(ok(fire, { type: 'end' }).state.goal!.status).toBe('failed');
+    const clear = aimed('unhurt', 1, weak(arena([4, 4], [['crawler', 5, 4]])));
+    clear.barrels = [{ id: 'b', x: 3, y: 4, leaves: 'ice' }];
+    const after = ok(ok(clear, sword).state, { type: 'attack', weapon: 'sword', target: 'b' }).state;
+    expect(after.players[0]!.hp).toBeLessThan(20);
+    expect(after.goal!.status).toBe('won');
+  });
+
+  it('are always possible in the room that offers them', () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 400; seed++) {
+      const s = makeRoom(seed % ROOMS, kindFor(seed), seed, team(1));
+      if (!s.goal) continue;
+      seen.add(s.goal.kind);
+      if (s.goal.kind === 'barrel') expect(s.barrels.length).toBeGreaterThan(0);
+      if (s.goal.kind === 'turncoat') expect(s.enemies.some((e) => e.kind === 'brute')).toBe(true);
+      if (s.goal.kind === 'sword') expect(s.enemies.length).toBeGreaterThanOrEqual(s.goal.need);
+      if (s.goal.kind === 'stun') expect(s.enemies.filter((e) => e.kind !== 'brute').length).toBeGreaterThanOrEqual(s.goal.need);
+    }
+    expect(seen.size).toBe(6);
   });
 });
 
@@ -765,7 +875,7 @@ describe('exploring a cleared room', () => {
     for (const id of ['p0', 'p1']) s = ok(s, exit, id).state;
     const last = ok(s, exit, 'p2');
     expect(last.state.status).toBe('left');
-    expect(last.events.at(-1)).toEqual({ type: 'left', ids: ['p0', 'p1', 'p2'] });
+    expect(last.events.at(-1)).toEqual({ type: 'left', ids: ['p0', 'p1', 'p2'], exit: 'door' });
   });
 
   it('every room has a way from each start to the door', () => {
@@ -1026,7 +1136,7 @@ describe('random play', () => {
     const pick = dice(7);
     for (let game = 0; game < 60; game++) {
       const n = (game % 4) + 1;
-      let s = game % 3 ? makeRoom(game, game % ROOMS, game, team(n)) : createFight(game % 2 ? 'standard' : 'hard', team(n), game);
+      let s = game % 3 ? makeRoom(game % ROOMS, kindFor(game), game, team(n), DOORS) : createFight(game % 2 ? 'standard' : 'hard', team(n), game);
       for (let turn = 0; turn < 5000 && s.status === 'fighting'; turn++) {
         const target = s.enemies[pick(s.enemies.length)]!.id;
         const actions = [

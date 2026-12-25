@@ -59,6 +59,16 @@ export interface UnitView {
   label: HTMLElement;
 }
 
+/** Two doors at most. The slab, the lit strip on the floor in front, and the sign above. */
+interface DoorView {
+  slab: Mesh;
+  strip: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  label: HTMLElement;
+  /** Which sign hangs there now, and its size once measured. */
+  sign: number | null;
+  size: { w: number; h: number } | null;
+}
+
 type Tween = { start: number; ms: number; step: (t: number) => void; done: () => void };
 
 /**
@@ -84,9 +94,10 @@ export class View {
   private readonly boom = new Mesh(new SphereGeometry(1, 16, 10), new MeshBasicMaterial({ color: 0xffd166, transparent: true, depthWrite: false }));
   private barrelList: Barrel[] = [];
   private readonly spills = new Map<number, FloorKind>();
-  private readonly door: Mesh;
+  private readonly doors: DoorView[] = [];
+  /** Where the middle of each door is along the right wall. */
+  private doorAt: number[] = [];
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
-  private readonly doorway = new Mesh(new PlaneGeometry(0.62, 1.96).rotateX(-Math.PI / 2), new MeshBasicMaterial());
   private readonly toon: DataTexture;
   private readonly outline: MeshBasicMaterial;
   private readonly shadowGeometry = new CircleGeometry(0.36, 20).rotateX(-Math.PI / 2);
@@ -151,14 +162,21 @@ export class View {
     this.eyes.frustumCulled = false;
     this.eyes.visible = false;
     this.scene.add(this.barrels, this.flames, this.eyes, this.boom);
-    this.door = new Mesh(doorGeometry(), this.toonMaterial());
-    this.scene.add(this.floor, this.crates, this.tall, this.medCells, this.door, this.bolt);
+    this.scene.add(this.floor, this.crates, this.tall, this.medCells, this.bolt);
     this.bolt.visible = false;
-    this.scene.add(this.doorway);
-    this.doorway.visible = false;
+    const slab = doorGeometry();
+    const strip = new PlaneGeometry(0.62, 1.96).rotateX(-Math.PI / 2);
+    for (let i = 0; i < 2; i++) {
+      const label = document.createElement('div');
+      label.className = 'sign';
+      labels.append(label);
+      const door: DoorView = { slab: new Mesh(slab, this.toonMaterial()), strip: new Mesh(strip, new MeshBasicMaterial()), label, sign: null, size: null };
+      this.scene.add(door.slab, door.strip);
+      this.doors.push(door);
+    }
 
     this.baseProjection.copy(this.camera.projectionMatrix);
-    this.setRoom(10, 8);
+    this.setRoom(10, 8, [4]);
 
     this.sizes.observe(canvas.parentElement!);
     canvas.addEventListener('webglcontextrestored', () => this.invalidate());
@@ -170,8 +188,9 @@ export class View {
   }
 
   /** Builds the floor and walls, and points the camera at them. */
-  private setRoom(w: number, h: number): void {
-    if (w === this.w && h === this.h) return;
+  private setRoom(w: number, h: number, doors: number[]): void {
+    if (w === this.w && h === this.h && doors.join() === this.doorAt.join()) return;
+    this.doorAt = doors;
     this.w = w;
     this.h = h;
     if (this.room) {
@@ -179,7 +198,7 @@ export class View {
       this.room.geometry.dispose();
       (this.room.material as MeshToonMaterial).dispose();
     }
-    this.room = new Mesh(roomGeometry(w, h), this.toonMaterial());
+    this.room = new Mesh(roomGeometry(w, h, doors), this.toonMaterial());
     this.scene.add(this.room);
     for (let i = 0; i < TILES; i++) {
       const x = i % GRID_W;
@@ -189,7 +208,6 @@ export class View {
       this.floor.setMatrixAt(i, matrix.makeScale(size, size, size).setPosition(x + 0.5, 0, y + 0.5));
     }
     this.floor.instanceMatrix.needsUpdate = true;
-    this.doorway.position.set(w + 0.33, 0.006, h / 2);
     this.placeCamera();
   }
 
@@ -215,6 +233,7 @@ export class View {
     }
     this.renderer.setPixelRatio(this.maxRatio);
     this.renderer.setSize(w, h, false);
+    for (const d of this.doors) d.size = null;
 
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const x of [-0.4, this.w + 0.45]) {
@@ -282,9 +301,12 @@ export class View {
     }
   }
 
+  /** Only the playtest changes this, to get through fights it does nothing in. */
+  speed = 1;
+
   tween(ms: number, step: (t: number) => void): Promise<void> {
     return new Promise((done) => {
-      this.tweens.add({ start: -1, ms: this.reducedMotion ? Math.min(ms, 80) : ms, step, done });
+      this.tweens.add({ start: -1, ms: (this.reducedMotion ? Math.min(ms, 80) : ms) / this.speed, step, done });
       this.invalidate();
     });
   }
@@ -294,14 +316,22 @@ export class View {
   /** Clears the last fight and sets up a new one. */
   load(state: FightState): void {
     for (const id of [...this.units.keys()]) this.remove(id);
-    this.setRoom(state.w, state.h);
+    this.setRoom(state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1));
     for (const [mesh, crates] of [[this.crates, state.crates.filter((c) => !c.tall)], [this.tall, state.crates.filter((c) => c.tall)]] as const) {
       crates.forEach((c, i) => mesh.setMatrixAt(i, matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5)));
       mesh.count = crates.length;
       mesh.visible = crates.length > 0;
       mesh.instanceMatrix.needsUpdate = true;
     }
-    this.door.position.set(state.w + 0.25, 0, state.h / 2);
+    this.doors.forEach((d, i) => {
+      const at = this.doorAt[i];
+      d.slab.visible = at !== undefined;
+      d.strip.visible = false;
+      d.label.hidden = true;
+      d.sign = null;
+      d.slab.position.set(state.w + 0.25, 0, at ?? 0);
+      d.strip.position.set(state.w + 0.33, 0.006, at ?? 0);
+    });
     this.setMedCells(state.pickups);
     this.setBarrels(state.barrels);
     this.setFloor(state.floor);
@@ -480,7 +510,7 @@ export class View {
     this.invalidate();
   }
 
-  openDoor = () => this.tween(600, (t) => (this.door.position.y = -1.2 * t * t));
+  openDoors = () => this.tween(600, (t) => this.doors.forEach((d) => (d.slab.position.y = -1.2 * t * t)));
 
   /** A glowing bolt that flies between two units. One mesh is reused for every shot. */
   async shot(from: UnitView, to: Vec): Promise<void> {
@@ -503,6 +533,19 @@ export class View {
       const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, HEIGHT[u.kind] + 0.1);
       u.label.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translateY(-100%)`;
     }
+    this.doorAt.forEach((at, i) => {
+      const door = this.doors[i]!;
+      const { label } = door;
+      if (label.hidden) return;
+      // Measured only when it changes, because doing it in every frame makes the browser lay out the page each time.
+      const size = (door.size ??= { w: label.offsetWidth, h: label.offsetHeight });
+      const p = this.toScreen(this.w - 0.25, at - 0.5, 1.2);
+      // Kept inside the picture, because doors stand at its edge.
+      const half = size.w / 2 + 2;
+      const x = Math.max(half, Math.min(p.x, this.width - half));
+      const y = Math.max(size.h + 2, p.y);
+      label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    });
   }
 
   floatText(id: string, text: string, color: string): void {
@@ -520,34 +563,62 @@ export class View {
     this.labels.append(el);
   }
 
-  /** Lights up the way out: bright when it is close enough to use. */
-  paintDoor(shown: boolean, usable: boolean, hovered: boolean): void {
-    this.doorway.visible = shown;
-    this.doorway.material.color.set(usable ? 0x79c7b8 : 0x4a7f7f);
-    if (hovered) this.doorway.material.color.lerp(HOVER, 0.55);
+  /** Hangs a sign over a door, or takes it away. */
+  setSign(i: number, sign: number | null, icon: (sign: number) => Element): void {
+    const door = this.doors[i]!;
+    if (door.sign === sign) return;
+    door.sign = sign;
+    door.size = null;
+    door.label.hidden = sign === null;
+    door.label.replaceChildren(...(sign === null ? [] : [icon(sign)]));
     this.invalidate();
   }
 
-  /** Whether the pointer is on the main door, with some slack for fingers. */
-  onDoor(clientX: number, clientY: number): boolean {
+  /** Lights up the ways out: bright when close enough to use. */
+  paintDoors(shown: boolean, usable: boolean[], hovered: number): void {
+    this.doorAt.forEach((_, i) => {
+      const door = this.doors[i]!;
+      const { strip, label } = door;
+      // The sign grows once the room is clear.
+      if (strip.visible !== shown) door.size = null;
+      strip.visible = shown;
+      strip.material.color.set(usable[i] ? 0x79c7b8 : 0x4a7f7f);
+      if (hovered === i) strip.material.color.lerp(HOVER, 0.55);
+      label.classList.toggle('open', shown);
+      label.classList.toggle('near', shown && hovered === i);
+    });
+    this.invalidate();
+  }
+
+  /** Which door's sign the pointer is on, or with `doorway` also which door, with some slack for fingers. -1 if none. */
+  onDoor(clientX: number, clientY: number, doorway: boolean): number {
+    // Signs first, because one door's can hang close to the other door.
+    const sign = this.doorAt.findIndex((_, i) => {
+      const { label } = this.doors[i]!;
+      const b = label.hidden ? null : label.getBoundingClientRect();
+      return b && clientX > b.left && clientX < b.right && clientY > b.top && clientY < b.bottom;
+    });
+    if (sign >= 0 || !doorway) return sign;
     const r = this.canvas.getBoundingClientRect();
     const px = clientX - r.left;
     const py = clientY - r.top;
     const slack = 10;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const x of [this.w, this.w + 0.5]) {
-      for (const y of [this.h / 2 - 1, this.h / 2 + 1]) {
-        for (const up of [0, 1.1]) {
-          const p = this.toScreen(x - 0.5, y - 0.5, up);
-          x0 = Math.min(x0, p.x);
-          x1 = Math.max(x1, p.x);
-          y0 = Math.min(y0, p.y);
-          y1 = Math.max(y1, p.y);
+    return this.doorAt.findIndex((at) => {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const x of [this.w, this.w + 0.5]) {
+        for (const y of [at - 1, at + 1]) {
+          for (const up of [0, 1.1]) {
+            const p = this.toScreen(x - 0.5, y - 0.5, up);
+            x0 = Math.min(x0, p.x);
+            x1 = Math.max(x1, p.x);
+            y0 = Math.min(y0, p.y);
+            y1 = Math.max(y1, p.y);
+          }
         }
       }
-    }
-    // No slack on the side facing the room, where the nearest tiles are.
-    return px > x0 - (this.turned ? slack : 0) && px < x1 + slack && py > y0 - slack && py < y1 + (this.turned ? 0 : slack);
+      // No slack on the side facing the room, where the nearest tiles are.
+      return px > x0 - (this.turned ? slack : 0) && px < x1 + slack && py > y0 - slack && py < y1 + (this.turned ? 0 : slack);
+    });
   }
 
   /** Works out what is under the pointer: something that can be attacked first, otherwise the tile. */

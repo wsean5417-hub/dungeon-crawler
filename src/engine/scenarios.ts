@@ -1,6 +1,6 @@
 import { ENEMY, ENEMY_COUNT, MAX_PLAYERS, PLAYER, WEAPONS } from './balance';
 import { enemyName } from './names';
-import type { Barrel, Crate, Enemy, EnemyKind, FightState, Nature, Player, ScenarioId, Vec } from './types';
+import type { Barrel, Crate, Enemy, EnemyKind, Exit, FightState, Nature, Player, ScenarioId, Vec } from './types';
 
 interface Scenario {
   title: string;
@@ -75,7 +75,7 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
       crates,
       starts: players.map((_, i) => found.get('abcd'[i]!)!),
       enemies: Array.from({ length: count }, (_, i) => ({ ...found.get(STARTS[i]!)!, kind: lineup[i % lineup.length]! })),
-      door: [h / 2 - 1, h / 2].map((y) => ({ x: w - 1, y })),
+      doors: [{ id: 'door', tiles: [h / 2 - 1, h / 2].map((y) => ({ x: w - 1, y })) }],
       quiet: false,
     },
     players,
@@ -91,7 +91,8 @@ export interface Layout {
   starts: Vec[];
   /** In the order they act. */
   enemies: (Vec & { kind: EnemyKind })[];
-  door: Vec[];
+  doors: Exit[];
+  pickups?: Vec[];
   /** True if the enemies have not noticed the players yet. */
   quiet: boolean;
 }
@@ -109,7 +110,7 @@ export function setUp(layout: Layout, players: { id: string; name: string }[], s
     crates: layout.crates,
     barrels: layout.barrels ?? [],
     floor: [],
-    pickups: [],
+    pickups: layout.pickups ?? [],
     players: players.map(
       (p, i): Player => ({
         id: p.id,
@@ -137,7 +138,8 @@ export function setUp(layout: Layout, players: { id: string; name: string }[], s
     round: 1,
     alertedAt: layout.quiet ? null : 1,
     status: 'fighting',
-    exits: [{ id: 'door', tiles: layout.door }],
+    exits: layout.doors,
+    goal: null,
     undo: [],
   };
 }

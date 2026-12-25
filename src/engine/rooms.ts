@@ -1,27 +1,50 @@
 import { ENEMY_COUNT, MAX_PLAYERS, NOTICE } from './balance';
 import { distance, distanceField, ground, tileIndex, touching, UNREACHED } from './grid';
+import { pickGoal } from './goals';
 import { dice } from './random';
 import { setUp } from './scenarios';
-import type { Barrel, Crate, EnemyKind, FightState, Vec } from './types';
+import type { Barrel, Crate, EnemyKind, Exit, FightState, RoomKind, Vec } from './types';
 
-interface RoomPlan {
-  /** Solo line-ups to pick from. Bigger teams repeat them until the count is reached. */
-  lineups: EnemyKind[][];
-  tall: number;
-  /** The most barrels there can be. Often there are fewer, or none. */
-  barrels: number;
-}
-
-/** Every fight room in a world, easiest first. */
-const PLANS: RoomPlan[] = [
-  { lineups: [['crawler', 'crawler', 'trooper']], tall: 0, barrels: 0 },
-  { lineups: [['crawler', 'trooper', 'crawler'], ['trooper', 'crawler', 'trooper']], tall: 0, barrels: 1 },
-  { lineups: [['crawler', 'trooper', 'crawler', 'crawler'], ['brute', 'crawler']], tall: 1, barrels: 1 },
-  { lineups: [['brute', 'crawler', 'trooper'], ['crawler', 'trooper', 'crawler', 'trooper']], tall: 1, barrels: 1 },
-  { lineups: [['brute', 'crawler', 'trooper', 'crawler'], ['trooper', 'crawler', 'trooper', 'crawler', 'crawler']], tall: 2, barrels: 2 },
-  { lineups: [['brute', 'crawler', 'trooper', 'crawler', 'trooper']], tall: 2, barrels: 2 },
+/** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
+const LINEUPS: EnemyKind[][][] = [
+  [['crawler', 'crawler', 'trooper']],
+  [['crawler', 'trooper', 'crawler'], ['trooper', 'crawler', 'trooper']],
+  [['crawler', 'trooper', 'crawler', 'crawler'], ['brute', 'crawler']],
+  [['brute', 'crawler', 'trooper'], ['crawler', 'trooper', 'crawler', 'trooper']],
+  [['brute', 'crawler', 'trooper', 'crawler'], ['trooper', 'crawler', 'trooper', 'crawler', 'crawler']],
+  [['brute', 'crawler', 'trooper', 'crawler', 'trooper']],
 ];
-export const ROOMS = PLANS.length;
+/** The harder rooms, from the second on. */
+const HARD: Record<'nest' | 'guards' | 'lair', EnemyKind[][]> = {
+  nest: [
+    ['crawler', 'crawler', 'crawler', 'crawler'],
+    ['crawler', 'crawler', 'crawler', 'crawler', 'crawler'],
+    ['crawler', 'crawler', 'trooper', 'crawler', 'crawler'],
+    ['crawler', 'crawler', 'crawler', 'trooper', 'crawler', 'crawler'],
+    ['crawler', 'crawler', 'trooper', 'crawler', 'crawler', 'trooper'],
+  ],
+  guards: [
+    ['trooper', 'crawler', 'trooper'],
+    ['trooper', 'crawler', 'trooper', 'crawler'],
+    ['trooper', 'crawler', 'trooper', 'crawler'],
+    ['trooper', 'crawler', 'trooper', 'trooper'],
+    ['trooper', 'crawler', 'trooper', 'crawler', 'trooper'],
+  ],
+  lair: [
+    ['brute', 'crawler', 'crawler'],
+    ['brute', 'crawler', 'trooper'],
+    ['brute', 'trooper', 'crawler', 'crawler'],
+    ['brute', 'crawler', 'trooper', 'crawler', 'trooper'],
+    ['brute', 'crawler', 'brute', 'trooper', 'crawler'],
+  ],
+};
+/** Tall crates, and the most barrels there can be, in each room. Often there are fewer barrels, or none. */
+const TALL = [0, 0, 1, 1, 2, 2];
+const BARRELS = [0, 1, 1, 1, 2, 2];
+/** Barrels always found in a barrel store, and med cells lying about in a med bay. */
+const STORED = 3;
+const SUPPLIES = 2;
+export const ROOMS = LINEUPS.length;
 
 const SPILLS = ['fire', 'ice', 'water'] as const;
 
@@ -30,25 +53,23 @@ const SMALL = [{ w: 10, h: 8 }, { w: 11, h: 8 }, { w: 12, h: 8 }];
 /** Big enough to creep around in. */
 const LARGE = { w: 12, h: 10 };
 
-/** The room, from 2 to the last, in which nobody has noticed the players yet. One or two in every run. */
-function isQuiet(runSeed: number, room: number): boolean {
-  const roll = dice(runSeed);
-  const first = 1 + roll(ROOMS - 1);
-  const second = 1 + roll(ROOMS - 1);
-  return room === first || room === second;
+/** One door in the middle of the right wall, or two spread along it. */
+export interface Door {
+  id: string;
+  sign?: number;
 }
 
 /**
  * Lays out a room at random. The same seed always gives the same room. Layouts are thrown away until one
  * is fair: everything can be reached, there is space around the players, and danger is spread evenly.
  */
-export function makeRoom(runSeed: number, room: number, seed: number, players: { id: string; name: string }[]): FightState {
+export function makeRoom(room: number, kind: RoomKind, seed: number, players: { id: string; name: string }[], doors: Door[] = [{ id: 'door' }]): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
-  const plan = PLANS[room]!;
   const roll = dice(seed);
-  const quiet = isQuiet(runSeed, room);
+  const quiet = kind === 'quiet';
+  const hard = kind === 'nest' || kind === 'guards' || kind === 'lair';
   const { w, h } = quiet ? LARGE : SMALL[roll(SMALL.length)]!;
-  const lineup = plan.lineups[roll(plan.lineups.length)]!;
+  const lineup = hard && room > 0 ? HARD[kind][room - 1]! : LINEUPS[room]![roll(LINEUPS[room]!.length)]!;
   const count = Math.round(lineup.length * ENEMY_COUNT[players.length - 1]!);
   const kinds = Array.from({ length: count }, (_, i) => lineup[i % lineup.length]!);
 
@@ -62,8 +83,10 @@ export function makeRoom(runSeed: number, room: number, seed: number, players: {
       taken.add(i);
       return { x, y };
     };
-    // The tiles by the door stay clear.
-    const door = [Math.floor(h / 2) - 1, Math.floor(h / 2)].map((y) => ({ x: w - 1, y }));
+    // The tiles by the doors stay clear.
+    const tops = doors.length > 1 ? [1, h - 3] : [h / 2 - 1];
+    const exits = doors.map((d, i): Exit => ({ ...d, tiles: [0, 1].map((dy) => ({ x: w - 1, y: tops[i]! + dy })) }));
+    const door = exits.flatMap((e) => e.tiles);
     for (const t of door) taken.add(tileIndex(t.x, t.y));
 
     // One crate for every 11 tiles, scattered from the third column on, half above the middle and half below.
@@ -72,7 +95,7 @@ export function makeRoom(runSeed: number, room: number, seed: number, players: {
     for (let tries = 0; crates.length < wanted && tries < 200; tries++) {
       const y = crates.length % 2 ? Math.floor(h / 2) + roll(Math.ceil(h / 2)) : roll(Math.floor(h / 2));
       const at = place(2 + roll(w - 3), y);
-      if (at) crates.push(crates.length < plan.tall ? { ...at, tall: true } : at);
+      if (at) crates.push(crates.length < TALL[room]! ? { ...at, tall: true } : at);
     }
     for (const t of door) taken.delete(tileIndex(t.x, t.y));
 
@@ -92,7 +115,7 @@ export function makeRoom(runSeed: number, room: number, seed: number, players: {
 
     // Barrels stand well away from the players and from each other.
     const barrels: Barrel[] = [];
-    const most = Math.min(roll(plan.barrels + 2), plan.barrels);
+    const most = kind === 'store' ? STORED : Math.min(roll(BARRELS[room]! + 2), BARRELS[room]!);
     for (let tries = 0; barrels.length < most && tries < 50; tries++) {
       const t = { x: 3 + roll(w - 4), y: roll(h) };
       if (door.some((d) => d.x === t.x && d.y === t.y) || starts.some((s) => distance(s, t) < 4) || barrels.some((b) => touching(b, t))) continue;
@@ -100,8 +123,20 @@ export function makeRoom(runSeed: number, room: number, seed: number, players: {
       if (at) barrels.push({ ...at, id: `barrel:${barrels.length}`, leaves: SPILLS[roll(SPILLS.length)]! });
     }
 
-    const state = setUp({ w, h, crates, barrels, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), door, quiet }, players, seed);
-    if (isFair(state)) return state;
+    if (kind === 'store' && barrels.length < STORED) continue;
+
+    // Somewhere in the middle, so they have to be fetched.
+    const pickups: Vec[] = [];
+    while (kind === 'medbay' && pickups.length < SUPPLIES) {
+      const at = place(3 + roll(w - 6), roll(h));
+      if (at) pickups.push(at);
+    }
+
+    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, quiet }, players, seed);
+    if (!isFair(state)) continue;
+    // The first room has a goal too, so that an easy start still gives something to think about. So have some plain ones.
+    if (hard || room === 0 || (kind === 'plain' && room < ROOMS - 1 && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
+    return state;
   }
 }
 
