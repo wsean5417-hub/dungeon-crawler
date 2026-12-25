@@ -8,12 +8,14 @@ import {
   CapsuleGeometry,
   Color,
   ConeGeometry,
+  CustomBlending,
   CylinderGeometry,
-  DoubleSide,
   ExtrudeGeometry,
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   PlaneGeometry,
   Quaternion,
   RepeatWrapping,
@@ -551,8 +553,7 @@ export function realRoom(w: number, h: number, doors: number[], look: Look): Buf
   return forge(parts);
 }
 
-const NOISE = `
-varying vec4 vSurface; varying vec3 vSpot;
+export const NOISE = `
 float hash31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float noise3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(mix(hash31(i),hash31(i+vec3(1,0,0)),f.x),mix(hash31(i+vec3(0,1,0)),hash31(i+vec3(1,1,0)),f.x),f.y),
@@ -571,7 +572,7 @@ vSurface = surface; vSpot = position;
 vSpot += instanceMatrix[3].xyz * 1.37;
 #endif`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec4 vSurface; varying vec3 vSpot;\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float dirt = grit(vSpot * 3.1);
 float wear = grit(vSpot * vec3(23., 9., 23.) + 11.);
@@ -720,12 +721,12 @@ export const floorGeometry = (kind: number) => {
 };
 
 /** A soft round spot. Dark where things stand, bright round lamps. */
-export function spot(inner: string): CanvasTexture {
+export function spot(inner: string, solid = 0): CanvasTexture {
   const el = document.createElement('canvas');
   el.width = el.height = 64;
   const c = el.getContext('2d')!;
   const g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
-  g.addColorStop(0, inner);
+  g.addColorStop(solid, inner);
   g.addColorStop(1, 'rgba(0,0,0,0)');
   c.fillStyle = g;
   c.fillRect(0, 0, 64, 64);
@@ -744,34 +745,67 @@ export function haloMaterial(): MeshBasicMaterial {
   c.strokeRect(4.5, 4.5, 55, 55);
   return new MeshBasicMaterial({ map: new CanvasTexture(el), blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
 }
-/** Flames painted on crossed sheets. */
-export function fireMaterial(): MeshBasicMaterial {
+/** Painted flames that always face the camera, so that they are there from any side, and from above. */
+export function fireMaterial(time: { value: number }): MeshBasicMaterial {
+  // The painting only says how hot it is. The shader tears it into tongues and gives it colour.
   const el = canvas();
   const c = el.getContext('2d')!;
   fill(c, '#000');
   c.globalCompositeOperation = 'lighter';
   const roll = dice(12);
-  for (let i = 0; i < 150; i++) {
-    const up = roll(100) / 100;
-    const x = 128 + (roll(200) - 100) * (1 - up) * 0.75 + Math.sin(up * 7 + roll(3) * 2) * 13;
-    const y = 250 - up * 215;
-    const r = 8 + (1 - up) * 26;
+  for (let i = 0; i < 170; i++) {
+    const up = (roll(100) / 100) ** 1.3;
+    const x = 128 + (roll(160) - 80) * (1 - up) * 0.8 + Math.sin(up * 7 + roll(3) * 2) * 10;
+    const y = 222 - up * 175;
+    const r = 13 + (1 - up) * 26;
     const g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, up < 0.3 ? 'rgba(255,190,90,.3)' : up < 0.65 ? 'rgba(255,110,25,.26)' : 'rgba(170,40,8,.24)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, 'rgba(255,255,255,.085)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = g;
-    c.save();
-    c.translate(x, y);
-    c.scale(1, 1.7);
-    c.translate(-x, -y);
     c.fillRect(x - r, y - r, 2 * r, 2 * r);
-    c.restore();
   }
-  const map = new CanvasTexture(el);
-  map.colorSpace = SRGBColorSpace;
-  return new MeshBasicMaterial({ map, color: new Color(2.2, 2, 1.8), blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide });
+  // The brighter the flame, the less shows through it. Only adding light would make it invisible on a white floor.
+  const m = new MeshBasicMaterial({ map: new CanvasTexture(el), blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, transparent: true, depthWrite: false });
+  m.onBeforeCompile = (s) => {
+    s.uniforms['time'] = time;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeed;').replace('#include <project_vertex>', `
+vSeed = vec3(instanceMatrix[3].xz * 3.7, position.z * 90.);
+vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0., .04, 0., 1.);
+// Seen from above, the flame is centred on its tile instead of standing on it.
+float steep = abs(viewMatrix[1].z);
+mvPosition.xy += position.xy - vec2(0., .42 * steep * steep);
+// Towards the camera, so that it does not sink into the floor.
+mvPosition.z += .35 + position.z;
+gl_Position = projectionMatrix * mvPosition;`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vSeed; uniform float time;\n${NOISE}`)
+      .replace('#include <map_fragment>', `
+vec2 at = vMapUv;
+// The noise climbs, so the tongues lick upwards, and the whole flame leans about.
+float bend = noise3(vec3(at.x * 3., at.y * 2.5 - time * 1.5, vSeed.z + time * .3) + vSeed) - .5;
+at.x += bend * .42 * at.y + sin(time * 2.3 + vSeed.x + vSeed.z) * .05 * at.y;
+at.y *= .93 + .14 * noise3(vec3(time * 2.6, vSeed.xz));
+float heat = texture2D(map, at).r;
+float tongues = grit(vec3(at.x * 11. + bend * 2., at.y * 3.2 - time * 2.6, vSeed.z + time * .5) + vSeed);
+heat = clamp(min(heat, .82) * 1.25 - tongues * (.75 + at.y * .75), 0., 1.) * 1.5 * smoothstep(0., .16, vMapUv.y);
+vec3 hot = mix(vec3(.55, .05, .01), vec3(1.15, .2, .015), smoothstep(.03, .25, heat));
+hot = mix(hot, vec3(1.6, .48, .04), smoothstep(.3, .75, heat));
+hot = mix(hot, vec3(2., 1.05, .22), smoothstep(.8, 1.25, heat));
+float solid = smoothstep(0., .3, heat);
+diffuseColor = vec4(hot * solid, solid * .85);`);
+  };
+  return m;
 }
-export const fireGeometry = () => mergeGeometries([0, 1, 2].map((i) => new PlaneGeometry(0.95, 1.05).translate(0, 0.5, 0.1).rotateY((i * Math.PI * 2) / 3 + 0.3)));
+/** A tall flame with a smaller one either side of it, one of them mirrored. */
+export const fireGeometry = () =>
+  mergeGeometries(
+    ([[0, 0.95, 1.05], [-0.2, 0.6, 0.7], [0.22, -0.55, 0.62]] as const).map(([x, w, h], i) => {
+      const g = new PlaneGeometry(Math.abs(w), h).translate(x, h / 2 - 0.03, i * 0.03);
+      const uv = g.getAttribute('uv');
+      if (w < 0) for (let n = 0; n < uv.count; n++) uv.setX(n, 1 - uv.getX(n));
+      return g;
+    }),
+  );
 /** Light falling from a lamp. */
 export const shaftGeometry = () => {
   const g = new ConeGeometry(1, 1, 20, 1, true).translate(0, -0.5, 0);

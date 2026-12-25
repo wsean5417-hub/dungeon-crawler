@@ -1,0 +1,49 @@
+import { CanvasTexture, Color, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { GRID_H, GRID_W } from '../engine/balance';
+
+const DEEP = 0.3;
+const matrix = new Matrix4();
+
+/** A line round a group of tiles, bright at the edge and fading inwards. */
+export class Outline {
+  readonly mesh: InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
+
+  constructor(color: number) {
+    const el = document.createElement('canvas');
+    el.width = 1;
+    el.height = 64;
+    const c = el.getContext('2d')!;
+    // The line itself, then a faint glow on the inside.
+    c.fillStyle = '#fff';
+    c.fillRect(0, 3, 1, 11);
+    const g = c.createLinearGradient(0, 14, 0, 64);
+    g.addColorStop(0, 'rgba(255,255,255,.34)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 14, 1, 50);
+    const map = new CanvasTexture(el);
+    // Lies along the top side of a tile, so turning it about the middle of the tile gives the other sides.
+    const strip = new PlaneGeometry(1, DEEP).rotateX(-Math.PI / 2).translate(0, 0, DEEP / 2 - 0.5);
+    this.mesh = new InstancedMesh(strip, new MeshBasicMaterial({ map, color: new Color(color), transparent: true, depthWrite: false, toneMapped: false }), GRID_W * GRID_H * 4);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 5.5;
+    this.mesh.count = 0;
+  }
+
+  /** Goes round every tile that is `inside`, whatever shape they make together. */
+  draw(w: number, h: number, inside: (x: number, y: number) => boolean): void {
+    const { mesh } = this;
+    const on = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && inside(x, y);
+    mesh.count = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!on(x, y)) continue;
+        [on(x, y - 1), on(x - 1, y), on(x, y + 1), on(x + 1, y)].forEach((same, side) => {
+          if (!same) mesh.setMatrixAt(mesh.count++, matrix.makeRotationY((side * Math.PI) / 2).setPosition(x + 0.5, 0.017, y + 0.5));
+        });
+      }
+    }
+    mesh.visible = mesh.count > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}

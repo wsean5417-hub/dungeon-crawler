@@ -1,0 +1,654 @@
+/** Fire, smoke, mist, splashes and scorch marks in the gritty look. Only for show. */
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  CustomBlending,
+  Data3DTexture,
+  DynamicDrawUsage,
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  LinearFilter,
+  type Material,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  type PerspectiveCamera,
+  PlaneGeometry,
+  PointLight,
+  Points,
+  RedFormat,
+  RepeatWrapping,
+  ShaderMaterial,
+  Vector2,
+  Vector3,
+  Vector4,
+  type WebGLRenderer,
+} from 'three';
+import { GRID_H, GRID_W } from '../engine/balance';
+import { dice } from '../engine/random';
+import type { FloorKind, FloorTile, Vec } from '../engine/types';
+import { Air } from './air';
+import { fireGeometry, fireMaterial, NOISE, spot } from './real';
+
+const TILES = GRID_W * GRID_H;
+/** See-through sheets the smoke is drawn on, from back to front. */
+const SHEETS = 30;
+const LAMPS = 6;
+const RIPPLES = 10;
+const SPECKS = 420;
+/** How long a tile goes on smoking after its fire is out, in seconds. */
+const SMOULDER = 9;
+const POOL = { ice: new Color('#6fa9c4'), water: new Color('#0a2740') };
+const matrix = new Matrix4();
+const corner = new Vector3();
+const some = (much: number) => (Math.random() * 2 - 1) * much;
+
+type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost';
+/** Colour, how solid, size in tiles, seconds it lasts, how hard it falls, and how much the air carries it. */
+const SPECK: Record<SpeckKind, { color: [number, number, number]; solid: number; size: number; life: number; falls: number; drifts: number }> = {
+  spark: { color: [2.6, 0.62, 0.06], solid: 0, size: 0.045, life: 1.5, falls: -0.5, drifts: 0.9 },
+  ash: { color: [0.05, 0.045, 0.04], solid: 0.8, size: 0.04, life: 2.6, falls: 0.12, drifts: 1 },
+  drop: { color: [0.55, 0.78, 0.95], solid: 0.55, size: 0.06, life: 0.9, falls: 7, drifts: 0 },
+  chip: { color: [0.85, 1, 1.1], solid: 0.85, size: 0.065, life: 0.9, falls: 6, drifts: 0 },
+  frost: { color: [1.1, 1.5, 1.8], solid: 0.1, size: 0.035, life: 2.4, falls: 0.1, drifts: 0.8 },
+};
+
+interface Mover extends Vec {
+  id: string;
+  burning: boolean;
+}
+
+export class Effects {
+  readonly group = new Group();
+  private readonly time = { value: 0 };
+  private readonly ripples = Array.from({ length: RIPPLES }, () => new Vector4(0, 0, -100, 0));
+  private nextRipple = 0;
+  private readonly lampColours = Array.from({ length: LAMPS }, () => new Color());
+
+  private readonly pools: InstancedMesh;
+  private readonly icy = new InstancedBufferAttribute(new Float32Array(TILES), 1);
+  private readonly scorch: InstancedMesh;
+  private readonly glow: InstancedMesh;
+  private readonly fires: InstancedMesh;
+  private readonly blaze = new PointLight(0xff7a2a, 0, 5, 1.6);
+  private readonly smoke: Mesh<BufferGeometry, ShaderMaterial>;
+  private readonly specks: Points<BufferGeometry, ShaderMaterial>;
+
+  private air = new Air(1, 1);
+  private floor: FloorTile[] = [];
+  private burning: FloorTile[] = [];
+  /** Tiles with a scorch mark, and when their fire went out. */
+  private readonly burnt = new Map<number, { x: number; y: number; out: number }>();
+  private readonly kinds = new Map<number, FloorKind>();
+  private readonly seen = new Map<string, { x: number; y: number; far: number }>();
+
+  private readonly at = new Float32Array(SPECKS * 3);
+  private readonly tint = new Float32Array(SPECKS * 4);
+  private readonly size = new Float32Array(SPECKS);
+  private readonly speed = new Float32Array(SPECKS * 3);
+  private readonly left = new Float32Array(SPECKS);
+  private readonly kind: SpeckKind[] = Array.from({ length: SPECKS }, () => 'spark');
+  private nextSpeck = 0;
+  private flying = 0;
+
+  private last = 0;
+  private owed = 0;
+  /** What a step of the air costs on this device, in ms. */
+  private cost = 0;
+
+  constructor(private readonly still: boolean) {
+    const flat = () => new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const many = (geometry: BufferGeometry, material: Material) => {
+      const m = new InstancedMesh(geometry, material, TILES);
+      m.frustumCulled = false;
+      m.count = 0;
+      return m;
+    };
+    const pool = flat();
+    pool.setAttribute('icy', this.icy);
+    this.pools = many(pool, this.poolMaterial());
+    this.pools.receiveShadow = true;
+    this.scorch = many(flat(), new MeshBasicMaterial({ map: scorchMark(), transparent: true, depthWrite: false }));
+    this.glow = many(new PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: spot('rgba(255,90,20,.28)'), blending: AdditiveBlending, transparent: true, depthWrite: false }));
+    this.fires = many(fireGeometry(), fireMaterial(this.time));
+    this.blaze.position.y = 0.7;
+
+    this.smoke = new Mesh(sheets(), this.smokeMaterial());
+    this.smoke.frustumCulled = false;
+    this.smoke.visible = false;
+    this.smoke.onBeforeRender = (_r, _s, camera) => this.fitSheets(camera as PerspectiveCamera);
+
+    const g = new BufferGeometry();
+    for (const [name, data, n] of [['position', this.at, 3], ['tint', this.tint, 4], ['size', this.size, 1]] as const) g.setAttribute(name, new BufferAttribute(data, n).setUsage(DynamicDrawUsage));
+    this.specks = new Points(g, speckMaterial());
+    this.specks.frustumCulled = false;
+    this.specks.visible = false;
+    const buffer = new Vector2();
+    this.specks.onBeforeRender = (r: WebGLRenderer) => {
+      this.specks.material.uniforms['tall']!.value = r.getDrawingBufferSize(buffer).y;
+      this.specks.material.uniformsNeedUpdate = true;
+    };
+
+    // What lies flat on the floor is drawn in this order, then flames, then smoke, whichever way the camera looks.
+    [this.scorch, this.pools, this.glow].forEach((m, i) => (m.renderOrder = 2 + i * 0.1));
+    this.fires.renderOrder = 10;
+    this.smoke.renderOrder = 11;
+    this.specks.renderOrder = 12;
+    this.group.add(this.pools, this.scorch, this.glow, this.fires, this.blaze, this.smoke, this.specks);
+  }
+
+  /** A new room: clear air, and nothing scorched. `standing` is what the air has to go round. */
+  reset(w: number, h: number, standing: (Vec & { height: number })[], lamps: Color[]): void {
+    this.air = new Air(w, h);
+    for (const s of standing) this.air.block(s.x, s.y, s.height);
+    const { uniforms } = this.smoke.material;
+    (uniforms['air']!.value as Data3DTexture).dispose();
+    uniforms['air']!.value = this.airTexture();
+    (uniforms['room']!.value as Vector3).set(this.air.nx, this.air.ny, this.air.nz).divideScalar(4);
+    this.lampColours.forEach((c, i) => c.copy(lamps[Math.min(i, lamps.length - 1)]!));
+    this.smoke.visible = false;
+    this.burnt.clear();
+    this.seen.clear();
+    this.left.fill(0);
+    this.size.fill(0);
+    this.flying = 0;
+    this.burning = [];
+  }
+
+  /** A crate or barrel is gone, so air can go through there. */
+  unblock(t: Vec): void {
+    this.air.unblock(t.x, t.y);
+  }
+
+  setFloor(floor: FloorTile[]): void {
+    this.floor = floor;
+    this.kinds.clear();
+    for (const f of floor) this.kinds.set(f.y * GRID_W + f.x, f.kind);
+    this.burning = floor.filter((f) => f.kind === 'fire');
+    for (const f of this.burning) this.burnt.set(f.y * GRID_W + f.x, { x: f.x, y: f.y, out: Infinity });
+    for (const [i, b] of this.burnt) if (b.out === Infinity && this.kinds.get(i) !== 'fire') b.out = this.time.value;
+
+    const { pools, fires, glow } = this;
+    pools.count = fires.count = glow.count = 0;
+    for (const { x, y, kind } of floor) {
+      if (kind === 'fire') {
+        fires.setMatrixAt(fires.count++, matrix.makeTranslation(x + 0.5, 0, y + 0.5));
+        glow.setMatrixAt(glow.count++, matrix.makeTranslation(x + 0.5, 0.012, y + 0.5));
+      } else {
+        this.icy.setX(pools.count, kind === 'ice' ? 1 : 0);
+        pools.setMatrixAt(pools.count, matrix.makeTranslation(x + 0.5, 0.009, y + 0.5));
+        pools.setColorAt(pools.count++, POOL[kind]);
+      }
+    }
+    this.icy.needsUpdate = true;
+    for (const m of [pools, fires, glow]) m.instanceMatrix.needsUpdate = true;
+    if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
+    if (this.burning.length) {
+      const n = this.burning.length;
+      this.blaze.position.x = this.burning.reduce((s, f) => s + f.x + 0.5, 0) / n;
+      this.blaze.position.z = this.burning.reduce((s, f) => s + f.y + 0.5, 0) / n;
+    }
+    this.flicker();
+    this.mark();
+  }
+
+  /** Draws the scorch marks. Each is turned and sized differently, so that a row of them is not a pattern. */
+  private mark(): void {
+    let n = 0;
+    for (const { x, y } of this.burnt.values()) {
+      const s = 1.7 + ((x * 5 + y * 3) % 4) * 0.12;
+      this.scorch.setMatrixAt(n++, matrix.makeRotationY((x * 7 + y * 11) % 6).scale(corner.set(s, 1, s)).setPosition(x + 0.5, 0.007, y + 0.5));
+    }
+    this.scorch.count = n;
+    this.scorch.instanceMatrix.needsUpdate = true;
+  }
+
+  private flicker(): void {
+    const t = this.time.value;
+    const wave = 1 + Math.sin(t * 11) * 0.09 + Math.sin(t * 17.3 + 1) * 0.07 + Math.sin(t * 5.1) * 0.06;
+    this.blaze.intensity = this.burning.length ? (5 + Math.min(4, this.burning.length)) * wave : 0;
+    (this.glow.material as MeshBasicMaterial).color.setScalar(wave);
+  }
+
+  /** Something goes up: a barrel, or a grenade when `leaves` is null. */
+  bang(x: number, y: number, leaves: FloorKind | null): void {
+    if (this.still) return;
+    const [cx, cz] = [x + 0.5, y + 0.5];
+    const { air } = this;
+    if (leaves === 'ice') {
+      air.puff(cx, 0.45, cz, 1.3, { mist: 1.6, warmth: -0.5 });
+      this.throwUp('chip', 60, cx, 0.4, cz, 3.2, 3.4);
+      this.throwUp('frost', 50, cx, 0.6, cz, 1.6, 1);
+    } else if (leaves === 'water') {
+      air.puff(cx, 0.45, cz, 1, { mist: 0.7 });
+      this.throwUp('drop', 110, cx, 0.4, cz, 2.8, 4.2);
+      for (let i = 0; i < 4; i++) this.ripple(cx + some(1), cz + some(1), 1.4);
+    } else {
+      // Lumps of different heat, because one round ball does not look like fire.
+      air.puff(cx, 0.4, cz, 0.7, { smoke: 1.4, warmth: 2.4 });
+      for (let i = 0; i < 9; i++) air.puff(cx + some(0.65), 0.3 + Math.random() * 0.8, cz + some(0.65), 0.3 + Math.random() * 0.25, { smoke: 1.5, warmth: Math.random() * 3 });
+      this.throwUp('spark', 90, cx, 0.4, cz, 3.4, 3.2);
+      this.throwUp('ash', 30, cx, 0.5, cz, 2, 2.4);
+      // A grenade leaves its mark too.
+      if (!leaves) {
+        this.burnt.set(y * GRID_W + x, { x, y, out: this.time.value - SMOULDER * 0.4 });
+        this.mark();
+      }
+    }
+    air.burst(cx, 0.3, cz, 1.1, 0.7);
+  }
+
+  /** The flash and smoke at the end of a gun. `dx` and `dz` say which way it points. */
+  muzzle(x: number, up: number, z: number, dx: number, dz: number): void {
+    if (this.still) return;
+    this.air.puff(x + dx * 0.55, up, z + dz * 0.55, 0.36, { smoke: 0.75, warmth: 0.9 });
+    this.air.stir(x + dx * 0.55, up, z + dz * 0.55, 0.6, dx * 1.6, 0.1, dz * 1.6);
+    for (let i = 0; i < 9; i++) this.speck('spark', x + dx * 0.6, up, z + dz * 0.6, dx * 4 + some(1.2), some(1), dz * 4 + some(1.2), 0.25);
+  }
+
+  /** Something small and fast went past. */
+  whoosh(x: number, up: number, z: number, dx: number, dz: number): void {
+    this.air.stir(x, up, z, 0.5, dx, 0, dz);
+  }
+
+  /** Moves everything on. Returns whether anything will be different in the next frame. */
+  tick(now: number, movers: Iterable<Mover>): boolean {
+    if (this.still) return false;
+    // Coming back after a rest is not one long step.
+    const gap = (now - this.last) / 1000;
+    const dt = gap > 0.25 || gap < 0 ? 1 / 60 : gap;
+    this.last = now;
+    this.time.value += dt;
+    for (const m of movers) this.passBy(m, dt);
+
+    this.owed = Math.min(this.owed + dt, 0.08);
+    // At most about a quarter of the time goes to the air. On a slow phone it moves in slow motion instead.
+    const each = Math.max(1 / 30, (this.cost * 4) / 1000);
+    let stepped = false;
+    while (this.owed >= each) {
+      this.owed -= each;
+      this.feed();
+      if (!this.air.awake) continue;
+      const from = performance.now();
+      this.air.step();
+      this.cost += (performance.now() - from - this.cost) * 0.1;
+      stepped = true;
+    }
+    if (stepped) {
+      (this.smoke.material.uniforms['air']!.value as Data3DTexture).needsUpdate = true;
+      this.smoke.visible = this.air.box !== null;
+    }
+    this.fly(dt);
+    this.flicker();
+    return this.floor.length > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
+  }
+
+  /** What fires, embers, ice and water give off all the time. */
+  private feed(): void {
+    const { air } = this;
+    const t = this.time.value;
+    for (const { x, y } of this.burning) {
+      air.puff(x + 0.5 + some(0.12), 0.62, y + 0.5 + some(0.12), 0.42, { smoke: 0.085, warmth: 0.17 });
+      if (Math.random() < 0.2) this.speck('spark', x + 0.5 + some(0.28), 0.25 + Math.random() * 0.4, y + 0.5 + some(0.28), some(0.35), 0.9 + Math.random() * 0.9, some(0.35));
+      if (Math.random() < 0.05) this.speck('ash', x + 0.5 + some(0.2), 0.7, y + 0.5 + some(0.2), some(0.3), 0.7, some(0.3));
+    }
+    for (const { x, y, out } of this.burnt.values()) {
+      const since = t - out;
+      if (since < 0 || since > SMOULDER) continue;
+      // Thick at first, then thin wisps.
+      const much = (1 - since / SMOULDER) ** 1.5;
+      const sway = Math.sin(t * 0.9 + x * 2 + y) * 0.16;
+      air.puff(x + 0.5 + sway, 0.16, y + 0.5 - sway * 0.6, 0.27, { smoke: 0.05 + 0.14 * much, warmth: 0.09 + 0.1 * much });
+      if (Math.random() < 0.09 * much) this.speck('spark', x + 0.5 + some(0.35), 0.03, y + 0.5 + some(0.35), some(0.1), 0.5, some(0.1));
+    }
+    for (const { x, y, kind } of this.floor) {
+      if (kind === 'ice') {
+        if (Math.random() < 0.3) air.puff(x + 0.5 + some(0.4), 0.12, y + 0.5 + some(0.4), 0.4, { mist: 0.085, warmth: -0.03 });
+        if (Math.random() < 0.035) this.speck('frost', x + 0.5 + some(0.45), 0.1 + Math.random() * 0.45, y + 0.5 + some(0.45), some(0.08), some(0.05), some(0.08));
+      } else if (kind === 'water' && Math.random() < 0.012) this.ripple(x + 0.5 + some(0.4), y + 0.5 + some(0.4), 0.45);
+    }
+  }
+
+  /** Whoever walks pushes the air along, and splashes through what is on the floor. */
+  private passBy({ id, x, y, burning }: Mover, dt: number): void {
+    const { air } = this;
+    const was = this.seen.get(id);
+    if (burning) {
+      if (Math.random() < dt * 30) air.puff(x, 0.75, y, 0.4, { smoke: 0.16, warmth: 0.3 });
+      if (Math.random() < dt * 14) this.speck('spark', x + some(0.25), 0.4 + Math.random() * 0.5, y + some(0.25), some(0.5), 1.2, some(0.5));
+    }
+    if (!was) return void this.seen.set(id, { x, y, far: 0 });
+    const [dx, dy] = [x - was.x, y - was.y];
+    const far = Math.hypot(dx, dy);
+    [was.x, was.y] = [x, y];
+    // Undoing a move is not walking.
+    if (far < 0.001 || far > 1.2) return;
+    const [ux, uy] = [dx / far, dy / far];
+    const push = Math.min(1.1, far * 7);
+    air.stir(x + ux * 0.2, 0.45, y + uy * 0.2, 0.75, ux * push, push * 0.12, uy * push);
+
+    was.far += far;
+    if (was.far < 0.16) return;
+    was.far = 0;
+    const kind = this.kinds.get(Math.floor(y) * GRID_W + Math.floor(x));
+    if (kind === 'water') {
+      this.ripple(x, y, 1);
+      for (let i = 0; i < 9; i++) this.speck('drop', x + some(0.2), 0.05, y + some(0.2), ux * 0.9 + some(1.2), 1.3 + Math.random() * 1.7, uy * 0.9 + some(1.2));
+      air.puff(x, 0.12, y, 0.35, { mist: 0.12 });
+    } else if (kind === 'ice') {
+      for (let i = 0; i < 4; i++) this.speck('chip', x + some(0.2), 0.04, y + some(0.2), ux * 0.9 + some(0.9), 0.8 + Math.random() * 1.2, uy * 0.9 + some(0.9));
+      for (let i = 0; i < 4; i++) this.speck('frost', x + some(0.3), 0.15 + Math.random() * 0.3, y + some(0.3), ux * 0.4 + some(0.4), 0.3 + some(0.3), uy * 0.4 + some(0.4));
+      air.puff(x, 0.15, y, 0.45, { mist: 0.17, warmth: -0.05 });
+    } else if (kind === 'fire') {
+      for (let i = 0; i < 8; i++) this.speck('spark', x + some(0.25), 0.2, y + some(0.25), ux + some(0.9), 1.3 + Math.random() * 1.4, uy + some(0.9));
+    } else if (this.burnt.has(Math.floor(y) * GRID_W + Math.floor(x))) {
+      for (let i = 0; i < 3; i++) this.speck('ash', x + some(0.2), 0.05, y + some(0.2), ux * 0.4 + some(0.4), 0.5, uy * 0.4 + some(0.4));
+    }
+  }
+
+  private ripple(x: number, z: number, strength: number): void {
+    this.ripples[this.nextRipple]!.set(x, z, this.time.value, strength);
+    this.nextRipple = (this.nextRipple + 1) % RIPPLES;
+  }
+
+  private throwUp(kind: SpeckKind, count: number, x: number, up: number, z: number, out: number, high: number): void {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = out * (0.25 + Math.random() * 0.75);
+      this.speck(kind, x + some(0.25), up, z + some(0.25), Math.cos(a) * r, high * (0.25 + Math.random() * 0.75), Math.sin(a) * r);
+    }
+  }
+
+  private speck(kind: SpeckKind, x: number, up: number, z: number, vx: number, vy: number, vz: number, life = 1): void {
+    const i = this.nextSpeck;
+    this.nextSpeck = (i + 1) % SPECKS;
+    this.kind[i] = kind;
+    this.at.set([x, up, z], i * 3);
+    this.speed.set([vx, vy, vz], i * 3);
+    this.left[i] = SPECK[kind].life * life * (0.6 + Math.random() * 0.4);
+  }
+
+  private fly(dt: number): void {
+    const { at, speed, left, tint, size } = this;
+    const flow = corner;
+    let alive = 0;
+    for (let i = 0; i < SPECKS; i++) {
+      if (left[i]! <= 0) {
+        size[i] = 0;
+        continue;
+      }
+      alive++;
+      left[i] = left[i]! - dt;
+      const how = SPECK[this.kind[i]!];
+      const [x, y, z] = [i * 3, i * 3 + 1, i * 3 + 2];
+      if (how.drifts) {
+        this.air.flow(at[x]!, at[y]!, at[z]!, flow);
+        const k = Math.min(1, dt * 3 * how.drifts);
+        speed[x] = speed[x]! + (flow.x - speed[x]!) * k + some(dt * 5);
+        speed[y] = speed[y]! + (flow.y - speed[y]!) * k * 0.6;
+        speed[z] = speed[z]! + (flow.z - speed[z]!) * k + some(dt * 5);
+      }
+      speed[y] = speed[y]! - how.falls * dt;
+      at[x] = at[x]! + speed[x]! * dt;
+      at[y] = at[y]! + speed[y]! * dt;
+      at[z] = at[z]! + speed[z]! * dt;
+      if (at[y]! < 0.02) {
+        at[y] = 0.02;
+        // Drops are gone when they land. Chips skid to a stop.
+        if (this.kind[i] === 'drop') left[i] = 0;
+        for (const a of [x, z]) speed[a] = speed[a]! * 0.7;
+        speed[y] = Math.abs(speed[y]!) * 0.3;
+      }
+      const shown = Math.min(1, left[i]! / (how.life * 0.45)) * (this.kind[i] === 'frost' ? 0.4 + 0.6 * Math.abs(Math.sin(left[i]! * 9 + i)) : 1);
+      // Sparks go from yellow to red as they cool.
+      tint.set([how.color[0] * shown, how.color[1] * shown * (how.falls < 0 ? 0.35 + shown * 0.65 : 1), how.color[2] * shown, how.solid * shown], i * 4);
+      size[i] = how.size * (0.7 + ((i * 7) % 10) * 0.07);
+    }
+    this.flying = alive;
+    this.specks.visible = alive > 0;
+    if (alive) for (const name of ['position', 'tint', 'size']) this.specks.geometry.getAttribute(name).needsUpdate = true;
+  }
+
+  private airTexture(): Data3DTexture {
+    const t = new Data3DTexture(this.air.pixels as Uint8Array<ArrayBuffer>, this.air.nx, this.air.ny, this.air.nz);
+    t.minFilter = t.magFilter = LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  /** Lays the sheets across just the part of the room with something in the air, facing the camera. */
+  private fitSheets(camera: PerspectiveCamera): void {
+    const { box } = this.air;
+    if (!box) return;
+    const u = this.smoke.material.uniforms;
+    const low = (u['low']!.value as Vector3).fromArray(box.min).subScalar(1).divideScalar(4).max(corner.set(0, 0, 0));
+    const high = (u['high']!.value as Vector3).fromArray(box.max).addScalar(2).divideScalar(4).min(u['room']!.value as Vector3);
+    const rect = (u['rect']!.value as Vector4).set(Infinity, Infinity, -Infinity, -Infinity);
+    let [far, near] = [Infinity, -Infinity];
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? high.x : low.x, i & 2 ? high.y : low.y, i & 4 ? high.z : low.z).applyMatrix4(camera.matrixWorldInverse);
+      rect.set(Math.min(rect.x, corner.x), Math.min(rect.y, corner.y), Math.max(rect.z, corner.x), Math.max(rect.w, corner.y));
+      far = Math.min(far, corner.z);
+      near = Math.max(near, corner.z);
+    }
+    (u['depth']!.value as Vector2).set(far, Math.min(near, -camera.near));
+    (u['back']!.value as Matrix4).copy(camera.matrixWorld);
+    this.smoke.material.uniformsNeedUpdate = true;
+  }
+
+  private smokeMaterial(): ShaderMaterial {
+    return new ShaderMaterial({
+      uniforms: {
+        air: { value: this.airTexture() },
+        cloud: { value: cloudTexture() },
+        lamps: { value: this.lampColours },
+        time: this.time,
+        room: { value: new Vector3(1, 1, 1) },
+        low: { value: new Vector3() },
+        high: { value: new Vector3() },
+        rect: { value: new Vector4() },
+        depth: { value: new Vector2() },
+        back: { value: new Matrix4() },
+      },
+      vertexShader: `
+uniform vec4 rect; uniform vec2 depth; uniform mat4 back;
+varying vec3 vAt;
+void main() {
+  vec3 p = vec3(mix(rect.xy, rect.zw, position.xy), mix(depth.x, depth.y, position.z));
+  vAt = (back * vec4(p, 1.)).xyz;
+  gl_Position = projectionMatrix * vec4(p, 1.);
+}`,
+      fragmentShader: `
+precision highp sampler3D;
+uniform sampler3D air, cloud;
+uniform vec3 lamps[${LAMPS}];
+uniform vec3 room, low, high; uniform vec2 depth; uniform float time;
+varying vec3 vAt;
+void main() {
+  float gap = (depth.y - depth.x) / ${SHEETS}.;
+  // Each point looks a little in front of or behind its sheet, which hides that there are sheets.
+  vec3 look = normalize(vAt - cameraPosition);
+  float h = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  vec3 p = vAt + look * (h - .5) * gap;
+  if (any(lessThan(p, low)) || any(greaterThan(p, high))) discard;
+  vec4 a = texture(air, p / room);
+  if (a.r + a.a < .004) discard;
+  // Finer curls than the cubes can hold, that drift upwards.
+  vec3 q = p + vec3(0., -time * .22, 0.);
+  float curl = texture(cloud, q * .42 + a.r * .2).r * .6 + texture(cloud, q * 1.15 - time * .02).r * .4;
+  float smoke = max(0., a.r * 1.6 * (.12 + 2. * smoothstep(.34, .68, curl)) - .3 * (1. - smoothstep(.3, .6, curl)) * smoothstep(0., .5, a.r));
+  float mist = a.a * (.35 + 1.4 * smoothstep(.3, .7, curl));
+  // Mist thins out above the floor, and nothing ends in a hard edge at the top.
+  float top = 1. - smoothstep(room.y * .6, room.y, p.y);
+  smoke *= top;
+  float thick = (smoke * 7. + mist * 4.) * gap;
+  float solid = 1. - exp(-thick);
+  // Lit by the lamps on the back wall and dim light from above.
+  float lamp = clamp(p.x / room.x * ${LAMPS}. - .5, 0., ${LAMPS - 1}.);
+  int i = int(lamp);
+  vec3 lit = mix(lamps[i], lamps[min(i + 1, ${LAMPS - 1})], fract(lamp)) / (1. + p.z * p.z * .22);
+  vec3 light = vec3(.42, .45, .5) * (.25 + .75 * a.g) + lit * .55 * (.4 + .6 * a.g);
+  vec3 color = mix(vec3(.21, .2, .195), vec3(.82, .93, 1.), mist / max(smoke + mist, .001)) * light;
+  // Fire lights up its own smoke from inside.
+  float hot = smoothstep(.12, .95, a.b * (.55 + .9 * curl));
+  color += mix(vec3(1.5, .16, .01), vec3(2.8, 1., .16), hot) * hot * 2.2;
+  gl_FragColor = vec4(color, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * solid, solid);
+}`,
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+      transparent: true,
+      depthWrite: false,
+    });
+  }
+
+  /** Water moves and ripples. Ice is still, cracked, and frosted over in places. */
+  private poolMaterial(): MeshStandardMaterial {
+    const m = new MeshStandardMaterial({ roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.74, depthWrite: false });
+    m.onBeforeCompile = (s) => {
+      s.uniforms['time'] = this.time;
+      s.uniforms['ripples'] = { value: this.ripples };
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float icy; varying float vIcy; varying vec2 vOn;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIcy = icy; vOn = (instanceMatrix * vec4(position, 1.)).xz;');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', `#include <common>
+varying float vIcy; varying vec2 vOn;
+uniform float time; uniform vec4 ripples[${RIPPLES}];
+${NOISE}
+float frost(vec2 p) { return grit(vec3(p * 3.4, 2.)); }
+float crack(vec2 p) {
+  p += (grit(vec3(p * 2.2, 5.)) - .5) * .5;
+  return smoothstep(.035, 0., abs(noise3(vec3(p * 2.1, 1.)) - .5)) * .8 + smoothstep(.02, 0., abs(noise3(vec3(p * 4.3, 8.)) - .5)) * .45;
+}
+float swell(vec2 p) {
+  float h = (noise3(vec3(p * 3.2, time * .55)) + .5 * noise3(vec3(p * 7.1 + 3., time * .9))) * .02;
+  for (int i = 0; i < ${RIPPLES}; i++) {
+    float age = time - ripples[i].z;
+    float d = distance(p, ripples[i].xy) - age * .75;
+    h += ripples[i].w * .03 * sin(d * 34.) * exp(-d * d * 60. - age * 1.7) * step(0., age);
+  }
+  return h;
+}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+float white = vIcy * smoothstep(.5, .74, frost(vOn));
+float split = vIcy * crack(vOn);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .9, .97), clamp(white * .5 + split * .8, 0., 1.));
+diffuseColor.a = clamp(diffuseColor.a + white * .2 + split * .2, 0., 1.);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .55, clamp(white + split, 0., 1.));')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+vec2 e = vec2(.02, 0.);
+vec2 slope;
+if (vIcy > .5) slope = vec2(frost(vOn + e) - frost(vOn - e), frost(vOn + e.yx) - frost(vOn - e.yx)) * .9;
+else slope = vec2(swell(vOn + e) - swell(vOn - e), swell(vOn + e.yx) - swell(vOn - e.yx)) / .04 * 1.6;
+normal = normalize((viewMatrix * vec4(-slope.x, 1., -slope.y, 0.)).xyz);`);
+    };
+    return m;
+  }
+}
+
+/** All the sheets as one shape. Where each corner goes is worked out on the graphics card. */
+function sheets(): BufferGeometry {
+  const at: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i < SHEETS; i++) {
+    const z = (i + 0.5) / SHEETS;
+    at.push(0, 0, z, 1, 0, z, 1, 1, z, 0, 1, z);
+    index.push(...[0, 1, 2, 0, 2, 3].map((n) => n + i * 4));
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
+  g.setIndex(index);
+  return g;
+}
+
+/** Cloudy noise that repeats without a seam. */
+function cloudTexture(): Data3DTexture {
+  const n = 32;
+  const roll = dice(5);
+  const out = new Float32Array(n ** 3);
+  for (const [cells, much] of [[4, 0.55], [8, 0.3], [16, 0.15]] as const) {
+    const grid = Float32Array.from({ length: cells ** 3 }, () => roll(1000) / 1000);
+    const get = (x: number, y: number, z: number) => grid[(x % cells) + cells * ((y % cells) + cells * (z % cells))]!;
+    for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
+      const [a, b, c] = [(x / n) * cells, (y / n) * cells, (z / n) * cells];
+      const [ix, iy, iz] = [a | 0, b | 0, c | 0];
+      const [fx, fy, fz] = [a - ix, b - iy, c - iz].map((t) => t * t * (3 - 2 * t)) as [number, number, number];
+      const row = (dy: number, dz: number) => get(ix, iy + dy, iz + dz) * (1 - fx) + get(ix + 1, iy + dy, iz + dz) * fx;
+      out[i] = out[i]! + much * ((row(0, 0) * (1 - fy) + row(1, 0) * fy) * (1 - fz) + (row(0, 1) * (1 - fy) + row(1, 1) * fy) * fz);
+    }
+  }
+  const t = new Data3DTexture(Uint8Array.from(out, (v) => v * 255), n, n, n);
+  t.format = RedFormat;
+  t.minFilter = t.magFilter = LinearFilter;
+  t.wrapS = t.wrapT = t.wrapR = RepeatWrapping;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
+}
+
+function speckMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { tall: { value: 1 } },
+    vertexShader: `
+attribute vec4 tint; attribute float size;
+uniform float tall;
+varying vec4 vTint;
+void main() {
+  vTint = tint;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  gl_PointSize = size > 0. ? max(1.5, size * projectionMatrix[1][1] * tall * .5 / gl_Position.w) : 0.;
+}`,
+    fragmentShader: `
+varying vec4 vTint;
+void main() {
+  float d = length(gl_PointCoord - .5) * 2.;
+  float k = smoothstep(1., .25, d);
+  gl_FragColor = vec4(vTint.rgb, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * k * max(vTint.a, step(vTint.a, .2)), k * vTint.a);
+}`,
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneMinusSrcAlphaFactor,
+    transparent: true,
+    depthWrite: false,
+  });
+}
+
+/** Burnt floor: black in the middle, with soot blown outwards. */
+function scorchMark(): CanvasTexture {
+  const el = document.createElement('canvas');
+  el.width = el.height = 256;
+  const c = el.getContext('2d')!;
+  const roll = dice(21);
+  const blot = (x: number, y: number, r: number, much: number) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(7,5,4,${much})`);
+    g.addColorStop(1, 'rgba(7,5,4,0)');
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, 2 * r, 2 * r);
+  };
+  for (let i = 0; i < 150; i++) {
+    const a = roll(628) / 100;
+    const far = (roll(100) / 100) ** 0.8 * 62;
+    blot(128 + Math.cos(a) * far, 128 + Math.sin(a) * far, 14 + roll(24), 0.17);
+  }
+  for (let i = 0; i < 46; i++) {
+    const a = roll(628) / 100;
+    const long = 62 + roll(50);
+    for (let r = 45; r < long; r += 4) blot(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 9 * (1 - r / 135), 0.16);
+  }
+  return new CanvasTexture(el);
+}

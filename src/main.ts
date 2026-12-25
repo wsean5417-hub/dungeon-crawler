@@ -896,6 +896,9 @@ if (import.meta.env.MODE === 'e2e') {
       practise: startPractice,
       hurry: (times: number) => (view.speed = times),
       rough: () => view.rough(),
+      get view() {
+        return view;
+      },
       visit: (room: number, seed: number, kind: RoomKind = 'plain') => {
         run = { ...startRun(seed, [{ id: ME, name: 'You' }]), room, path: [...Array<RoomKind>(room).fill('plain'), kind] };
         begin(enterRoom(run));

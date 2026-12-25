@@ -34,13 +34,13 @@ import { GRID_H, GRID_W } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
 import { barrelGeometry, crateGeometry, eyeGeometry, flameGeometry, tallCrateGeometry, doorGeometry, lampGeometry, looseCrateGeometry, mirrorGeometry, plateGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
+import { Outline } from './outline';
 import { type Look, realMaterial, realProp, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
 
 const TILES = GRID_W * GRID_H;
 const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
 const DANGER = new Color(0xe5484d);
-const MOVE = new Color(0x79c7b8);
 const RANGE = { gun: new Color(0xffd166), sword: new Color(0xff7a3d) };
 const THREAT = new Color(0xb478f0);
 const HOVER = new Color(0xf3efe2);
@@ -73,6 +73,7 @@ export interface UnitView {
   material: MeshToonMaterial | MeshStandardMaterial;
   shadow: Mesh;
   label: HTMLElement;
+  burning: boolean;
 }
 
 /** Two doors at most. The slab, the lit strip on the floor in front, and the sign above. */
@@ -114,6 +115,8 @@ export class View {
   private readonly beam: InstancedMesh;
   /** Where the beam comes in, and the lamp it has to reach. */
   private readonly lamps: InstancedMesh;
+  /** Round the tiles that can be walked to. */
+  private readonly outlined = new Outline(0x8fe8d6);
   private readonly grenades = new InstancedMesh(new SphereGeometry(0.11, 12, 8), new MeshBasicMaterial({ color: 0xff5a3c }), 8);
   private grenadeList: Vec[] = [];
   /** The gritty look, or null for the cartoon one. Its stage is made when first needed. */
@@ -176,7 +179,7 @@ export class View {
     const sun = new DirectionalLight(0xfff3dc, 2.2);
     sun.position.set(-3.5, 8, 6.5);
     this.cartoonLights = [new AmbientLight(0xbfe3e6, 1.5), sun];
-    this.scene.add(...this.cartoonLights, this.grenades);
+    this.scene.add(...this.cartoonLights, this.grenades, this.outlined.mesh);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.grenades.frustumCulled = false;
@@ -270,10 +273,14 @@ export class View {
     this.placeCamera();
   }
 
+  private get effects() {
+    return this.look && this.set ? this.set.effects : null;
+  }
+
   /** Swaps between the cartoon and the gritty look. */
   private dress(state: FightState, exhibits: Exhibit[]): void {
     const { look } = this;
-    if (look) this.set ??= new StageSet(this.scene, this.renderer);
+    if (look) this.set ??= new StageSet(this.scene, this.renderer, this.reducedMotion);
     for (const { mesh, geometry, material, prop } of this.cartoon) {
       mesh.geometry = look ? realProp(prop) : geometry;
       mesh.material = look ? (prop === 'tall' ? this.set!.glassy : this.set!.solid) : material;
@@ -284,7 +291,7 @@ export class View {
     this.renderer.toneMapping = look ? ACESFilmicToneMapping : NoToneMapping;
     this.renderer.toneMappingExposure = 1.2;
     this.setBackground();
-    if (look) this.set!.show(look, state.w, state.h, this.doorAt, [...state.crates, ...state.barrels], exhibits);
+    if (look) this.set!.show(look, state.w, state.h, this.doorAt, [...state.crates.map((c) => ({ x: c.x, y: c.y, height: c.tall ? 1.4 : 0.75 })), ...state.barrels.map((b) => ({ x: b.x, y: b.y, height: BARREL_HEIGHT }))], exhibits);
     else this.set?.hide();
   }
 
@@ -366,11 +373,17 @@ export class View {
   }
 
   invalidate(): void {
+    this.stale = true;
     if (!this.frame) this.frame = requestAnimationFrame(this.render);
   }
 
+  /** Something other than fire, smoke and water is different, so draw as soon as possible and bring the shadows up to date. */
+  private stale = true;
+
   private readonly render = (now: number): void => {
     this.frame = 0;
+    // When only the air is moving, half the frames are plenty.
+    if (!this.stale && now - this.lastFrame < 30) return void (this.frame = requestAnimationFrame(this.render));
     for (const t of this.tweens) {
       // The first frame sets the start, so time spent idle never skips an animation.
       if (t.start < 0) t.start = now;
@@ -381,10 +394,16 @@ export class View {
         t.done();
       }
     }
+    const alive = this.effects?.tick(now, this.movers()) ?? false;
+    // Nobody moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
+    this.renderer.shadowMap.autoUpdate = this.stale && !this.orbit;
     this.draw();
-    if (this.tweens.size) {
-      this.watchSpeed(now);
-      this.invalidate();
+    const calm = !this.stale;
+    this.stale = false;
+    if (this.tweens.size || alive) {
+      this.watchSpeed(now, calm ? 60 : 36);
+      if (this.tweens.size) this.invalidate();
+      else this.frame ||= requestAnimationFrame(this.render);
     } else {
       this.lastFrame = 0;
     }
@@ -394,16 +413,20 @@ export class View {
    * Draws at a lower resolution if this device cannot hold 30 frames a second. Phones in
    * low-power mode are capped at 30 whatever the resolution, so that must not count as slow.
    */
-  private watchSpeed(now: number): void {
+  private watchSpeed(now: number, slow: number): void {
     const gap = this.lastFrame ? now - this.lastFrame : 0;
     this.lastFrame = now;
     if (gap > 250) return;
-    this.slowFrames = Math.max(0, this.slowFrames + (gap > 36 ? 1 : -1));
+    this.slowFrames = Math.max(0, this.slowFrames + (gap > slow ? 1 : -1));
     if (this.slowFrames > 20 && this.maxRatio > 0.75) {
       this.slowFrames = 0;
       this.maxRatio = Math.max(0.75, this.maxRatio * 0.75);
       this.resize();
     }
+  }
+
+  private *movers() {
+    for (const { id, body, burning } of this.units.values()) yield { id, x: body.position.x, y: body.position.z, burning };
   }
 
   /** Only the playtest changes this, to get through fights it does nothing in. */
@@ -458,8 +481,6 @@ export class View {
     for (const u of [...state.players, ...state.enemies]) this.add(u);
     // Nobody is looking your way yet.
     if (state.alertedAt === null) for (const e of state.enemies) this.units.get(e.id)!.body.rotation.y = 0.5;
-    // Nothing moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
-    this.renderer.shadowMap.autoUpdate = !exhibits.length;
     this.renderer.shadowMap.needsUpdate = true;
     // The text around the room is about to change too, so measure once that has settled, before the next frame is
     // shown. Watching again is what asks for that, even if the size turns out the same.
@@ -502,7 +523,7 @@ export class View {
     label.append(status, row);
     this.labels.append(label);
     this.scene.add(body, shadow);
-    const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label };
+    const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label, burning: false };
     this.units.set(u.id, view);
     this.place(view, u.x, u.y);
     this.setHealth(u.id, u.hp / u.maxHp);
@@ -623,7 +644,7 @@ export class View {
     fires.forEach((f, i) => this.flames.setMatrixAt(i, matrix.makeTranslation(f.x + 0.5, 0, f.y + 0.5)));
     this.flames.count = fires.length;
     this.flames.visible = fires.length > 0 && !this.look;
-    if (this.look) this.set!.setFloor(floor);
+    this.effects?.setFloor(floor);
     this.flames.instanceMatrix.needsUpdate = true;
     this.repaint();
   }
@@ -677,15 +698,19 @@ export class View {
 
   /** The bang, then what it leaves behind. */
   async blast(x: number, y: number, floor: FloorTile[]): Promise<void> {
+    const leaves = this.barrelList.find((b) => b.x === x && b.y === y)?.leaves ?? 'fire';
     this.setBarrels(this.barrelList.filter((b) => b.x !== x || b.y !== y));
-    await this.bang(x, y);
+    this.effects?.unblock({ x, y });
+    await this.bang(x, y, leaves);
     this.setFloor(floor);
   }
 
-  async bang(x: number, y: number): Promise<void> {
+  async bang(x: number, y: number, leaves: FloorKind | null = null): Promise<void> {
     this.setGrenades(this.grenadeList.filter((g) => g.x !== x || g.y !== y));
+    this.effects?.bang(x, y, leaves);
     this.boom.position.set(x + 0.5, 0.35, y + 0.5);
-    this.boom.visible = true;
+    // The gritty look has real flames and smoke instead.
+    this.boom.visible = !this.look || this.reducedMotion;
     await this.tween(240, (t) => {
       this.boom.scale.setScalar(0.3 + 1.25 * t * (2 - t));
       (this.boom.material as MeshBasicMaterial).opacity = 0.85 * (1 - t);
@@ -694,7 +719,9 @@ export class View {
   }
 
   setMood(id: string, mood: keyof typeof MOOD): void {
-    this.units.get(id)?.material.color.set(MOOD[mood]);
+    const u = this.units.get(id);
+    u?.material.color.set(MOOD[mood]);
+    if (u) u.burning = mood === 'burning';
     this.invalidate();
   }
 
@@ -729,13 +756,17 @@ export class View {
   private repaint(): void {
     if (!this.painted) return;
     const [reachable, inRange, danger, hover] = this.painted;
+    // Where someone who can move stands is not a hole in the outline.
+    const own = new Set([...this.units.values()].filter((u) => u.kind === 'player').map((u) => Math.floor(u.body.position.z) * GRID_W + Math.floor(u.body.position.x)));
+    let any = false;
+    for (let i = 0; i < TILES && !any; i++) any = reachable(i);
+    this.outlined.draw(this.w, this.h, (x, y) => any && (reachable(y * GRID_W + x) || own.has(y * GRID_W + x)));
     if (this.look) return this.relight();
     const color = new Color();
     for (let i = 0; i < TILES; i++) {
       color.copy(FLOOR[(i + Math.floor(i / GRID_W)) % 2]!);
       const spill = this.spills.get(i);
       if (spill) color.copy(SPILL[spill]);
-      if (reachable(i)) color.lerp(MOVE, spill ? 0.3 : 0.65);
       const weapon = inRange(i);
       if (weapon === 'threat') color.lerp(THREAT, 0.55);
       else if (weapon === 'blast') color.lerp(DANGER, 0.5);
@@ -751,12 +782,11 @@ export class View {
 
   /** The same in the gritty look, where tiles glow instead of changing colour. */
   private relight(): void {
-    const [reachable, inRange, danger, hover] = this.painted!;
+    const [, inRange, danger, hover] = this.painted!;
     this.set!.light(
       Array.from({ length: TILES }, (_, i) => {
         const color = new Color(0);
         if (i % GRID_W >= this.w || i >= this.h * GRID_W) return color;
-        if (reachable(i)) add(color, MOVE, 0.24);
         const range = inRange(i);
         const tint = range === 'threat' ? THREAT : range === 'blast' ? DANGER : range === 'aim' ? RANGE.gun : range ? RANGE[range] : null;
         if (tint) add(color, tint, range === 'gun' ? 0.32 : 0.6);
@@ -776,7 +806,13 @@ export class View {
     const b = new Vector3(to.x + 0.5, 0.55, to.y + 0.5);
     this.bolt.visible = true;
     this.bolt.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
-    await this.tween(60 + a.distanceTo(b) * 28, (t) => this.bolt.position.lerpVectors(a, b, t));
+    const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const [dx, dz] = [(b.x - a.x) / length, (b.z - a.z) / length];
+    this.effects?.muzzle(a.x, a.y, a.z, dx, dz);
+    await this.tween(60 + a.distanceTo(b) * 28, (t) => {
+      const { x, y, z } = this.bolt.position.lerpVectors(a, b, t);
+      this.effects?.whoosh(x, y, z, dx, dz);
+    });
     this.bolt.visible = false;
   }
 
