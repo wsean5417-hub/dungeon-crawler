@@ -519,6 +519,13 @@ kbd {
     flex-basis: 100%;
     justify-content: center;
   }
+  /* The room is short here, and all three buttons have to fit. */
+  #target {
+    width: 270px;
+    padding: 6px;
+    gap: 4px;
+    font-size: 14px;
+  }
   #banner {
     font-size: 32px;
   }
@@ -560,6 +567,8 @@ kbd {
     width: 60px;
   }
   #turn {
+    order: 0;
+    flex-basis: auto;
     margin: 0;
     font-size: 14px;
   }
@@ -567,7 +576,7 @@ kbd {
     margin-left: 0;
   }
   #restart {
-    margin-top: auto;
+    margin: auto 0 0;
   }
   #status .quiet {
     padding: 0;
@@ -616,6 +625,17 @@ kbd {
   }
   #panel ul {
     margin-top: 12px;
+  }
+}
+
+/* The smallest phones, held sideways: everything on the left has to fit in 320 pixels. */
+@media (max-height: 360px) and (orientation: landscape) {
+  #status {
+    gap: 4px;
+    padding-block: 4px;
+  }
+  .bar {
+    width: 50px;
   }
 }
 

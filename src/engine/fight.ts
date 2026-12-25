@@ -208,12 +208,20 @@ function walk(state: FightState, player: Player, a: Record<string, unknown>, eve
   const field = moveField(state, player);
   const steps = field[tileIndex(to.x, to.y)]!;
   if (steps === UNREACHED || steps === 0) return 'Cannot reach that tile';
-  const path = pathTo(field, to);
+  const path = pathTo(quietField(state, player, to) ?? field, to);
   events.push({ type: 'move', id: player.id, path });
   player.x = to.x;
   player.y = to.y;
   collect(state, player, path, events);
   return null;
+}
+
+/** Before anyone has noticed, a way to `to` in one move that keeps it so, or null if there is none. */
+function quietField(state: FightState, player: Player, to: Vec): Uint8Array | null {
+  if (state.alertedAt !== null) return null;
+  const seen = noticed(state);
+  const field = distanceField(player, blockedTiles(state, player).map((b, i) => b || seen[i]!), PLAYER.move);
+  return field[tileIndex(to.x, to.y)] === UNREACHED ? null : field;
 }
 
 /** Path to the nearest tile of an exit, or null if it is more than one move away. */

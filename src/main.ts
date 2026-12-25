@@ -515,7 +515,8 @@ function paint(s = state) {
       zone ? (zone[i] ? 'threat' : null)
       : watched.has(i) && !from ? 'aim'
       : choices.has(i) ? 'gun'
-      : close[i] ? 'close'
+      // Enemies always stand on purple, so the ones in reach from here must show through it.
+      : close[i] && !(from && s.enemies.some((e) => tileIndex(e.x, e.y) === i)) ? 'close'
       : !from ? null
       : touching(from, at(i)) ? 'sword'
       : distance(from, at(i)) <= WEAPONS.gun.range && sees(s, from, at(i)) ? 'gun'

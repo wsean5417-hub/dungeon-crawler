@@ -305,6 +305,17 @@ describe('unaware enemies', () => {
     expect(ok(r.state, { type: 'end' }).state.players[0]!.hp).toBe(16);
   });
 
+  it('walks round the tiles where you would be noticed, if a move can', () => {
+    const s = arena([0, 0], [['crawler', 0, 4]]);
+    s.alertedAt = null;
+    // The other route of the same length passes (0, 1), which is too close.
+    const { state, events } = ok(s, { type: 'move', x: 2, y: 1 });
+    expect(events).toHaveLength(1);
+    expect(state).toMatchObject({ alertedAt: null, players: [{ x: 2, y: 1 }] });
+    s.crates = [{ x: 1, y: 0 }];
+    expect(ok(s, { type: 'move', x: 2, y: 1 }).state.alertedAt).toBe(1);
+  });
+
   it('all wake at the first attack', () => {
     const r = ok(quiet(2), { type: 'attack', weapon: 'gun', target: 'e0' });
     expect(r.state.alertedAt).toBe(1);
