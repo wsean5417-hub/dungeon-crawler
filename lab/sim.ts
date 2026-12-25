@@ -16,7 +16,7 @@ interface Config {
   room?: (s: FightState, roll: (n: number) => number) => void;
   style?: Style;
   /** Calls help every so many rounds, and only so many times. */
-  boss?: { hp: number; kind: 'queen' | 'commander'; every?: number; brood?: number };
+  boss?: { hp: number; kind: 'queen' | 'commander'; every?: number; brood?: number; /** Hunts the player from the start, instead of sitting still first. */ hunts?: boolean };
 }
 const P = PLAYER as { hp: number; ap: number; move: number; swordDamage: number };
 const G = WEAPONS.gun as { range: number; clip: number; damage: number };
@@ -35,7 +35,7 @@ const spill = (kind: 'fire' | 'ice' | 'water', n: number, left: number | null) =
   }
 };
 const C: Record<string, Config> = {
-  base: {},
+  base: {}, 'room:no barrels': { room: (s) => { s.barrels = []; } },
   // Upgrades, one step each
   'up:health+4': { tune: () => (P.hp += 4) }, 'up:sword+2': { tune: () => (P.swordDamage += 2) }, 'up:gun+1': { tune: () => (G.damage += 1) },
   'up:gun+2': { tune: () => (G.damage += 2) }, 'up:clip+1': { tune: () => (G.clip += 1) }, 'up:clip+2': { tune: () => (G.clip += 2) },
@@ -66,20 +66,30 @@ const C: Record<string, Config> = {
   'enemy:harder +1 damage': { tune: () => { for (const e of Object.values(ENEMY)) (e as { damage: number }).damage += 1; } },
   'boss:queen 40, endless brood': { boss: { hp: 40, kind: 'queen' } }, 'boss:queen 32, brood of 4': { boss: { hp: 32, kind: 'queen', every: 3, brood: 4 } },
   'boss:queen 40, brood of 4': { boss: { hp: 40, kind: 'queen', every: 3, brood: 4 } }, 'boss:queen 50, brood of 4': { boss: { hp: 50, kind: 'queen', every: 3, brood: 4 } }, 'boss:queen 40, brood of 6': { boss: { hp: 40, kind: 'queen', every: 2, brood: 6 } },
+  'boss:hunting queen 32': { boss: { hp: 32, kind: 'queen', every: 3, brood: 4, hunts: true } }, 'boss:hunting queen 40': { boss: { hp: 40, kind: 'queen', every: 3, brood: 4, hunts: true } }, 'boss:hunting queen 50': { boss: { hp: 50, kind: 'queen', every: 3, brood: 4, hunts: true } },
   'boss:commander 24, 2 calls': { boss: { hp: 24, kind: 'commander', every: 3, brood: 2 } }, 'boss:commander 32, 3 calls': { boss: { hp: 32, kind: 'commander', every: 3, brood: 3 } },
 };
+// Combinations, and an upgraded character against a harder second world.
+const both = (...names: string[]): Config => ({ tune: () => names.forEach((n) => C[n]!.tune?.()), gadget: names.map((n) => C[n]!.gadget).find(Boolean) });
+C['stack:gun+2, clip+2'] = both('up:gun+2', 'up:clip+2');
+C['stack:sword+2, action+1'] = both('up:sword+2', 'up:action+1');
+C['stack:sharpshooter, five upgrades'] = both('class:sharpshooter', 'up:five');
+C['stack:five upgrades, tougher enemies'] = both('up:five', 'enemy:tougher +25% health', 'enemy:harder +1 damage');
+C['stack:five upgrades, enemies +50%, +2'] = both('up:five', 'enemy:tougher +25% health', 'enemy:tougher +25% health', 'enemy:harder +1 damage', 'enemy:harder +1 damage');
+C['stack:nothing, tougher enemies'] = both('enemy:tougher +25% health', 'enemy:harder +1 damage');
 for (const g of GADGETS) C[`gadget:${g}`] = { gadget: g };
 
 const NAME = 'boss';
 interface Extra { acid: number[]; nth: number }
 
 /** While the boss holds back, it is scenery to the ordinary rules, and acts by its own. */
-function bossTurn(s: FightState, x: Extra, { kind, every = 2, brood = 99 }: NonNullable<Config['boss']>): FightState {
+function bossTurn(s: FightState, x: Extra, { kind, every = 2, brood = 99, hunts = false }: NonNullable<Config['boss']>): FightState {
   const boss = s.enemies.find((e) => e.id === NAME);
-  if (!boss || boss.hp <= boss.maxHp / 2) return endTurn(s);
+  if (!boss || (!hunts && boss.hp <= boss.maxHp / 2)) return endTurn(s);
   const others = s.enemies.filter((e) => e !== boss);
   let next: FightState;
-  if (others.length) {
+  if (hunts) next = endTurn(s);
+  else if (others.length) {
     next = endTurn({ ...s, enemies: others, crates: [...s.crates, { x: boss.x, y: boss.y }] });
     next.crates = s.crates;
     if (next.status === 'exploring') next.status = 'fighting';
@@ -89,7 +99,9 @@ function bossTurn(s: FightState, x: Extra, { kind, every = 2, brood = 99 }: NonN
     next.round++;
   }
   if (next.status !== 'fighting') return next;
-  next.enemies.unshift({ ...boss });
+  if (!hunts) next.enemies.unshift({ ...boss });
+  const now = next.enemies.find((e) => e.id === NAME);
+  if (!now) return next;
   const me = next.players[0]!;
   // Acid lands where it was aimed last round.
   if (x.acid.includes(tileIndex(me.x, me.y))) me.hp = Math.max(0, me.hp - 4);
@@ -97,7 +109,7 @@ function bossTurn(s: FightState, x: Extra, { kind, every = 2, brood = 99 }: NonN
   x.acid = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => tileIndex(me.x + dx!, me.y + dy!));
   if (next.round % every === 0 && x.nth < brood && next.enemies.length < 4) {
     const minion = kind === 'queen' ? 'crawler' : 'trooper';
-    const spot = [[-1, 0], [-1, 1], [-1, -1], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: boss.x + dx!, y: boss.y + dy! })).find((t) => t.y >= 0 && t.y < s.h && ![...next.players, ...next.enemies, ...next.crates].some((u) => u.x === t.x && u.y === t.y));
+    const spot = [[-1, 0], [-1, 1], [-1, -1], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: now.x + dx!, y: now.y + dy! })).find((t) => t.x >= 0 && t.x < s.w && t.y >= 0 && t.y < s.h && ![...next.players, ...next.enemies, ...next.crates].some((u) => u.x === t.x && u.y === t.y));
     if (spot) next.enemies.push({ id: `m${x.nth}`, number: 9, name: '', kind: minion, nature: minion === 'crawler' ? (x.nth % 2 ? 'flanker' : 'charger') : x.nth % 2 ? 'hunter' : 'marksman', ...spot, hp: ENEMY[minion].hp, maxHp: ENEMY[minion].hp, burning: 0, windup: null, charging: false, stunned: false });
     x.nth++;
   }
@@ -145,7 +157,10 @@ function play(cfg: Config, room: number, seed: number, mistakes: number) {
       const dodge = extra.acid.includes(tileIndex(p.x, p.y)) ? 6 : 0;
       // Stunned enemies and a decoy both save damage; the player knows it, and does not waste gadgets.
       const saved = state.enemies.filter((e) => e.stunned).length * 2.5 + (state.players.length > 1 ? 4 : 0);
-      const v = appeal(state, style) + gauss() * mistakes - dodge + saved + uses * 2;
+      // Someone who wants to win walks up to a boss that will not come to them.
+      const b = state.enemies.find((e) => e.id === NAME);
+      const shy = b ? Math.max(0, Math.abs(b.x - p.x) + Math.abs(b.y - p.y) - 5) * 1.5 : 0;
+      const v = appeal(state, style) + gauss() * mistakes - dodge - shy + saved + uses * 2;
       if (v > best) [best, s, left] = [v, state, uses];
     }
     if (s.status === 'fighting') s = cfg.boss ? bossTurn(s, extra, cfg.boss) : endTurn(s);

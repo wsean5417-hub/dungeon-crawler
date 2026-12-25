@@ -11,6 +11,8 @@ type Look = 'cartoon' | 'comic' | 'stylised' | 'miniature' | 'pixel' | 'gritty' 
 const q = new URLSearchParams(location.search);
 const look = (q.get('style') ?? 'cartoon') as Look;
 const theme = q.get('theme');
+/** Outlines round people, as an extra on the styles that have none. */
+const edged = q.has('edges');
 const W = innerWidth, H = innerHeight;
 const real = look === 'gritty' || look === 'realistic';
 const flat = look === 'cartoon' || look === 'comic' || look === 'pixel';
@@ -70,7 +72,7 @@ ink.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include
 function put(g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0, turn = 0, outline = false) {
   const o = new T.Group(), mesh = new T.Mesh(g, m);
   mesh.castShadow = mesh.receiveShadow = true; o.add(mesh);
-  if (outline && (look === 'cartoon' || look === 'comic')) o.add(new T.Mesh(g, ink));
+  if (outline && (look === 'cartoon' || look === 'comic' || edged)) o.add(new T.Mesh(g, ink));
   o.position.set(x, y, z); o.rotation.y = turn; scene.add(o); return o;
 }
 /** Mutes the toy colours for the serious styles. */
@@ -174,6 +176,12 @@ const people: [('player' | 'charger' | 'flanker' | 'marksman' | 'hunter' | 'smas
 for (const [who, x, y, turn] of people) {
   if (look === 'realistic' || look === 'gritty') {
     const o = who === 'player' ? trooper('#3a3630', look === 'realistic' ? '#a4552b' : '#c9622c', '#7fe9ff', true) : who === 'marksman' ? trooper('#23272d', '#4c5a70', '#ff3b46', false) : who === 'hunter' ? trooper('#1f2124', '#3b3f45', '#ff9a2e', false) : organic(who);
+    if (edged) {
+      const glow = new T.MeshBasicMaterial({ color: who === 'player' ? '#58d8ff' : { charger: '#9be24a', flanker: '#35d6b4', marksman: '#ff4d5a', hunter: '#ff9a2e', smasher: '#ff5fa8' }[who], side: T.BackSide });
+      glow.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.03;'); };
+      const parts: T.Mesh[] = []; o.traverse((m) => { if (m instanceof T.Mesh) parts.push(m); });
+      for (const m of parts) { const g = m.clone(); g.material = glow; g.castShadow = false; m.parent!.add(g); }
+    }
     o.position.set(x + 0.5, 0, y + 0.5); o.rotation.y = turn; scene.add(o);
   } else put(unitGeometry(who), material(who === 'player' || who === 'marksman' || who === 'hunter' ? 'cloth' : 'skin'), x + 0.5, 0, y + 0.5, turn, true);
 }
