@@ -4,7 +4,9 @@ import { dice } from '../engine/random';
 /** Room for one fire. A little wider than its tile, so that neighbours run together. */
 const WIDE = 1.36;
 const TALL = 1.35;
+/** The most looks each pixel takes into a fire. With many fires it takes fewer, because there is less time for each. */
 const STEPS = 26;
+export const stepsFor = (fires: number) => (fires > 24 ? 11 : fires > 6 ? 16 : STEPS);
 const TONGUES = 7;
 
 export const flameGeometry = (): BufferGeometry => new BoxGeometry(WIDE, TALL, WIDE).translate(0, TALL / 2 + 0.01, 0);
@@ -13,9 +15,9 @@ export const flameGeometry = (): BufferGeometry => new BoxGeometry(WIDE, TALL, W
  * Fire with real depth. Each pixel looks through the box in small steps and adds up the heat on the way, so every
  * side, and the view from above, shows different tongues in front of each other.
  */
-export function flameMaterial(time: { value: number }, cloud: Data3DTexture): ShaderMaterial {
+export function flameMaterial(time: { value: number }, steps: { value: number }, cloud: Data3DTexture): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { time, cloud: { value: cloud } },
+    uniforms: { time, steps, cloud: { value: cloud } },
     vertexShader: `
 varying vec3 vAt;
 flat varying vec3 vFoot;
@@ -26,7 +28,7 @@ void main() {
 }`,
     fragmentShader: `
 precision highp sampler3D;
-uniform sampler3D cloud; uniform float time;
+uniform sampler3D cloud; uniform float time, steps;
 varying vec3 vAt;
 flat varying vec3 vFoot;
 float roll(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -74,11 +76,11 @@ void main() {
   vec3 a = (low - cameraPosition) / ray, b = (high - cameraPosition) / ray;
   vec3 far3 = max(a, b), near3 = min(a, b);
   float near = max(max(near3.x, near3.y), max(near3.z, 0.)), far = min(far3.x, min(far3.y, far3.z));
-  float step = (far - near) / ${STEPS}.;
+  float step = (far - near) / steps;
   float t = near + step * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
   vec3 color = vec3(0.);
   float through = 1.;
-  for (int i = 0; i < ${STEPS} && through > .03; i++, t += step) {
+  for (int i = 0; i < int(steps) && through > .03; i++, t += step) {
     vec3 p = cameraPosition + ray * t - vFoot;
     float h = heat(p);
     if (h <= 0.) continue;

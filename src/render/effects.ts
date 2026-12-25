@@ -33,7 +33,7 @@ import { GRID_H, GRID_W } from '../engine/balance';
 import { dice } from '../engine/random';
 import type { FloorKind, FloorTile, Vec } from '../engine/types';
 import { Air } from './air';
-import { cloudTexture, flameGeometry, flameMaterial } from './flame';
+import { cloudTexture, flameGeometry, flameMaterial, stepsFor } from './flame';
 import { NOISE, spot } from './real';
 
 const TILES = GRID_W * GRID_H;
@@ -73,6 +73,7 @@ export class Effects {
   private nextRipple = 0;
   private readonly lampColours = Array.from({ length: LAMPS }, () => new Color());
 
+  private readonly steps = { value: 1 };
   private readonly cloud = cloudTexture();
   private readonly pools: InstancedMesh;
   private readonly icy = new InstancedBufferAttribute(new Float32Array(TILES), 1);
@@ -124,7 +125,7 @@ export class Effects {
     this.scorch = many(flat(), this.markMaterial(scorchMark()));
     this.blasted = many(new PlaneGeometry(BLAST, BLAST).rotateX(-Math.PI / 2), this.markMaterial(blastMark()));
     this.glow = many(new PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: spot('rgba(255,90,20,.28)'), blending: AdditiveBlending, transparent: true, depthWrite: false }));
-    this.fires = many(flameGeometry(), flameMaterial(this.time, this.cloud));
+    this.fires = many(flameGeometry(), flameMaterial(this.time, this.steps, this.cloud));
     this.blaze.position.y = 0.7;
 
     this.smoke = new Mesh(sheets(), this.smokeMaterial());
@@ -182,6 +183,7 @@ export class Effects {
     this.kinds.clear();
     for (const f of floor) this.kinds.set(f.y * GRID_W + f.x, f.kind);
     this.burning = floor.filter((f) => f.kind === 'fire');
+    this.steps.value = stepsFor(this.burning.length);
     for (const f of this.burning) this.burnt.set(f.y * GRID_W + f.x, { x: f.x, y: f.y, out: Infinity });
     for (const [i, b] of this.burnt) if (b.out === Infinity && this.kinds.get(i) !== 'fire') b.out = this.time.value;
 
@@ -332,14 +334,14 @@ export class Effects {
       // Thick at first, then thin wisps.
       const much = (1 - since / SMOULDER) ** 1.5;
       const sway = Math.sin(t * 0.9 + x * 2 + y) * 0.16;
-      air.puff(x + 0.5 + sway, 0.16, y + 0.5 - sway * 0.6, 0.27, { smoke: 0.05 + 0.14 * much, warmth: 0.09 + 0.1 * much });
+      air.puff(x + 0.5 + sway, 0.16, y + 0.5 - sway * 0.6, 0.27, { smoke: 0.03 + 0.09 * much, warmth: 0.09 + 0.1 * much });
       if (Math.random() < 0.09 * much) this.speck('spark', x + 0.5 + some(0.35), 0.03, y + 0.5 + some(0.35), some(0.1), 0.5, some(0.1));
     }
     for (const { x, y, at } of this.blasts.values()) {
       const since = t - at;
       if (since > SMOULDER || Math.random() > 0.5) continue;
       // Wisps from anywhere in the burnt area.
-      air.puff(x + 0.5 + some(1.3), 0.14, y + 0.5 + some(1.3), 0.3, { smoke: 0.24 * (1 - since / SMOULDER) ** 1.4, warmth: 0.14 });
+      air.puff(x + 0.5 + some(1.3), 0.14, y + 0.5 + some(1.3), 0.3, { smoke: 0.17 * (1 - since / SMOULDER) ** 1.4, warmth: 0.14 });
     }
     for (const { x, y, kind } of this.floor) {
       if (kind === 'ice') {
