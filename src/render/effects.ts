@@ -23,8 +23,6 @@ import {
   PlaneGeometry,
   PointLight,
   Points,
-  RedFormat,
-  RepeatWrapping,
   ShaderMaterial,
   Vector2,
   Vector3,
@@ -35,7 +33,8 @@ import { GRID_H, GRID_W } from '../engine/balance';
 import { dice } from '../engine/random';
 import type { FloorKind, FloorTile, Vec } from '../engine/types';
 import { Air } from './air';
-import { fireGeometry, fireMaterial, NOISE, spot } from './real';
+import { cloudTexture, flameGeometry, flameMaterial } from './flame';
+import { NOISE, spot } from './real';
 
 const TILES = GRID_W * GRID_H;
 /** See-through sheets the smoke is drawn on, from back to front. */
@@ -72,6 +71,7 @@ export class Effects {
   private nextRipple = 0;
   private readonly lampColours = Array.from({ length: LAMPS }, () => new Color());
 
+  private readonly cloud = cloudTexture();
   private readonly pools: InstancedMesh;
   private readonly icy = new InstancedBufferAttribute(new Float32Array(TILES), 1);
   private readonly scorch: InstancedMesh;
@@ -117,7 +117,7 @@ export class Effects {
     this.pools.receiveShadow = true;
     this.scorch = many(flat(), new MeshBasicMaterial({ map: scorchMark(), transparent: true, depthWrite: false }));
     this.glow = many(new PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: spot('rgba(255,90,20,.28)'), blending: AdditiveBlending, transparent: true, depthWrite: false }));
-    this.fires = many(fireGeometry(), fireMaterial(this.time));
+    this.fires = many(flameGeometry(), flameMaterial(this.time, this.cloud));
     this.blaze.position.y = 0.7;
 
     this.smoke = new Mesh(sheets(), this.smokeMaterial());
@@ -297,7 +297,7 @@ export class Effects {
     const { air } = this;
     const t = this.time.value;
     for (const { x, y } of this.burning) {
-      air.puff(x + 0.5 + some(0.12), 0.62, y + 0.5 + some(0.12), 0.42, { smoke: 0.085, warmth: 0.17 });
+      air.puff(x + 0.5 + some(0.12), 1.0, y + 0.5 + some(0.12), 0.42, { smoke: 0.085, warmth: 0.17 });
       if (Math.random() < 0.2) this.speck('spark', x + 0.5 + some(0.28), 0.25 + Math.random() * 0.4, y + 0.5 + some(0.28), some(0.35), 0.9 + Math.random() * 0.9, some(0.35));
       if (Math.random() < 0.05) this.speck('ash', x + 0.5 + some(0.2), 0.7, y + 0.5 + some(0.2), some(0.3), 0.7, some(0.3));
     }
@@ -449,7 +449,7 @@ export class Effects {
     return new ShaderMaterial({
       uniforms: {
         air: { value: this.airTexture() },
-        cloud: { value: cloudTexture() },
+        cloud: { value: this.cloud },
         lamps: { value: this.lampColours },
         time: this.time,
         room: { value: new Vector3(1, 1, 1) },
@@ -572,31 +572,6 @@ function sheets(): BufferGeometry {
   g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
   g.setIndex(index);
   return g;
-}
-
-/** Cloudy noise that repeats without a seam. */
-function cloudTexture(): Data3DTexture {
-  const n = 32;
-  const roll = dice(5);
-  const out = new Float32Array(n ** 3);
-  for (const [cells, much] of [[4, 0.55], [8, 0.3], [16, 0.15]] as const) {
-    const grid = Float32Array.from({ length: cells ** 3 }, () => roll(1000) / 1000);
-    const get = (x: number, y: number, z: number) => grid[(x % cells) + cells * ((y % cells) + cells * (z % cells))]!;
-    for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
-      const [a, b, c] = [(x / n) * cells, (y / n) * cells, (z / n) * cells];
-      const [ix, iy, iz] = [a | 0, b | 0, c | 0];
-      const [fx, fy, fz] = [a - ix, b - iy, c - iz].map((t) => t * t * (3 - 2 * t)) as [number, number, number];
-      const row = (dy: number, dz: number) => get(ix, iy + dy, iz + dz) * (1 - fx) + get(ix + 1, iy + dy, iz + dz) * fx;
-      out[i] = out[i]! + much * ((row(0, 0) * (1 - fy) + row(1, 0) * fy) * (1 - fz) + (row(0, 1) * (1 - fy) + row(1, 1) * fy) * fz);
-    }
-  }
-  const t = new Data3DTexture(Uint8Array.from(out, (v) => v * 255), n, n, n);
-  t.format = RedFormat;
-  t.minFilter = t.magFilter = LinearFilter;
-  t.wrapS = t.wrapT = t.wrapR = RepeatWrapping;
-  t.unpackAlignment = 1;
-  t.needsUpdate = true;
-  return t;
 }
 
 function speckMaterial(): ShaderMaterial {

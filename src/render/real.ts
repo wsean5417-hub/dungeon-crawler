@@ -8,14 +8,11 @@ import {
   CapsuleGeometry,
   Color,
   ConeGeometry,
-  CustomBlending,
   CylinderGeometry,
   ExtrudeGeometry,
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  OneFactor,
-  OneMinusSrcAlphaFactor,
   PlaneGeometry,
   Quaternion,
   RepeatWrapping,
@@ -745,67 +742,6 @@ export function haloMaterial(): MeshBasicMaterial {
   c.strokeRect(4.5, 4.5, 55, 55);
   return new MeshBasicMaterial({ map: new CanvasTexture(el), blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
 }
-/** Painted flames that always face the camera, so that they are there from any side, and from above. */
-export function fireMaterial(time: { value: number }): MeshBasicMaterial {
-  // The painting only says how hot it is. The shader tears it into tongues and gives it colour.
-  const el = canvas();
-  const c = el.getContext('2d')!;
-  fill(c, '#000');
-  c.globalCompositeOperation = 'lighter';
-  const roll = dice(12);
-  for (let i = 0; i < 170; i++) {
-    const up = (roll(100) / 100) ** 1.3;
-    const x = 128 + (roll(160) - 80) * (1 - up) * 0.8 + Math.sin(up * 7 + roll(3) * 2) * 10;
-    const y = 222 - up * 175;
-    const r = 13 + (1 - up) * 26;
-    const g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(255,255,255,.085)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g;
-    c.fillRect(x - r, y - r, 2 * r, 2 * r);
-  }
-  // The brighter the flame, the less shows through it. Only adding light would make it invisible on a white floor.
-  const m = new MeshBasicMaterial({ map: new CanvasTexture(el), blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, transparent: true, depthWrite: false });
-  m.onBeforeCompile = (s) => {
-    s.uniforms['time'] = time;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeed;').replace('#include <project_vertex>', `
-vSeed = vec3(instanceMatrix[3].xz * 3.7, position.z * 90.);
-vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0., .04, 0., 1.);
-// Seen from above, the flame is centred on its tile instead of standing on it.
-float steep = abs(viewMatrix[1].z);
-mvPosition.xy += position.xy - vec2(0., .42 * steep * steep);
-// Towards the camera, so that it does not sink into the floor.
-mvPosition.z += .35 + position.z;
-gl_Position = projectionMatrix * mvPosition;`);
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vSeed; uniform float time;\n${NOISE}`)
-      .replace('#include <map_fragment>', `
-vec2 at = vMapUv;
-// The noise climbs, so the tongues lick upwards, and the whole flame leans about.
-float bend = noise3(vec3(at.x * 3., at.y * 2.5 - time * 1.5, vSeed.z + time * .3) + vSeed) - .5;
-at.x += bend * .42 * at.y + sin(time * 2.3 + vSeed.x + vSeed.z) * .05 * at.y;
-at.y *= .93 + .14 * noise3(vec3(time * 2.6, vSeed.xz));
-float heat = texture2D(map, at).r;
-float tongues = grit(vec3(at.x * 11. + bend * 2., at.y * 3.2 - time * 2.6, vSeed.z + time * .5) + vSeed);
-heat = clamp(min(heat, .82) * 1.25 - tongues * (.75 + at.y * .75), 0., 1.) * 1.5 * smoothstep(0., .16, vMapUv.y);
-vec3 hot = mix(vec3(.55, .05, .01), vec3(1.15, .2, .015), smoothstep(.03, .25, heat));
-hot = mix(hot, vec3(1.6, .48, .04), smoothstep(.3, .75, heat));
-hot = mix(hot, vec3(2., 1.05, .22), smoothstep(.8, 1.25, heat));
-float solid = smoothstep(0., .3, heat);
-diffuseColor = vec4(hot * solid, solid * .85);`);
-  };
-  return m;
-}
-/** A tall flame with a smaller one either side of it, one of them mirrored. */
-export const fireGeometry = () =>
-  mergeGeometries(
-    ([[0, 0.95, 1.05], [-0.2, 0.6, 0.7], [0.22, -0.55, 0.62]] as const).map(([x, w, h], i) => {
-      const g = new PlaneGeometry(Math.abs(w), h).translate(x, h / 2 - 0.03, i * 0.03);
-      const uv = g.getAttribute('uv');
-      if (w < 0) for (let n = 0; n < uv.count; n++) uv.setX(n, 1 - uv.getX(n));
-      return g;
-    }),
-  );
 /** Light falling from a lamp. */
 export const shaftGeometry = () => {
   const g = new ConeGeometry(1, 1, 20, 1, true).translate(0, -0.5, 0);
