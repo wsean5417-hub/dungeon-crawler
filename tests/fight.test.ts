@@ -325,10 +325,12 @@ describe('enemies', () => {
     const seen = new Map<string, Set<string>>();
     for (let i = 0; i < 2000; i++) {
       const { enemies } = createFight('hard', team(4), Math.imul(i, 2654435761) >>> 0);
-      expect(new Set(enemies.map((e) => e.name)).size).toBe(enemies.length);
+      // By the name itself, so there is never both a Crawler Joe and a Space trooper Joe.
+      expect(new Set(enemies.map((e) => e.name.replace(/^(Crawler|Space trooper) /, ''))).size).toBe(enemies.length);
       for (const e of enemies) seen.set(e.name, (seen.get(e.name) ?? new Set()).add(e.nature));
     }
-    expect(seen.size).toBe(39);
+    // 43 everyday names as both crawlers and troopers, and 13 grand ones.
+    expect(seen.size).toBe(43 * 2 + 13);
     for (const [name, natures] of seen) expect(natures.size, name).toBe(/^(Crawler|Space)/.test(name) ? 2 : 1);
   });
 

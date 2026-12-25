@@ -5,11 +5,17 @@ const ease = (t: number) => t * (2 - t);
 
 /** Plays a list of events in order. Resolves once the last one has finished. */
 export async function playEvents(view: View, events: GameEvent[], cells: Vec[], maxHp: Map<string, number>, onHit: (h: Hit) => void, onTurn: (id: string) => void) {
+  let acting = '';
   for (const e of events) {
-    if ('id' in e) onTurn(e.id);
+    if ('id' in e) {
+      onTurn(e.id);
+      // A beat before each enemy, so it is clear who is acting and you can read the board as it changes.
+      if (e.id !== acting && isEnemy(view, e.id)) await view.wait(280);
+      acting = e.id;
+    }
     switch (e.type) {
       case 'move':
-        await walk(view, view.units.get(e.id), e.path);
+        await walk(view, view.units.get(e.id), e.path, isEnemy(view, e.id) ? 170 : 110);
         break;
       case 'undo': {
         const u = view.units.get(e.id);
@@ -96,6 +102,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
     }
   }
 }
+
+const isEnemy = (view: View, id: string) => (view.units.get(id)?.kind ?? 'player') !== 'player';
 
 function face(u: UnitView, x: number, z: number): void {
   u.body.rotation.y = -Math.atan2(z - u.body.position.z, x - u.body.position.x);

@@ -101,7 +101,7 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
       const nth = made[kind]++;
       const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + nth) % NATURES[kind].length]!;
       // The colon keeps enemy ids from ever matching a player id.
-      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, nth, seed), kind, nature, ...starts.get(STARTS[i]!)!, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false };
+      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, ...starts.get(STARTS[i]!)!, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false };
     }),
     round: 1,
     status: 'fighting',

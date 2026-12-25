@@ -52,6 +52,8 @@ npm run dev
 - **Restart button (T)** is for testing only. Remove it before release.
 - **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
 - **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.
+- **Turn order and overhead bars, for stage 5:** the user does not like how the turn order strip or the health bars above players and enemies look. Redesign both, not just recolour them.
+- **Kill feed, planned:** short, entertaining lines when something dies, using the names, such as "Sean sliced Crawler Joe down the middle", with some goofy ones mixed in. Vary by weapon and enemy. Computer screens only: phones are cluttered enough, and it adds no information a player needs.
 - **Movement and range tiles, for stage 5:** the current solid colours are too in your face. Make the move, sword and handgun markings subtle, and restyle the floor tiles so they match. They must still be easy to tell apart, including on a phone and for colour-blind players.
 
 ## Targets
@@ -78,4 +80,5 @@ npm run dev
 - Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder, so tune it together with ready to fire.
 - A player can stand on a downed teammate after a fight, so revive (stage 4) must handle two players on one tile.
 - Leaving always walks to the right. A secret door on another wall needs its own direction.
+- **Pace.** The user feels rushed instead of thinking several moves ahead. Simulated fights already last 9 rounds (easier) and 15 (harder), so length is not the cause: crawlers cover as much ground as the player, and there are few ways to set up a counter. Enemy turns now play slower. Proposed: ready to fire, enemies one tile slower, and visible differences between personalities.
 - Using only the handgun wins about 10% of harder fights. Ready to fire should raise that.
