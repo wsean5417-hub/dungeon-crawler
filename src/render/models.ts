@@ -166,6 +166,23 @@ export const roomGeometry = (w: number, h: number) =>
     ...[0.15, 0.5, 0.85].map((at) => at * w).map((x): Part => [box(1, 0.16, 0.06), 0xfff3c9, x, 1.05, 0.02]),
   ]);
 
+/** The white parts take the colour of what is inside. */
+export const barrelGeometry = () =>
+  build([
+    [tube(0.3, 0.72), 0xffffff, 0, 0.36, 0],
+    [tube(0.33, 0.08), 0x25363a, 0, 0.72, 0],
+    [tube(0.33, 0.08), 0x25363a, 0, 0.38, 0],
+    [tube(0.33, 0.08), 0x25363a, 0, 0.05, 0],
+  ]);
+
+export const flameGeometry = () =>
+  build([
+    [new ConeGeometry(0.17, 0.5, 6), 0xff7a1f, 0, 0.25, 0],
+    [new ConeGeometry(0.1, 0.34, 6), 0xffd166, 0.03, 0.2, 0.12],
+    [new ConeGeometry(0.1, 0.3, 6), 0xff7a1f, -0.24, 0.15, 0.1],
+    [new ConeGeometry(0.1, 0.32, 6), 0xff9a2f, 0.22, 0.16, -0.12],
+  ]);
+
 export const medCellGeometry = () =>
   build([
     [tube(0.2, 0.12), 0xf3efe2, 0, 0.1, 0],

@@ -8,6 +8,7 @@ function options(s: FightState, id: string): Action[] {
   const p = s.players.find((q) => q.id === id)!;
   const list: Action[] = [{ type: 'reload' }, { type: 'defend' }];
   for (const e of s.enemies) list.push({ type: 'attack', weapon: 'sword', target: e.id }, { type: 'attack', weapon: 'gun', target: e.id }, { type: 'shove', target: e.id });
+  for (const b of s.barrels) list.push({ type: 'attack', weapon: 'gun', target: b.id });
   moveField(s, p).forEach((d, i) => {
     if (d !== UNREACHED && d > 0) list.push({ type: 'move', x: i % GRID_W, y: Math.floor(i / GRID_W) });
   });
@@ -18,17 +19,17 @@ function score(s: FightState, id: string): number {
   if (s.status === 'exploring') return 1e6;
   const me = s.players.find((q) => q.id === id)!;
   const taken = forecast(s).get(id) ?? 0;
-  const left = s.enemies.reduce((n, e) => n + e.hp + 6, 0);
+  const left = s.enemies.reduce((n, e) => n + Math.max(1, e.hp - e.burning * 2) + 6, 0);
   const near = Math.min(...s.enemies.map((e) => Math.abs(e.x - me.x) + Math.abs(e.y - me.y)));
-  return -left * 1.2 - taken * 1.5 - (taken >= me.hp ? 1000 : 0) + me.ammo * 0.5 - near * 0.05;
+  return -left * 1.2 - taken * 1.5 - (taken >= me.hp ? 1000 : 0) + me.ammo * 0.5 - near * 0.05 - me.burning * 3 + (me.hp <= 0 ? -1e6 : 0);
 }
 
 /** Looks one turn ahead: tries every pair of actions and keeps the best. A careful but not perfect player. */
-export function botPlan(state: FightState, id: string): { state: FightState; actions: Action[] } {
+export function botPlan(state: FightState, id: string, allow: (a: Action) => boolean = () => true): { state: FightState; actions: Action[] } {
   let best = state;
   let actions: Action[] = [];
   let bestScore = score(state, id);
-  for (const a of options(state, id)) {
+  for (const a of options(state, id).filter(allow)) {
     const first = applyAction(state, id, a);
     if (!first.ok) continue;
     const consider = (s: FightState, plan: Action[]) => {
@@ -37,7 +38,7 @@ export function botPlan(state: FightState, id: string): { state: FightState; act
     };
     consider(first.state, [a]);
     if (first.state.status === 'exploring') continue;
-    for (const b of options(first.state, id)) {
+    for (const b of options(first.state, id).filter(allow)) {
       const second = applyAction(first.state, id, b);
       if (second.ok) consider(second.state, [a, b]);
     }

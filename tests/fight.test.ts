@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { ENEMY, GRID_H, GRID_W, PLAYER, READY, WEAPONS } from '../src/engine/balance';
 import { threatened } from '../src/engine/ai';
 import { applyAction, previewAttack } from '../src/engine/fight';
-import { cone, cratesOnly, distanceField, inCover, noticed, sees, tileIndex, touching, UNREACHED } from '../src/engine/grid';
+import { cone, cratesOnly, distanceField, ground, inCover, noticed, sees, tileIndex, touching, UNREACHED } from '../src/engine/grid';
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
 import { dice } from '../src/engine/random';
 import { makeRoom, ROOMS } from '../src/engine/rooms';
-import type { Enemy, EnemyKind, FightState, Nature, ScenarioId, Vec } from '../src/engine/types';
+import type { Enemy, EnemyKind, FightState, FloorKind, Nature, ScenarioId, Vec } from '../src/engine/types';
 import { forecast } from './forecast';
 import { botTurn, carelessTurn, play } from './bot';
 
@@ -18,7 +18,7 @@ function arena(player: [number, number], enemies: [EnemyKind, number, number, Na
   const s = createFight('standard', team(1), 1);
   Object.assign(s.players[0]!, { x: player[0], y: player[1] });
   s.crates = crates.map(([x, y]) => ({ x, y }));
-  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, number: i + 1, name: `Enemy ${i + 1}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false, stunned: false }));
+  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, number: i + 1, name: `Enemy ${i + 1}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, burning: 0, windup: null, charging: false, stunned: false }));
   return s;
 }
 function ok(s: FightState, action: unknown, id = 'p0') {
@@ -287,6 +287,128 @@ describe('tall crates', () => {
   });
 });
 
+describe('barrels', () => {
+  const withBarrel = (leaves: FloorKind, at: [number, number], player: [number, number], ...enemies: Parameters<typeof arena>[1]) => {
+    const s = arena(player, enemies);
+    s.barrels = [{ id: 'b', x: at[0], y: at[1], leaves }];
+    return s;
+  };
+  const shoot = { type: 'attack', weapon: 'gun', target: 'b' };
+
+  it('hurt everyone within a tile, either side, and block the way until then', () => {
+    const s = withBarrel('ice', [5, 4], [1, 4], ['brute', 6, 5], ['trooper', 5, 3], ['trooper', 7, 4]);
+    expect(reason(s, { type: 'move', x: 5, y: 4 })).toBe('Cannot reach that tile');
+    const r = ok(s, shoot).state;
+    expect(r.enemies.map((e) => e.hp)).toEqual([18, 6, 12]);
+    expect(r).toMatchObject({ barrels: [], players: [{ hp: 20, ammo: 2, ap: 1 }] });
+    expect(r.floor.map((f) => f.kind)).toEqual(['ice', 'ice', 'ice', 'ice', 'ice']);
+    // The state it was given is untouched.
+    expect(s).toMatchObject({ floor: [], barrels: [{ id: 'b' }] });
+    expect(ok({ ...s, players: [{ ...s.players[0]!, x: 4 }] }, shoot).state.players[0]!.hp).toBe(14);
+  });
+
+  it('set each other off', () => {
+    const s = withBarrel('ice', [5, 4], [1, 4], ['trooper', 7, 5]);
+    s.barrels = [...s.barrels, { id: 'b2', x: 6, y: 4, leaves: 'water' }];
+    const r = ok(s, shoot);
+    expect(r.events.filter((e) => e.type === 'blast')).toHaveLength(2);
+    expect(r.state.enemies[0]!.hp).toBe(6);
+  });
+
+  it('an enemy shoved into one takes both, and you are out of reach', () => {
+    const s = withBarrel('water', [6, 4], [4, 4], ['crawler', 5, 4], ['brute', 0, 0]);
+    expect(ok(s, { type: 'shove', target: 'e0' }).state).toMatchObject({ enemies: [{ id: 'e1' }], players: [{ hp: 20, ap: 2 }] });
+  });
+
+  it('one kill or three, an action never earns more than itself back', () => {
+    const s = withBarrel('water', [5, 4], [1, 4], ['crawler', 5, 5], ['crawler', 5, 3], ['brute', 9, 0]);
+    s.enemies[0]!.hp = s.enemies[1]!.hp = 6;
+    expect(ok(s, shoot).state.players[0]!.ap).toBe(2);
+  });
+
+  it('fire burns twice, then goes out', () => {
+    let s = ok(withBarrel('fire', [5, 4], [1, 4], ['trooper', 5, 3], ['brute', 9, 0]), shoot).state;
+    expect(s.enemies[0]).toMatchObject({ hp: 6, burning: 2 });
+    s.enemies[1]!.hp = 24;
+    s = ok(s, { type: 'end' }).state;
+    expect(s.enemies[0]!.hp).toBe(4);
+    expect(s.floor).toHaveLength(5);
+    for (let i = 0; i < 2; i++) s = ok(s, { type: 'end' }).state;
+    expect(s.floor).toEqual([]);
+  });
+
+  it('players burn too, water puts it out, and stepping in cannot be undone', () => {
+    const s = arena([2, 4], [['trooper', 9, 0]]);
+    s.floor = [{ x: 3, y: 4, kind: 'fire', left: 3 }, { x: 5, y: 4, kind: 'water', left: null }];
+    const lit = ok(s, { type: 'move', x: 3, y: 4 }).state;
+    expect(lit.players[0]!.burning).toBe(2);
+    expect(reason(lit, { type: 'undo' })).toBe('Nothing to undo');
+    expect(ok(lit, { type: 'move', x: 5, y: 4 }).state.players[0]!.burning).toBe(0);
+    const out = ok(ok(lit, { type: 'move', x: 3, y: 7 }).state, { type: 'end' });
+    expect(out.events.filter((e) => e.type === 'burn')).toHaveLength(1);
+    // Going past goes round.
+    expect(ok(s, { type: 'move', x: 4, y: 4 }).state.players[0]!.burning).toBe(0);
+  });
+
+  it('ice takes two steps a tile', () => {
+    const s = arena([2, 4], [['trooper', 9, 0]]);
+    s.floor = Array.from({ length: 8 }, (_, y) => ({ x: 3, y, kind: 'ice' as const, left: null }));
+    expect(reason(s, { type: 'move', x: 6, y: 4 })).toBe('Cannot reach that tile');
+    const r = ok(s, { type: 'move', x: 5, y: 4 });
+    expect(r.events[0]).toMatchObject({ path: [{ x: 3, y: 4 }, { x: 4, y: 4 }, { x: 5, y: 4 }] });
+  });
+
+  it('a trooper shoots one beside you, unless its friends are there too', () => {
+    const s = withBarrel('ice', [5, 4], [4, 4], ['trooper', 9, 4]);
+    expect(ok(s, { type: 'end' }).state.players[0]!.hp).toBe(14);
+    const friend = withBarrel('ice', [5, 4], [4, 4], ['trooper', 9, 4], ['brute', 6, 5]);
+    expect(ok(friend, { type: 'end' }).state.barrels).toHaveLength(1);
+  });
+
+  it('a brute that charges into one sets it off', () => {
+    const s = withBarrel('ice', [4, 4], [0, 0], ['brute', 8, 4]);
+    Object.assign(s.enemies[0]!, { windup: [7, 6, 5].map((x) => ({ x, y: 4 })), charging: true });
+    const r = ok(s, { type: 'end' });
+    expect(r.events.some((e) => e.type === 'blast')).toBe(true);
+    expect(r.state.enemies[0]!.hp).toBe(18);
+  });
+
+  it('a charge that stops short of one leaves it alone', () => {
+    const s = withBarrel('ice', [2, 4], [0, 0], ['brute', 8, 4]);
+    Object.assign(s.enemies[0]!, { windup: [7, 6, 5, 4, 3].map((x) => ({ x, y: 4 })), charging: true });
+    const r = ok(s, { type: 'end' });
+    expect(r.events.some((e) => e.type === 'charge')).toBe(true);
+    expect(r.state.barrels).toHaveLength(1);
+  });
+
+  it('enemies walk round fire', () => {
+    const s = arena([0, 4], [['crawler', 4, 4]]);
+    s.floor = [{ x: 3, y: 4, kind: 'fire', left: 3 }];
+    expect(ok(s, { type: 'end' }).state.enemies[0]!.burning).toBe(0);
+  });
+
+  it('can end the fight either way, and a draw is a loss', () => {
+    const won = withBarrel('fire', [5, 4], [1, 4], ['crawler', 5, 5]);
+    won.enemies[0]!.hp = 6;
+    expect(ok(won, shoot).state).toMatchObject({ status: 'exploring', floor: [], players: [{ burning: 0 }] });
+    const both = withBarrel('fire', [5, 4], [4, 4], ['crawler', 5, 5]);
+    both.enemies[0]!.hp = both.players[0]!.hp = 6;
+    expect(ok(both, shoot).state.status).toBe('lost');
+    const burnt = arena([4, 4], [['brute', 9, 0]]);
+    Object.assign(burnt.players[0]!, { hp: 2, burning: 1 });
+    expect(ok(burnt, { type: 'end' }).state.status).toBe('lost');
+  });
+
+  it('going down after everyone else has finished starts the enemy turn', () => {
+    const s = makeRoom(1, 0, 1, team(2));
+    s.players[1]!.ended = true;
+    Object.assign(s.players[0]!, { x: 4, y: 4, hp: 1 });
+    s.crates = [];
+    s.barrels = [{ id: 'b', x: 5, y: 4, leaves: 'ice' }];
+    expect(ok(s, shoot).state).toMatchObject({ round: 2, status: 'fighting' });
+  });
+});
+
 describe('unaware enemies', () => {
   const quiet = (x: number) => {
     const s = arena([x, 4], [['crawler', 8, 4], ['trooper', 9, 0]]);
@@ -327,15 +449,18 @@ describe('random rooms', () => {
   it('are fair, repeatable and different every time', () => {
     const seen = new Set<string>();
     let quiet = 0;
+    let barrels = 0;
     for (let seed = 0; seed < 300; seed++) {
       const n = (seed % 4) + 1;
       const s = makeRoom(seed, seed % ROOMS, seed, team(n));
       expect(makeRoom(seed, seed % ROOMS, seed, team(n))).toEqual(s);
       seen.add(JSON.stringify(s.crates));
       if (s.alertedAt === null) quiet++;
-      const units = [...s.players, ...s.enemies, ...s.crates].map((u) => tileIndex(u.x, u.y));
+      const units = [...s.players, ...s.enemies, ...s.crates, ...s.barrels].map((u) => tileIndex(u.x, u.y));
       expect(new Set(units).size).toBe(units.length);
-      const walks = distanceField(s.players[0]!, cratesOnly(s));
+      const walks = distanceField(s.players[0]!, ground(s));
+      if (s.barrels.length) barrels++;
+      expect(s.barrels.length).toBeLessThanOrEqual(seed % ROOMS ? 2 : 0);
       for (const e of [...s.players, ...s.enemies, ...s.exits[0]!.tiles]) {
         expect(e.x >= 0 && e.y >= 0 && e.x < s.w && e.y < s.h).toBe(true);
         expect(walks[tileIndex(e.x, e.y)]).toBeLessThan(UNREACHED);
@@ -350,6 +475,8 @@ describe('random rooms', () => {
     }
     expect(seen.size).toBe(300);
     expect(quiet).toBeGreaterThan(30);
+    expect(barrels).toBeGreaterThan(100);
+    expect(barrels).toBeLessThan(230);
   });
 });
 
@@ -685,6 +812,7 @@ describe('random play', () => {
           { type: 'attack', weapon: 'sword', target },
           { type: 'attack', weapon: 'gun', target },
           { type: 'shove', target },
+          { type: 'attack', weapon: pick(2) ? 'gun' : 'sword', target: s.barrels[0]?.id ?? target },
           { type: 'reload' },
           { type: 'defend' },
           { type: 'aim', dir: ['up', 'down', 'left', 'right'][pick(4)] },
@@ -697,11 +825,12 @@ describe('random play', () => {
         if (r.events.some((e) => e.type === 'enemyPhase')) {
           // Med cells underfoot are used once the enemies have finished.
           const healed = (id: string) => r.events.reduce((n, e) => n + (e.type === 'heal' && e.id === id ? e.amount : 0), 0);
-          const expected = s.players.map((p) => Math.max(0, p.hp - (ahead.get(p.id) ?? 0)) + healed(p.id));
+          const burnt = (id: string) => r.events.reduce((n, e) => n + (e.type === 'burn' && e.hit.target === id ? e.hit.damage : 0), 0);
+          const expected = s.players.map((p) => Math.max(0, p.hp - (ahead.get(p.id) ?? 0)) + healed(p.id)).map((hp, i) => Math.max(0, hp - burnt(s.players[i]!.id)));
           expect(r.state.players.map((p) => p.hp)).toEqual(expected);
         }
         s = r.state;
-        const tiles = [...s.players, ...s.enemies, ...s.crates].map((u) => `${u.x},${u.y}`);
+        const tiles = [...s.players, ...s.enemies, ...s.crates, ...s.barrels].map((u) => `${u.x},${u.y}`);
         expect(new Set(tiles).size).toBe(tiles.length);
         for (const p of s.players) {
           expect(p.ap >= 0 && p.ap <= PLAYER.ap && p.ammo >= 0 && p.ammo <= WEAPONS.gun.clip).toBe(true);

@@ -23,7 +23,7 @@ export const inRoom = (state: FightState, x: number, y: number) => x >= 0 && y >
 
 /** Tiles that stop movement. Once a room is clear, players can pass each other, so nobody can block the way out. */
 export function blockedTiles(state: FightState, ignore?: Unit): Uint8Array {
-  const blocked = cratesOnly(state);
+  const blocked = ground(state);
   for (const p of state.players) if (p !== ignore && state.status !== 'exploring') blocked[tileIndex(p.x, p.y)] = 1;
   for (const e of state.enemies) if (e !== ignore) blocked[tileIndex(e.x, e.y)] = 1;
   return blocked;
@@ -37,37 +37,51 @@ export function cratesOnly(state: FightState): Uint8Array {
   return blocked;
 }
 
+/** Marks a tile that takes two steps to enter, where 1 marks one that cannot be entered at all. */
+const SLOW = 2;
+
+/** Everything in the room that affects walking, apart from units: crates, barrels and ice. */
+export function ground(state: FightState): Uint8Array {
+  const tiles = cratesOnly(state);
+  for (const f of state.floor) if (f.kind === 'ice') tiles[tileIndex(f.x, f.y)] = SLOW;
+  for (const b of state.barrels) tiles[tileIndex(b.x, b.y)] = 1;
+  return tiles;
+}
+
 /** Steps from `from` to every tile, up to `limit`. Unreached tiles hold UNREACHED. */
 export function distanceField(from: Vec, blocked: Uint8Array, limit = UNREACHED - 1): Uint8Array {
   const dist = new Uint8Array(SIZE).fill(UNREACHED);
-  const queue = [tileIndex(from.x, from.y)];
-  dist[queue[0]!] = 0;
-  for (let head = 0; head < queue.length; head++) {
-    const at = queue[head]!;
-    const next = dist[at]! + 1;
-    if (next > limit) break;
-    const x = at % GRID_W;
-    const y = (at - x) / GRID_W;
-    for (const [dx, dy] of DIRS) {
-      if (!inBounds(x + dx, y + dy)) continue;
-      const to = tileIndex(x + dx, y + dy);
-      if (blocked[to] || dist[to] !== UNREACHED) continue;
-      dist[to] = next;
-      queue.push(to);
+  const start = tileIndex(from.x, from.y);
+  dist[start] = 0;
+  /** Tiles to look at, by how many steps away they are. */
+  const rings: number[][] = [[start]];
+  for (let steps = 0; steps < rings.length; steps++) {
+    for (const at of rings[steps] ?? []) {
+      if (dist[at] !== steps) continue;
+      const x = at % GRID_W;
+      const y = (at - x) / GRID_W;
+      for (const [dx, dy] of DIRS) {
+        if (!inBounds(x + dx, y + dy)) continue;
+        const to = tileIndex(x + dx, y + dy);
+        const next = steps + (blocked[to] === SLOW ? 2 : 1);
+        if (blocked[to] === 1 || next > limit || next >= dist[to]!) continue;
+        dist[to] = next;
+        (rings[next] ??= []).push(to);
+      }
     }
   }
   return dist;
 }
 
-/** Walks a distance field back from `to`. Returns the tiles stepped on, excluding the start. */
-export function pathTo(dist: Uint8Array, to: Vec): Vec[] {
+/** Walks a distance field back from `to`, given the same tiles it was made with. Returns the tiles stepped on, excluding the start. */
+export function pathTo(dist: Uint8Array, to: Vec, blocked: Uint8Array): Vec[] {
   const path: Vec[] = [];
   let { x, y } = to;
   let steps = dist[tileIndex(x, y)]!;
   if (steps === UNREACHED) return path;
   while (steps > 0) {
     path.push({ x, y });
-    steps--;
+    steps -= blocked[tileIndex(x, y)] === SLOW ? 2 : 1;
     for (const [dx, dy] of DIRS) {
       if (inBounds(x + dx, y + dy) && dist[tileIndex(x + dx, y + dy)] === steps) {
         x += dx;

@@ -1,5 +1,6 @@
 import { CHARGE, ENEMY, GRID_H, GRID_W, READY, WEAPONS } from './balance';
-import { blockedTiles, cone, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, sees, tileIndex, touching, UNREACHED } from './grid';
+import { blockedTiles, cone, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, sees, tileIndex, touching, UNREACHED } from './grid';
+import { burn, caught, explode, touchFloor } from './hazards';
 import { clearFallen, hurt } from './damage';
 import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
 
@@ -17,6 +18,9 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
   // A copy, because a brute can flatten its own side part-way through.
   for (const enemy of [...state.enemies]) {
     if (enemy.hp <= 0) continue;
+    burn(state, enemy, events);
+    clearFallen(state, events);
+    if (enemy.hp <= 0) continue;
     if (enemy.windup) release(state, enemy, events);
     if (standing(state).length === 0) return;
     if (enemy.hp <= 0) continue;
@@ -33,10 +37,11 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   if (stunned) events.push({ type: 'stunned', id: enemy.id });
 
   // Walking distance to each player, ignoring other units so a queue of enemies still advances.
+  const open = ground(state);
   let target = targets[0]!;
-  let field = distanceField(target, crates);
+  let field = distanceField(target, open);
   for (const other of targets.slice(1)) {
-    const f = distanceField(other, crates);
+    const f = distanceField(other, open);
     const at = tileIndex(enemy.x, enemy.y);
     if (f[at]! < field[at]! || (f[at] === field[at] && other.hp < target.hp)) {
       target = other;
@@ -45,6 +50,8 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   }
 
   const blocked = blockedTiles(state, enemy);
+  // Nobody walks into fire. It goes out soon enough.
+  for (const f of state.floor) if (f.kind === 'fire') blocked[tileIndex(f.x, f.y)] = 1;
   let reach = distanceField(enemy, blocked, stats.move);
   if (enemy.nature === 'flanker' || enemy.nature === 'hunter') {
     // The clever ones go round anywhere a player is aiming, unless that would keep them out of the fight for good.
@@ -56,7 +63,7 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   /** Returns false if someone's shot stopped it, which ends its turn. */
   const step = (score: (tile: Vec, walk: number) => number): boolean => {
     const best = bestTile(reach, field, score);
-    return (best.x === enemy.x && best.y === enemy.y) || travel(state, enemy, pathTo(reach, best), events);
+    return (best.x === enemy.x && best.y === enemy.y) || travel(state, enemy, pathTo(reach, best, blocked), events);
   };
 
   if (stats.weapon === 'gun') {
@@ -66,17 +73,30 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
     const clear = inSight.filter((p) => !inCover(crates, enemy, p));
     const pool = enemy.nature === 'hunter' && clear.length ? clear : inSight;
     const victim = pool.length ? pool.reduce((a, b) => (distance(enemy, b) < distance(enemy, a) ? b : a)) : null;
+    // A barrel beside a player is the better shot, as long as no ally is beside it too.
+    const barrel = state.barrels.find(
+      (b) =>
+        distance(enemy, b) <= range &&
+        sees(state, enemy, b) &&
+        targets.some((p) => caught(state, b, p)) &&
+        !state.enemies.some((e) => caught(state, b, e)),
+    );
+    if (barrel) {
+      events.push({ type: 'burst', id: enemy.id, style: 'gun', x: barrel.x, y: barrel.y });
+      explode(state, barrel, events);
+      return;
+    }
     const canShoot = (t: Vec) => distance(t, target) <= range && sees(state, t, target);
     const canSee = (t: Vec) => canShoot(t) && !inCover(crates, t, target);
     if (enemy.nature === 'hunter' && !clear.length && (victim || !someTile(reach, canSee))) {
       // Keep working round the cover, even if it takes several turns. Shoot only if there is no way.
-      const walks = distanceField(enemy, crates);
+      const walks = distanceField(enemy, open);
       let goal = -1;
       walks.forEach((cost, i) => {
         if (cost !== UNREACHED && cost < (walks[goal] ?? UNREACHED) && canSee(tileAt(i))) goal = i;
       });
       if (goal >= 0) {
-        const toGoal = distanceField(tileAt(goal), crates);
+        const toGoal = distanceField(tileAt(goal), open);
         const from = { x: enemy.x, y: enemy.y };
         if (!step((tile) => -toGoal[tileIndex(tile.x, tile.y)]! * 10)) return;
         if (enemy.x !== from.x || enemy.y !== from.y) return;
@@ -106,7 +126,7 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   // Stunned, it has one action instead of two: attack if it can, otherwise move.
   if (stunned && targets.some((p) => touching(enemy, p))) going = true;
   else if (enemy.nature === 'flanker' && allies.length) going = step(flank(enemy, target, closerThan, allies, crates, someTile(reach, (t) => touching(t, target))));
-  else if (enemy.kind === 'brute') going = step((tile, walk) => -walk * 10 + (touching(tile, target) ? 30 : lane(tile, target, crates) ? 25 : 0));
+  else if (enemy.kind === 'brute') going = step((tile, walk) => -walk * 10 + (touching(tile, target) ? 30 : lane(tile, target, open) ? 25 : 0));
   else going = step((tile, walk) => (touching(tile, target) ? 0 : -walk * 10));
   if (!going) return;
   if (stunned && !(from.x === enemy.x && from.y === enemy.y)) return;
@@ -114,7 +134,7 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   // The intended target first, then whoever else is close enough.
   const victim = [target, ...targets].find((p) => touching(enemy, p));
   if (enemy.kind === 'brute') {
-    const charge = victim ? null : lane(enemy, target, crates);
+    const charge = victim ? null : lane(enemy, target, open);
     enemy.windup = victim ? smashTiles(enemy, victim) : charge;
     enemy.charging = charge !== null;
     if (enemy.windup) events.push({ type: 'windup', id: enemy.id, tiles: enemy.windup });
@@ -132,13 +152,17 @@ function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[
     const shooter = watcher(state, enemy);
     if (!shooter) continue;
     events.push({ type: 'move', id: enemy.id, path: path.slice(from, i + 1) });
+    touchFloor(state, enemy, path.slice(from, i + 1), events);
     from = i + 1;
     snap(state, shooter, enemy, events);
     clearFallen(state, events);
     // A brute shrugs it off and keeps coming.
     if (enemy.hp <= 0 || enemy.kind !== 'brute') return false;
   }
-  if (from < path.length) events.push({ type: 'move', id: enemy.id, path: path.slice(from) });
+  if (from < path.length) {
+    events.push({ type: 'move', id: enemy.id, path: path.slice(from) });
+    touchFloor(state, enemy, path.slice(from), events);
+  }
   return true;
 }
 
@@ -202,7 +226,7 @@ function smashTiles(brute: Vec, target: Vec): Vec[] {
 }
 
 /** The straight line a brute would charge down to reach `target`, or null if there is none. */
-function lane(from: Vec, target: Vec, crates: Uint8Array): Vec[] | null {
+function lane(from: Vec, target: Vec, open: Uint8Array): Vec[] | null {
   const gap = distance(from, target);
   if (gap < 2 || gap > CHARGE || (from.x !== target.x && from.y !== target.y)) return null;
   const dx = Math.sign(target.x - from.x);
@@ -211,7 +235,7 @@ function lane(from: Vec, target: Vec, crates: Uint8Array): Vec[] | null {
   // The line runs on past the target, so backing straight away is no escape.
   for (let i = 1; i <= CHARGE; i++) {
     const t = { x: from.x + dx * i, y: from.y + dy * i };
-    if (!inBounds(t.x, t.y) || crates[tileIndex(t.x, t.y)]) break;
+    if (!inBounds(t.x, t.y) || open[tileIndex(t.x, t.y)] === 1) break;
     tiles.push(t);
   }
   return tiles.length >= gap ? tiles : null;
@@ -230,8 +254,13 @@ function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
       .filter((u) => on.some((t) => t.x === u.x && t.y === u.y))
       .map((u) => hurt(u, ENEMY.brute.damage, false));
 
-  if (!brute.charging) events.push({ type: 'smash', id: brute.id, tiles, hits: strike(tiles) });
-  else {
+  if (!brute.charging) {
+    events.push({ type: 'smash', id: brute.id, tiles, hits: strike(tiles) });
+    for (const t of tiles) setOff(state, t, events);
+  } else {
+    // Read before it moves: what the charge runs into, if the lane was cut short and nobody stops it.
+    const far = tiles.length + 1;
+    const next = { x: brute.x + (tiles[0]!.x - brute.x) * far, y: brute.y + (tiles[0]!.y - brute.y) * far };
     brute.charging = false;
     let from = 0;
     for (let i = 0; i < path.length; i++) {
@@ -242,14 +271,23 @@ function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
       if (!shooter) continue;
       const run = path.slice(from, i + 1);
       events.push({ type: 'charge', id: brute.id, path: run, hits: strike(run), done: false });
+      touchFloor(state, brute, run, events);
       from = i + 1;
       snap(state, shooter, brute, events);
       if (brute.hp <= 0) return clearFallen(state, events);
     }
     // Everyone in the rest of the lane is hit, including those behind whoever stopped it.
     events.push({ type: 'charge', id: brute.id, path: path.slice(from), hits: strike(tiles.slice(from)), done: true });
+    touchFloor(state, brute, path.slice(from), events);
+    if (stop < 0 && tiles.length < CHARGE) setOff(state, next, events);
   }
   clearFallen(state, events);
+}
+
+/** Whatever a brute runs into or lands on, it hits hard enough to set off a barrel. */
+function setOff(state: FightState, tile: Vec, events: GameEvent[]): void {
+  const barrel = state.barrels.find((b) => b.x === tile.x && b.y === tile.y);
+  if (barrel) explode(state, barrel, events);
 }
 
 /**

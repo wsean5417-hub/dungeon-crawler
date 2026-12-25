@@ -106,8 +106,36 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         await view.wait(350);
         break;
       case 'alert':
-        for (const id of e.ids) view.floatText(id, '!', '#ff8a8d');
-        await view.wait(500);
+        for (const id of e.ids) {
+          view.setMood(id, 'normal');
+          view.setStatus(id, '');
+          view.floatText(id, '!', '#ff8a8d');
+          // They were facing away. Now they are not.
+          const u = view.units.get(id);
+          if (u) u.body.rotation.y = Math.PI + 0.35;
+        }
+        await view.wait(650);
+        break;
+      case 'burst': {
+        const u = view.units.get(e.id);
+        if (!u) break;
+        face(u, e.x + 0.5, e.y + 0.5);
+        if (e.style === 'gun') await view.shot(u, e);
+        break;
+      }
+      case 'blast':
+        await view.blast(e.x, e.y, e.floor);
+        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        break;
+      case 'floor':
+        view.setFloor(e.floor);
+        break;
+      case 'burning':
+        view.setMood(e.target, e.on ? 'burning' : 'normal');
+        view.floatText(e.target, e.on ? 'On fire!' : 'Fire out', e.on ? '#ff9a5c' : '#9ff3ff');
+        break;
+      case 'burn':
+        await impact(view, e.hit, maxHp, onHit);
         break;
       case 'momentum':
         on.bonus();
@@ -208,7 +236,7 @@ async function attack(
     from.body.position.z = z + (dz / length) * k;
   };
   if (style === 'gun') {
-    await Promise.all([view.tween(140, lunge), view.shot(from, to)]);
+    await Promise.all([view.tween(140, lunge), view.shot(from, { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 })]);
     await impact(view, hit, maxHp, onHit);
   } else {
     await view.tween(110, (t) => lunge(ease(t) / 2));

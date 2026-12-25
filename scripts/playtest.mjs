@@ -194,13 +194,14 @@ async function playOn([name, options]) {
       for (const a of fight ? await page.evaluate(() => window.__game.plan()) : []) {
         await mark();
         if (a.type === 'move') await point(a.x, a.y, 0);
-        else if (a.type === 'attack') {
-          const e = (await game()).s.enemies.find((e) => e.id === a.target);
+        else if (a.type === 'attack' || a.type === 'shove') {
+          const { enemies, barrels } = (await game()).s;
+          const e = [...enemies, ...barrels].find((e) => e.id === a.target);
           await point(e.x, e.y, 0.4);
           if (!shown) await shot('attack');
           shown = true;
-          await press(a.weapon === 'sword' ? '#use-sword' : '#use-gun');
-          if (!cheered && e.hp <= (a.weapon === 'sword' ? 6 : 4)) {
+          await press(a.type === 'shove' ? '#use-shove' : a.weapon === 'sword' ? '#use-sword' : '#use-gun');
+          if (!cheered && a.weapon && e.hp <= (a.weapon === 'sword' ? 6 : 4)) {
             const seen = await page.waitForSelector('#banner:not([hidden])', { timeout: 2000 }).catch(() => null);
             cheered = seen !== null;
             await page.waitForTimeout(250);
@@ -248,8 +249,12 @@ async function playOn([name, options]) {
   if ((await outcome(true)) !== 'exploring') errors.push('Could not clear room 1');
   await leave();
   if ((await run())?.room !== 1 || (await page.isVisible('#overlay'))) errors.push('Leaving did not lead to room 2');
-  await page.waitForTimeout(300);
+  // Pressing End turn once too often on the way out must not cost the first turn here.
+  await press('#end');
+  await settle();
+  if ((await game()).s.round !== 1) errors.push('A late press ended the first turn of the next room');
   await shot('room2');
+  await page.waitForTimeout(1000);
   await outcome(false);
   if ((await run()).lives !== 2 || !(await page.isVisible('#overlay'))) errors.push('Going down did not cost a life');
   await shot('retry');
@@ -260,6 +265,29 @@ async function playOn([name, options]) {
     await page.waitForTimeout(shots ? 1500 : 0);
     await shot(name);
   }
+  // Nobody has noticed the player, until a barrel goes up.
+  await page.evaluate(() => {
+    for (let seed = 1; ; seed++) {
+      window.__game.visit(4, seed);
+      const { alertedAt, barrels, players } = window.__game.state;
+      if (alertedAt === null && barrels.some((b) => Math.abs(b.x - players[0].x) + Math.abs(b.y - players[0].y) <= 6)) return;
+    }
+  });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  if ((await page.locator('.status.unaware:visible').count()) !== (await game()).s.enemies.length) errors.push('Unaware enemies are not marked');
+  await shot('unaware');
+  const near = (await game()).s;
+  const barrel = near.barrels.find((b) => Math.abs(b.x - near.players[0].x) + Math.abs(b.y - near.players[0].y) <= 6);
+  await point(barrel.x, barrel.y, 0.2);
+  if (await page.isEnabled('#use-gun')) {
+    await mark();
+    await press('#use-gun');
+    await landed();
+    const after = (await game()).s;
+    if (after.alertedAt === null || after.barrels.some((b) => b.id === barrel.id) || !after.floor.length) errors.push('The barrel did not go off');
+    if (await page.locator('.status.unaware:visible').count()) errors.push('Enemies still look unaware after a blast');
+    await shot('blast');
+  } else errors.push('Could not shoot a barrel in range');
   await practise('hard');
   await shot('hard');
 

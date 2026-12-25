@@ -20,13 +20,14 @@ import {
   Raycaster,
   RedFormat,
   Scene,
+  SphereGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
 import { GRID_H, GRID_W } from '../engine/balance';
-import type { Enemy, FightState, Player, Vec, Weapon } from '../engine/types';
-import { crateGeometry, tallCrateGeometry, doorGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
+import type { Barrel, Enemy, FightState, FloorKind, FloorTile, Player, Vec, Weapon } from '../engine/types';
+import { barrelGeometry, crateGeometry, flameGeometry, tallCrateGeometry, doorGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
 
 const TILES = GRID_W * GRID_H;
 const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
@@ -36,8 +37,16 @@ const RANGE = { gun: new Color(0xffd166), sword: new Color(0xff7a3d) };
 const THREAT = new Color(0xb478f0);
 const HOVER = new Color(0xf3efe2);
 
+const SPILL: Record<FloorKind, Color> = { fire: new Color(0x8a3a16), ice: new Color(0xcdeeff), water: new Color(0x2f7fd6) };
+const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0) };
+const BARREL_HEIGHT = 0.8;
+/** Tints a whole model: greyed out while it has not noticed anyone, orange while it burns. */
+const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };
+
 const matrix = new Matrix4();
 const v3 = new Vector3();
+
+type Range = Weapon | 'threat' | 'close' | 'aim' | 'blast' | null;
 
 export interface UnitView {
   id: string;
@@ -67,6 +76,11 @@ export class View {
   private readonly crates: InstancedMesh;
   private readonly tall: InstancedMesh;
   private readonly medCells: InstancedMesh;
+  private readonly barrels: InstancedMesh;
+  private readonly flames: InstancedMesh;
+  private readonly boom = new Mesh(new SphereGeometry(1, 16, 10), new MeshBasicMaterial({ color: 0xffd166, transparent: true, depthWrite: false }));
+  private barrelList: Barrel[] = [];
+  private readonly spills = new Map<number, FloorKind>();
   private readonly door: Mesh;
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
   private readonly doorway = new Mesh(new PlaneGeometry(0.62, 1.96).rotateX(-Math.PI / 2), new MeshBasicMaterial());
@@ -121,6 +135,11 @@ export class View {
     this.tall.frustumCulled = false;
     this.medCells = new InstancedMesh(medCellGeometry(), this.toonMaterial(), TILES);
     this.medCells.frustumCulled = false;
+    this.barrels = new InstancedMesh(barrelGeometry(), this.toonMaterial(), TILES);
+    this.flames = new InstancedMesh(flameGeometry(), new MeshBasicMaterial({ vertexColors: true }), TILES);
+    this.barrels.frustumCulled = this.flames.frustumCulled = false;
+    this.boom.visible = false;
+    this.scene.add(this.barrels, this.flames, this.boom);
     this.door = new Mesh(doorGeometry(), this.toonMaterial());
     this.scene.add(this.floor, this.crates, this.tall, this.medCells, this.door, this.bolt);
     this.bolt.visible = false;
@@ -261,7 +280,11 @@ export class View {
     }
     this.door.position.set(state.w + 0.25, 0, state.h / 2);
     this.setMedCells(state.pickups);
+    this.setBarrels(state.barrels);
+    this.setFloor(state.floor);
     for (const u of [...state.players, ...state.enemies]) this.add(u);
+    // Nobody is looking your way yet.
+    if (state.alertedAt === null) for (const e of state.enemies) this.units.get(e.id)!.body.rotation.y = 0.5;
     this.resize();
   }
 
@@ -324,16 +347,59 @@ export class View {
     this.invalidate();
   }
 
+  setBarrels(barrels: Barrel[]): void {
+    this.barrelList = barrels;
+    barrels.forEach((b, i) => {
+      this.barrels.setMatrixAt(i, matrix.makeTranslation(b.x + 0.5, 0, b.y + 0.5));
+      this.barrels.setColorAt(i, BARREL[b.leaves]);
+    });
+    this.barrels.count = barrels.length;
+    this.barrels.visible = barrels.length > 0;
+    this.barrels.instanceMatrix.needsUpdate = true;
+    if (this.barrels.instanceColor) this.barrels.instanceColor.needsUpdate = true;
+    this.invalidate();
+  }
+
+  setFloor(floor: FloorTile[]): void {
+    this.spills.clear();
+    for (const f of floor) this.spills.set(f.y * GRID_W + f.x, f.kind);
+    const fires = floor.filter((f) => f.kind === 'fire');
+    fires.forEach((f, i) => this.flames.setMatrixAt(i, matrix.makeTranslation(f.x + 0.5, 0, f.y + 0.5)));
+    this.flames.count = fires.length;
+    this.flames.visible = fires.length > 0;
+    this.flames.instanceMatrix.needsUpdate = true;
+    this.repaint();
+  }
+
+  /** The bang, then what it leaves behind. */
+  async blast(x: number, y: number, floor: FloorTile[]): Promise<void> {
+    this.setBarrels(this.barrelList.filter((b) => b.x !== x || b.y !== y));
+    this.boom.position.set(x + 0.5, 0.35, y + 0.5);
+    this.boom.visible = true;
+    await this.tween(240, (t) => {
+      this.boom.scale.setScalar(0.3 + 1.25 * t * (2 - t));
+      (this.boom.material as MeshBasicMaterial).opacity = 0.85 * (1 - t);
+    });
+    this.boom.visible = false;
+    this.setFloor(floor);
+  }
+
+  setMood(id: string, mood: keyof typeof MOOD): void {
+    this.units.get(id)?.material.color.set(MOOD[mood]);
+    this.invalidate();
+  }
+
   setHealth(id: string, fraction: number): void {
     const bar = this.units.get(id)?.label.querySelector<HTMLElement>('.hp i');
     if (bar) bar.style.transform = `scaleX(${fraction})`;
   }
 
-  setStatus(id: string, text: string): void {
+  setStatus(id: string, text: string, unaware = false): void {
     const el = this.units.get(id)?.label.querySelector<HTMLElement>('.status');
     if (!el) return;
     el.hidden = !text;
     el.textContent = text;
+    el.classList.toggle('unaware', unaware);
     el.style.translate = '';
     if (!text) return;
     // Long names stay on screen even when the enemy stands by a wall.
@@ -344,14 +410,26 @@ export class View {
   }
 
   /** Colours the floor. Tiles can be reachable, in range of a weapon, about to be smashed, and hovered at once. */
-  paint(reachable: (i: number) => boolean, inRange: (i: number) => Weapon | 'threat' | 'close' | 'aim' | null, danger: Vec[], hover: number): void {
+  paint(...how: [reachable: (i: number) => boolean, inRange: (i: number) => Range, danger: Vec[], hover: number]): void {
+    this.painted = how;
+    this.repaint();
+  }
+
+  private painted: Parameters<View['paint']> | null = null;
+
+  private repaint(): void {
+    if (!this.painted) return;
+    const [reachable, inRange, danger, hover] = this.painted;
     const color = new Color();
     for (let i = 0; i < TILES; i++) {
       color.copy(FLOOR[(i + Math.floor(i / GRID_W)) % 2]!);
-      if (reachable(i)) color.lerp(MOVE, 0.65);
+      const spill = this.spills.get(i);
+      if (spill) color.copy(SPILL[spill]);
+      if (reachable(i)) color.lerp(MOVE, spill ? 0.3 : 0.65);
       const weapon = inRange(i);
       if (weapon === 'threat') color.lerp(THREAT, 0.55);
       else if (weapon === 'close') color.lerp(THREAT, 0.28);
+      else if (weapon === 'blast') color.lerp(DANGER, 0.5);
       else if (weapon === 'aim') color.lerp(RANGE.gun, 0.65);
       else if (weapon) color.lerp(RANGE[weapon], weapon === 'sword' ? 0.7 : 0.4);
       if (danger.some((d) => d.y * GRID_W + d.x === i)) color.lerp(DANGER, 0.8);
@@ -365,9 +443,9 @@ export class View {
   openDoor = () => this.tween(600, (t) => (this.door.position.y = -1.2 * t * t));
 
   /** A glowing bolt that flies between two units. One mesh is reused for every shot. */
-  async shot(from: UnitView, to: UnitView): Promise<void> {
+  async shot(from: UnitView, to: Vec): Promise<void> {
     const a = from.body.position.clone().setY(0.6);
-    const b = to.body.position.clone().setY(0.55);
+    const b = new Vector3(to.x + 0.5, 0.55, to.y + 0.5);
     this.bolt.visible = true;
     this.bolt.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
     await this.tween(60 + a.distanceTo(b) * 28, (t) => this.bolt.position.lerpVectors(a, b, t));
@@ -432,7 +510,7 @@ export class View {
   }
 
   /** Works out what is under the pointer: an enemy's body first, otherwise the tile. */
-  pick(clientX: number, clientY: number, enemies: Enemy[]): { tile: Vec | null; enemy: Enemy | null } {
+  pick<T extends Enemy | Barrel>(clientX: number, clientY: number, enemies: T[]): { tile: Vec | null; enemy: T | null } {
     const r = this.canvas.getBoundingClientRect();
     const px = clientX - r.left;
     const py = clientY - r.top;
@@ -442,10 +520,10 @@ export class View {
     if (at && at.x >= 0 && at.z >= 0 && at.x < this.w && at.z < this.h) tile = { x: Math.floor(at.x), y: Math.floor(at.z) };
 
     // Whoever is drawn in front wins, so a press on a body never picks the enemy standing behind it.
-    let enemy: Enemy | null = null;
+    let enemy: T | null = null;
     for (const e of enemies) {
       const foot = this.toScreen(e.x, e.y, 0);
-      const head = this.toScreen(e.x, e.y, HEIGHT[e.kind] * 0.85);
+      const head = this.toScreen(e.x, e.y, ('kind' in e ? HEIGHT[e.kind] : BARREL_HEIGHT) * 0.85);
       const half = Math.abs(this.toScreen(e.x + 0.3, e.y, 0).x - foot.x);
       if (Math.abs(px - foot.x) < half && py > head.y && py < foot.y && (!enemy || e.y > enemy.y)) enemy = e;
     }

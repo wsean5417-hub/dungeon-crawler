@@ -37,6 +37,15 @@ export const READY = { damage: 8 };
 /** Damage from being shoved into something solid. */
 export const SHOVE = { damage: 2 };
 
+/** Hurts everyone within one tile of the barrel. */
+export const BARREL = { damage: 6 };
+
+/** Damage at the start of a burning unit's turn, and for how many turns. */
+export const BURN = { damage: 2, turns: 2 };
+
+/** Rounds before a fire on the floor goes out. */
+export const FIRE_ROUNDS = 3;
+
 /** How close a player can come before enemies that have not noticed them do. */
 export const NOTICE = 3;
 

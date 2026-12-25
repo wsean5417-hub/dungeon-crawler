@@ -1,16 +1,15 @@
-import { expect, it } from 'vitest';
 import { ENEMY, GRID_W, WEAPONS } from '../src/engine/balance';
 import { finalDamage } from '../src/engine/damage';
 import { applyAction, moveField } from '../src/engine/fight';
 import { cone, cratesOnly, distance, inCover, sees, touching, UNREACHED } from '../src/engine/grid';
-import { createFight, SCENARIOS } from '../src/engine/scenarios';
+import { createFight } from '../src/engine/scenarios';
 import type { Action, EnemyKind, FightState, ScenarioId } from '../src/engine/types';
 
 /**
  * Guards against fights that only one plan can win. Simulated players with different habits, who
  * misjudge things now and then, must all have a fair chance.
  */
-interface Style {
+export interface Style {
   sword?: false;
   gun?: false;
   defend?: false;
@@ -24,7 +23,7 @@ interface Style {
   atLeast: number;
 }
 
-const STYLES: Record<string, Style> = {
+export const STYLES: Record<string, Style> = {
   balanced: { atLeast: 0.5 },
   aggressive: { defend: false, care: 0.7, atLeast: 0.5 },
   cautious: { care: 2.6, atLeast: 0.5 },
@@ -36,18 +35,18 @@ const STYLES: Record<string, Style> = {
   'handgun only': { sword: false, atLeast: 0.03 },
   'sword only': { gun: false, atLeast: 0.15 },
 };
-const GAMES = 30;
+export const GAMES = 30;
 /** Size of the misjudgements. 3 is roughly the cost of one bite. */
-const MISTAKES = 3;
+export const MISTAKES = 3;
 /** A player who misjudges a lot. */
-const CLUMSY = 6;
+export const CLUMSY = 6;
 
-function random(seed: number) {
+export function random(seed: number) {
   const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
   return () => Math.sqrt(-2 * Math.log(next() + 1e-9)) * Math.cos(2 * Math.PI * next());
 }
 
-function options(s: FightState, style: Style): Action[] {
+export function options(s: FightState, style: Style): Action[] {
   const list: Action[] = [{ type: 'reload' }];
   if (style.gun !== false) for (const dir of ['up', 'down', 'left', 'right'] as const) list.push({ type: 'aim', dir });
   if (style.defend !== false) list.push({ type: 'defend' });
@@ -55,6 +54,7 @@ function options(s: FightState, style: Style): Action[] {
     if (style.sword !== false) list.push({ type: 'attack', weapon: 'sword', target }, { type: 'shove', target });
     if (style.gun !== false) list.push({ type: 'attack', weapon: 'gun', target });
   }
+  for (const { id: target } of s.barrels) list.push({ type: 'attack', weapon: 'gun', target }, { type: 'attack', weapon: 'sword', target });
   moveField(s, s.players[0]!).forEach((steps, i) => {
     if (steps !== UNREACHED && steps > 0) list.push({ type: 'move', x: i % GRID_W, y: Math.floor(i / GRID_W) });
   });
@@ -76,15 +76,16 @@ function threat(s: FightState): number {
   return me.defending ? damage / 2 : damage;
 }
 
-function appeal(s: FightState, style: Style): number {
+export function appeal(s: FightState, style: Style): number {
   if (s.status === 'exploring') return 1e6;
+  if (s.status === 'lost') return -1e6;
   const me = s.players[0]!;
-  const damage = threat(s);
+  const damage = threat(s) + me.burning * 2;
   let left = 0;
   let nearest = Infinity;
   for (const e of s.enemies) {
     const weight = e.kind === style.focus ? 1.6 : style.focus ? 0.7 : 1;
-    left += (e.hp + 6) * weight;
+    left += (Math.max(1, e.hp - e.burning * 2) + 6) * weight;
     nearest = Math.min(nearest, distance(e, me) / weight);
   }
   const gun = style.gun !== false;
@@ -95,7 +96,7 @@ function appeal(s: FightState, style: Style): number {
   return me.hp * 0.8 - left * 1.2 - damage * (style.care ?? 1.5) - (damage >= me.hp ? 1000 : 0) + (gun ? me.ammo * 0.5 : 0) + ready - nearest * (gun ? 0.05 : 0.4);
 }
 
-function wins(scenario: ScenarioId, style: Style, seed: number, mistakes: number): boolean {
+export function wins(scenario: ScenarioId, style: Style, seed: number, mistakes: number): boolean {
   const gauss = random(seed * 7919 + 13);
   let s = createFight(scenario, [{ id: 'p', name: '' }], seed);
   while (s.status === 'fighting' && s.round < 30) {
@@ -103,7 +104,7 @@ function wins(scenario: ScenarioId, style: Style, seed: number, mistakes: number
     const seen = new Map<string, FightState>();
     const add = (state: FightState) => {
       const p = state.players[0]!;
-      const key = [p.x, p.y, p.ammo, p.defending, p.aiming, p.ap, p.hp, ...state.enemies.map((e) => [e.id, e.hp, e.x, e.y, e.stunned])].join();
+      const key = [p.x, p.y, p.ammo, p.defending, p.aiming, p.ap, p.hp, p.burning, s.barrels.length, ...state.enemies.map((e) => [e.id, e.hp, e.x, e.y, e.stunned, e.burning])].join();
       if (!seen.has(key)) seen.set(key, state);
     };
     add(s);
@@ -125,17 +126,3 @@ function wins(scenario: ScenarioId, style: Style, seed: number, mistakes: number
   }
   return s.status === 'exploring';
 }
-
-for (const id of Object.keys(SCENARIOS) as ScenarioId[]) {
-  it.concurrent.each(Object.entries(STYLES))(`${id}: %s can win`, (_name, style) => {
-    let won = 0;
-    for (let seed = 1; seed <= GAMES; seed++) if (wins(id, style, seed, MISTAKES)) won++;
-    expect(won / GAMES).toBeGreaterThanOrEqual(style.atLeast);
-  }, 60_000);
-}
-
-it.concurrent.each(Object.entries(STYLES))('hard: %s is not a sure win for a clumsy player', (_name, style) => {
-  let won = 0;
-  for (let seed = 1; seed <= GAMES; seed++) if (wins('hard', style, seed, CLUMSY)) won++;
-  expect(won / GAMES).toBeLessThanOrEqual(0.9);
-}, 60_000);
