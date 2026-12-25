@@ -144,7 +144,7 @@ export class Air {
       }
       const stuff = smoke[i]! + mist[i]!;
       if (stuff > 0.004) {
-        vy[i] = vy[i]! + warmth[i]! * 0.13 - mist[i]! * 0.012 + smoke[i]! * 0.004;
+        vy[i] = vy[i]! + Math.min(warmth[i]!, 0.55) * 0.13 - mist[i]! * 0.012 + smoke[i]! * 0.004;
         const swirl = 0.014;
         vx[i] = vx[i]! + Math.sin(k * 0.7 + t * 1.3) * Math.cos(j * 0.9 - t * 0.9) * swirl;
         vz[i] = vz[i]! + Math.sin(x * 0.8 - t * 1.1) * Math.cos(j * 0.8 + t * 0.7) * swirl;

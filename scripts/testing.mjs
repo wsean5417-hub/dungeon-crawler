@@ -52,6 +52,9 @@ async function playOn([name, options, kit]) {
 
   await page.goto('http://127.0.0.1:4198/');
   await press('#play-testing');
+  // Few frames while nothing happens, because each one is slow here.
+  await page.waitForFunction(() => window.__game);
+  await page.evaluate(() => window.__game.rest(700));
   await page.waitForSelector('#testing:not([hidden])');
   await fits('#testing-top button, #tour');
   await shot('all');

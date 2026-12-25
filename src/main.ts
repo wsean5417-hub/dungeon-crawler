@@ -896,6 +896,7 @@ if (import.meta.env.MODE === 'e2e') {
       practise: startPractice,
       hurry: (times: number) => (view.speed = times),
       rough: () => view.rough(),
+      rest: (ms: number) => (view.rest = ms),
       get view() {
         return view;
       },

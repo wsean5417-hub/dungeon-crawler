@@ -27,7 +27,7 @@ npm run dev
 | `src/render` | Three.js view. Plays back the events the engine returns and never decides rules |
 | `src/main.ts` | Controls and on-screen text |
 
-- The draft realistic look is in `src/render/real.ts` (models, floors, walls, lights) and `src/render/set.ts` (the stage). The testing area is `src/ui/testing.ts`, and is to be removed before release.
+- The draft realistic look is in `src/render/real.ts` (models, floors, walls, lights) and `src/render/set.ts` (the stage). Fire, smoke, water and ice are in `src/render/effects.ts`, and move with the air in `src/render/air.ts`, a grid of small cubes of smoke and warmth. They are only for show, and are off for people who ask their device for less motion. The testing area is `src/ui/testing.ts`, and is to be removed before release.
 - Tuning numbers are in `src/engine/balance.ts`. Rooms are laid out in `src/engine/rooms.ts`, and the practice fights in `src/engine/scenarios.ts`.
 - `applyAction` is the only way to change a fight. It treats every action as untrusted.
 - Attacks never miss. The only chance is the seed passed to `createFight`, which decides how each enemy thinks.

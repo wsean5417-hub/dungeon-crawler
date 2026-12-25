@@ -35,7 +35,8 @@ import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
 import { barrelGeometry, crateGeometry, eyeGeometry, flameGeometry, tallCrateGeometry, doorGeometry, lampGeometry, looseCrateGeometry, mirrorGeometry, plateGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
 import { Outline } from './outline';
-import { type Look, realMaterial, realProp, realUnit } from './real';
+import { Pose } from './pose';
+import { type Look, realProp, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
 
 const TILES = GRID_W * GRID_H;
@@ -74,6 +75,8 @@ export interface UnitView {
   shadow: Mesh;
   label: HTMLElement;
   burning: boolean;
+  /** How it breathes and walks, in the gritty look. */
+  pose: Pose | null;
 }
 
 /** Two doors at most. The slab, the lit strip on the floor in front, and the sign above. */
@@ -379,11 +382,16 @@ export class View {
 
   /** Something other than fire, smoke and water is different, so draw as soon as possible and bring the shadows up to date. */
   private stale = true;
+  /** Time between frames while nobody is doing anything, in ms. */
+  private calm = 30;
+  /** Only the playtest sets this, because without a graphics card every frame is slow. */
+  rest = 0;
+  private posed = 0;
 
   private readonly render = (now: number): void => {
     this.frame = 0;
-    // When only the air is moving, half the frames are plenty.
-    if (!this.stale && now - this.lastFrame < 30) return void (this.frame = requestAnimationFrame(this.render));
+    // When nobody is doing anything, far fewer frames are plenty.
+    if (!this.stale && now - this.lastFrame < this.calm) return void (this.frame = requestAnimationFrame(this.render));
     for (const t of this.tweens) {
       // The first frame sets the start, so time spent idle never skips an animation.
       if (t.start < 0) t.start = now;
@@ -394,14 +402,19 @@ export class View {
         t.done();
       }
     }
-    const alive = this.effects?.tick(now, this.movers()) ?? false;
+    const airy = this.effects?.tick(now, this.movers()) ?? false;
+    const alive = airy || (this.look !== null && !this.reducedMotion && this.units.size > 0);
+    // Enough for smoke, or just for the poses of those standing about.
+    this.calm = Math.max(airy ? 30 : 78, this.rest);
+    if (!this.reducedMotion) for (const { pose, body } of this.units.values()) pose?.update(now, Math.min(0.1, (now - this.posed) / 1000), body.position.x, body.position.z);
+    this.posed = now;
     // Nobody moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
     this.renderer.shadowMap.autoUpdate = this.stale && !this.orbit;
     this.draw();
     const calm = !this.stale;
     this.stale = false;
     if (this.tweens.size || alive) {
-      this.watchSpeed(now, calm ? 60 : 36);
+      this.watchSpeed(now, calm ? this.calm + 30 : 36);
       if (this.tweens.size) this.invalidate();
       else this.frame ||= requestAnimationFrame(this.render);
     } else {
@@ -492,7 +505,8 @@ export class View {
   private add(u: Player | Enemy): void {
     const shapeOf = this.look ? realUnit : unitGeometry;
     const geometry: BufferGeometry = u.kind === 'player' ? shapeOf('player', u.melee, u.gun) : shapeOf(u.nature);
-    const material = this.look ? realMaterial() : this.toonMaterial();
+    const pose = this.look ? new Pose(u.kind === 'player' || u.kind === 'trooper' ? 'person' : u.kind) : null;
+    const material = pose?.material ?? this.toonMaterial();
     const body = new Object3D();
     const model = new Mesh(geometry, material);
     body.add(model);
@@ -523,7 +537,7 @@ export class View {
     label.append(status, row);
     this.labels.append(label);
     this.scene.add(body, shadow);
-    const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label, burning: false };
+    const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label, burning: false, pose };
     this.units.set(u.id, view);
     this.place(view, u.x, u.y);
     this.setHealth(u.id, u.hp / u.maxHp);

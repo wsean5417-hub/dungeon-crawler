@@ -234,6 +234,8 @@ export class Effects {
       // Lumps of different heat, because one round ball does not look like fire.
       air.puff(cx, 0.4, cz, 0.7, { smoke: 1.4, warmth: 2.4 });
       for (let i = 0; i < 9; i++) air.puff(cx + some(0.65), 0.3 + Math.random() * 0.8, cz + some(0.65), 0.3 + Math.random() * 0.25, { smoke: 1.5, warmth: Math.random() * 3 });
+      // Smoke that hangs about afterwards.
+      for (let i = 0; i < 8; i++) air.puff(cx + some(1), 0.3 + Math.random() * 0.6, cz + some(1), 0.5, { smoke: 0.9 });
       this.throwUp('spark', 90, cx, 0.4, cz, 3.4, 3.2);
       this.throwUp('ash', 30, cx, 0.5, cz, 2, 2.4);
       // A grenade leaves its mark too.
@@ -498,7 +500,7 @@ void main() {
   vec3 color = mix(vec3(.21, .2, .195), vec3(.82, .93, 1.), mist / max(smoke + mist, .001)) * light;
   // Fire lights up its own smoke from inside.
   float hot = smoothstep(.12, .95, a.b * (.55 + .9 * curl));
-  color += mix(vec3(1.5, .16, .01), vec3(2.8, 1., .16), hot) * hot * 2.2;
+  color += mix(vec3(1.5, .16, .01), vec3(2.8, 1., .16), hot) * hot * 1.35;
   gl_FragColor = vec4(color, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
