@@ -235,7 +235,10 @@ function init() {
     const id = KEYS[e.key.toLowerCase()];
     if (id && !(id.startsWith('use') && $('target').hidden)) button(id).click();
   });
-  new ResizeObserver(() => selected && placeTarget()).observe($('stage'));
+  new ResizeObserver(() => {
+    if (selected) placeTarget();
+    tour.resized();
+  }).observe($('stage'));
 
   showFirst();
 }

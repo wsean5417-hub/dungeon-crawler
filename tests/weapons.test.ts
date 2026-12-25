@@ -92,6 +92,13 @@ describe('the shotgun', () => {
     expect(r.state.enemies[0]).toMatchObject({ hp: 4, stunned: true, x: 5 });
   });
 
+  it('never throws anyone onto a downed teammate', () => {
+    const layout = { w: 10, h: 8, crates: [], starts: [{ x: 4, y: 4 }, { x: 6, y: 4 }], enemies: [{ kind: 'trooper' as const, x: 5, y: 4 }], doors: [], quiet: false };
+    const s = setUp(layout, [{ id: 'p0', name: 'A', gun: 'shotgun' }, { id: 'p1', name: 'B' }], 1);
+    s.players[1]!.hp = 0;
+    for (const a of [fire(0), { type: 'shove', target: 'enemy:0' }] as Action[]) expect(ok(s, a).state.enemies[0]).toMatchObject({ x: 5, y: 4 });
+  });
+
   it('reaches 3 tiles, holds 2, and covers 3 when ready to fire', () => {
     const s = room({ gun: 'shotgun' }, [['trooper', 8, 4]]);
     expect(no(s, fire(0))).toBe('4 tiles away, reaches 3');

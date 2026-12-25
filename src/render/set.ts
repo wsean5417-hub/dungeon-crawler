@@ -21,6 +21,7 @@ import {
   SpriteMaterial,
   Vector3,
   type WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GRID_H, GRID_W } from '../engine/balance';
@@ -57,7 +58,7 @@ export class StageSet {
   private readonly flares: Sprite[] = [];
   private readonly sun = new DirectionalLight();
   private readonly rim = new DirectionalLight(0xa9d4ff, 2.6);
-  private readonly environment;
+  private environment!: WebGLRenderTarget;
   private readonly exhibits = new Group();
   private room: Mesh | null = null;
   private key = '';
@@ -66,9 +67,7 @@ export class StageSet {
     private readonly scene: Scene,
     renderer: WebGLRenderer,
   ) {
-    const maker = new PMREMGenerator(renderer);
-    this.environment = maker.fromScene(new RoomEnvironment(), 0.04).texture;
-    maker.dispose();
+    this.surround(renderer);
     this.floors = FLOORS.map((_, i) => {
       const m = this.many(floorGeometry(i), floorMaterial(i), TILES);
       m.receiveShadow = true;
@@ -87,6 +86,16 @@ export class StageSet {
     this.group.add(...this.floors, this.contacts, this.pools, this.embers, this.halo, this.fires, this.shafts, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits);
   }
 
+  /** Makes the light that comes from all sides. It only exists on the graphics card, so it is needed again if that forgets everything. */
+  surround(renderer: WebGLRenderer): void {
+    const maker = new PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    this.environment = maker.fromScene(room, 0.04);
+    room.dispose();
+    maker.dispose();
+    if (this.scene.environment) this.scene.environment = this.environment.texture;
+  }
+
   private many(geometry: BufferGeometry, material: Material, count: number): InstancedMesh {
     const m = new InstancedMesh(geometry, material, count);
     m.frustumCulled = false;
@@ -102,7 +111,7 @@ export class StageSet {
   /** `standing` is where crates and barrels are, for the dark patch under each. */
   show(look: Look, w: number, h: number, doors: number[], standing: Vec[], exhibits: Exhibit[]): void {
     this.scene.add(this.group);
-    this.scene.environment = this.environment;
+    this.scene.environment = this.environment.texture;
     const key = JSON.stringify([look.wall, look.light, w, h, doors]);
     if (key !== this.key) {
       this.key = key;

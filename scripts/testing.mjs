@@ -71,6 +71,28 @@ async function playOn([name, options, kit]) {
   await settle();
   await fits('#actions button, #status button');
 
+  // Phones can take the graphics card away for a while. Afterwards the room has to be as bright as before.
+  const [before, after] = await page.evaluate(async () => {
+    const gl = document.getElementById('view').getContext('webgl2');
+    const brightness = () => {
+      window.__game.rough();
+      const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+      gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      return pixels.reduce((sum, n) => sum + n, 0) / pixels.length;
+    };
+    const was = brightness();
+    const loser = gl.getExtension('WEBGL_lose_context');
+    const event = (name) => new Promise((done) => document.getElementById('view').addEventListener(name, () => setTimeout(done), { once: true }));
+    const lost = event('webglcontextlost');
+    loser.loseContext();
+    await lost;
+    const back = event('webglcontextrestored');
+    loser.restoreContext();
+    await back;
+    return [was, brightness()];
+  });
+  if (Math.abs(before - after) > 0.5) errors.push(`The room went from brightness ${before.toFixed(1)} to ${after.toFixed(1)} after the graphics were lost`);
+
   // Throw a grenade first, and make sure it goes off.
   const s = await state();
   const { x, y } = s.players[0];

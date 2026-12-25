@@ -159,7 +159,7 @@ export class View {
     private readonly labels: HTMLElement,
   ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-    this.renderer.setClearColor(0x14282c);
+    this.setBackground();
     this.toon = new DataTexture(new Uint8Array([120, 190, 255]), 3, 1, RedFormat);
     this.toon.minFilter = this.toon.magFilter = NearestFilter;
     this.toon.needsUpdate = true;
@@ -229,8 +229,17 @@ export class View {
     this.setRoom(10, 8, [4]);
 
     this.sizes.observe(canvas.parentElement!);
-    canvas.addEventListener('webglcontextrestored', () => this.invalidate());
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.setBackground();
+      this.set?.surround(this.renderer);
+      this.renderer.shadowMap.needsUpdate = true;
+      this.invalidate();
+    });
     this.resize();
+  }
+
+  private setBackground(): void {
+    this.renderer.setClearColor(this.look ? 0x05080a : 0x14282c);
   }
 
   private toonMaterial() {
@@ -274,7 +283,7 @@ export class View {
     this.floor.visible = this.room!.visible = !look;
     this.renderer.toneMapping = look ? ACESFilmicToneMapping : NoToneMapping;
     this.renderer.toneMappingExposure = 1.2;
-    this.renderer.setClearColor(look ? 0x05080a : 0x14282c);
+    this.setBackground();
     if (look) this.set!.show(look, state.w, state.h, this.doorAt, [...state.crates, ...state.barrels], exhibits);
     else this.set?.hide();
   }
@@ -449,6 +458,9 @@ export class View {
     for (const u of [...state.players, ...state.enemies]) this.add(u);
     // Nobody is looking your way yet.
     if (state.alertedAt === null) for (const e of state.enemies) this.units.get(e.id)!.body.rotation.y = 0.5;
+    // Nothing moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
+    this.renderer.shadowMap.autoUpdate = !exhibits.length;
+    this.renderer.shadowMap.needsUpdate = true;
     // The text around the room is about to change too, so measure once that has settled, before the next frame is
     // shown. Watching again is what asks for that, even if the size turns out the same.
     this.shape = '';
@@ -769,14 +781,15 @@ export class View {
   }
 
   /** Pixel position in the stage of a point above a tile. */
-  toScreen(x: number, y: number, up: number): { x: number; y: number } {
+  toScreen(x: number, y: number, up: number): { x: number; y: number; behind: boolean } {
     v3.set(x + 0.5, up, y + 0.5).project(this.camera);
-    return { x: ((v3.x + 1) / 2) * this.width, y: ((1 - v3.y) / 2) * this.height };
+    return { x: ((v3.x + 1) / 2) * this.width, y: ((1 - v3.y) / 2) * this.height, behind: v3.z > 1 };
   }
 
   private placeLabels(): void {
     for (const { el, x, y, up } of this.pins) {
       const p = this.toScreen(x, y, up);
+      el.hidden = p.behind;
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
     }
     for (const u of this.units.values()) {

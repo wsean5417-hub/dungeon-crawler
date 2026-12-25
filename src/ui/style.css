@@ -793,6 +793,7 @@ kbd {
     flex-basis: auto;
     margin: 0;
     font-size: 14px;
+    white-space: normal;
   }
   #restart + #quit {
     margin-left: 0;

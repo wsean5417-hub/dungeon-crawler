@@ -269,7 +269,8 @@ function spray(state: FightState, player: Player, target: Vec, events: GameEvent
 function knock(state: FightState, player: Player, enemy: Enemy, by: Vec, events: GameEvent[], shot = false): void {
   const to = { x: enemy.x + by.x, y: enemy.y + by.y };
   const solid = !inRoom(state, to.x, to.y) || cratesOnly(state)[tileIndex(to.x, to.y)] === 1 || pinched(ground(state), enemy, to);
-  const other = [...state.players, ...state.enemies].find((u) => u.hp > 0 && u.x === to.x && u.y === to.y);
+  // A downed player is still in the way, but an enemy the same blast has just finished is not.
+  const other = [...state.players, ...state.enemies.filter((e) => e.hp > 0)].find((u) => u.x === to.x && u.y === to.y);
   const hits: Hit[] = [];
   const barrel = state.barrels.find((b) => b.x === to.x && b.y === to.y);
   if (solid || other || barrel) hits.push(hurt(enemy, SHOVE.damage, false));

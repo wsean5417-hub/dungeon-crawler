@@ -196,6 +196,8 @@ export class Tour {
   private pins: Pin[] = [];
   private readonly fingers = new Map<number, { x: number; y: number }>();
   private moved = 0;
+  /** True until the camera is moved away from the view of the whole room. */
+  private all = false;
   open = false;
 
   constructor(
@@ -217,7 +219,7 @@ export class Tour {
       const other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1];
       this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (other) this.zoom(Math.hypot(from.x - other.x, from.y - other.y) / Math.max(1, Math.hypot(e.clientX - other.x, e.clientY - other.y)));
-      else if (this.moved > 6) view.aimCamera({ ...view.orbit, yaw: view.orbit.yaw - dx * 0.008, pitch: clamp(view.orbit.pitch + dy * 0.006, 0.12, 1.45) });
+      else if (this.moved > 6) this.look({ ...view.orbit, yaw: view.orbit.yaw - dx * 0.008, pitch: clamp(view.orbit.pitch + dy * 0.006, 0.12, 1.45) });
     });
     const up = (e: PointerEvent) => {
       if (!this.fingers.delete(e.pointerId) || !this.open || e.type !== 'pointerup' || this.moved > 6) return;
@@ -225,7 +227,7 @@ export class Tour {
       const [x, y] = [e.clientX - r.left, e.clientY - r.top];
       const gaps = this.pins.map((p) => {
         const s = view.toScreen(p.x, p.y, p.up / 2);
-        return Math.hypot(s.x - x, s.y - y);
+        return s.behind ? Infinity : Math.hypot(s.x - x, s.y - y);
       });
       const nearest = gaps.indexOf(Math.min(...gaps));
       if (gaps[nearest]! < 90) this.goTo(this.pins[nearest]!);
@@ -241,10 +243,21 @@ export class Tour {
 
   private zoom(by: number): void {
     const { orbit } = this.view;
-    if (orbit) this.view.aimCamera({ ...orbit, far: clamp(orbit.far * by, 3, 34) });
+    if (orbit) this.look({ ...orbit, far: clamp(orbit.far * by, 3, 34) });
+  }
+
+  private look(orbit: NonNullable<View['orbit']>): void {
+    this.all = false;
+    this.view.aimCamera(orbit);
+  }
+
+  /** The screen was turned: the whole room has to fit again, unless something else is being looked at. */
+  resized(): void {
+    if (this.open && this.all) this.seeAll();
   }
 
   private goTo({ text, x, y, up, yaw = 0.55 }: Pin): void {
+    this.all = false;
     this.view.aimCamera({ yaw, pitch: 0.42, far: up > 1.5 ? 5.2 : 4.2, x: x + 0.5, y: up * 0.42, z: y + 0.5 });
     this.closer(text);
   }
@@ -252,6 +265,7 @@ export class Tour {
   /** Steps back until the whole room is in the picture. */
   seeAll(): void {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
+    this.all = true;
     this.view.aimCamera({ yaw: 0, pitch: 0.82, far: Math.max(20.5, 26 * Math.min(1, h / w)), x: 6, y: 0.2, z: 4.9 });
     this.closer('');
   }
