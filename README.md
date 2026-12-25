@@ -74,12 +74,14 @@ npm run dev
 
 ## Notes for stage 4 (server)
 
+- **Downed players can crawl 1 tile a turn** while they wait to be revived, so they still have something tactical to do. They cannot attack or pick things up. Still to agree: whether enemies go for them. Today enemies ignore anyone who is down, so check that a crawling player cannot be used to block doorways for free.
 - The server picks player ids and the fight's seed.
 - An enemy's `nature` can be sent to browsers, because its looks already show it.
 - Send `frame-ancestors` as a real header, and add the multiplayer host to `connect-src`.
 
 ## To settle in stage 2
 
+- **Full-height cover.** Today's crates are half height: shots pass over them for half damage. Add a tall kind that blocks shots completely, both ways, including ready to fire (the gold tiles stop at it) and the reach shown for enemies. It must look clearly different, and must not hide whoever stands behind it. Build it into the room rules in stage 2, then bring it in from later rooms or worlds. Troopers must be able to walk round it, or a player could hide for good.
 - **Every room is laid out at random,** different each run, so no side of a room can be learned as the safe one. Expect some variation: the game is meant to reward slow, tactical play. Check each layout before using it (every start reaches the door, enough cover, no enemy too close at the start), and measure many of them: opening towards one side should win about as often as the other. The hand-made harder room does not pass (78% towards the top, 67% towards the bottom). Where enemies start caused that, not the crates.
 - In a four-player fight, some enemies at the back never reach a player who stands still.
 - Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder.
