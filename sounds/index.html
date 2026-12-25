@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Dungeon Crawler sounds</title>
+  </head>
+  <body>
+    <header>
+      <h1>Dungeon Crawler sounds</h1>
+      <p>Press a name to hear it. Press <b>Pick</b> on your favourite of each, or <b>None of these</b> if you like none. When you are done, press <b>Copy my picks</b> and paste the text into our chat.</p>
+      <p class="dim">You can stop and come back later. Nothing plays? Turn your volume up, and on an iPhone switch silent mode off.</p>
+      <p id="fresh" hidden><button id="only-fresh" aria-pressed="false">Show only new and changed</button></p>
+      <nav id="nav" aria-label="Sections"></nav>
+    </header>
+    <main id="groups"></main>
+    <footer>
+      <label class="volume">Volume <input id="volume" type="range" min="0" max="100" value="70" /></label>
+      <button id="stop">Stop all</button>
+      <button id="copy" class="primary">Copy my picks</button>
+      <span id="count" class="dim" role="status"></span>
+    </footer>
+    <dialog id="picks" aria-labelledby="picks-title">
+      <h2 id="picks-title">Your picks</h2>
+      <p id="picks-status" role="status"></p>
+      <textarea id="picks-text" readonly rows="12" aria-label="Your picks as text"></textarea>
+      <button id="picks-close" class="primary">Close</button>
+    </dialog>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>
