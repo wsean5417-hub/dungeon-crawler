@@ -46,7 +46,7 @@ npm run dev
 - **Teams leave together.** Everyone standing must click the same exit. Walking off or cancelling takes you back out, so a teammate can go after a secret. Stage 4 adds the buttons, shows who is waiting, and gives a 3-second countdown anyone can cancel.
 - **Enemies have names.** Ordinary ones get everyday names (Space trooper Steven, Crawler Joe). Bosses and specialised enemies get over the top ones (Jason the Bloodthirsty).
 - **Enemies are numbered in turn order.** The number is fixed for the fight and shown on the board and in the turn order. Pointing at an enemy shows everywhere it could reach, never what it plans to do.
-- **One second chance per run (stage 2).** The first time a player goes down, they restart that room. The second time ends the run. XP is kept either way.
+- **Three lives per world (stage 2).** A world is six rooms and a boss. Going down costs a life and restarts that room at full health; losing the third ends the run. XP is kept either way. Later, extra lives can be found in rooms, above all in secret ones. For teams, still to agree in stage 4: whether lives are shared.
 - **Planned: parry.** Being hit while defending triggers a counter. Probably an upgrade players buy, so stage 3.
 - **Ready to fire.** Aim one of four ways for one action. The first enemy to move inside the gold tiles is shot for 8 (a healthy crawler dies) and its turn ends, though a brute keeps coming. It uses a bullet, follows you if you walk, and lasts until your next turn. Flankers and hunters go round the gold tiles when they can.
 - **Every enemy is slower than the player,** so keeping your distance and picking your ground pays off.
