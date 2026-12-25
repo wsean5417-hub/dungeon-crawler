@@ -61,7 +61,7 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
     const victim = pool.length ? pool.reduce((a, b) => (distance(enemy, b) < distance(enemy, a) ? b : a)) : null;
     const canShoot = (t: Vec) => distance(t, target) <= range;
     const canSee = (t: Vec) => canShoot(t) && !inCover(crates, t, target);
-    if (victim && enemy.nature === 'hunter' && !clear.length) {
+    if (enemy.nature === 'hunter' && !clear.length && (victim || !someTile(reach, canSee))) {
       // Keep working round the cover, even if it takes several turns. Shoot only if there is no way.
       const walks = distanceField(enemy, crates);
       let goal = -1;
@@ -210,32 +210,33 @@ function lane(from: Vec, target: Vec, crates: Uint8Array): Vec[] | null {
 function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
   const tiles = brute.windup!;
   brute.windup = null;
-  if (brute.charging) {
-    // A charge through someone's line of fire is shot at as it sets off, which only stops it if it kills.
-    for (const t of tiles) {
-      const shooter = watcher(state, t);
-      if (shooter) snap(state, shooter, brute, events);
-      if (brute.hp <= 0) return clearFallen(state, events);
-    }
-  }
-  const on = (u: Vec) => tiles.some((t) => t.x === u.x && t.y === u.y);
-  const hits = [...standing(state), ...state.enemies.filter((e) => e !== brute && e.hp > 0)]
-    .filter(on)
-    .map((u) => hurt(u, ENEMY.brute.damage, false));
+  // Anyone who will still be there after the hit stops a charge.
+  const inWay = [...state.players, ...state.enemies.filter((e) => e !== brute && e.hp > ENEMY.brute.damage)];
+  const stop = tiles.findIndex((t) => inWay.some((u) => u.x === t.x && u.y === t.y));
+  const path = stop < 0 ? tiles : tiles.slice(0, stop);
+  const strike = (on: Vec[]) =>
+    [...standing(state), ...state.enemies.filter((e) => e !== brute && e.hp > 0)]
+      .filter((u) => on.some((t) => t.x === u.x && t.y === u.y))
+      .map((u) => hurt(u, ENEMY.brute.damage, false));
 
-  if (!brute.charging) events.push({ type: 'smash', id: brute.id, tiles, hits });
+  if (!brute.charging) events.push({ type: 'smash', id: brute.id, tiles, hits: strike(tiles) });
   else {
     brute.charging = false;
-    const alive = state.enemies.filter((e) => e.hp > 0);
-    const blocked = (t: Vec) => [...state.players, ...alive].some((u) => u.x === t.x && u.y === t.y);
-    const stop = tiles.findIndex(blocked);
-    const path = stop < 0 ? tiles : tiles.slice(0, stop);
-    events.push({ type: 'charge', id: brute.id, path, hits });
-    const end = path.at(-1);
-    if (end) {
-      brute.x = end.x;
-      brute.y = end.y;
+    let from = 0;
+    for (let i = 0; i < path.length; i++) {
+      brute.x = path[i]!.x;
+      brute.y = path[i]!.y;
+      // Shot as it enters someone's line of fire, the same as when it walks. Only dying stops it.
+      const shooter = watcher(state, brute);
+      if (!shooter) continue;
+      const run = path.slice(from, i + 1);
+      events.push({ type: 'charge', id: brute.id, path: run, hits: strike(run), done: false });
+      from = i + 1;
+      snap(state, shooter, brute, events);
+      if (brute.hp <= 0) return clearFallen(state, events);
     }
+    // Everyone in the rest of the lane is hit, including those behind whoever stopped it.
+    events.push({ type: 'charge', id: brute.id, path: path.slice(from), hits: strike(tiles.slice(from)), done: true });
   }
   clearFallen(state, events);
 }

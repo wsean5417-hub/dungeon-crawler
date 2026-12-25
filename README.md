@@ -80,8 +80,10 @@ npm run dev
 
 ## To settle in stage 2
 
+- **Every room is laid out at random,** different each run, so no side of a room can be learned as the safe one. Expect some variation: the game is meant to reward slow, tactical play. Check each layout before using it (every start reaches the door, enough cover, no enemy too close at the start), and measure many of them: opening towards one side should win about as often as the other. The hand-made harder room does not pass (78% towards the top, 67% towards the bottom). Where enemies start caused that, not the crates.
+- In a four-player fight, some enemies at the back never reach a player who stands still.
 - Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder.
 - A player can stand on a downed teammate after a fight, so revive (stage 4) must handle two players on one tile.
 - Leaving always walks to the right. A secret door on another wall needs its own direction.
-- **Pace.** The user felt rushed instead of thinking several moves ahead. Ready to fire, slower enemies and distinct looks were built to fix that: check with them whether it worked before adding rooms.
+- **Pace.** The user felt rushed instead of thinking several moves ahead. Ready to fire, slower enemies and distinct looks were built to fix that. The user says it is a little better and expects the rest of the game to help. Ask again once a full run is playable.
 - Using only the handgun wins about 15% of harder fights for players who make a lot of mistakes. The other mixed styles win 65% to 78%.

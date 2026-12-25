@@ -32,6 +32,8 @@ let aiming = false;
 let aimDir: Dir | null = null;
 /** True while the player still has the action a kill gave back. */
 let bonus = false;
+/** The same, before the first move that can still be undone. */
+let bonusBefore = false;
 /** Enemy whose name is showing above it. */
 let named = '';
 /** When the room was cleared. For a moment afterwards, pressing End turn out of habit must not leave the room. */
@@ -77,8 +79,7 @@ function init() {
     if (aiming) {
       const dir = dirTo(view.pick(e.clientX, e.clientY, []).tile);
       // Pressing yourself, or outside the grid, calls it off.
-      if (dir) void act({ type: 'aim', dir });
-      else setAiming(false);
+      aimAt(dir);
       return;
     }
     const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
@@ -166,8 +167,11 @@ function init() {
     // On a focused button, Enter and Space keep their usual meaning.
     if ((e.key === 'Enter' || e.key === ' ') && !(document.activeElement instanceof HTMLButtonElement)) {
       e.preventDefault();
-      if (aiming && aimDir) void act({ type: 'aim', dir: aimDir });
-      if (aiming || cursor < 0 || !state) return;
+      if (aiming) {
+        if (aimDir) aimAt(aimDir);
+        return;
+      }
+      if (cursor < 0 || !state) return;
       const tile = { x: cursor % GRID_W, y: Math.floor(cursor / GRID_W) };
       choose(tile, state.enemies.find((u) => u.x === tile.x && u.y === tile.y) ?? null);
       if (selected) document.querySelector<HTMLElement>('#target button:enabled')?.focus({ preventScroll: true });
@@ -198,6 +202,8 @@ function start(scenario: ScenarioId) {
   hover = cursor = -1;
   aiming = bonus = false;
   aimDir = null;
+  button('aim').setAttribute('aria-pressed', 'false');
+  $('banner').hidden = true;
   named = '';
   view.load(state);
   $('overlay').hidden = true;
@@ -230,6 +236,12 @@ function setAiming(on: boolean) {
   hover = cursor = -1;
   button('aim').setAttribute('aria-pressed', String(on));
   select(null);
+}
+
+/** Settles on a direction. None, or the one already chosen, just closes the choice. */
+function aimAt(dir: Dir | null) {
+  if (dir && state && dir !== me(state).aiming) void act({ type: 'aim', dir });
+  else setAiming(false);
 }
 
 /** Acts on a tile or enemy, whether it was tapped, clicked or picked with the keyboard. */
@@ -280,6 +292,8 @@ async function act(action: Action) {
     $('turn').textContent = 'Enemy turn';
     hint('');
   }
+  if (action.type === 'move' && !before.undo.length) bonusBefore = bonus;
+  if (action.type === 'undo' && !state.undo.length) bonus = bonusBefore;
   // Show the action being spent now, so that a kill visibly gives it back a moment later.
   const earned = result.events.some((e) => e.type === 'momentum');
   if (action.type !== 'end' && action.type !== 'undo') {

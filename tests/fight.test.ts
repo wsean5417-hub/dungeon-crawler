@@ -167,6 +167,25 @@ describe('ready to fire', () => {
     expect(dead).toMatchObject({ status: 'exploring', enemies: [], players: [{ hp: 20 }] });
   });
 
+  it('shoots a charging brute on the tile where it enters the cone', () => {
+    const s = arena([0, 4], [['brute', 9, 4], ['crawler', 8, 4]]);
+    s.enemies[0]!.hp = READY.damage;
+    Object.assign(s.enemies[0]!, { windup: [8, 7, 6, 5, 4].map((x) => ({ x, y: 4 })), charging: true });
+    s.enemies[1]!.hp = 7;
+    const r = ok(ok(s, aim('right')).state, { type: 'end' });
+    // It flattens the crawler on its way, then drops 6 tiles from the player, short of the end of its lane.
+    expect(r.events.find((e) => e.type === 'charge')).toMatchObject({ path: [{ x: 8 }, { x: 7 }, { x: 6 }], hits: [{ target: 'e1' }], done: false });
+    expect(r.state).toMatchObject({ status: 'exploring', pickups: [{ x: 6, y: 4 }, { x: 8, y: 4 }], players: [{ hp: 20 }] });
+  });
+
+  it('does not shoot a brute whose charge is blocked before it reaches the cone', () => {
+    const s = arena([0, 4], [['brute', 8, 4], ['trooper', 7, 4]]);
+    Object.assign(s.enemies[0]!, { windup: [7, 6, 5, 4, 3].map((x) => ({ x, y: 4 })), charging: true });
+    const { events } = ok(ok(s, aim('right')).state, { type: 'end' });
+    expect(events.find((e) => e.type === 'charge')).toMatchObject({ path: [] });
+    expect(events.some((e) => e.type === 'snap' && e.hit.target === 'e0')).toBe(false);
+  });
+
   it('follows you when you move, turning is free, and it needs a bullet', () => {
     let s = ok(arena([0, 4], [['crawler', 9, 0]]), aim('right')).state;
     expect(s.players[0]!.ap).toBe(1);
@@ -334,6 +353,12 @@ describe('enemies', () => {
     expect(s.players[0]!.hp).toBe(20);
     for (let i = 0; i < 2 && s.players[0]!.hp === 20; i++) s = ok(s, { type: 'end' }).state;
     expect(s.players[0]!.hp).toBe(16);
+  });
+
+  it('a hunter does not pace back and forth out of range for good', () => {
+    let s = arena([2, 3], [['trooper', 9, 3, 'hunter']], [[6, 0], [4, 1], [3, 3], [7, 3], [6, 4], [3, 5], [5, 6]]);
+    for (let i = 0; i < 8 && s.players[0]!.hp === 20; i++) s = ok(s, { type: 'end' }).state;
+    expect(s.players[0]!.hp).toBeLessThan(20);
   });
 
   it('a hunter keeps working round cover from long range until it has a clear shot', () => {

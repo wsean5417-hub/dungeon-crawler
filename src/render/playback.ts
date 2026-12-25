@@ -61,7 +61,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         // Fast, so it reads as a rush rather than a walk. Everyone in the lane is hit as it passes.
         await walk(view, u, e.path, 45);
         await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
-        if (!e.hits.length) {
+        if (!e.hits.length && e.done) {
           view.floatText(e.id, 'Miss', '#f3efe2');
           await view.wait(300);
         }

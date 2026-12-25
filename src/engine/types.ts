@@ -111,7 +111,8 @@ export type GameEvent =
   | { type: 'snap'; id: string; hit: Hit }
   | { type: 'windup'; id: string; tiles: Vec[] }
   | { type: 'smash'; id: string; tiles: Vec[]; hits: Hit[] }
-  | { type: 'charge'; id: string; path: Vec[]; hits: Hit[] }
+  /** `done` is false for the part before a shot interrupts it. */
+  | { type: 'charge'; id: string; path: Vec[]; hits: Hit[]; done: boolean }
   /** An enemy fell and left a med cell. */
   | { type: 'drop'; x: number; y: number }
   | { type: 'heal'; id: string; x: number; y: number; amount: number; hp: number }
