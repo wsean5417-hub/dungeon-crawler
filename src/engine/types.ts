@@ -14,6 +14,21 @@ export interface Crate extends Vec {
   tall?: boolean;
 }
 
+/** Fire burns, ice takes two steps to cross, and water puts out anyone burning. */
+export type FloorKind = 'fire' | 'ice' | 'water';
+
+export interface FloorTile extends Vec {
+  kind: FloorKind;
+  /** Rounds until it is gone, or null if it stays. */
+  left: number | null;
+}
+
+export interface Barrel extends Vec {
+  id: string;
+  /** What it spills when it goes off. */
+  leaves: FloorKind;
+}
+
 export type EnemyKind = 'crawler' | 'trooper' | 'brute';
 export type UnitKind = 'player' | EnemyKind;
 /** How an enemy thinks. Two enemies of the same kind can behave quite differently. */
@@ -37,6 +52,8 @@ export interface Unit {
   y: number;
   hp: number;
   maxHp: number;
+  /** Turns of burning left. */
+  burning: number;
 }
 
 export interface Player extends Unit {
@@ -73,6 +90,9 @@ export interface FightState {
   w: number;
   h: number;
   crates: Crate[];
+  barrels: Barrel[];
+  /** Tiles that are not plain floor. */
+  floor: FloorTile[];
   /** Med cells dropped by fallen enemies. */
   pickups: Vec[];
   players: Player[];
@@ -122,6 +142,15 @@ export type GameEvent =
   | { type: 'stunned'; id: string }
   /** The enemies have noticed the players. */
   | { type: 'alert'; ids: string[] }
+  /** Someone hits a barrel. */
+  | { type: 'burst'; id: string; style: Weapon; x: number; y: number }
+  /** A barrel goes off. `floor` is the whole room's, afterwards. */
+  | { type: 'blast'; x: number; y: number; hits: Hit[]; floor: FloorTile[] }
+  | { type: 'floor'; floor: FloorTile[] }
+  /** Caught fire, or stopped burning. */
+  | { type: 'burning'; target: string; on: boolean }
+  /** Damage from burning. */
+  | { type: 'burn'; hit: Hit }
   | { type: 'reload'; id: string }
   | { type: 'defend'; id: string }
   | { type: 'aim'; id: string; dir: Dir }

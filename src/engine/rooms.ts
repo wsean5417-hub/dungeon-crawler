@@ -1,25 +1,29 @@
 import { ENEMY_COUNT, MAX_PLAYERS } from './balance';
-import { cratesOnly, distance, distanceField, tileIndex, UNREACHED } from './grid';
+import { distance, distanceField, ground, tileIndex, touching, UNREACHED } from './grid';
 import { dice } from './random';
 import { setUp } from './scenarios';
-import type { Crate, EnemyKind, FightState, Vec } from './types';
+import type { Barrel, Crate, EnemyKind, FightState, Vec } from './types';
 
 interface RoomPlan {
   /** Solo line-ups to pick from. Bigger teams repeat them until the count is reached. */
   lineups: EnemyKind[][];
   tall: number;
+  /** The most barrels there can be. Often there are fewer, or none. */
+  barrels: number;
 }
 
 /** Every fight room in a world, easiest first. */
 const PLANS: RoomPlan[] = [
-  { lineups: [['crawler', 'crawler', 'trooper']], tall: 0 },
-  { lineups: [['crawler', 'trooper', 'crawler'], ['trooper', 'crawler', 'trooper']], tall: 0 },
-  { lineups: [['crawler', 'trooper', 'crawler', 'crawler'], ['brute', 'crawler']], tall: 1 },
-  { lineups: [['brute', 'crawler', 'trooper'], ['crawler', 'trooper', 'crawler', 'trooper']], tall: 1 },
-  { lineups: [['brute', 'crawler', 'trooper', 'crawler'], ['trooper', 'crawler', 'trooper', 'crawler', 'crawler']], tall: 2 },
-  { lineups: [['brute', 'crawler', 'trooper', 'crawler', 'trooper']], tall: 2 },
+  { lineups: [['crawler', 'crawler', 'trooper']], tall: 0, barrels: 0 },
+  { lineups: [['crawler', 'trooper', 'crawler'], ['trooper', 'crawler', 'trooper']], tall: 0, barrels: 1 },
+  { lineups: [['crawler', 'trooper', 'crawler', 'crawler'], ['brute', 'crawler']], tall: 1, barrels: 1 },
+  { lineups: [['brute', 'crawler', 'trooper'], ['crawler', 'trooper', 'crawler', 'trooper']], tall: 1, barrels: 1 },
+  { lineups: [['brute', 'crawler', 'trooper', 'crawler'], ['trooper', 'crawler', 'trooper', 'crawler', 'crawler']], tall: 2, barrels: 2 },
+  { lineups: [['brute', 'crawler', 'trooper', 'crawler', 'trooper']], tall: 2, barrels: 2 },
 ];
 export const ROOMS = PLANS.length;
+
+const SPILLS = ['fire', 'ice', 'water'] as const;
 
 /** Heights are even, because the door is two tiles tall and sits in the middle. */
 const SMALL = [{ w: 10, h: 8 }, { w: 11, h: 8 }, { w: 12, h: 8 }];
@@ -86,14 +90,24 @@ export function makeRoom(runSeed: number, room: number, seed: number, players: {
     }
     if (spots.length < count) continue;
 
-    const state = setUp({ w, h, crates, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), door, quiet }, players, seed);
+    // Barrels stand well away from the players and from each other.
+    const barrels: Barrel[] = [];
+    const most = Math.min(roll(plan.barrels + 2), plan.barrels);
+    for (let tries = 0; barrels.length < most && tries < 50; tries++) {
+      const t = { x: 3 + roll(w - 4), y: roll(h) };
+      if (door.some((d) => d.x === t.x && d.y === t.y) || starts.some((s) => distance(s, t) < 4) || barrels.some((b) => touching(b, t))) continue;
+      const at = place(t.x, t.y);
+      if (at) barrels.push({ ...at, id: `barrel:${barrels.length}`, leaves: SPILLS[roll(SPILLS.length)]! });
+    }
+
+    const state = setUp({ w, h, crates, barrels, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), door, quiet }, players, seed);
     if (isFair(state)) return state;
   }
 }
 
 /** Nothing walled off, and never two tall crates in a row to hide behind for good. */
 function isFair(state: FightState): boolean {
-  const blocked = cratesOnly(state);
+  const blocked = ground(state);
   const walks = distanceField(state.players[0]!, blocked);
   if (blocked.some((wall, i) => !wall && walks[i] === UNREACHED)) return false;
   const tall = state.crates.filter((c) => c.tall);

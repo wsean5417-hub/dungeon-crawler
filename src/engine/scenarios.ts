@@ -1,6 +1,6 @@
 import { ENEMY, ENEMY_COUNT, MAX_PLAYERS, PLAYER, WEAPONS } from './balance';
 import { enemyName } from './names';
-import type { Crate, Enemy, EnemyKind, FightState, Nature, Player, ScenarioId, Vec } from './types';
+import type { Barrel, Crate, Enemy, EnemyKind, FightState, Nature, Player, ScenarioId, Vec } from './types';
 
 interface Scenario {
   title: string;
@@ -87,6 +87,7 @@ export interface Layout {
   w: number;
   h: number;
   crates: Crate[];
+  barrels?: Barrel[];
   starts: Vec[];
   /** In the order they act. */
   enemies: (Vec & { kind: EnemyKind })[];
@@ -106,6 +107,8 @@ export function setUp(layout: Layout, players: { id: string; name: string }[], s
     w: layout.w,
     h: layout.h,
     crates: layout.crates,
+    barrels: layout.barrels ?? [],
+    floor: [],
     pickups: [],
     players: players.map(
       (p, i): Player => ({
@@ -115,6 +118,7 @@ export function setUp(layout: Layout, players: { id: string; name: string }[], s
         ...layout.starts[i]!,
         hp: PLAYER.hp,
         maxHp: PLAYER.hp,
+        burning: 0,
         ap: PLAYER.ap,
         ammo: WEAPONS.gun.clip,
         defending: false,
@@ -128,7 +132,7 @@ export function setUp(layout: Layout, players: { id: string; name: string }[], s
       const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + nth) % NATURES[kind].length]!;
       const { hp } = ENEMY[kind];
       // The colon keeps enemy ids from ever matching a player id.
-      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, windup: null, charging: false, stunned: false };
+      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, burning: 0, windup: null, charging: false, stunned: false };
     }),
     round: 1,
     alertedAt: layout.quiet ? null : 1,

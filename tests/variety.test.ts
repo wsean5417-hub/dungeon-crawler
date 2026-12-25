@@ -55,6 +55,7 @@ function options(s: FightState, style: Style): Action[] {
     if (style.sword !== false) list.push({ type: 'attack', weapon: 'sword', target }, { type: 'shove', target });
     if (style.gun !== false) list.push({ type: 'attack', weapon: 'gun', target });
   }
+  for (const { id: target } of s.barrels) list.push({ type: 'attack', weapon: 'gun', target }, { type: 'attack', weapon: 'sword', target });
   moveField(s, s.players[0]!).forEach((steps, i) => {
     if (steps !== UNREACHED && steps > 0) list.push({ type: 'move', x: i % GRID_W, y: Math.floor(i / GRID_W) });
   });
@@ -78,13 +79,14 @@ function threat(s: FightState): number {
 
 function appeal(s: FightState, style: Style): number {
   if (s.status === 'exploring') return 1e6;
+  if (s.status === 'lost') return -1e6;
   const me = s.players[0]!;
-  const damage = threat(s);
+  const damage = threat(s) + me.burning * 2;
   let left = 0;
   let nearest = Infinity;
   for (const e of s.enemies) {
     const weight = e.kind === style.focus ? 1.6 : style.focus ? 0.7 : 1;
-    left += (e.hp + 6) * weight;
+    left += (Math.max(1, e.hp - e.burning * 2) + 6) * weight;
     nearest = Math.min(nearest, distance(e, me) / weight);
   }
   const gun = style.gun !== false;
@@ -103,7 +105,7 @@ function wins(scenario: ScenarioId, style: Style, seed: number, mistakes: number
     const seen = new Map<string, FightState>();
     const add = (state: FightState) => {
       const p = state.players[0]!;
-      const key = [p.x, p.y, p.ammo, p.defending, p.aiming, p.ap, p.hp, ...state.enemies.map((e) => [e.id, e.hp, e.x, e.y, e.stunned])].join();
+      const key = [p.x, p.y, p.ammo, p.defending, p.aiming, p.ap, p.hp, p.burning, s.barrels.length, ...state.enemies.map((e) => [e.id, e.hp, e.x, e.y, e.stunned, e.burning])].join();
       if (!seen.has(key)) seen.set(key, state);
     };
     add(s);
