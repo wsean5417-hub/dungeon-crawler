@@ -2,6 +2,27 @@
 
 Nothing here is in the game. Each idea is a starting point for the stage it belongs to.
 
+## The user's picture of the game (this wins over anything below)
+
+Look and sound: realistic, "ultra realistic", for both. The cartoon look and the current sounds are placeholders. Sounds should come from, or be worked from, free recordings. Sound work pauses once the user has given their picks from the listening page, until the game is more fleshed out and running fully.
+
+Bosses:
+
+- Hive Queen: a giant bee.
+- Commander: a military, prim and proper kind of person.
+- Warden: an ancient guardian of a tomb.
+- The Twins: two of the same thing, told apart by something like different clothes.
+- The Foreman: a working man, like a blacksmith.
+
+Worlds:
+
+- Derelict ship: an old wooden pirate ship. (The drafts had this as the space level. The first theme is still space, so ask whether this is a separate world.)
+- Frozen mine: a stereotypical Indiana Jones mineshaft, covered in snow and ice.
+- Haunted castle: Dracula's kind of castle.
+- Jungle temple: covered in vines and overgrowth, with stone carvings and rocks.
+- Volcano forge: inside a volcano, on burnt rocks.
+- Neon rooftops: an 80s disco or club, almost like Hotline Miami.
+
 ## Stage 2: rooms, puzzles, doors, boss
 
 **Room shapes:** open arena, two lanes, pillars, ring, trenches, cluttered store room.
