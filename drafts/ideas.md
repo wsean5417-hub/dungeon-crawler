@@ -16,7 +16,8 @@ Bosses:
 
 Worlds:
 
-- Derelict ship: an old wooden pirate ship. (The drafts had this as the space level. The first theme is still space, so ask whether this is a separate world.)
+- Space station: the first world, as built now.
+- Derelict ship: an old wooden pirate ship. A separate world from the space station, with waves and ocean in the background.
 - Frozen mine: a stereotypical Indiana Jones mineshaft, covered in snow and ice.
 - Haunted castle: Dracula's kind of castle.
 - Jungle temple: covered in vines and overgrowth, with stone carvings and rocks.
@@ -72,7 +73,8 @@ Worlds:
 - Demolitions: 18 health, sword 5, 2 grenades a room.
 
 **Worlds**
-- Derelict ship: aliens and troopers.
+- Space station (called the derelict ship in older drafts): aliens and troopers.
+- Derelict ship: a wooden pirate ship. Enemies still to be decided.
 - Frozen mine: icy floors, burrowing beasts.
 - Haunted castle: knights and ghosts, suits of armour that wake up.
 - Overgrown jungle temple: tall cover, plants that grab.
