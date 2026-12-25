@@ -1,4 +1,4 @@
-import type { EnemyKind } from './types';
+import type { EnemyKind, GunKind, MeleeKind } from './types';
 
 /** Every tuning number in one place. */
 /** The biggest a room can be. Smaller rooms use the top left corner, so a tile has the same number in every room. */
@@ -21,8 +21,27 @@ export const PLAYER = {
   hp: 20,
   ap: 2,
   move: 4,
-  swordDamage: 6,
 } as const;
+
+/** What a player can fight with up close. Each reaches the 8 squares around. */
+export const MELEE: Record<MeleeKind, { damage: number }> = {
+  sword: { damage: 6 },
+  /** The first stab each turn is free. Anyone who has not noticed you takes far more, and dies without a sound. */
+  dagger: { damage: 3 },
+  /** Hits every enemy around you, once a turn. */
+  axe: { damage: 6 },
+};
+/** Damage of a dagger to someone who has not noticed you. */
+export const BACKSTAB = 12;
+
+export const GUNS: Record<GunKind, { range: number; clip: number; damage: number }> = {
+  handgun: WEAPONS.gun,
+  /** Hits every enemy in a cone, and throws them back a tile. */
+  shotgun: { range: 3, clip: 2, damage: 6 },
+};
+
+/** Goes off after the enemies have moved, and hurts everyone within one tile of where it landed. */
+export const GRENADE = { damage: 8, range: 5, count: 2 };
 
 /** Every enemy is slower than the player, so keeping your distance and picking your ground pays off. */
 export const ENEMY: Record<EnemyKind, { hp: number; move: number; damage: number; weapon: keyof typeof WEAPONS }> = {

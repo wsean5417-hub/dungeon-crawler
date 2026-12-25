@@ -48,7 +48,7 @@ export function trackGoal(state: FightState, events: GameEvent[]): void {
       counted.push(e.target);
       done++;
     }
-    if (goal.kind === 'sword' && e.type === 'attack' && e.style === 'sword') done += kills;
+    if (goal.kind === 'sword' && (e.type === 'sweep' || (e.type === 'attack' && e.style === 'sword'))) done += kills;
     if (goal.kind === 'ready' && e.type === 'snap') done += kills;
   }
   if (goal.kind === 'unhurt') done = !hurt && state.status === 'exploring' ? 1 : 0;

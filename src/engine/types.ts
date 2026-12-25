@@ -95,7 +95,18 @@ export type Nature =
   /** Closes in and moves round your cover rather than shooting into it. */
   | 'hunter'
   | 'smasher';
+/** Which hand: the weapon for up close, or the one that shoots. What it is depends on the player. */
 export type Weapon = 'sword' | 'gun';
+export type MeleeKind = 'sword' | 'dagger' | 'axe';
+export type GunKind = 'handgun' | 'shotgun';
+/** Who is playing, and what they carry if it is not the usual sword and handgun. */
+export interface Recruit {
+  id: string;
+  name: string;
+  melee?: MeleeKind;
+  gun?: GunKind;
+  grenades?: number;
+}
 
 export interface Unit {
   id: string;
@@ -113,6 +124,12 @@ export interface Player extends Unit {
   name: string;
   ap: number;
   ammo: number;
+  melee: MeleeKind;
+  gun: GunKind;
+  /** Grenades left to throw. */
+  grenades: number;
+  /** Has attacked up close this turn. A dagger's first stab is free, and an axe swings once. */
+  struck: boolean;
   defending: boolean;
   /** Ready to fire this way until the next turn, or null. Steps across and down, in lowest terms, so it can be any angle. */
   aiming: Vec | null;
@@ -151,6 +168,8 @@ export interface FightState {
   floor: FloorTile[];
   /** Med cells dropped by fallen enemies. */
   pickups: Vec[];
+  /** Thrown grenades that have not gone off yet. */
+  grenades: Vec[];
   players: Player[];
   enemies: Enemy[];
   round: number;
@@ -178,6 +197,8 @@ export type Action =
   | { type: 'defend' }
   /** Be ready to fire towards a tile. */
   | { type: 'aim'; x: number; y: number }
+  /** Throw a grenade onto a tile. */
+  | { type: 'throw'; x: number; y: number }
   | { type: 'undo' }
   /** In puzzle rooms: push the crate, or turn the mirror, on a tile. */
   | { type: 'push'; x: number; y: number }
@@ -202,8 +223,15 @@ export type GameEvent =
   | { type: 'move'; id: string; path: Vec[] }
   | { type: 'undo'; id: string; x: number; y: number }
   | { type: 'attack'; id: string; style: 'sword' | 'gun' | 'bite'; hit: Hit }
-  /** `to` is where the target ends up. `hits` is empty when it had room to move. `solid` if it hit a crate or wall, even if that finished it. */
-  | { type: 'shove'; id: string; target: string; to: Vec; hits: Hit[]; solid: boolean; stunned: boolean }
+  /** An axe going all the way round. */
+  | { type: 'sweep'; id: string; hits: Hit[] }
+  /** A shotgun, fired towards `to`. */
+  | { type: 'spray'; id: string; to: Vec; hits: Hit[] }
+  | { type: 'throw'; id: string; x: number; y: number }
+  /** A grenade goes off. */
+  | { type: 'bang'; x: number; y: number; hits: Hit[] }
+  /** `shot` if a shotgun did it from afar. `to` is where the target ends up. `hits` is empty when it had room to move. `solid` if it hit a crate or wall, even if that finished it. */
+  | { type: 'shove'; id: string; target: string; to: Vec; hits: Hit[]; solid: boolean; stunned: boolean; shot?: true }
   /** A stunned enemy lost an action. */
   | { type: 'stunned'; id: string }
   /** Enemies who have noticed nobody wander about, all at once. */

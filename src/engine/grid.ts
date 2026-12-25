@@ -188,12 +188,12 @@ export function heading(from: Vec, to: Vec): Vec {
 }
 
 /** Whether someone ready to fire covers a tile: within 45 degrees of where they aim, as far as the handgun reaches. */
-export function covers(state: FightState, from: Vec, dir: Vec, tile: Vec): boolean {
+export function covers(state: FightState, from: Vec, dir: Vec, tile: Vec, range: number = WEAPONS.gun.range): boolean {
   const [x, y] = [tile.x - from.x, tile.y - from.y];
   const along = x * dir.x + y * dir.y;
   return (
     along > 0 &&
-    distance(from, tile) <= WEAPONS.gun.range &&
+    distance(from, tile) <= range &&
     2 * along * along > (x * x + y * y) * (dir.x * dir.x + dir.y * dir.y) &&
     inRoom(state, tile.x, tile.y) &&
     sees(state, from, tile)
@@ -201,11 +201,10 @@ export function covers(state: FightState, from: Vec, dir: Vec, tile: Vec): boole
 }
 
 /** Every tile covered by someone ready to fire. */
-export function cone(state: FightState, from: Vec, dir: Vec): Vec[] {
+export function cone(state: FightState, from: Vec, dir: Vec, range: number = WEAPONS.gun.range): Vec[] {
   const tiles: Vec[] = [];
-  const far = WEAPONS.gun.range;
-  for (let y = from.y - far; y <= from.y + far; y++) {
-    for (let x = from.x - far; x <= from.x + far; x++) if (covers(state, from, dir, { x, y })) tiles.push({ x, y });
+  for (let y = from.y - range; y <= from.y + range; y++) {
+    for (let x = from.x - range; x <= from.x + range; x++) if (covers(state, from, dir, { x, y }, range)) tiles.push({ x, y });
   }
   return tiles;
 }

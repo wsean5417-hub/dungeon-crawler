@@ -1,0 +1,270 @@
+/** The testing area: a showroom of everything in the game, and a panel to set up a fight. Only for testing: remove before release. */
+import { GRENADE } from '../engine/balance';
+import { MOST } from '../engine/rooms';
+import { setUp } from '../engine/scenarios';
+import type { EnemyKind, FightState, GunKind, MeleeKind } from '../engine/types';
+import { FLOORS, LIGHTS, type Look, WALLS } from '../render/real';
+import type { Exhibit } from '../render/set';
+import type { View } from '../render/view';
+import { ROOM_NAMES } from './doors';
+
+export type TestRoom = 'plain' | 'store' | 'quiet' | 'medbay';
+export interface Setup {
+  melee: MeleeKind;
+  gun: GunKind;
+  grenades: number;
+  enemies: Record<EnemyKind, number>;
+  room: TestRoom;
+  look: Look;
+}
+export const MELEE_NAMES: Record<MeleeKind, string> = { sword: 'Sword', dagger: 'Dagger', axe: 'Battle axe' };
+export const GUN_NAMES: Record<GunKind, string> = { handgun: 'Handgun', shotgun: 'Shotgun' };
+const ABOUT: Record<MeleeKind | GunKind | 'grenade', string> = {
+  sword: 'Sword: 6 damage to one enemy beside you.',
+  dagger: 'Dagger: 3 damage, and the first stab each turn is free. Enemies who have not noticed you take 12, and die without waking the rest.',
+  axe: 'Battle axe: 6 damage to every enemy around you, but only one swing a turn.',
+  handgun: 'Handgun: 4 damage from up to 6 tiles away, 3 shots.',
+  shotgun: 'Shotgun: 6 damage to every enemy in a cone 3 tiles long, and throws them back a tile. 2 shots.',
+  grenade: `Grenades: throw one up to ${GRENADE.range} tiles, over anything. It goes off after the enemies move, for ${GRENADE.damage} damage to everyone within a tile, you too.`,
+};
+const ROOMS: Record<TestRoom, string> = { plain: 'Usual mix.', store: 'Barrels everywhere.', quiet: 'They have not noticed you yet.', medbay: 'With extra health lying about.' };
+const KINDS: [EnemyKind, string][] = [['crawler', 'Crawlers'], ['trooper', 'Troopers'], ['brute', 'Brutes']];
+
+export const newSetup = (): Setup => ({
+  melee: 'axe',
+  gun: 'shotgun',
+  grenades: GRENADE.count,
+  enemies: { crawler: 2, trooper: 1, brute: 0 },
+  room: 'plain',
+  look: { floor: 'all', wall: 'all', light: 'all' },
+});
+export const lineupOf = ({ enemies }: Setup): EnemyKind[] => {
+  const left = { ...enemies };
+  const list: EnemyKind[] = [];
+  // Mixed up, because they act in this order.
+  while (list.length < enemies.crawler + enemies.trooper + enemies.brute) for (const [kind] of KINDS) if (left[kind]-- > 0) list.push(kind);
+  return list;
+};
+/** A fight needs one floor, one kind of wall and one light, so where all are shown it picks one at random. */
+export const settle = (look: Look): Look => ({
+  floor: look.floor === 'all' ? Math.floor(Math.random() * FLOORS.length) : look.floor,
+  wall: look.wall === 'all' ? Math.floor(Math.random() * WALLS.length) : look.wall,
+  light: look.light === 'all' ? Math.floor(Math.random() * LIGHTS.length) : look.light,
+});
+
+interface Pin {
+  text: string;
+  x: number;
+  y: number;
+  up: number;
+  /** Which side to look from, for things that face left. */
+  yaw?: number;
+}
+/** One column of things for each of the six sections of floor and wall. */
+const column = (i: number) => i * 2 + 0.5;
+const EXHIBITS: [Exhibit['what'], string][][] = [
+  [['crate', 'Crate'], ['tall', 'Tall crate'], ['loose', 'Puzzle crate'], ['mirror', 'Mirror'], ['lamp', 'Puzzle lamp'], ['plate', 'Pressure plate']],
+  [],
+  [],
+  [['sword', 'Sword'], ['dagger', 'Dagger'], ['axe', 'Battle axe'], ['handgun', 'Handgun'], ['shotgun', 'Shotgun'], ['grenade', 'Grenade']],
+];
+const ROWS = [0.6, 2.9, 5.2, 7.8];
+const PEOPLE = ['You', 'Crawler', 'Crawler 2', 'Trooper', 'Trooper 2', 'Brute'];
+
+/** Everything there is, in rows. It is a fight in which nobody moves, so that the game itself draws it. */
+export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]; pins: Pin[] } {
+  const y = ROWS[2]!;
+  const spot = (i: number) => ({ x: column(i), y });
+  const state = setUp(
+    {
+      w: 12,
+      h: 10,
+      crates: [],
+      barrels: (['fire', 'ice', 'water'] as const).map((leaves, i) => ({ id: `barrel:${i}`, leaves, x: column(i), y: ROWS[1]! })),
+      pickups: [{ x: column(3), y: ROWS[1]! }],
+      starts: [spot(0)],
+      enemies: (['crawler', 'crawler', 'trooper', 'trooper', 'brute'] as const).map((kind, i) => ({ kind, ...spot(i + 1) })),
+      doors: [{ id: 'door', tiles: [4, 5].map((t) => ({ x: 11, y: t })) }],
+      quiet: false,
+    },
+    [{ id: 'me', name: 'You', melee: setup.melee, gun: setup.gun }],
+    0,
+  );
+  state.floor = [{ x: column(4), y: ROWS[1]!, kind: 'fire', left: null }, { x: 10, y: 3, kind: 'ice', left: null }, { x: 11, y: 3, kind: 'water', left: null }];
+  const exhibits = EXHIBITS.flatMap((row, r) => row.map(([what], i): Exhibit => ({ what, x: column(i), y: ROWS[r]! })));
+  const pins = [
+    ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text, x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1 }))),
+    ...['Fuel barrel', 'Coolant barrel', 'Water barrel', 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5 })),
+    ...PEOPLE.map((text, i): Pin => ({ text, ...spot(i), up: i === 1 || i === 2 ? 1.05 : 1.75, ...(i && { yaw: -0.6 }) })),
+  ];
+  return { state, exhibits, pins };
+}
+
+const button = (text: string, press: () => void, className = '') => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = text;
+  b.className = className;
+  b.onclick = press;
+  return b;
+};
+
+/** The panel beside the showroom. `changed` is called after every choice. */
+export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' | 'kit' | 'fight') => void): void {
+  const group = (title: string, ...inside: (HTMLElement | string)[]) => {
+    const box = document.createElement('fieldset');
+    const name = document.createElement('legend');
+    name.textContent = title;
+    box.append(name, ...inside);
+    return box;
+  };
+  const row = (...inside: HTMLElement[]) => {
+    const r = document.createElement('div');
+    r.className = 'chips';
+    r.append(...inside);
+    return r;
+  };
+  const note = (text: string) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    return p;
+  };
+  /** Buttons of which one is chosen. Everything is drawn again after a choice, so the focus has to be put back. */
+  const choice = <T,>(name: string, options: [T, string][], now: T, pick: (v: T) => void, what: 'look' | 'kit' | 'fight') =>
+    row(
+      ...options.map(([value, text], i) => {
+        const b = button(text, () => {
+          pick(value);
+          fillPanel(el, setup, changed);
+          el.querySelector<HTMLElement>(`#${name}-${i}`)?.focus({ preventScroll: true });
+          changed(what);
+        });
+        b.id = `${name}-${i}`;
+        b.setAttribute('aria-pressed', String(value === now));
+        return b;
+      }),
+    );
+  const total = lineupOf(setup).length;
+  const counter = ([kind, text]: [EnemyKind, string]) => {
+    const line = document.createElement('div');
+    line.className = 'counter';
+    const name = document.createElement('span');
+    name.textContent = text;
+    const n = document.createElement('b');
+    n.textContent = String(setup.enemies[kind]);
+    const change = (by: number, sign: string, says: string) => {
+      const b = button(sign, () => {
+        setup.enemies[kind] += by;
+        fillPanel(el, setup, changed);
+        el.querySelector<HTMLElement>(`#${kind}${by}:enabled`)?.focus({ preventScroll: true });
+        changed('fight');
+      });
+      b.id = `${kind}${by}`;
+      b.setAttribute('aria-label', `${says} ${text.toLowerCase()}`);
+      // At least one enemy, or there is no fight.
+      b.disabled = by > 0 ? total >= MOST : !setup.enemies[kind] || total <= 1;
+      return b;
+    };
+    line.append(name, change(-1, '−', 'Fewer'), n, change(1, '+', 'More'));
+    return line;
+  };
+  const numbered = (names: string[]): [number | 'all', string][] => [['all', 'All'], ...names.map((n, i): [number, string] => [i, `${i + 1} ${n}`])];
+  const { look } = setup;
+  const top = el.scrollTop;
+  el.replaceChildren(
+    group(
+      'Weapons',
+      choice('melee', Object.entries(MELEE_NAMES) as [MeleeKind, string][], setup.melee, (v) => (setup.melee = v), 'kit'),
+      note(ABOUT[setup.melee]),
+      choice('gun', Object.entries(GUN_NAMES) as [GunKind, string][], setup.gun, (v) => (setup.gun = v), 'kit'),
+      note(ABOUT[setup.gun]),
+      choice('grenades', [[0, 'No grenades'], [GRENADE.count, `${GRENADE.count} grenades`]], setup.grenades, (v) => (setup.grenades = v), 'kit'),
+      ...(setup.grenades ? [note(ABOUT.grenade)] : []),
+    ),
+    group(`Enemies, ${MOST} at most`, ...KINDS.map(counter)),
+    group('Room', choice('room', (Object.keys(ROOMS) as TestRoom[]).map((r): [TestRoom, string] => [r, ROOM_NAMES[r]]), setup.room, (v) => (setup.room = v), 'fight'), note(ROOMS[setup.room])),
+    group('Floor', choice('floor', numbered(FLOORS), look.floor, (v) => (look.floor = v), 'look')),
+    group('Walls', choice('wall', numbered(WALLS), look.wall, (v) => (look.wall = v), 'look')),
+    group('Lights', choice('light', numbered(LIGHTS), look.light, (v) => (look.light = v), 'look')),
+    note('The fight uses these too. Anything left on All is picked at random.'),
+  );
+  el.scrollTop = top;
+}
+
+/** Looking round the showroom: drag to turn, pinch or scroll to come closer, press something to go up to it. */
+export class Tour {
+  private pins: Pin[] = [];
+  private readonly fingers = new Map<number, { x: number; y: number }>();
+  private moved = 0;
+  open = false;
+
+  constructor(
+    private readonly view: View,
+    private readonly canvas: HTMLElement,
+    private readonly closer: (name: string) => void,
+  ) {
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!this.open) return;
+      if (!this.fingers.size) this.moved = 0;
+      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const from = this.fingers.get(e.pointerId);
+      if (!this.open || !from || !view.orbit) return;
+      const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
+      this.moved += Math.abs(dx) + Math.abs(dy);
+      const other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1];
+      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (other) this.zoom(Math.hypot(from.x - other.x, from.y - other.y) / Math.max(1, Math.hypot(e.clientX - other.x, e.clientY - other.y)));
+      else if (this.moved > 6) view.aimCamera({ ...view.orbit, yaw: view.orbit.yaw - dx * 0.008, pitch: clamp(view.orbit.pitch + dy * 0.006, 0.12, 1.45) });
+    });
+    const up = (e: PointerEvent) => {
+      if (!this.fingers.delete(e.pointerId) || !this.open || e.type !== 'pointerup' || this.moved > 6) return;
+      const r = canvas.getBoundingClientRect();
+      const [x, y] = [e.clientX - r.left, e.clientY - r.top];
+      const gaps = this.pins.map((p) => {
+        const s = view.toScreen(p.x, p.y, p.up / 2);
+        return Math.hypot(s.x - x, s.y - y);
+      });
+      const nearest = gaps.indexOf(Math.min(...gaps));
+      if (gaps[nearest]! < 90) this.goTo(this.pins[nearest]!);
+    };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('wheel', (e) => {
+      if (!this.open) return;
+      e.preventDefault();
+      this.zoom(Math.exp(clamp(e.deltaY, -60, 60) * 0.0025));
+    }, { passive: false });
+  }
+
+  private zoom(by: number): void {
+    const { orbit } = this.view;
+    if (orbit) this.view.aimCamera({ ...orbit, far: clamp(orbit.far * by, 3, 34) });
+  }
+
+  private goTo({ text, x, y, up, yaw = 0.55 }: Pin): void {
+    this.view.aimCamera({ yaw, pitch: 0.42, far: up > 1.5 ? 5.2 : 4.2, x: x + 0.5, y: up * 0.42, z: y + 0.5 });
+    this.closer(text);
+  }
+
+  /** Steps back until the whole room is in the picture. */
+  seeAll(): void {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
+    this.view.aimCamera({ yaw: 0, pitch: 0.82, far: Math.max(20.5, 26 * Math.min(1, h / w)), x: 6, y: 0.2, z: 4.9 });
+    this.closer('');
+  }
+
+  start(pins: Pin[]): void {
+    this.pins = pins;
+    this.open = true;
+    this.view.pin(pins);
+  }
+
+  stop(): void {
+    this.open = false;
+    this.fingers.clear();
+  }
+}
+const clamp = (n: number, least: number, most: number) => Math.max(least, Math.min(most, n));

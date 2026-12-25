@@ -36,6 +36,42 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'attack':
         await attack(view, e.id, e.style, e.hit, maxHp, onHit);
         break;
+      case 'sweep': {
+        const u = view.units.get(e.id);
+        if (!u) break;
+        const from = u.body.rotation.y;
+        await view.tween(260, (t) => (u.body.rotation.y = from + ease(t) * Math.PI * 2));
+        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        break;
+      }
+      case 'spray': {
+        const u = view.units.get(e.id);
+        if (!u) break;
+        face(u, e.to.x + 0.5, e.to.y + 0.5);
+        const { x, z } = u.body.position;
+        const length = Math.hypot(e.to.x + 0.5 - x, e.to.y + 0.5 - z) || 1;
+        await Promise.all([
+          view.shot(u, e.to),
+          view.tween(170, (t) => {
+            const k = (Math.sin(t * Math.PI) * -0.25) / length;
+            u.body.position.set(x + (e.to.x + 0.5 - x) * k, 0, z + (e.to.y + 0.5 - z) * k);
+          }),
+        ]);
+        u.body.position.set(x, 0, z);
+        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        break;
+      }
+      case 'throw': {
+        const u = view.units.get(e.id);
+        if (!u) break;
+        if (u.body.position.x !== e.x + 0.5 || u.body.position.z !== e.y + 0.5) face(u, e.x + 0.5, e.y + 0.5);
+        await view.toss(u, e);
+        break;
+      }
+      case 'bang':
+        await view.bang(e.x, e.y);
+        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        break;
       case 'smash': {
         const u = view.units.get(e.id);
         const middle = e.tiles[0];
@@ -86,14 +122,15 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         const az = u.body.position.z;
         const dx = ax - x;
         const dz = az - z;
-        face(from, ax, az);
+        if (!e.shot) face(from, ax, az);
+        const by = { x: Math.sign(e.to.x + 0.5 - ax), y: Math.sign(e.to.y + 0.5 - az) };
         const blocked = e.hits.length > 0;
         await view.tween(190, (t) => {
           const k = Math.sin(t * Math.PI) * 0.35;
-          from.body.position.set(x + dx * k, 0, z + dz * k);
+          if (!e.shot) from.body.position.set(x + dx * k, 0, z + dz * k);
           // Bounces off whatever is in the way, or slides to the next tile.
           const slide = blocked ? Math.sin(t * Math.PI) * 0.25 : ease(t);
-          view.place(u, ax - 0.5 + dx * slide, az - 0.5 + dz * slide);
+          view.place(u, ax - 0.5 + (blocked ? dx / Math.max(Math.abs(dx), Math.abs(dz), 1) : by.x) * slide, az - 0.5 + (blocked ? dz / Math.max(Math.abs(dx), Math.abs(dz), 1) : by.y) * slide);
         });
         from.body.position.set(x, 0, z);
         view.place(u, e.to.x, e.to.y);

@@ -1,4 +1,5 @@
 import {
+  ACESFilmicToneMapping,
   AmbientLight,
   BackSide,
   BoxGeometry,
@@ -8,12 +9,16 @@ import {
   DataTexture,
   DirectionalLight,
   InstancedMesh,
+  type Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  type MeshStandardMaterial,
   MeshToonMaterial,
   NearestFilter,
+  NoToneMapping,
   Object3D,
+  PCFShadowMap,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
@@ -29,6 +34,8 @@ import { GRID_H, GRID_W } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
 import { barrelGeometry, crateGeometry, eyeGeometry, flameGeometry, tallCrateGeometry, doorGeometry, lampGeometry, looseCrateGeometry, mirrorGeometry, plateGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
+import { type Look, realMaterial, realProp, realUnit } from './real';
+import { type Exhibit, StageSet } from './set';
 
 const TILES = GRID_W * GRID_H;
 const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
@@ -54,6 +61,7 @@ const BEAM = new Color(0xff5a4d);
 const PIECES = 12;
 
 const matrix = new Matrix4();
+const add = (to: Color, c: Color, much: number) => to.setRGB(to.r + c.r * much, to.g + c.g * much, to.b + c.b * much);
 const v3 = new Vector3();
 
 type Range = Weapon | 'threat' | 'aim' | 'blast' | null;
@@ -62,7 +70,7 @@ export interface UnitView {
   id: string;
   kind: Player['kind'] | Enemy['kind'];
   body: Object3D;
-  material: MeshToonMaterial;
+  material: MeshToonMaterial | MeshStandardMaterial;
   shadow: Mesh;
   label: HTMLElement;
 }
@@ -106,6 +114,17 @@ export class View {
   private readonly beam: InstancedMesh;
   /** Where the beam comes in, and the lamp it has to reach. */
   private readonly lamps: InstancedMesh;
+  private readonly grenades = new InstancedMesh(new SphereGeometry(0.11, 12, 8), new MeshBasicMaterial({ color: 0xff5a3c }), 8);
+  private grenadeList: Vec[] = [];
+  /** The gritty look, or null for the cartoon one. Its stage is made when first needed. */
+  private look: Look | null = null;
+  private set: StageSet | null = null;
+  private readonly cartoonLights: Object3D[];
+  /** What each mesh looks like in the cartoon, to go back to. */
+  private readonly cartoon: { mesh: InstancedMesh | Mesh; geometry: BufferGeometry; material: Material | Material[]; prop: Parameters<typeof realProp>[0] }[];
+  /** Where the camera is in the showroom: angles, how far, and what it looks at. Null in a fight. */
+  orbit: { yaw: number; pitch: number; far: number; x: number; y: number; z: number } | null = null;
+  private pins: { el: HTMLElement; x: number; y: number; up: number }[] = [];
   private puzzle: Puzzle | null = null;
   private crateList: Crate[] = [];
   private barrelList: Barrel[] = [];
@@ -156,7 +175,12 @@ export class View {
 
     const sun = new DirectionalLight(0xfff3dc, 2.2);
     sun.position.set(-3.5, 8, 6.5);
-    this.scene.add(new AmbientLight(0xbfe3e6, 1.5), sun);
+    this.cartoonLights = [new AmbientLight(0xbfe3e6, 1.5), sun];
+    this.scene.add(...this.cartoonLights, this.grenades);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.grenades.frustumCulled = false;
+    this.grenades.count = 0;
 
     this.floor = new InstancedMesh(new PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2), new MeshBasicMaterial(), TILES);
     for (let i = 0; i < TILES; i++) this.floor.setColorAt(i, FLOOR[0]!);
@@ -200,6 +224,7 @@ export class View {
       this.doors.push(door);
     }
 
+    this.cartoon = ([[this.crates, 'crate'], [this.tall, 'tall'], [this.barrels, 'barrel'], [this.medCells, 'medCell'], ...this.doors.map((d) => [d.slab, 'door'] as const)] as const).map(([mesh, prop]) => ({ mesh, geometry: mesh.geometry, material: mesh.material, prop }));
     this.baseProjection.copy(this.camera.projectionMatrix);
     this.setRoom(10, 8, [4]);
 
@@ -236,8 +261,40 @@ export class View {
     this.placeCamera();
   }
 
+  /** Swaps between the cartoon and the gritty look. */
+  private dress(state: FightState, exhibits: Exhibit[]): void {
+    const { look } = this;
+    if (look) this.set ??= new StageSet(this.scene, this.renderer);
+    for (const { mesh, geometry, material, prop } of this.cartoon) {
+      mesh.geometry = look ? realProp(prop) : geometry;
+      mesh.material = look ? (prop === 'tall' ? this.set!.glassy : this.set!.solid) : material;
+      mesh.castShadow = mesh.receiveShadow = look !== null;
+    }
+    for (const l of this.cartoonLights) l.visible = !look;
+    this.floor.visible = this.room!.visible = !look;
+    this.renderer.toneMapping = look ? ACESFilmicToneMapping : NoToneMapping;
+    this.renderer.toneMappingExposure = 1.2;
+    this.renderer.setClearColor(look ? 0x05080a : 0x14282c);
+    if (look) this.set!.show(look, state.w, state.h, this.doorAt, [...state.crates, ...state.barrels], exhibits);
+    else this.set?.hide();
+  }
+
+  /** Moves the showroom's camera. */
+  aimCamera(orbit: NonNullable<View['orbit']>): void {
+    this.orbit = orbit;
+    this.frameUp();
+    this.invalidate();
+  }
+
   private placeCamera(): void {
     const { w, h } = this;
+    if (this.orbit) {
+      const { yaw, pitch, far, x, y, z } = this.orbit;
+      this.camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * far, y + Math.sin(pitch) * far, z + Math.cos(yaw) * Math.cos(pitch) * far);
+      this.camera.lookAt(x, y, z);
+      this.camera.updateMatrixWorld();
+      return;
+    }
     if (this.turned) this.camera.position.set(w / 2 - 8, 17, h / 2);
     else this.camera.position.set(w / 2, 15, h / 2 + 13.5);
     this.camera.lookAt(w / 2, 0, h / 2);
@@ -259,7 +316,23 @@ export class View {
     this.renderer.setPixelRatio(this.maxRatio);
     this.renderer.setSize(w, h, false);
     for (const d of this.doors) d.size = null;
+    this.frameUp();
+    // Resizing wipes the canvas, so waiting for the next frame would show a blank flash.
+    this.draw();
+  }
 
+  /** Crops the picture to the room, or in the showroom just fits the screen. */
+  private frameUp(): void {
+    const { width: w, height: h } = this;
+    if (this.orbit) {
+      this.placeCamera();
+      // As much is seen from side to side on a tall screen as on a wide one.
+      const k = Math.min(1, w / h);
+      matrix.makeScale((k * h) / w, k, 1);
+      this.camera.projectionMatrix.multiplyMatrices(matrix, this.baseProjection);
+      this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+      return;
+    }
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const x of [-0.4, this.w + 0.45]) {
       for (const [y, z] of [[2.15, 0], [1.6, -0.4], [-0.4, -0.4], [-0.4, this.h + 0.4]] as const) {
@@ -276,8 +349,6 @@ export class View {
     matrix.makeScale(sx, k, 1).setPosition((-sx * (x0 + x1)) / 2, (-k * (y0 + y1)) / 2, 0);
     this.camera.projectionMatrix.multiplyMatrices(matrix, this.baseProjection);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
-    // Resizing wipes the canvas, so waiting for the next frame would show a blank flash.
-    this.draw();
   }
 
   private draw(): void {
@@ -329,6 +400,12 @@ export class View {
   /** Only the playtest changes this, to get through fights it does nothing in. */
   speed = 1;
 
+  /** Also only for the playtest: draws at a low resolution, for machines without a graphics card. */
+  rough(): void {
+    this.maxRatio = 0.4;
+    this.resize();
+  }
+
   tween(ms: number, step: (t: number) => void): Promise<void> {
     return new Promise((done) => {
       this.tweens.add({ start: -1, ms: (this.reducedMotion ? Math.min(ms, 80) : ms) / this.speed, step, done });
@@ -339,8 +416,13 @@ export class View {
   wait = (ms: number) => this.tween(ms, () => {});
 
   /** Clears the last fight and sets up a new one. */
-  load(state: FightState): void {
+  load(state: FightState, look: Look | null = null, exhibits: Exhibit[] = []): void {
     for (const id of [...this.units.keys()]) this.remove(id);
+    this.look = look;
+    if (!exhibits.length) {
+      this.orbit = null;
+      this.pin([]);
+    }
     this.setRoom(state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1));
     for (const [mesh, crates] of [[this.crates, state.crates.filter((c) => !c.tall && !c.loose && !c.mirror)], [this.tall, state.crates.filter((c) => c.tall)]] as const) {
       crates.forEach((c, i) => mesh.setMatrixAt(i, matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5)));
@@ -357,6 +439,8 @@ export class View {
       d.slab.position.set(state.w + 0.25, 0, at ?? 0);
       d.strip.position.set(state.w + 0.33, 0.006, at ?? 0);
     });
+    this.dress(state, exhibits);
+    this.setGrenades(state.grenades);
     this.puzzle = state.puzzle;
     this.setPieces(state.crates);
     this.setMedCells(state.pickups);
@@ -373,11 +457,15 @@ export class View {
   }
 
   private add(u: Player | Enemy): void {
-    const geometry: BufferGeometry = unitGeometry(u.kind === 'player' ? 'player' : u.nature);
-    const material = this.toonMaterial();
+    const shapeOf = this.look ? realUnit : unitGeometry;
+    const geometry: BufferGeometry = u.kind === 'player' ? shapeOf('player', u.melee, u.gun) : shapeOf(u.nature);
+    const material = this.look ? realMaterial() : this.toonMaterial();
     const body = new Object3D();
-    body.add(new Mesh(geometry, material), new Mesh(geometry, this.outline));
-    const shadow = new Mesh(this.shadowGeometry, this.shadowMaterial);
+    const model = new Mesh(geometry, material);
+    body.add(model);
+    if (this.look) model.castShadow = model.receiveShadow = true;
+    else body.add(new Mesh(geometry, this.outline));
+    const shadow = this.look ? new Mesh(this.set!.shadeGeometry, this.set!.shade) : new Mesh(this.shadowGeometry, this.shadowMaterial);
     if (u.kind === 'brute') shadow.scale.setScalar(1.35);
     // Everyone starts turned towards the middle, and a little towards the camera.
     body.rotation.y = u.kind === 'player' ? -0.35 : Math.PI + 0.35;
@@ -522,9 +610,43 @@ export class View {
     const fires = floor.filter((f) => f.kind === 'fire');
     fires.forEach((f, i) => this.flames.setMatrixAt(i, matrix.makeTranslation(f.x + 0.5, 0, f.y + 0.5)));
     this.flames.count = fires.length;
-    this.flames.visible = fires.length > 0;
+    this.flames.visible = fires.length > 0 && !this.look;
+    if (this.look) this.set!.setFloor(floor);
     this.flames.instanceMatrix.needsUpdate = true;
     this.repaint();
+  }
+
+  setGrenades(grenades: Vec[]): void {
+    this.grenadeList = grenades;
+    grenades.forEach((g, i) => this.grenades.setMatrixAt(i, matrix.makeTranslation(g.x + 0.5, 0.12, g.y + 0.5)));
+    this.grenades.count = grenades.length;
+    this.grenades.instanceMatrix.needsUpdate = true;
+    this.invalidate();
+  }
+
+  /** A grenade in flight, and then on the floor. */
+  async toss(from: UnitView, to: Vec): Promise<void> {
+    const landed = [...this.grenadeList];
+    const { x, z } = from.body.position;
+    this.setGrenades([...landed, to]);
+    await this.tween(420, (t) => {
+      this.grenades.setMatrixAt(landed.length, matrix.makeTranslation(x + (to.x + 0.5 - x) * t, 0.7 + Math.sin(t * Math.PI) * 1.3 - 0.58 * t, z + (to.y + 0.5 - z) * t));
+      this.grenades.instanceMatrix.needsUpdate = true;
+    });
+    this.setGrenades([...landed, to]);
+  }
+
+  /** Labels fixed to places in the room. */
+  pin(pins: { text: string; x: number; y: number; up: number }[]): void {
+    for (const p of this.pins) p.el.remove();
+    this.pins = pins.map(({ text, ...where }) => {
+      const el = document.createElement('div');
+      el.className = 'pin';
+      el.textContent = text;
+      this.labels.append(el);
+      return { el, ...where };
+    });
+    this.invalidate();
   }
 
   /** Shows where the player would be noticed. */
@@ -544,6 +666,12 @@ export class View {
   /** The bang, then what it leaves behind. */
   async blast(x: number, y: number, floor: FloorTile[]): Promise<void> {
     this.setBarrels(this.barrelList.filter((b) => b.x !== x || b.y !== y));
+    await this.bang(x, y);
+    this.setFloor(floor);
+  }
+
+  async bang(x: number, y: number): Promise<void> {
+    this.setGrenades(this.grenadeList.filter((g) => g.x !== x || g.y !== y));
     this.boom.position.set(x + 0.5, 0.35, y + 0.5);
     this.boom.visible = true;
     await this.tween(240, (t) => {
@@ -551,7 +679,6 @@ export class View {
       (this.boom.material as MeshBasicMaterial).opacity = 0.85 * (1 - t);
     });
     this.boom.visible = false;
-    this.setFloor(floor);
   }
 
   setMood(id: string, mood: keyof typeof MOOD): void {
@@ -590,6 +717,7 @@ export class View {
   private repaint(): void {
     if (!this.painted) return;
     const [reachable, inRange, danger, hover] = this.painted;
+    if (this.look) return this.relight();
     const color = new Color();
     for (let i = 0; i < TILES; i++) {
       color.copy(FLOOR[(i + Math.floor(i / GRID_W)) % 2]!);
@@ -606,6 +734,25 @@ export class View {
       this.floor.setColorAt(i, color);
     }
     this.floor.instanceColor!.needsUpdate = true;
+    this.invalidate();
+  }
+
+  /** The same in the gritty look, where tiles glow instead of changing colour. */
+  private relight(): void {
+    const [reachable, inRange, danger, hover] = this.painted!;
+    this.set!.light(
+      Array.from({ length: TILES }, (_, i) => {
+        const color = new Color(0);
+        if (i % GRID_W >= this.w || i >= this.h * GRID_W) return color;
+        if (reachable(i)) add(color, MOVE, 0.24);
+        const range = inRange(i);
+        const tint = range === 'threat' ? THREAT : range === 'blast' ? DANGER : range === 'aim' ? RANGE.gun : range ? RANGE[range] : null;
+        if (tint) add(color, tint, range === 'gun' ? 0.32 : 0.6);
+        if (danger.some((d) => d.y * GRID_W + d.x === i)) add(color, DANGER, 0.9);
+        if (i === hover) add(color, HOVER, 0.55);
+        return color;
+      }),
+    );
     this.invalidate();
   }
 
@@ -628,6 +775,10 @@ export class View {
   }
 
   private placeLabels(): void {
+    for (const { el, x, y, up } of this.pins) {
+      const p = this.toScreen(x, y, up);
+      el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
+    }
     for (const u of this.units.values()) {
       const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, HEIGHT[u.kind] + 0.1);
       u.label.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translateY(-100%)`;

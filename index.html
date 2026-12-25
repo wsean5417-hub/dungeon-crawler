@@ -32,6 +32,7 @@
       <main id="stage">
         <canvas id="view" tabindex="0" aria-label="Battle grid. WASD or arrow keys choose a tile, Enter moves or attacks."></canvas>
         <div id="labels" aria-hidden="true"></div>
+        <div id="tour" hidden><span id="tour-text"></span><button id="tour-back" type="button">See everything</button></div>
         <!-- Hides itself again when its animation ends. -->
         <p id="banner" aria-hidden="true" hidden></p>
         <div id="target" hidden>
@@ -48,8 +49,17 @@
         <button id="reload" type="button">Reload<kbd>R</kbd></button>
         <button id="defend" type="button">Defend<kbd>F</kbd></button>
         <button id="aim" type="button" aria-pressed="false">Aim<kbd>Q</kbd></button>
+        <button id="throw" type="button" aria-pressed="false" hidden>Grenade<kbd>G</kbd></button>
         <button id="end" class="primary" type="button"><span id="end-label">End turn</span><kbd>E</kbd></button>
       </footer>
+      <!-- For testing only: remove before release. -->
+      <section id="testing" aria-label="Testing area" hidden>
+        <div id="testing-top">
+          <button id="testing-back" class="quiet" type="button">Back</button>
+          <button id="testing-fight" class="primary" type="button">Fight</button>
+        </div>
+        <div id="testing-panel"></div>
+      </section>
     </div>
     <div id="overlay">
       <div id="panel">
@@ -59,6 +69,7 @@
           <button id="play-run" class="primary" type="button">Start a run</button>
           <!-- For testing only: remove before release. -->
           <button id="play-practice" type="button">Practice the harder fight</button>
+          <button id="play-testing" type="button">Testing area</button>
         </div>
         <details id="howto">
           <summary>All the rules</summary>

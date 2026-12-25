@@ -1,4 +1,4 @@
-import { CHARGE, ENEMY, GRID_H, GRID_W, READY, WEAPONS } from './balance';
+import { CHARGE, ENEMY, GRID_H, GRID_W, GUNS, READY, WEAPONS } from './balance';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, patrolSteps, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { dice, mix } from './random';
 import { burn, caught, explode, touchFloor } from './hazards';
@@ -113,7 +113,7 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   if ((enemy.nature === 'flanker' || enemy.nature === 'hunter') && targets.some((p) => p.aiming)) {
     // The clever ones go round anywhere a player is aiming. With no way round, they sometimes hang back
     // for a turn, but never two running, and some turns they simply risk it.
-    const aimed = [...blocked.keys()].filter((i) => targets.some((p) => p.aiming && covers(state, p, p.aiming, tileAt(i))));
+    const aimed = [...blocked.keys()].filter((i) => targets.some((p) => p.aiming && covers(state, p, p.aiming, tileAt(i), GUNS[p.gun].range)));
     const dodging = blocked.slice();
     for (const i of aimed) dodging[i] = 1;
     const safe = distanceField(enemy, dodging, stats.move);
@@ -246,7 +246,7 @@ function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[
 
 /** The first player ready to fire at this tile. */
 const watcher = (state: FightState, tile: Vec) =>
-  standing(state).find((p) => p.aiming && p.ammo > 0 && covers(state, p, p.aiming, tile));
+  standing(state).find((p) => p.aiming && p.ammo > 0 && covers(state, p, p.aiming, tile, GUNS[p.gun].range));
 
 /** One shot. Cover counts, as it does for any handgun. */
 function snap(state: FightState, shooter: Player, enemy: Enemy, events: GameEvent[]): void {

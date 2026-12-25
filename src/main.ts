@@ -1,15 +1,17 @@
-import { GOAL_HEALTH, GRID_H, GRID_W, LIVES, PLAYER, WEAPONS } from './engine/balance';
+import { GOAL_HEALTH, GRID_H, GRID_W, GUNS, LIVES, PLAYER } from './engine/balance';
 import { threatened } from './engine/ai';
 import { caught } from './engine/hazards';
-import { applyAction, cannotShove, carefulField, moveField, pathToExit, previewAttack } from './engine/fight';
+import { applyAction, cannotShove, cannotThrow, carefulField, inBang, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
 import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, UNREACHED } from './engine/grid';
-import { ROOMS } from './engine/rooms';
+import { makeTest, ROOMS } from './engine/rooms';
 import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/puzzle';
 import { enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
 import { createFight } from './engine/scenarios';
 import type { Action, Barrel, Crate, Enemy, FightState, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
 import { nextTip } from './ui/tips';
+import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
+import type { Look } from './render/real';
 import { playEvents } from './render/playback';
 import { View } from './render/view';
 
@@ -22,13 +24,18 @@ const STEPS: Record<string, [number, number]> = {
   arrowup: [0, -1], w: [0, -1],
   arrowdown: [0, 1], s: [0, 1],
 };
-const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', q: 'aim', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun', '3': 'use-shove' };
+const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', q: 'aim', g: 'throw', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun', '3': 'use-shove' };
 
 let view: View;
 let state: FightState | null = null;
 /** The run in progress, or null in a practice fight. */
 let run: Run | null = null;
 let practice: ScenarioId = 'hard';
+/** What was chosen in the testing area, and whether the current fight came from there. */
+const setup: Setup = newSetup();
+let test = false;
+let testLook: Look | null = null;
+let tour: Tour;
 let selected: string | null = null;
 let hover = -1;
 /** Stands for the first door in `hover`: one past the last tile. The second door comes after it. */
@@ -39,6 +46,8 @@ let busy = false;
 /** True while choosing where to be ready to fire, and the tile pointed at so far. */
 let aiming = false;
 let aimTile: Vec | null = null;
+/** The same, but for where to throw a grenade. */
+let throwing = false;
 /** True while the player still has the action a kill gave back. */
 let bonus = false;
 /** The same, before the first move that can still be undone. */
@@ -62,7 +71,7 @@ let careful: Uint8Array | null = null;
 function init() {
   const canvas = $('view');
   const point = (e: PointerEvent) => {
-    if (busy || !state || over(state)) return;
+    if (busy || !state || over(state) || tour.open) return;
     if (aiming) {
       const spot = aimSpot(e);
       canvas.style.cursor = spot ? 'pointer' : '';
@@ -95,7 +104,7 @@ function init() {
   canvas.addEventListener('pointerup', (e) => {
     if (e.pointerId !== pressed) return;
     pressed = -1;
-    if (busy || !state || over(state)) return;
+    if (busy || !state || over(state) || tour.open) return;
     if (aiming) {
       // Pressing yourself, or outside the grid, calls it off.
       aimAt(aimSpot(e));
@@ -127,7 +136,7 @@ function init() {
   });
   // Reaching the grid with Tab lights up the player's tile, so keyboard users can see where they are.
   canvas.addEventListener('focus', () => {
-    if (busy || !state || aiming || cursor >= 0 || !canvas.matches(':focus-visible')) return;
+    if (busy || !state || aiming || tour.open || cursor >= 0 || !canvas.matches(':focus-visible')) return;
     cursor = tileIndex(me(state).x, me(state).y);
     paint();
   });
@@ -136,7 +145,11 @@ function init() {
   button('reload').onclick = () => (state && locked(state) ? startOver(state) : void act({ type: 'reload' }));
   button('defend').onclick = () => void act({ type: 'defend' });
   button('aim').onclick = () => {
-    setAiming(!aiming);
+    setAiming(!aiming || throwing);
+    canvas.focus({ preventScroll: true });
+  };
+  button('throw').onclick = () => {
+    setAiming(!throwing, true);
     canvas.focus({ preventScroll: true });
   };
   button('end').onclick = () => {
@@ -150,15 +163,26 @@ function init() {
   button('use-shove').onclick = () => selected && void act({ type: 'shove', target: selected });
   button('play-run').onclick = () => {
     if (busy) return;
+    if (test) return startTest();
     // After losing a life, this goes back into the same room.
     if (run?.status !== 'playing') run = startRun(newSeed(), [{ id: ME, name: 'You' }]);
     begin(enterRoom(run));
     showTitle(run);
   };
   button('play-practice').onclick = () => startPractice('hard');
-  button('restart').onclick = () => (run ? begin(enterRoom(run)) : startPractice(practice));
+  button('play-testing').onclick = openTesting;
+  button('testing-fight').onclick = startTest;
+  button('testing-back').onclick = () => {
+    closeTesting();
+    test = false;
+    showFirst();
+    showPanel('Clear the ship', 'Start a new run whenever you like.', 'menu');
+  };
+  button('tour-back').onclick = () => tour.seeAll();
+  button('restart').onclick = () => (test ? startTest() : run ? begin(enterRoom(run)) : startPractice(practice));
   button('quit').onclick = () => {
     if (busy) return;
+    if (test) return openTesting();
     run = null;
     showPanel('Clear the ship', 'Start a new run whenever you like.', 'menu');
   };
@@ -179,7 +203,7 @@ function init() {
   addEventListener('keydown', (e) => {
     // Holding the key that opened the attack box or ended the fight must not press the button focused next.
     if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
-    if (e.ctrlKey || e.metaKey || e.altKey || busy || !$('overlay').hidden) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || busy || tour.open || !$('overlay').hidden) return;
     const step = STEPS[e.key.toLowerCase()];
     if (step) {
       e.preventDefault();
@@ -213,7 +237,11 @@ function init() {
   });
   new ResizeObserver(() => selected && placeTarget()).observe($('stage'));
 
-  // Shown behind the start panel.
+  showFirst();
+}
+
+/** Shown behind the start panel. */
+function showFirst() {
   state = createFight('standard', [{ id: ME, name: 'You' }], newSeed());
   named = '';
   view.load(state);
@@ -223,28 +251,69 @@ function init() {
 /** Random, except in the automated playtest, which has to repeat exactly. */
 const newSeed = () => (import.meta.env.MODE === 'e2e' ? 1 : Math.floor(Math.random() * 2 ** 32));
 
+/** The showroom, with everything there is and the choices for a fight. */
+function openTesting() {
+  if (busy) return;
+  test = true;
+  run = null;
+  select(null);
+  $('app').classList.add('testing');
+  $('testing').hidden = false;
+  $('banner').hidden = true;
+  $('overlay').hidden = true;
+  $('app').inert = false;
+  fillPanel($('testing-panel'), setup, (what) => what !== 'fight' && furnish());
+  furnish();
+  tour.seeAll();
+  button('testing-fight').focus({ preventScroll: true });
+}
+function furnish() {
+  const { state: shown, exhibits, pins } = showroom(setup);
+  state = shown;
+  reach = null;
+  named = '';
+  view.load(shown, setup.look, exhibits);
+  view.paint(() => false, () => null, [], -1);
+  tour.start(pins);
+}
+function closeTesting() {
+  tour.stop();
+  $('app').classList.remove('testing');
+  $('testing').hidden = $('tour').hidden = true;
+}
+function startTest() {
+  if (busy) return;
+  // Trying again keeps the same surroundings.
+  if (tour.open || !testLook) testLook = settle(setup.look);
+  closeTesting();
+  run = null;
+  test = true;
+  begin(makeTest(setup.room, lineupOf(setup), newSeed(), { id: ME, name: 'You', melee: setup.melee, gun: setup.gun, grenades: setup.grenades }), testLook);
+}
+
 function startPractice(scenario: ScenarioId) {
   if (busy) return;
   run = null;
+  test = false;
   practice = scenario;
   begin(createFight(scenario, [{ id: ME, name: 'You' }], newSeed()));
 }
 
 /** Puts a fight on screen and hands over the controls. */
-function begin(fight: FightState) {
+function begin(fight: FightState, look: Look | null = null) {
   if (busy) return;
   state = fight;
   keepTurn();
-  tip = locked(fight) ? '' : nextTip(fight);
+  tip = locked(fight) || test ? '' : nextTip(fight);
   goalNote = fight.goal ? goalHint(fight.goal, GOAL_HEALTH) : '';
   selected = null;
   hover = cursor = -1;
-  aiming = bonus = false;
+  aiming = throwing = bonus = false;
   aimTile = null;
-  button('aim').setAttribute('aria-pressed', 'false');
+  showAiming();
   $('banner').hidden = true;
   named = '';
-  view.load(state);
+  view.load(state, look);
   $('overlay').hidden = true;
   $('app').inert = false;
   refresh();
@@ -318,16 +387,28 @@ function steerAim(dx: number, dy: number) {
   paint();
 }
 
-function setAiming(on: boolean) {
+function showAiming() {
+  button('aim').setAttribute('aria-pressed', String(aiming && !throwing));
+  button('throw').setAttribute('aria-pressed', String(throwing));
+}
+
+/** Starts or stops choosing a tile, to be ready to fire at or, with `grenade`, to throw one onto. */
+function setAiming(on: boolean, grenade = false) {
   aiming = on;
+  throwing = on && grenade;
   aimTile = null;
   hover = cursor = -1;
-  button('aim').setAttribute('aria-pressed', String(on));
+  showAiming();
   select(null);
 }
 
 /** Settles on a direction. None, or the one already chosen, just closes the choice. */
 function aimAt(tile: Vec | null) {
+  if (throwing) {
+    if (tile) void act({ type: 'throw', x: tile.x, y: tile.y });
+    else setAiming(false);
+    return;
+  }
   const now = state && me(state).aiming;
   const dir = tile && state && heading(me(state), tile);
   if (dir && tile && !(dir.x === now?.x && dir.y === now.y)) void act({ type: 'aim', x: tile.x, y: tile.y });
@@ -374,9 +455,9 @@ async function act(action: Action) {
   if (action.type === 'end') tip = '';
   // In puzzle rooms it says what to do, so it stays.
   if (!locked(before)) goalNote = '';
-  aiming = false;
+  aiming = throwing = false;
   aimTile = null;
-  button('aim').setAttribute('aria-pressed', 'false');
+  showAiming();
   hover = -1;
   selected = null;
   state = result.state;
@@ -385,7 +466,7 @@ async function act(action: Action) {
   if (document.activeElement instanceof HTMLButtonElement) $('view').focus({ preventScroll: true });
   $('target').hidden = true;
   reach = null;
-  for (const id of ['undo', 'reload', 'defend', 'aim', 'end', 'restart', 'quit']) button(id).disabled = true;
+  for (const id of ['undo', 'reload', 'defend', 'aim', 'throw', 'end', 'restart', 'quit']) button(id).disabled = true;
   if (action.type === 'end') {
     bonus = false;
     $('turn').textContent = 'Enemy turn';
@@ -415,7 +496,7 @@ async function act(action: Action) {
         showBanner('Kill!', '+1 action');
       },
       snap: () => {
-        pips('ammo', me(after).ammo, WEAPONS.gun.clip);
+        pips('ammo', me(after).ammo, GUNS[me(after).gun].clip);
         paint({ ...before, players: before.players.map((p) => ({ ...p, aiming: null })) });
       },
       goal: (goal) => {
@@ -437,7 +518,7 @@ async function act(action: Action) {
 /** Through the door: on to the next room, or the end of the run. */
 function moveOn(fight: FightState) {
   if (!run) {
-    showPanel('Room cleared', `You left with ${me(fight).hp} of ${PLAYER.hp} health.`, 'practice');
+    showPanel('Room cleared', `You left with ${me(fight).hp} of ${PLAYER.hp} health.`, test ? 'test' : 'practice');
     return;
   }
   run = nextRoom(run, fight);
@@ -456,7 +537,7 @@ function moveOn(fight: FightState) {
 function goDown(fight: FightState) {
   const lasted = `You lasted ${count(fight.round, 'round', 'rounds')}.`;
   if (!run) {
-    showPanel('You went down', lasted, 'practice');
+    showPanel('You went down', lasted, test ? 'test' : 'practice');
     return;
   }
   run = loseLife(run);
@@ -493,13 +574,16 @@ function select(id: string | null) {
   }
   const mine = isBarrel(enemy) && caught(state, enemy, me(state));
   $('target-name').textContent = isBarrel(enemy) ? `${BARRELS[enemy.leaves].name}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Hurts everyone on the red tiles.'}` : `${enemy.name}, ${enemy.hp} health`;
-  for (const [weapon, name] of [['sword', 'Sword'], ['gun', 'Handgun']] as const) {
+  const you = me(state);
+  const free = quickStab(you) && state.status === 'fighting' ? ', free' : '';
+  const names = [['sword', MELEE_NAMES[you.melee], isBarrel(enemy) ? '' : you.melee === 'axe' ? ' to all around' : free], ['gun', GUN_NAMES[you.gun], you.gun === 'shotgun' && !isBarrel(enemy) ? ' in a cone' : '']] as const;
+  for (const [weapon, name, extra] of names) {
     const b = button(`use-${weapon}`);
     const p = previewAttack(state, me(state), enemy, weapon);
     b.disabled = !p.ok;
     const key = document.createElement('kbd');
     key.textContent = weapon === 'sword' ? '1' : '2';
-    b.replaceChildren(p.ok ? `${name}: ${p.damage}${p.cover ? ' (in cover)' : ' damage'}` : `${name}: ${p.reason.toLowerCase()}`, key);
+    b.replaceChildren(p.ok ? `${name}: ${p.damage}${p.cover ? ' (in cover)' : extra || ' damage'}` : `${name}: ${p.reason.toLowerCase()}`, key);
   }
   const shove = button('use-shove');
   shove.hidden = isBarrel(enemy);
@@ -561,6 +645,7 @@ const describeDoor = (i: number) => {
 const restingHint = () => {
   if (state && locked(state)) return goalNote;
   if (state?.status === 'exploring') return state.exits.length > 1 ? 'Take the ordinary door, or chance the one with a sign?' : `Look around, ${nearestDoor(state) < 0 ? 'then head for the door' : 'or leave by the door'}`;
+  if (throwing) return 'Pick where it lands. It goes off after the enemies have moved.';
   if (aiming) return 'Pick a tile. The first enemy to step into the gold gets shot.';
   if (goalNote) return goalNote;
   if (tip) return tip;
@@ -633,7 +718,8 @@ function paint(s = state) {
   const barrel = [target, under].find((t) => t && isBarrel(t)) as Barrel | undefined;
   // Where the player is ready to fire. While choosing, everything in range shows until a tile is pointed at.
   const facing = aiming ? aimTile && heading(me(s), aimTile) : me(s).aiming;
-  const watched = new Set((facing ? cone(s, me(s), facing) : []).map((t) => tileIndex(t.x, t.y)));
+  const { range } = GUNS[me(s).gun];
+  const watched = new Set((facing && !throwing ? cone(s, me(s), facing, range) : []).map((t) => tileIndex(t.x, t.y)));
   const shown = (target && !isBarrel(target) ? target.id : undefined) ?? (pointed && !busy ? pointed.id : '');
   if (shown !== named) {
     showCondition(s, named);
@@ -666,12 +752,14 @@ function paint(s = state) {
       zone ? (zone[i] ? 'threat' : null)
       : barrel ? (caught(s, barrel, at(i)) ? 'blast' : null)
       : (watched.has(i) && !from) || i === to ? 'aim'
-      : aiming ? (!aimTile && distance(me(s), at(i)) > 0 && distance(me(s), at(i)) <= WEAPONS.gun.range && sees(s, me(s), at(i)) ? 'gun' : null)
+      : throwing ? (aimTile && cannotThrow(s, me(s), aimTile) === null ? (inBang(aimTile, at(i)) ? 'blast' : null) : cannotThrow(s, me(s), at(i)) === null && i % GRID_W < s.w && i < s.h * GRID_W ? 'gun' : null)
+      : aiming ? (!aimTile && distance(me(s), at(i)) > 0 && distance(me(s), at(i)) <= range && sees(s, me(s), at(i)) ? 'gun' : null)
       : !from ? null
       : strikes(open, from, at(i)) ? 'sword'
-      : distance(from, at(i)) <= WEAPONS.gun.range && sees(s, from, at(i)) ? 'gun'
+      : distance(from, at(i)) <= range && sees(s, from, at(i)) ? 'gun'
       : null,
-    s.enemies.flatMap((e) => e.windup ?? []),
+    // About to be hit: by a brute, or by a grenade that is lying there.
+    [...s.enemies.flatMap((e) => e.windup ?? []), ...s.grenades.flatMap((g) => Array.from({ length: DOOR }, (_, i) => at(i)).filter((t) => t.x < s.w && t.y < s.h && inBang(g, t)))],
     lit,
   );
   const exploring = s.status === 'exploring' && !busy;
@@ -694,15 +782,21 @@ function refresh() {
   view.setMedCells(state.pickups);
   view.setHealth(ME, p.hp / p.maxHp);
   showMoves(p.ap);
-  pips('ammo', p.ammo, WEAPONS.gun.clip);
+  const { clip } = GUNS[p.gun];
+  pips('ammo', p.ammo, clip);
   $('turn').textContent = live ? (state.alertedAt === null ? 'Unnoticed, your turn' : `Round ${state.round}, your turn`) : !exploring ? '' : !state.puzzle ? 'Room clear' : shut ? 'Door locked' : 'Door open';
   $('actions').classList.toggle('puzzle', shut);
   button('undo').firstChild!.textContent = shut ? 'Undo' : 'Undo move';
   button('reload').firstChild!.textContent = shut ? 'Start over' : 'Reload';
   button('undo').disabled = shut ? !state.puzzle!.log.length : !live || !state.undo.length;
-  button('reload').disabled = shut ? !canReset(state) : !live || p.ap < 1 || p.ammo >= WEAPONS.gun.clip;
+  button('reload').disabled = shut ? !canReset(state) : !live || p.ap < 1 || p.ammo >= clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
   button('aim').disabled = !live || p.ammo < 1 || (p.ap < 1 && !p.aiming);
+  const carries = test && setup.grenades > 0;
+  button('throw').hidden = !carries;
+  $('actions').classList.toggle('carries', carries);
+  button('throw').firstChild!.textContent = `Grenade (${p.grenades})`;
+  button('throw').disabled = !live || p.ap < 1 || !p.grenades;
   const door = nearestDoor(state);
   const sign = state.exits[door]?.sign;
   button('end').disabled = !live && door < 0;
@@ -721,7 +815,7 @@ function refresh() {
     view.setMood(e.id, state.alertedAt === null ? 'unaware' : e.burning ? 'burning' : 'normal');
   }
   view.setMood(ME, p.burning ? 'burning' : 'normal');
-  $('room').textContent = run ? `Room ${run.room + 1} of ${ROOMS}` : 'Practice';
+  $('room').textContent = run ? `Room ${run.room + 1} of ${ROOMS}` : test ? 'Testing' : 'Practice';
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
   if (over(state)) hint('');
@@ -748,6 +842,7 @@ function showGoal(goal: Goal | null) {
 function pips(id: string, on: number, total: number) {
   const el = $(id);
   while (el.childElementCount < total) el.append(document.createElement('i'));
+  while (el.childElementCount > total) el.lastElementChild!.remove();
   [...el.children].forEach((c, i) => c.classList.toggle('on', i < on));
   el.setAttribute('role', 'img');
   el.setAttribute('aria-label', `${on} of ${total}`);
@@ -759,13 +854,15 @@ function hint(text: string) {
 }
 
 /** `kind` decides what the buttons offer. */
-function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'retry' | 'over') {
+function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'retry' | 'over' | 'test') {
   select(null);
   $('panel-title').textContent = title;
   $('panel-text').textContent = text;
   $('howto').hidden = kind !== 'menu';
-  button('play-run').textContent = kind === 'retry' ? 'Try again' : kind === 'over' ? 'New run' : 'Start a run';
-  button('play-practice').hidden = kind === 'retry' || kind === 'over';
+  button('play-run').textContent = kind === 'retry' ? 'Try again' : kind === 'test' ? 'Fight again' : kind === 'over' ? 'New run' : 'Start a run';
+  button('play-practice').hidden = kind === 'retry' || kind === 'over' || kind === 'test';
+  button('play-testing').hidden = kind === 'retry' || kind === 'over';
+  button('play-testing').textContent = kind === 'test' ? 'Change the setup' : 'Testing area';
   $('overlay').hidden = false;
   $('app').inert = true;
   button('play-run').focus({ preventScroll: true });
@@ -795,6 +892,7 @@ if (import.meta.env.MODE === 'e2e') {
       },
       practise: startPractice,
       hurry: (times: number) => (view.speed = times),
+      rough: () => view.rough(),
       visit: (room: number, seed: number, kind: RoomKind = 'plain') => {
         run = { ...startRun(seed, [{ id: ME, name: 'You' }]), room, path: [...Array<RoomKind>(room).fill('plain'), kind] };
         begin(enterRoom(run));
@@ -827,6 +925,11 @@ if (import.meta.env.MODE === 'e2e') {
 // Last, so that everything above is ready to use.
 try {
   view = new View($<HTMLCanvasElement>('view'), $('labels'));
+  tour = new Tour(view, $('view'), (name) => {
+    $('tour').hidden = false;
+    $('tour-text').textContent = name || 'Drag to turn, scroll or pinch to zoom, press anything for a close look';
+    button('tour-back').hidden = !name;
+  });
   init();
 } catch (error) {
   console.error(error);

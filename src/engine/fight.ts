@@ -1,10 +1,10 @@
 import { patrol, runEnemies } from './ai';
-import { BARREL, MED_CELL, PLAYER, SHOVE, WEAPONS } from './balance';
+import { BACKSTAB, BARREL, GRENADE, GUNS, MED_CELL, MELEE, PLAYER, SHOVE } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { trackGoal } from './goals';
 import { locked, solve } from './puzzle';
 import { burn, explode, fadeFires, touchFloor } from './hazards';
-import { blockedTiles, cratesOnly, distance, distanceField, ground, heading, inBounds, inCover, inRoom, noticed, pathTo, pinched, sees, strikes, tileIndex, touching, UNREACHED } from './grid';
+import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, heading, inBounds, inCover, inRoom, noticed, pathTo, pinched, sees, strikes, tileIndex, touching, UNREACHED } from './grid';
 import type { Barrel, Enemy, Exit, FightState, GameEvent, Hit, Player, Result, Vec, Weapon } from './types';
 
 const fail = (reason: string): Result => ({ ok: false, reason });
@@ -16,9 +16,13 @@ export function cloneState(state: FightState): FightState {
     players: state.players.map((p) => ({ ...p })),
     enemies: state.enemies.map((e) => ({ ...e })),
     pickups: state.pickups.slice(),
+    grenades: state.grenades.slice(),
     undo: state.undo.slice(),
   };
 }
+
+/** A dagger's first stab in a turn costs nothing. */
+export const quickStab = (player: Player) => player.melee === 'dagger' && !player.struck;
 
 /** Damage an attack would do, or the reason it is not possible. */
 export function previewAttack(
@@ -27,20 +31,24 @@ export function previewAttack(
   target: Enemy | Barrel,
   weapon: Weapon,
 ): { ok: true; damage: number; cover: boolean } | { ok: false; reason: string } {
-  if (player.ap < 1 && state.status !== 'exploring') return { ok: false, reason: 'No actions left' };
+  if (state.status !== 'exploring') {
+    if (player.ap < 1 && !(weapon === 'sword' && quickStab(player))) return { ok: false, reason: 'No actions left' };
+    if (weapon === 'sword' && player.melee === 'axe' && player.struck) return { ok: false, reason: 'Once a turn' };
+  }
   const gap = distance(player, target);
   const barrel = 'leaves' in target;
   if (weapon === 'sword') {
     const why = outOfReach(state, player, target);
     if (why) return { ok: false, reason: why };
-    return { ok: true, damage: barrel ? BARREL.damage : PLAYER.swordDamage, cover: false };
+    return { ok: true, damage: barrel ? BARREL.damage : player.melee === 'dagger' && state.alertedAt === null ? BACKSTAB : MELEE[player.melee].damage, cover: false };
   }
   if (player.ammo < 1) return { ok: false, reason: 'Reload first' };
-  if (gap > WEAPONS.gun.range) return { ok: false, reason: `${gap} tiles away, reaches ${WEAPONS.gun.range}` };
+  const { range, damage } = GUNS[player.gun];
+  if (gap > range) return { ok: false, reason: `${gap} tiles away, reaches ${range}` };
   if (!sees(state, player, target)) return { ok: false, reason: 'No clear shot' };
   if (barrel) return { ok: true, damage: BARREL.damage, cover: false };
   const cover = inCover(cratesOnly(state), player, target);
-  return { ok: true, damage: finalDamage(WEAPONS.gun.damage, cover, false), cover };
+  return { ok: true, damage: finalDamage(damage, cover, false), cover };
 }
 
 /** Why a melee attack cannot reach, or null if it can. */
@@ -97,8 +105,9 @@ function carryOut(state: FightState, playerId: string, action: unknown): Result 
   }
 
   // Changing your mind about where to aim is free.
-  if (player.ap < 1 && !(a.type === 'aim' && player.aiming)) return fail('No actions left');
+  if (player.ap < 1 && !(a.type === 'aim' && player.aiming) && !(a.type === 'attack' && a.weapon === 'sword' && quickStab(player))) return fail('No actions left');
 
+  let free = false;
   switch (a.type) {
     case 'move': {
       const { x, y } = player;
@@ -119,16 +128,23 @@ function carryOut(state: FightState, playerId: string, action: unknown): Result 
       if (!target) return fail('Unknown target');
       const preview = previewAttack(next, player, target, a.weapon);
       if (!preview.ok) return preview;
-      alert(next, events);
+      free = a.weapon === 'sword' && quickStab(player);
+      // Someone who dies by the dagger before noticing anything does not get to warn the others.
+      const silent = a.weapon === 'sword' && player.melee === 'dagger' && next.alertedAt === null && !('leaves' in target) && preview.damage >= target.hp;
+      if (!silent) alert(next, events);
       if (a.weapon === 'gun' && --player.ammo === 0) player.aiming = null;
+      if (a.weapon === 'sword') player.struck = true;
       if ('leaves' in target) {
         events.push({ type: 'burst', id: player.id, style: a.weapon, x: target.x, y: target.y });
         explode(next, target, events);
-      } else {
-        const hit = hurt(target, a.weapon === 'sword' ? PLAYER.swordDamage : WEAPONS.gun.damage, preview.cover);
-        events.push({ type: 'attack', id: player.id, style: a.weapon, hit });
-      }
-      reward(next, player, events);
+      } else if (a.weapon === 'sword' && player.melee === 'axe') {
+        const near = next.enemies.filter((e) => outOfReach(next, player, e) === null);
+        events.push({ type: 'sweep', id: player.id, hits: near.map((e) => hurt(e, preview.damage, false)) });
+      } else if (a.weapon === 'gun' && player.gun === 'shotgun') spray(next, player, target, events);
+      else events.push({ type: 'attack', id: player.id, style: a.weapon, hit: hurt(target, a.weapon === 'sword' ? preview.damage : GUNS[player.gun].damage, preview.cover) });
+      // A free stab that kills has nothing to give back.
+      if (free) clearFallen(next, events);
+      else reward(next, player, events);
       next.undo = [];
       break;
     }
@@ -138,14 +154,14 @@ function carryOut(state: FightState, playerId: string, action: unknown): Result 
       const reason = cannotShove(next, player, enemy);
       if (reason) return fail(reason);
       alert(next, events);
-      shove(next, player, enemy, events);
+      knock(next, player, enemy, { x: enemy.x - player.x, y: enemy.y - player.y }, events);
       reward(next, player, events);
       next.undo = [];
       break;
     }
     case 'reload':
-      if (player.ammo >= WEAPONS.gun.clip) return fail('Already loaded');
-      player.ammo = WEAPONS.gun.clip;
+      if (player.ammo >= GUNS[player.gun].clip) return fail('Already loaded');
+      player.ammo = GUNS[player.gun].clip;
       events.push({ type: 'reload', id: player.id });
       next.undo = [];
       break;
@@ -168,11 +184,23 @@ function carryOut(state: FightState, playerId: string, action: unknown): Result 
       next.undo = [];
       break;
     }
+    case 'throw': {
+      const { x, y } = a;
+      if (!Number.isInteger(x) || !Number.isInteger(y) || !inRoom(next, x as number, y as number)) return fail('Not a tile');
+      const at = { x: x as number, y: y as number };
+      const reason = cannotThrow(next, player, at);
+      if (reason) return fail(reason);
+      player.grenades--;
+      next.grenades.push(at);
+      events.push({ type: 'throw', id: player.id, ...at });
+      next.undo = [];
+      break;
+    }
     default:
       return fail('Unknown action');
   }
 
-  player.ap--;
+  if (!free) player.ap--;
   // A barrel can take its own side down with it.
   if (next.players.every((p) => p.hp <= 0)) lose(next, events);
   else if (next.enemies.length === 0) clearRoom(next, events);
@@ -195,18 +223,60 @@ export function cannotShove(state: FightState, player: Player, enemy: Enemy): st
   return outOfReach(state, player, enemy) ?? (enemy.kind === 'brute' ? 'Too heavy' : null);
 }
 
-/** Pushes an enemy one tile straight back. Anything in the way hurts it, and a crate or wall stuns it too. */
-function shove(state: FightState, player: Player, enemy: Enemy, events: GameEvent[]): void {
-  const to = { x: enemy.x * 2 - player.x, y: enemy.y * 2 - player.y };
+/** Why a grenade cannot be thrown there, or null if it can. It goes over anything in the way. */
+export function cannotThrow(state: FightState, player: Player, tile: Vec): string | null {
+  if (player.ap < 1) return 'No actions left';
+  if (player.grenades < 1) return 'No grenades left';
+  if (distance(player, tile) > GRENADE.range) return `Too far, reaches ${GRENADE.range}`;
+  return cratesOnly(state)[tileIndex(tile.x, tile.y)] ? 'It would land on a crate' : null;
+}
+
+/** Whether a grenade on one tile would hurt someone on another. */
+export const inBang = (grenade: Vec, tile: Vec) => (grenade.x === tile.x && grenade.y === tile.y) || touching(grenade, tile);
+
+/** Every grenade lying about goes off, and hurts whoever is near, whichever side they are on. */
+function goOff(state: FightState, events: GameEvent[]): void {
+  const due = state.grenades;
+  state.grenades = [];
+  for (const { x, y } of due) {
+    if (state.players.every((p) => p.hp <= 0)) return;
+    alert(state, events);
+    const near = [...state.players, ...state.enemies].filter((u) => u.hp > 0 && inBang({ x, y }, u));
+    events.push({ type: 'bang', x, y, hits: near.map((u) => hurt(u, GRENADE.damage, false)) });
+    for (let barrel; (barrel = state.barrels.find((b) => inBang({ x, y }, b))); ) explode(state, barrel, events);
+    clearFallen(state, events);
+  }
+}
+
+/** A shotgun hits every enemy in a cone, and throws those still standing a tile back. */
+function spray(state: FightState, player: Player, target: Vec, events: GameEvent[]): void {
+  const { range, damage } = GUNS[player.gun];
+  const to = { x: target.x, y: target.y };
+  const dir = heading(player, to);
+  const walls = cratesOnly(state);
+  const hit = state.enemies.filter((e) => covers(state, player, dir, e, range));
+  events.push({ type: 'spray', id: player.id, to, hits: hit.map((e) => hurt(e, damage, inCover(walls, player, e))) });
+  // The furthest first, so that they make room for each other.
+  for (const e of hit.sort((a, b) => distance(player, b) - distance(player, a))) {
+    if (e.hp <= 0 || e.kind === 'brute') continue;
+    const [dx, dy] = [e.x - player.x, e.y - player.y];
+    const long = Math.max(Math.abs(dx), Math.abs(dy));
+    knock(state, player, e, { x: Math.round(dx / long), y: Math.round(dy / long) }, events, true);
+  }
+}
+
+/** Pushes an enemy one tile. Anything in the way hurts it, and a crate or wall stuns it too. */
+function knock(state: FightState, player: Player, enemy: Enemy, by: Vec, events: GameEvent[], shot = false): void {
+  const to = { x: enemy.x + by.x, y: enemy.y + by.y };
   const solid = !inRoom(state, to.x, to.y) || cratesOnly(state)[tileIndex(to.x, to.y)] === 1 || pinched(ground(state), enemy, to);
-  const other = [...state.players, ...state.enemies].find((u) => u.x === to.x && u.y === to.y);
+  const other = [...state.players, ...state.enemies].find((u) => u.hp > 0 && u.x === to.x && u.y === to.y);
   const hits: Hit[] = [];
   const barrel = state.barrels.find((b) => b.x === to.x && b.y === to.y);
   if (solid || other || barrel) hits.push(hurt(enemy, SHOVE.damage, false));
   else Object.assign(enemy, to);
   if (other && other.kind !== 'player') hits.push(hurt(other, SHOVE.damage, false));
   if (solid) enemy.stunned = true;
-  events.push({ type: 'shove', id: player.id, target: enemy.id, to: { x: enemy.x, y: enemy.y }, hits, solid, stunned: solid && enemy.hp > 0 });
+  events.push({ type: 'shove', id: player.id, target: enemy.id, to: { x: enemy.x, y: enemy.y }, hits, solid, stunned: solid && enemy.hp > 0, ...(shot && { shot }) });
   if (barrel) explode(state, barrel, events);
   else if (!hits.length) touchFloor(state, enemy, [enemy], events);
 }
@@ -222,6 +292,7 @@ function alert(state: FightState, events: GameEvent[]): void {
 function clearRoom(state: FightState, events: GameEvent[]): void {
   state.status = 'exploring';
   state.undo = [];
+  state.grenades = [];
   events.push({ type: 'cleared' });
   fadeFires(state, events, true);
   for (const p of state.players) {
@@ -229,7 +300,8 @@ function clearRoom(state: FightState, events: GameEvent[]): void {
     p.defending = false;
     p.aiming = null;
     p.ended = false;
-    p.ammo = WEAPONS.gun.clip;
+    p.struck = false;
+    p.ammo = GUNS[p.gun].clip;
     if (p.hp > 0) collect(state, p, [p], events);
   }
 }
@@ -348,12 +420,14 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
     const seen = noticed(state);
     if (state.players.some((p) => p.hp > 0 && seen[tileIndex(p.x, p.y)])) alert(state, events);
   }
+  goOff(state, events);
   if (state.players.every((p) => p.hp <= 0)) return lose(state, events);
   // The last enemy can walk into someone's line of fire.
   if (state.enemies.length === 0) return clearRoom(state, events);
   state.round++;
   for (const p of state.players) {
     p.ap = PLAYER.ap;
+    p.struck = false;
     p.defending = false;
     p.aiming = null;
     p.ended = false;

@@ -4,7 +4,7 @@ import { crateBoard, mirrorBoard } from './boards';
 import { pickGoal } from './goals';
 import { dice } from './random';
 import { setUp } from './scenarios';
-import type { Barrel, Crate, EnemyKind, Exit, FightState, RoomKind, Vec } from './types';
+import type { Barrel, Crate, EnemyKind, Exit, FightState, Recruit, RoomKind, Vec } from './types';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
 const LINEUPS: EnemyKind[][][] = [
@@ -63,17 +63,18 @@ export interface Door {
 /**
  * Lays out a room at random. The same seed always gives the same room. Layouts are thrown away until one
  * is fair: everything can be reached, there is space around the players, and danger is spread evenly.
+ * `lineup` replaces the usual enemies.
  */
-export function makeRoom(room: number, kind: RoomKind, seed: number, players: { id: string; name: string }[], doors: Door[] = [{ id: 'door' }]): FightState {
+export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[]): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
   if (kind === 'crates' || kind === 'mirrors') return makePuzzle(room, kind, seed, players, doors);
   const roll = dice(seed);
   const quiet = kind === 'quiet';
   const hard = kind === 'nest' || kind === 'guards' || kind === 'lair';
   const { w, h } = quiet ? LARGE : SMALL[roll(SMALL.length)]!;
-  const lineup = hard && room > 0 ? HARD[kind][room - 1]! : LINEUPS[room]![roll(LINEUPS[room]!.length)]!;
-  const count = Math.round(lineup.length * ENEMY_COUNT[players.length - 1]!);
-  const kinds = Array.from({ length: count }, (_, i) => lineup[i % lineup.length]!);
+  const usual = hard && room > 0 ? HARD[kind][room - 1]! : LINEUPS[room]![roll(LINEUPS[room]!.length)]!;
+  const count = lineup?.length ?? Math.round(usual.length * ENEMY_COUNT[players.length - 1]!);
+  const kinds = lineup ?? Array.from({ length: count }, (_, i) => usual[i % usual.length]!);
 
   for (;;) {
     const middle = Math.floor(h / 2) - roll(2);
@@ -141,6 +142,15 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: { 
   }
 }
 
+/** The most enemies a room in the testing area can hold. */
+export const MOST = 6;
+
+/** A room for trying things out, with whichever enemies are asked for and no goal. */
+export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: EnemyKind[], seed: number, player: Recruit): FightState {
+  if (enemies.length < 1 || enemies.length > MOST) throw new Error(`A test needs 1 to ${MOST} enemies`);
+  return { ...makeRoom(3, kind, seed, [player], undefined, enemies), goal: null };
+}
+
 const startTiles = (middle: number, count: number) => [0, -2, 2, -3].map((dy, i): Vec => ({ x: i % 2, y: middle + dy })).slice(0, count);
 
 function placeDoors(doors: Door[], w: number, h: number): Exit[] {
@@ -149,7 +159,7 @@ function placeDoors(doors: Door[], w: number, h: number): Exit[] {
 }
 
 /** A room without enemies, whose door opens once the puzzle is solved. Solving it in few steps is the bonus goal. */
-function makePuzzle(room: number, kind: 'crates' | 'mirrors', seed: number, players: { id: string; name: string }[], doors: Door[]): FightState {
+function makePuzzle(room: number, kind: 'crates' | 'mirrors', seed: number, players: Recruit[], doors: Door[]): FightState {
   const roll = dice(seed);
   const { w, h } = SMALL[0]!;
   const starts = startTiles(h / 2, players.length);

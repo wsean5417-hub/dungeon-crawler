@@ -11,7 +11,7 @@ import {
   SphereGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Nature, UnitKind } from '../engine/types';
+import type { GunKind, MeleeKind, Nature, UnitKind } from '../engine/types';
 
 type Part = [geometry: BufferGeometry, color: number, x: number, y: number, z: number, scale?: [number, number, number]];
 
@@ -40,8 +40,26 @@ const pill = (r: number, h: number) => new CapsuleGeometry(r, h, 4, 12);
 const tube = (r: number, h: number) => new CylinderGeometry(r, r, h, 10);
 
 /** Models face +x and stand on y = 0. */
-const BUILDERS: Record<'player' | Nature, () => BufferGeometry> = {
-  player: () =>
+/** What is held in each hand. */
+const HELD: Record<MeleeKind | GunKind, () => Part[]> = {
+  sword: () => [[box(0.62, 0.09, 0.03), 0x9ff3ff, 0.4, 0.62, -0.3]],
+  dagger: () => [[box(0.3, 0.08, 0.03), 0xd5dee0, 0.27, 0.62, -0.3]],
+  axe: () => [
+    [box(0.62, 0.06, 0.05), 0x7a5230, 0.32, 0.62, -0.3],
+    [box(0.18, 0.4, 0.05), 0xd5dee0, 0.56, 0.66, -0.3],
+  ],
+  handgun: () => [
+    [box(0.3, 0.1, 0.08), 0x33424a, 0.3, 0.6, 0.27],
+    [box(0.08, 0.16, 0.07), 0x33424a, 0.2, 0.5, 0.27],
+  ],
+  shotgun: () => [
+    [box(0.62, 0.1, 0.09), 0x33424a, 0.4, 0.6, 0.27],
+    [box(0.2, 0.12, 0.11), 0x8a5a30, 0.4, 0.55, 0.27],
+    [box(0.1, 0.18, 0.08), 0x8a5a30, 0.12, 0.52, 0.27],
+  ],
+};
+const BUILDERS: Record<'player' | Nature, (melee: MeleeKind, gun: GunKind) => BufferGeometry> = {
+  player: (melee, gun) =>
     build([
       [pill(0.1, 0.16), 0xb8481a, 0, 0.18, -0.12],
       [pill(0.1, 0.16), 0xb8481a, 0, 0.18, 0.12],
@@ -49,9 +67,8 @@ const BUILDERS: Record<'player' | Nature, () => BufferGeometry> = {
       [box(0.16, 0.34, 0.34), 0xf3efe2, -0.24, 0.62, 0],
       [ball(0.25), 0xf3efe2, 0, 0.98, 0],
       [ball(0.19), 0x1d4a55, 0.1, 0.99, 0, [0.95, 0.75, 0.95]],
-      [box(0.3, 0.1, 0.08), 0x33424a, 0.3, 0.6, 0.27],
-      [box(0.08, 0.16, 0.07), 0x33424a, 0.2, 0.5, 0.27],
-      [box(0.62, 0.09, 0.03), 0x9ff3ff, 0.4, 0.62, -0.3],
+      ...HELD[gun](),
+      ...HELD[melee](),
       [box(0.06, 0.2, 0.09), 0x33424a, 0.1, 0.62, -0.3],
     ]),
   // Each nature has its own look, so players can learn who does what by watching.
@@ -128,9 +145,10 @@ const BUILDERS: Record<'player' | Nature, () => BufferGeometry> = {
 export const HEIGHT: Record<UnitKind, number> = { player: 1.3, crawler: 0.85, trooper: 1.3, brute: 1.6 };
 
 const cache = new Map<string, BufferGeometry>();
-export function unitGeometry(look: 'player' | Nature): BufferGeometry {
-  let g = cache.get(look);
-  if (!g) cache.set(look, (g = BUILDERS[look]()));
+export function unitGeometry(look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun'): BufferGeometry {
+  const key = look === 'player' ? `${look} ${melee} ${gun}` : look;
+  let g = cache.get(key);
+  if (!g) cache.set(key, (g = BUILDERS[look](melee, gun)));
   return g;
 }
 

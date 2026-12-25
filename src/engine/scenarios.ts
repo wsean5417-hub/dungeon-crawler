@@ -1,6 +1,6 @@
-import { ENEMY, ENEMY_COUNT, MAX_PLAYERS, PLAYER, WEAPONS } from './balance';
+import { ENEMY, ENEMY_COUNT, GUNS, MAX_PLAYERS, PLAYER } from './balance';
 import { enemyName } from './names';
-import type { Barrel, Crate, Enemy, EnemyKind, Exit, FightState, Nature, Player, ScenarioId, Vec } from './types';
+import type { Barrel, Crate, Enemy, EnemyKind, Exit, FightState, Nature, Player, Recruit, ScenarioId, Vec } from './types';
 
 interface Scenario {
   title: string;
@@ -54,7 +54,7 @@ export function isScenarioId(value: unknown): value is ScenarioId {
 }
 
 /** Sets up one of the hand-made fights, which are for testing and practice. */
-export function createFight(scenario: ScenarioId, players: { id: string; name: string }[], seed: number): FightState {
+export function createFight(scenario: ScenarioId, players: Recruit[], seed: number): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
   const { map, enemies: lineup } = SCENARIOS[scenario];
   const w = map[0]!.length;
@@ -101,7 +101,7 @@ export interface Layout {
  * Puts everyone in place. `seed` decides which enemies get which nature and name. Enemies of the same
  * kind take turns through the natures, so a pair always differs.
  */
-export function setUp(layout: Layout, players: { id: string; name: string }[], seed: number): FightState {
+export function setUp(layout: Layout, players: Recruit[], seed: number): FightState {
   if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error('Player ids must be unique');
   const made: Record<EnemyKind, number> = { crawler: 0, trooper: 0, brute: 0 };
   return {
@@ -111,6 +111,7 @@ export function setUp(layout: Layout, players: { id: string; name: string }[], s
     barrels: layout.barrels ?? [],
     floor: [],
     pickups: layout.pickups ?? [],
+    grenades: [],
     players: players.map(
       (p, i): Player => ({
         id: p.id,
@@ -121,7 +122,11 @@ export function setUp(layout: Layout, players: { id: string; name: string }[], s
         maxHp: PLAYER.hp,
         burning: 0,
         ap: PLAYER.ap,
-        ammo: WEAPONS.gun.clip,
+        ammo: GUNS[p.gun ?? 'handgun'].clip,
+        melee: p.melee ?? 'sword',
+        gun: p.gun ?? 'handgun',
+        grenades: p.grenades ?? 0,
+        struck: false,
         defending: false,
         aiming: null,
         ended: false,
