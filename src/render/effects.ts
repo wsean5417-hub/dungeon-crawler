@@ -49,6 +49,7 @@ const SMOULDER = 9;
 const POOL = { ice: new Color('#6fa9c4'), water: new Color('#0a2740') };
 const matrix = new Matrix4();
 const corner = new Vector3();
+const shade = new Color();
 const some = (much: number) => (Math.random() * 2 - 1) * much;
 
 type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost';
@@ -90,7 +91,10 @@ export class Effects {
 
   private air = new Air(1, 1);
   private floor: FloorTile[] = [];
-  private burning: FloorTile[] = [];
+  /** Every fire to be seen, with how strongly it burns. Those that are out linger here until they have died down. */
+  private readonly flames = new Map<number, { x: number; y: number; left: number; lit: boolean; dies: number }>();
+  /** Nothing has been shown in this room yet, so what burns has been burning for a while. */
+  private fresh = true;
   /** Tiles with a scorch mark, and when their fire went out. */
   private readonly burnt = new Map<number, { x: number; y: number; out: number }>();
   private readonly kinds = new Map<number, FloorKind>();
@@ -170,7 +174,8 @@ export class Effects {
     this.left.fill(0);
     this.size.fill(0);
     this.flying = 0;
-    this.burning = [];
+    this.flames.clear();
+    this.fresh = true;
   }
 
   /** A crate or barrel is gone, so air can go through there. */
@@ -182,32 +187,36 @@ export class Effects {
     this.floor = floor;
     this.kinds.clear();
     for (const f of floor) this.kinds.set(f.y * GRID_W + f.x, f.kind);
-    this.burning = floor.filter((f) => f.kind === 'fire');
-    this.steps.value = stepsFor(this.burning.length);
-    for (const f of this.burning) this.burnt.set(f.y * GRID_W + f.x, { x: f.x, y: f.y, out: Infinity });
+    for (const { x, y, kind } of floor) {
+      if (kind !== 'fire') continue;
+      const i = y * GRID_W + x;
+      this.burnt.set(i, { x, y, out: Infinity });
+      const flame = this.flames.get(i);
+      if (flame) flame.lit = true;
+      else this.flames.set(i, { x, y, left: this.fresh || this.still ? 1 : 0.15, lit: true, dies: 0 });
+    }
+    for (const [i, f] of this.flames) {
+      if (!f.lit || this.kinds.get(i) === 'fire') continue;
+      f.lit = false;
+      // Not all at the same moment, and at once when something wet lands on it.
+      f.dies = this.kinds.has(i) ? 0.35 : 2.6 + ((f.x * 5 + f.y * 3) % 5) * 0.3;
+      if (this.still) this.flames.delete(i);
+    }
+    this.fresh = false;
     for (const [i, b] of this.burnt) if (b.out === Infinity && this.kinds.get(i) !== 'fire') b.out = this.time.value;
 
-    const { pools, fires, glow } = this;
-    pools.count = fires.count = glow.count = 0;
+    const { pools } = this;
+    pools.count = 0;
     for (const { x, y, kind } of floor) {
-      if (kind === 'fire') {
-        fires.setMatrixAt(fires.count++, matrix.makeTranslation(x + 0.5, 0, y + 0.5));
-        glow.setMatrixAt(glow.count++, matrix.makeTranslation(x + 0.5, 0.012, y + 0.5));
-      } else {
-        this.icy.setX(pools.count, kind === 'ice' ? 1 : 0);
-        pools.setMatrixAt(pools.count, matrix.makeTranslation(x + 0.5, 0.009, y + 0.5));
-        pools.setColorAt(pools.count++, POOL[kind]);
-      }
+      if (kind === 'fire') continue;
+      this.icy.setX(pools.count, kind === 'ice' ? 1 : 0);
+      pools.setMatrixAt(pools.count, matrix.makeTranslation(x + 0.5, 0.009, y + 0.5));
+      pools.setColorAt(pools.count++, POOL[kind]);
     }
     this.icy.needsUpdate = true;
-    for (const m of [pools, fires, glow]) m.instanceMatrix.needsUpdate = true;
+    pools.instanceMatrix.needsUpdate = true;
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
-    if (this.burning.length) {
-      const n = this.burning.length;
-      this.blaze.position.x = this.burning.reduce((s, f) => s + f.x + 0.5, 0) / n;
-      this.blaze.position.z = this.burning.reduce((s, f) => s + f.y + 0.5, 0) / n;
-    }
-    this.flicker();
+    this.flicker(0);
     this.mark();
   }
 
@@ -237,11 +246,31 @@ export class Effects {
     return m;
   }
 
-  private flicker(): void {
+  /** Fires catch, burn and die down, and their light with them. */
+  private flicker(dt: number): void {
     const t = this.time.value;
     const wave = 1 + Math.sin(t * 11) * 0.09 + Math.sin(t * 17.3 + 1) * 0.07 + Math.sin(t * 5.1) * 0.06;
-    this.blaze.intensity = this.burning.length ? (5 + Math.min(4, this.burning.length)) * wave : 0;
-    (this.glow.material as MeshBasicMaterial).color.setScalar(wave);
+    const { fires, glow, blaze, flames } = this;
+    fires.count = glow.count = 0;
+    let [all, x, z] = [0, 0, 0];
+    for (const [i, f] of flames) {
+      f.left = Math.min(1, f.left + (f.lit ? dt / 0.45 : -dt / f.dies));
+      if (f.left <= 0) {
+        flames.delete(i);
+        continue;
+      }
+      fires.setMatrixAt(fires.count++, matrix.makeScale(f.left, f.left, f.left).setPosition(f.x + 0.5, 0, f.y + 0.5));
+      glow.setMatrixAt(glow.count, matrix.makeTranslation(f.x + 0.5, 0.012, f.y + 0.5));
+      glow.setColorAt(glow.count++, shade.setScalar(f.left * wave));
+      all += f.left;
+      x += f.left * (f.x + 0.5);
+      z += f.left * (f.y + 0.5);
+    }
+    this.steps.value = stepsFor(flames.size);
+    fires.instanceMatrix.needsUpdate = glow.instanceMatrix.needsUpdate = true;
+    if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
+    blaze.intensity = (5 + Math.min(4, all)) * Math.min(1, all) * wave;
+    if (all) [blaze.position.x, blaze.position.z] = [x / all, z / all];
   }
 
   /** Something goes up: a barrel, or a grenade when `leaves` is null. */
@@ -315,17 +344,17 @@ export class Effects {
       this.smoke.visible = this.air.box !== null;
     }
     this.fly(dt);
-    this.flicker();
-    return this.floor.length > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
+    this.flicker(dt);
+    return this.floor.length > 0 || this.flames.size > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
   }
 
   /** What fires, embers, ice and water give off all the time. */
   private feed(): void {
     const { air } = this;
     const t = this.time.value;
-    for (const { x, y } of this.burning) {
-      air.puff(x + 0.5 + some(0.12), 1.0, y + 0.5 + some(0.12), 0.42, { smoke: 0.085, warmth: 0.17 });
-      if (Math.random() < 0.2) this.speck('spark', x + 0.5 + some(0.28), 0.25 + Math.random() * 0.4, y + 0.5 + some(0.28), some(0.35), 0.9 + Math.random() * 0.9, some(0.35));
+    for (const { x, y, left } of this.flames.values()) {
+      air.puff(x + 0.5 + some(0.12), 1.0, y + 0.5 + some(0.12), 0.42, { smoke: 0.085 * left, warmth: 0.17 * left });
+      if (Math.random() < 0.2 * left) this.speck('spark', x + 0.5 + some(0.28), 0.25 + Math.random() * 0.4, y + 0.5 + some(0.28), some(0.35), 0.9 + Math.random() * 0.9, some(0.35));
       if (Math.random() < 0.05) this.speck('ash', x + 0.5 + some(0.2), 0.7, y + 0.5 + some(0.2), some(0.3), 0.7, some(0.3));
     }
     for (const { x, y, out } of this.burnt.values()) {

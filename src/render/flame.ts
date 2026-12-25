@@ -21,8 +21,11 @@ export function flameMaterial(time: { value: number }, steps: { value: number },
     vertexShader: `
 varying vec3 vAt;
 flat varying vec3 vFoot;
+// How strongly it burns, from 0 to 1, which is the size the instance was given.
+flat varying float vLeft;
 void main() {
   vFoot = instanceMatrix[3].xyz;
+  vLeft = instanceMatrix[0][0];
   vAt = position + vFoot;
   gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.);
 }`,
@@ -31,6 +34,7 @@ precision highp sampler3D;
 uniform sampler3D cloud; uniform float time, steps;
 varying vec3 vAt;
 flat varying vec3 vFoot;
+flat varying float vLeft;
 float roll(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // Where each tongue stands, how tall it is just now, and how thick.
 vec4 tongues[${TONGUES}];
@@ -44,7 +48,7 @@ float heat(vec3 p) {
   for (int i = 0; i < ${TONGUES}; i++) {
     vec4 t = tongues[i];
     float k = p.y / t.z;
-    if (k > 1.) continue;
+    if (k > 1. || t.w < .01) continue;
     // Narrow at the foot, widest low down, and drawn out to a point.
     float r = t.w * (1.05 + .55 * k) * pow(1. - k, .85) * 1.25;
     // Tongues bend in towards the middle, where the draught is.
@@ -58,7 +62,7 @@ float heat(vec3 p) {
   // Torn into licks, stretched upwards, with finer ones on top.
   float torn = texture(cloud, vec3(q.x + lean.x * .4, q.y * .42 - up * .75, q.z + lean.y * .4) * 2.3).r * .62
     + texture(cloud, vec3(q.x, q.y * .5 - up * 1.1, q.z) * 5.3).r * .38;
-  return sum * 1.75 - smoothstep(.27, .68, torn) * (.8 + min(p.y, .35) * .75 + p.y * .7);
+  return sum * 1.75 - (1. - vLeft) * .32 - smoothstep(.27, .68, torn) * (.8 + min(p.y, .35) * .75 + p.y * .7);
 }
 void main() {
   for (int i = 0; i < ${TONGUES}; i++) {
@@ -69,7 +73,11 @@ void main() {
     float far = i == 0 ? .05 : .17 + .2 * roll(own + 3.);
     float beat = sin(time * (2.1 + roll(own + 5.) * 2.3) + n * 2.) * .5 + .5;
     float tall = i == 0 ? 1.02 + .22 * beat : (.36 + .42 * roll(own + 9.)) * (.7 + .5 * beat);
-    tongues[i] = vec4(cos(a) * far, sin(a) * far, tall, i == 0 ? .25 : .13 + .07 * roll(own + 1.));
+    // A dying fire loses its tongues one by one, the middle one last, and what is left gutters.
+    float goes = i == 0 ? 0. : .12 + .4 * roll(own + 11.);
+    float alive = smoothstep(goes, goes + .48, vLeft);
+    tall *= mix(.22, 1., alive) * (1. - (1. - alive) * .45 * (.5 + .5 * sin(time * (11. + n) + n * 4.)));
+    tongues[i] = vec4(cos(a) * far, sin(a) * far, tall, (i == 0 ? .25 : .13 + .07 * roll(own + 1.)) * sqrt(alive));
   }
   vec3 ray = normalize(vAt - cameraPosition);
   vec3 low = vFoot + vec3(-${WIDE / 2}, .01, -${WIDE / 2}), high = low + vec3(${WIDE}, ${TALL}, ${WIDE});
