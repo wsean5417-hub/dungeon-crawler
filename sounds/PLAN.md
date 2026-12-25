@@ -1,6 +1,6 @@
 # Sound plan
 
-How every world, enemy, boss and weapon gets a sound of its own, so that you could tell them apart with your eyes closed. Everything beyond the ship is a draft and may change with the game.
+How every world, enemy, boss and weapon gets a sound of its own, so that you could tell them apart with your eyes closed. Everything beyond the ship is a draft and may change with the game. All of it can be heard on the listening page, under "Ideas for later".
 
 ## Three rules
 
@@ -75,7 +75,7 @@ What you hear is the moving part first and the damage second, so the tail tells 
 
 Empty clicks are small and dull for each gun, never like "not allowed". A finishing blow is the normal hit, held back for a tenth of a second and then lower and longer.
 
-**Loudness.** Steps are quietest, then menus, hits, and explosions. The loudest weapon is still 2 dB below a barrel, and no weapon may cover "you are noticed" or a wind-up: both wait for the bang to pass, and weapons leave the 300 to 3000 Hz range quickly.
+**Loudness.** Steps are quietest, then menus, hits, and explosions. The loudest weapon is still 2 dB below a barrel. A warning must never play under a weapon: hold it until the weapon has made room, which the check keeps under 1.1 seconds for every one.
 
 ## Gadgets and classes
 

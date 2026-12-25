@@ -223,6 +223,6 @@ export async function loop(key: string): Promise<Report & { bakeMs: number; firs
 /** The full list for README.md. */
 export const table = () =>
   GROUPS.map((g) => {
-    const rows = g.sounds.map((s) => `| ${s.name}${s.fixed ? ' *' : ''} | \`${s.id}\` | ${s.event} | ${s.versions.map((v) => v.name).join(', ')} |`);
+    const rows = g.sounds.map((s) => `| ${s.name}${s.fixed ? ' *' : ''} | \`${s.id}\` | ${s.event} | ${s.versions.map((v) => v.name).join(' / ')} |`);
     return [`### ${g.name}`, '', '| Sound | Id | Set off by | Versions |', '|---|---|---|---|', ...rows].join('\n');
   }).join('\n\n');

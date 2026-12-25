@@ -7,7 +7,7 @@ import { CASTLE, FORGE, SHIP, type World } from '../../worlds';
 import { music } from '../music';
 
 const theme = (id: string, name: string, when: string, versions: Record<string, (b: Band) => void>, bpm: number, beats: number, world: World) =>
-  music(`${id}-theme`, `${name}'s theme`, when, 'idea: boss room', versions, bpm, beats, { world });
+  music(`${id}-theme`, `${name}: theme`, when, 'idea: boss room', versions, bpm, beats, { world });
 
 /** Plays a tune: each note is [start in seconds, step, seconds]. */
 function tune(s: Sketch, notes: [number, number, number][], play: (t: number, f: number, d: number, n: number) => void): void {
@@ -200,8 +200,8 @@ const warden = under('Warden', [
   sound('warden-attack', 'Warden slams the shield', 'Its main attack.', 'idea: boss attack', 'big', {
     'Bell slam': (s) => {
       s.noise({ kind: 'pink', bp: [200, 700], q: 1.5, d: 0.3, a: 0.24, g: 0.9 });
-      toll(s, 0.28, 147, 1.1, 0.55);
-      s.thud({ t: 0.28, f: 50, d: 0.4, g: 0.9, slap: 1300 });
+      toll(s, 0.28, 233, 1.1, 0.8);
+      s.thud({ t: 0.28, f: 65, d: 0.25, g: 0.5, slap: 2200 });
     },
     'Edge of the shield': (s) => {
       s.noise({ bp: [500, 3200], q: 2.5, d: 0.32, a: 0.26, g: 0.8 });

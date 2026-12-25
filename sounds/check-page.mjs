@@ -58,6 +58,10 @@ for (const [name, options] of Object.entries(DEVICES)) {
   const quiet = () => page.waitForFunction(() => window.level() < 0.0005).then(() => true, () => false);
   const shot = (label) => shots && page.screenshot({ path: `${shots}/${name}-${label}.png` });
 
+  const unfold = async () => {
+    const folded = page.locator('details:not([open]) summary');
+    while (await folded.count()) await folded.first().click();
+  };
   await shot('top');
   expect(!(await page.evaluate(() => 'ear' in window)), 'sound was set up before any press');
   await press('[data-key="gun-shot/cracking-pistol"]');
@@ -111,12 +115,20 @@ for (const [name, options] of Object.entries(DEVICES)) {
   expect((await page.locator('.play.on').count()) === 0, 'still marked as playing after Stop all');
 
   if (name === 'desktop') {
+    // Music from another world, which has its own echoes.
+    await unfold();
+    for (const song of ['castle-sneak/behind-the-tapestry', 'castle-fight/full-organ', 'neon-fight/rooftop-chase']) {
+      await press(`[data-key="${song}"]`);
+      await page.waitForSelector(`[data-key="${song}"].on`);
+      expect(await heard(), `${song} was silent`);
+      expect((await page.locator('.play.on').count()) === 1, `${song} did not replace the last one`);
+    }
+    await press('#stop');
     await press('#noticed');
     await page.waitForSelector('[data-key="music-sneak/held-breath"].on');
     await page.waitForSelector('[data-key="music-fight/full-drive"].on');
     await press('#stop');
     // Every version, through the real page.
-    for (const fold of await page.locator('details:not([open]) summary').all()) await fold.click();
     const buttons = page.locator('.play:not(.loops)');
     for (let i = 0; i < await buttons.count(); i++) await buttons.nth(i).evaluate((b) => b.click());
     await press('#stop');
@@ -130,6 +142,9 @@ for (const [name, options] of Object.entries(DEVICES)) {
   await page.reload();
   const kept = (await page.getAttribute('[aria-label="Pick Boot on metal"]', 'aria-pressed')) === 'true';
   expect(kept === (name !== 'no-storage'), 'picks were not remembered');
+  await page.locator('#ideas, #weapons').first().scrollIntoViewIfNeeded();
+  await shot('folds');
+  await unfold();
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(wide <= 0, `page is ${wide} px too wide`);
   const small = await page.evaluate(() => [...document.querySelectorAll('button, nav a')].filter((b) => b.offsetHeight && b.offsetHeight < 44).length);

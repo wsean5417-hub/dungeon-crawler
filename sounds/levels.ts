@@ -321,7 +321,7 @@ export const LEVELS: Record<string, number> = {
   'warden-theme/locked-gate': 0.244,
   'warden-entrance/three-tolls': 0.204,
   'warden-entrance/shield-set-down': 0.145,
-  'warden-attack/bell-slam': 0.204,
+  'warden-attack/bell-slam': 0.199,
   'warden-attack/edge-of-the-shield': 0.338,
   'warden-shield/from-the-front-then-behind': 0.311,
   'warden-shield/dull-then-cracked': 0.372,
