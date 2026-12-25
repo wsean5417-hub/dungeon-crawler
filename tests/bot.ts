@@ -25,11 +25,11 @@ function score(s: FightState, id: string): number {
 }
 
 /** Looks one turn ahead: tries every pair of actions and keeps the best. A careful but not perfect player. */
-export function botPlan(state: FightState, id: string): { state: FightState; actions: Action[] } {
+export function botPlan(state: FightState, id: string, allow: (a: Action) => boolean = () => true): { state: FightState; actions: Action[] } {
   let best = state;
   let actions: Action[] = [];
   let bestScore = score(state, id);
-  for (const a of options(state, id)) {
+  for (const a of options(state, id).filter(allow)) {
     const first = applyAction(state, id, a);
     if (!first.ok) continue;
     const consider = (s: FightState, plan: Action[]) => {
@@ -38,7 +38,7 @@ export function botPlan(state: FightState, id: string): { state: FightState; act
     };
     consider(first.state, [a]);
     if (first.state.status === 'exploring') continue;
-    for (const b of options(first.state, id)) {
+    for (const b of options(first.state, id).filter(allow)) {
       const second = applyAction(first.state, id, b);
       if (second.ok) consider(second.state, [a, b]);
     }

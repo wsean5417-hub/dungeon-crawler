@@ -373,6 +373,14 @@ describe('barrels', () => {
     expect(r.state.enemies[0]!.hp).toBe(18);
   });
 
+  it('a charge that stops short of one leaves it alone', () => {
+    const s = withBarrel('ice', [2, 4], [0, 0], ['brute', 8, 4]);
+    Object.assign(s.enemies[0]!, { windup: [7, 6, 5, 4, 3].map((x) => ({ x, y: 4 })), charging: true });
+    const r = ok(s, { type: 'end' });
+    expect(r.events.some((e) => e.type === 'charge')).toBe(true);
+    expect(r.state.barrels).toHaveLength(1);
+  });
+
   it('enemies walk round fire', () => {
     const s = arena([0, 4], [['crawler', 4, 4]]);
     s.floor = [{ x: 3, y: 4, kind: 'fire', left: 3 }];

@@ -258,7 +258,7 @@ function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
     events.push({ type: 'smash', id: brute.id, tiles, hits: strike(tiles) });
     for (const t of tiles) setOff(state, t, events);
   } else {
-    // Read before it moves: the tile the charge would reach next if nobody stops it.
+    // Read before it moves: what the charge runs into, if the lane was cut short and nobody stops it.
     const far = tiles.length + 1;
     const next = { x: brute.x + (tiles[0]!.x - brute.x) * far, y: brute.y + (tiles[0]!.y - brute.y) * far };
     brute.charging = false;
@@ -279,7 +279,7 @@ function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
     // Everyone in the rest of the lane is hit, including those behind whoever stopped it.
     events.push({ type: 'charge', id: brute.id, path: path.slice(from), hits: strike(tiles.slice(from)), done: true });
     touchFloor(state, brute, path.slice(from), events);
-    if (stop < 0) setOff(state, next, events);
+    if (stop < 0 && tiles.length < CHARGE) setOff(state, next, events);
   }
   clearFallen(state, events);
 }
