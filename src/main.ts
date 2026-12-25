@@ -1,11 +1,12 @@
 import { GRID_H, GRID_W, LIVES, PLAYER, WEAPONS } from './engine/balance';
 import { threatened } from './engine/ai';
-import { applyAction, cannotShove, moveField, pathToExit, previewAttack } from './engine/fight';
+import { caught } from './engine/hazards';
+import { applyAction, cannotShove, carefulField, moveField, pathToExit, previewAttack } from './engine/fight';
 import { cone, cratesOnly, distance, distanceField, FACING, noticed, sees, tileIndex, touching, UNREACHED } from './engine/grid';
 import { ROOMS } from './engine/rooms';
 import { enterRoom, loseLife, nextRoom, startRun, type Run } from './engine/run';
 import { createFight } from './engine/scenarios';
-import type { Action, Dir, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
+import type { Action, Barrel, Dir, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
 import { playEvents } from './render/playback';
 import { View } from './render/view';
 
@@ -43,7 +44,11 @@ let bonusBefore = false;
 let named = '';
 /** When the room was cleared. For a moment afterwards, pressing End turn out of habit must not leave the room. */
 let clearedAt = 0;
+/** When the room was entered. The press that left the last one must not end the first turn here. */
+let enteredAt = -Infinity;
 let reach: Uint8Array | null = null;
+/** The same, without being noticed or burnt on the way. */
+let careful: Uint8Array | null = null;
 
 function init() {
   const canvas = $('view');
@@ -57,7 +62,7 @@ function init() {
       paint();
       return;
     }
-    const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
+    const { tile, enemy } = view.pick(e.clientX, e.clientY, targets(state));
     const at = enemy ?? tile;
     const next = at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : !at && atDoor(e) ? DOOR : -1;
     canvas.style.cursor = next >= 0 ? 'pointer' : '';
@@ -87,7 +92,7 @@ function init() {
       aimAt(dir);
       return;
     }
-    const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
+    const { tile, enemy } = view.pick(e.clientX, e.clientY, targets(state));
     cursor = -1;
     if (e.pointerType === 'touch') hover = -1;
     if (!tile && !enemy && atDoor(e)) leave();
@@ -124,7 +129,9 @@ function init() {
     canvas.focus({ preventScroll: true });
   };
   button('end').onclick = () => {
-    if (state?.status !== 'exploring') void act({ type: 'end' });
+    if (state?.status !== 'exploring') {
+      if (performance.now() - enteredAt > 1000) void act({ type: 'end' });
+    }
     else if (performance.now() - clearedAt > 1000) leave();
   };
   button('use-sword').onclick = () => attack('sword');
@@ -187,7 +194,7 @@ function init() {
       }
       if (cursor < 0 || !state) return;
       const tile = { x: cursor % GRID_W, y: Math.floor(cursor / GRID_W) };
-      choose(tile, state.enemies.find((u) => u.x === tile.x && u.y === tile.y) ?? null);
+      choose(tile, targets(state).find((u) => u.x === tile.x && u.y === tile.y) ?? null);
       if (selected) document.querySelector<HTMLElement>('#target button:enabled')?.focus({ preventScroll: true });
       return;
     }
@@ -230,6 +237,11 @@ function begin(fight: FightState) {
   refresh();
 }
 
+type Target = Enemy | Barrel;
+const isBarrel = (t: Target): t is Barrel => 'leaves' in t;
+/** Everything that can be attacked. */
+const targets = (s: FightState): Target[] => (s.status === 'fighting' ? [...s.enemies, ...s.barrels] : []);
+
 const over = (s: FightState) => s.status === 'left' || s.status === 'lost';
 const atDoor = (e: PointerEvent) => state?.status === 'exploring' && view.onDoor(e.clientX, e.clientY);
 const leave = () => void act({ type: 'exit', exit: 'door' });
@@ -264,7 +276,7 @@ function aimAt(dir: Dir | null) {
 }
 
 /** Acts on a tile or enemy, whether it was tapped, clicked or picked with the keyboard. */
-function choose(tile: Vec | null, enemy: Enemy | null) {
+function choose(tile: Vec | null, enemy: Target | null) {
   if (enemy) select(enemy.id === selected ? null : enemy.id);
   else if (selected) select(null);
   else if (tile && canReach(tile)) void act({ type: 'move', x: tile.x, y: tile.y });
@@ -361,8 +373,10 @@ function moveOn(fight: FightState) {
     return;
   }
   const healed = run.players[0]!.hp - me(fight).hp;
-  begin(enterRoom(run));
-  showBanner(`Room ${run.room + 1}`, healed ? `+${healed} health` : `of ${ROOMS}`);
+  const next = enterRoom(run);
+  begin(next);
+  enteredAt = performance.now();
+  showBanner(`Room ${run.room + 1}`, next.alertedAt === null ? 'Unnoticed' : healed ? `+${healed} health` : `of ${ROOMS}`);
 }
 
 function goDown(fight: FightState) {
@@ -390,14 +404,15 @@ function showBanner(strong: string, rest: string) {
 function select(id: string | null) {
   selected = id;
   const box = $('target');
-  const enemy = state?.enemies.find((e) => e.id === id);
+  const enemy = state && targets(state).find((e) => e.id === id);
   if (!state || !enemy) {
     selected = null;
     box.hidden = true;
     paint();
     return;
   }
-  $('target-name').textContent = `${enemy.name}, ${enemy.hp} health`;
+  const mine = isBarrel(enemy) && caught(state, enemy, me(state));
+  $('target-name').textContent = isBarrel(enemy) ? `${BARRELS[enemy.leaves].name}${mine ? ', too close to you!' : ''}` : `${enemy.name}, ${enemy.hp} health`;
   for (const [weapon, name] of [['sword', 'Sword'], ['gun', 'Handgun']] as const) {
     const b = button(`use-${weapon}`);
     const p = previewAttack(state, me(state), enemy, weapon);
@@ -407,7 +422,8 @@ function select(id: string | null) {
     b.replaceChildren(p.ok ? `${name}: ${p.damage}${p.cover ? ' (in cover)' : ' damage'}` : `${name}: ${p.reason.toLowerCase()}`, key);
   }
   const shove = button('use-shove');
-  const why = cannotShove(me(state), enemy);
+  shove.hidden = isBarrel(enemy);
+  const why = isBarrel(enemy) ? null : cannotShove(me(state), enemy);
   shove.disabled = why !== null;
   const key = document.createElement('kbd');
   key.textContent = '3';
@@ -418,7 +434,7 @@ function select(id: string | null) {
 }
 
 /** Puts the attack box beside the enemy, kept inside the stage. */
-function placeTarget(enemy: Enemy | undefined = state?.enemies.find((e) => e.id === selected)) {
+function placeTarget(enemy: Target | undefined = state ? targets(state).find((e) => e.id === selected) : undefined) {
   if (!enemy) return;
   const box = $('target');
   const stage = $('stage');
@@ -431,12 +447,18 @@ function placeTarget(enemy: Enemy | undefined = state?.enemies.find((e) => e.id 
   box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
 }
 
+const BARRELS = {
+  fire: { name: 'Fuel barrel', leaves: 'fire, which burns' },
+  ice: { name: 'Coolant barrel', leaves: 'ice, which is slow to cross' },
+  water: { name: 'Water barrel', leaves: 'water, which puts out fire' },
+};
+const describeBarrel = (b: Barrel) => `${BARRELS[b.leaves].name}: hit it to hurt everyone on the red tiles. Leaves ${BARRELS[b.leaves].leaves}.`;
 const describeReach = (e: Enemy) =>
   e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : `${e.name} can hit purple tiles`;
 
 const restingHint = () => {
   if (aiming) return 'Pick a direction. The first enemy to move there gets shot.';
-  if (state?.alertedAt === null) return 'Nobody has noticed you. Purple tiles are too close.';
+  if (state?.alertedAt === null) return 'They have not noticed you. Purple tiles give you away.';
   return state && !me(state).ap ? 'End your turn when you are ready' : '';
 };
 
@@ -451,7 +473,12 @@ function showMoves(left: number) {
 }
 
 /** What shows above an enemy when it is not being pointed at. */
-const conditionOf = (s: FightState, id: string) => (s.enemies.find((e) => e.id === id)?.stunned ? 'Stunned' : '');
+function showCondition(s: FightState, id: string) {
+  const e = s.enemies.find((u) => u.id === id);
+  if (!e) return;
+  const unaware = s.alertedAt === null;
+  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
+}
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
 
@@ -489,34 +516,37 @@ function showActing(id: string) {
 
 function paint(s = state) {
   if (!s) return;
-  const target = s.enemies.find((e) => e.id === selected);
+  const target = targets(s).find((e) => e.id === selected);
   const at = (i: number) => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) });
   const lit = target ? tileIndex(target.x, target.y) : busy ? -1 : cursor >= 0 ? cursor : hover;
   // Pointing at a tile shows what you could hit from there, choosing an enemy shows what you can hit from
   // here, and pointing at an enemy shows what it could hit.
-  const pointed = target ? undefined : s.enemies.find((e) => tileIndex(e.x, e.y) === lit);
+  const under = target ? undefined : targets(s).find((e) => tileIndex(e.x, e.y) === lit);
+  const pointed = under && !isBarrel(under) ? under : undefined;
   const zone = pointed && threatened(s, pointed);
+  const barrel = [target, under].find((t) => t && isBarrel(t)) as Barrel | undefined;
   // Where the player is ready to fire. While choosing, all four options show until one is pointed at.
   const facing = aiming ? aimDir : me(s).aiming;
   const watched = new Set((facing ? cone(s, me(s), facing) : []).map((t) => tileIndex(t.x, t.y)));
   const choices = new Set((aiming && !aimDir ? (Object.keys(FACING) as Dir[]).flatMap((d) => cone(s, me(s), d)) : []).map((t) => tileIndex(t.x, t.y)));
-  const shown = target?.id ?? (pointed && !busy ? pointed.id : '');
+  const shown = (target && !isBarrel(target) ? target.id : undefined) ?? (pointed && !busy ? pointed.id : '');
   if (shown !== named) {
-    if (s.enemies.some((e) => e.id === named)) view.setStatus(named, conditionOf(s, named));
+    showCondition(s, named);
     view.setStatus(shown, s.enemies.find((e) => e.id === shown)?.name ?? '');
     named = shown;
   }
   const close = noticed(s);
   const from = target ? me(s) : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
-  if (!busy && s.status === 'fighting') hint(pointed ? describeReach(pointed) : restingHint());
+  if (!busy && s.status === 'fighting') hint(barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
   view.paint(
-    (i) => !target && !pointed && !aiming && canReach(at(i)),
+    (i) => !target && !under && !aiming && canReach(at(i)),
     (i) =>
       zone ? (zone[i] ? 'threat' : null)
+      : barrel ? (caught(s, barrel, at(i)) ? 'blast' : null)
       : watched.has(i) && !from ? 'aim'
       : choices.has(i) ? 'gun'
       // Enemies always stand on purple, so the ones in reach from here must show through it.
-      : close[i] && !(from && s.enemies.some((e) => tileIndex(e.x, e.y) === i)) ? 'close'
+      : (close[i] || (s.alertedAt === null && canReach(at(i)) && careful?.[i] === UNREACHED)) && !(from && s.enemies.some((e) => tileIndex(e.x, e.y) === i)) ? 'close'
       : !from ? null
       : touching(from, at(i)) ? 'sword'
       : distance(from, at(i)) <= WEAPONS.gun.range && sees(s, from, at(i)) ? 'gun'
@@ -535,6 +565,9 @@ function refresh() {
   const live = state.status === 'fighting';
   const exploring = state.status === 'exploring';
   reach = exploring || (live && p.ap > 0) ? moveField(state, p) : null;
+
+  careful = reach && carefulField(state, p);
+  $('turn').classList.toggle('unnoticed', live && state.alertedAt === null);
 
   showHealth(p.hp);
   view.setMedCells(state.pickups);
@@ -556,12 +589,16 @@ function refresh() {
   button('restart').disabled = button('quit').disabled = false;
 
   showOrder(state);
-  for (const e of state.enemies) if (e.id !== named) view.setStatus(e.id, conditionOf(state, e.id));
+  for (const e of state.enemies) {
+    if (e.id !== named) showCondition(state, e.id);
+    view.setMood(e.id, state.alertedAt === null ? 'unaware' : e.burning ? 'burning' : 'normal');
+  }
+  view.setMood(ME, p.burning ? 'burning' : 'normal');
   $('room').textContent = run ? `Room ${run.room + 1} of ${ROOMS}` : 'Practice';
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
   hint(live ? restingHint() : exploring ? (near ? 'Look around, or leave by the door' : 'Look around, then head for the door') : '');
-  view.setStatus(ME, [p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
+  view.setStatus(ME, [p.burning && 'On fire', p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
   paint();
 }
 

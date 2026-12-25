@@ -305,6 +305,17 @@ kbd {
   background: #0b181bd9;
   white-space: nowrap;
 }
+/* Nobody has noticed the player yet. */
+.unit .status.unaware {
+  background: #6d47b8;
+  color: #fff;
+  font-weight: 700;
+}
+#turn.unnoticed {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #6d47b8;
+}
 .float {
   position: absolute;
   left: 0;
@@ -645,5 +656,13 @@ kbd {
   }
   .unit .hp i {
     transition: none;
+  }
+}
+
+/* Badges are smaller on phones, so that they do not hide the enemies. */
+@media (max-width: 520px), (max-height: 520px) {
+  .unit .status.unaware {
+    padding: 2px 4px;
+    font-size: 10px;
   }
 }
