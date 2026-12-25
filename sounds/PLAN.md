@@ -18,7 +18,7 @@ Everything should look and sound realistic. The sounds made in code are placehol
 
 | World | The user's picture | Points the sound towards |
 |---|---|---|
-| Derelict ship | An old wooden pirate ship. The current first theme is in space, so whether this is a separate world is still open | Waves, creaking timber, rope, a ship's bell |
+| Derelict ship | An old wooden pirate ship. A separate world: the first world is a space station | Waves, creaking timber, rope, a ship's bell |
 | Frozen mine | An Indiana Jones mineshaft in snow and ice | Wind in the shaft, snow crunch with the odd tink of ice |
 | Haunted castle | Dracula's castle | Storm, organ, ravens, plate armour |
 | Jungle temple | Vines, overgrowth, carved stone and rocks | Insects and birds, leaves brushed aside at the door |
