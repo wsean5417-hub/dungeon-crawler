@@ -224,10 +224,13 @@ function walk(state: FightState, player: Player, a: Record<string, unknown>, eve
   const field = moveField(state, player);
   const steps = field[tileIndex(to.x, to.y)]!;
   if (steps === UNREACHED || steps === 0) return 'Cannot reach that tile';
-  const careful = carefulTiles(state, player);
-  const safe = distanceField(player, careful, PLAYER.move);
+  let path = pathTo(field, to, blockedTiles(state, player));
   // Shortest way round trouble if there is one, otherwise straight through.
-  const path = safe[tileIndex(to.x, to.y)] === UNREACHED ? pathTo(field, to, blockedTiles(state, player)) : pathTo(safe, to, careful);
+  if (state.alertedAt === null || state.floor.some((f) => f.kind === 'fire')) {
+    const careful = carefulTiles(state, player);
+    const safe = distanceField(player, careful, PLAYER.move);
+    if (safe[tileIndex(to.x, to.y)] !== UNREACHED) path = pathTo(safe, to, careful);
+  }
   events.push({ type: 'move', id: player.id, path });
   player.x = to.x;
   player.y = to.y;
