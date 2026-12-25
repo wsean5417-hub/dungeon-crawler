@@ -504,7 +504,7 @@ const canLeave = (s: FightState) => s.status === 'exploring' && pathToExit(s, me
 
 const restingHint = () => {
   if (state?.status === 'exploring') return `Look around, ${canLeave(state) ? 'or leave by the door' : 'then head for the door'}`;
-  if (aiming) return 'Pick any tile to aim at. The first enemy to step into the gold gets shot.';
+  if (aiming) return 'Pick a tile. The first enemy to step into the gold gets shot.';
   if (tip) return tip;
   if (state?.alertedAt === null) return 'Bright eyes give you away. Dim ones might, once they have moved.';
   return state && !me(state).ap ? 'End your turn when you are ready' : '';

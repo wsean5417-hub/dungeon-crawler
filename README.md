@@ -48,7 +48,7 @@ npm run dev
 - **Healing.** Leaving a room heals a third of missing health, on top of any med cells picked up.
 - **Rooms are random,** laid out from a seed in `src/engine/rooms.ts` and thrown away until they are fair. Rooms get harder in order.
 - **Shove.** One action pushes an enemy beside you one tile straight back. A crate or wall does 2 damage and stuns: one action less on its next turn (a crawler can move or bite, a trooper loses its turn). Another enemy in the way: both take 2. Brutes are too heavy.
-- **Unaware enemies.** One or two rooms per run are bigger, and nobody has noticed the players. Attacking, or coming within 3 tiles in plain sight, wakes them all. They wander one tile a turn, within 2 tiles of their post. Bright eyes on the floor mark where a player is noticed now, dim ones where the next step could notice them. Being walked into still leaves the player a full turn first.
+- **Unaware enemies.** One or two rooms per run are bigger, and nobody has noticed the players. Attacking, or coming within 4 tiles in plain sight, wakes them all. They wander one tile a turn, within 2 tiles of their post. Bright eyes on the floor mark where a player is noticed now, dim ones where the next step could notice them. Being walked into still leaves the player a full turn first.
 - **Clever crawlers respect an aiming player, but not always.** They go round if they can, sometimes hang back for a turn, never two turns running, and otherwise risk it.
 - **Barrels work after the fight too.** In a cleared room they cost nothing to set off, leave no fire and cannot put anyone down. Secrets may use this later.
 - **One colour, one meaning.** Purple is only what an enemy can hit. Being noticed is shown with eyes.

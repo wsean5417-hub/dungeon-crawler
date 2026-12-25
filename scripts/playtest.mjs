@@ -89,6 +89,18 @@ async function playOn([name, options]) {
       ),
   );
   if (!redrawn) errors.push('The room goes blank for a frame when resized');
+  // The text around the room changes while a room loads. A picture still sized for the old text is stretched, and presses miss.
+  const stretched = await page.evaluate(async () => {
+    const [view, stage, hint] = ['view', 'stage', 'hint'].map((id) => document.getElementById(id));
+    const shown = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    await shown();
+    hint.style.height = '120px';
+    window.__game.practise('standard');
+    hint.style.height = '';
+    await shown();
+    return Math.abs(view.height / view.width - stage.clientHeight / stage.clientWidth) > 0.01;
+  });
+  if (stretched) errors.push('The picture is stretched after entering a room');
   // Only turning the device turns the room. A long hint can also change its shape, which must not.
   const swung = await page.evaluate(async () => {
     const stage = document.getElementById('stage');
@@ -198,7 +210,7 @@ async function playOn([name, options]) {
   await landed();
   // Once up, then twice right, is a slanted aim.
   const slant = (await game()).s.players[0].aiming;
-  if (slant?.x !== 2 || slant.y !== -1) errors.push('Aiming by keyboard did not work');
+  if (slant?.x !== 2 || slant.y !== -1) errors.push(`Aiming by keyboard did not work: ${JSON.stringify(slant)}`);
   await shot('slant');
   if (!(await page.textContent('#moves-text')).startsWith('1 action left')) errors.push('The action count is wrong');
   await press('#restart');

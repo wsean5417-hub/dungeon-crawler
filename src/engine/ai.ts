@@ -128,9 +128,10 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   carryOut(state, enemy, crates, { targets, target, stunned, open, ways, field, blocked, reach, bold }, events);
   const acted = events.slice(done).some((e) => (e.type === 'attack' || e.type === 'windup' || e.type === 'burst') && e.id === enemy.id);
   const closer = field[tileIndex(enemy.x, enemy.y)]! < before;
-  // Circling or working round cover is not being stuck, unless there was nothing else it could do.
+  // Circling or working round cover is not being stuck, unless it had no choice, or has had long enough and still stood there.
   const clever = enemy.nature === 'flanker' || enemy.nature === 'hunter';
-  enemy.waited = !stunned && !acted && !closer && (!clever || careful || cutOff);
+  const stood = !patient(state) && tileIndex(enemy.x, enemy.y) === at;
+  enemy.waited = !stunned && !acted && !closer && (!clever || careful || cutOff || stood);
 }
 
 function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Plan, events: GameEvent[]): void {
@@ -370,15 +371,16 @@ function setOff(state: FightState, tile: Vec, events: GameEvent[]): void {
 /**
  * Every tile an enemy could attack on its next turn, whatever it decides to do. This is only its reach:
  * it says nothing about its plans. For a brute, these are the tiles it could ready a smash on.
- * Other enemies are not treated as in the way, because those that act first may move and open a path.
+ * Other enemies and barrels are not treated as in the way: those that act first may move, or blow one up.
  */
 export function threatened(state: FightState, enemy: Enemy): Uint8Array {
   const { move, weapon } = ENEMY[enemy.kind];
   const zone = new Uint8Array(GRID_W * GRID_H);
   const crates = cratesOnly(state);
-  const open = ground(state);
+  const cleared = { ...state, enemies: [], barrels: [] };
+  const open = ground(cleared);
   // Shooting takes the whole turn, so a gun reaches only from where it stands.
-  const reach = WEAPONS[weapon].melee ? distanceField(enemy, blockedTiles({ ...state, enemies: [] }), move) : null;
+  const reach = WEAPONS[weapon].melee ? distanceField(enemy, blockedTiles(cleared), move) : null;
   zone.forEach((_, i) => {
     const tile = tileAt(i);
     if (crates[i]) return;

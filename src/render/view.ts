@@ -100,6 +100,7 @@ export class View {
   turned = false;
   /** Window size when `turned` was last decided. A longer hint also resizes the room, and must not swing it round. */
   private shape = '';
+  private readonly sizes = new ResizeObserver(() => this.resize());
   private width = 1;
   private height = 1;
   private maxRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -159,7 +160,7 @@ export class View {
     this.baseProjection.copy(this.camera.projectionMatrix);
     this.setRoom(10, 8);
 
-    new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
+    this.sizes.observe(canvas.parentElement!);
     canvas.addEventListener('webglcontextrestored', () => this.invalidate());
     this.resize();
   }
@@ -307,8 +308,11 @@ export class View {
     for (const u of [...state.players, ...state.enemies]) this.add(u);
     // Nobody is looking your way yet.
     if (state.alertedAt === null) for (const e of state.enemies) this.units.get(e.id)!.body.rotation.y = 0.5;
+    // The text around the room is about to change too, so measure once that has settled, before the next frame is
+    // shown. Watching again is what asks for that, even if the size turns out the same.
     this.shape = '';
-    this.resize();
+    this.sizes.unobserve(this.canvas.parentElement!);
+    this.sizes.observe(this.canvas.parentElement!);
   }
 
   private add(u: Player | Enemy): void {

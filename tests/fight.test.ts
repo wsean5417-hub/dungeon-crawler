@@ -307,6 +307,21 @@ describe('enemies cut off by fire', () => {
     const s = arena([1, 4], [['crawler', 6, 4], ['trooper', 5, 4]], crates);
     s.enemies[0]!.waited = true;
     expect(ok(s, { type: 'end' }).state.enemies[0]!.y).toBeGreaterThan(4);
+    // Clever ones too, once the time for circling is over: one turn stuck, then round.
+    const late = { ...s, round: 9, enemies: s.enemies.map((e, i) => (i ? e : { ...e, nature: 'flanker' as const, waited: false })) };
+    const { seen } = run(late, 2);
+    expect(seen[1]).toMatchObject({ x: 6, y: 4 });
+    expect(seen[2]!.y).toBeGreaterThan(4);
+  });
+
+  it('a barrel in the way counts as something that may be gone', () => {
+    // The trooper sets it off, which lets the crawler through in the same turn.
+    const crates = Array.from({ length: 8 }, (_, y): [number, number] => [3, y]).filter(([, y]) => y !== 4);
+    const s = arena([2, 4], [['trooper', 9, 4], ['crawler', 6, 4]], crates);
+    s.barrels = [{ id: 'b', x: 3, y: 4, leaves: 'water' }];
+    const { events } = ok(s, { type: 'end' });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'attack', id: 'e1' }));
+    expect(threatened(s, s.enemies[1]!)[tileIndex(2, 4)]).toBe(1);
   });
 });
 
@@ -616,13 +631,22 @@ describe('unaware enemies', () => {
   });
 
   it('wake when a player comes close, which cannot be undone', () => {
-    const s = ok(ok(quiet(0), { type: 'move', x: 4, y: 4 }).state, { type: 'move', x: 3, y: 4 }).state;
+    const s = ok(ok(quiet(0), { type: 'move', x: 2, y: 4 }).state, { type: 'move', x: 3, y: 4 }).state;
     expect(s.alertedAt).toBeNull();
     s.players[0]!.ap = 1;
     const r = ok(s, { type: 'move', x: 5, y: 4 });
     expect(r.events.at(-1)).toEqual({ type: 'alert', ids: ['e0', 'e1'] });
     expect(reason(r.state, { type: 'undo' })).toBe('Nothing to undo');
     expect(ok(r.state, { type: 'end' }).state.players[0]!.hp).toBe(16);
+  });
+
+  it('are never close enough at the start to notice you with their first step', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const s = makeRoom(seed, 2 + (seed % 4), seed, team(1 + (seed % 4)));
+      if (s.alertedAt !== null) continue;
+      const near = [noticed(s), risky(s)];
+      for (const p of s.players) expect(near.some((zone) => zone[tileIndex(p.x, p.y)])).toBe(false);
+    }
   });
 
   it('walks round the tiles where you would be noticed, if a move can', () => {

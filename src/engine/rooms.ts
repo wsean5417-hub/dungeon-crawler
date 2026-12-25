@@ -1,4 +1,4 @@
-import { ENEMY_COUNT, MAX_PLAYERS } from './balance';
+import { ENEMY_COUNT, MAX_PLAYERS, NOTICE } from './balance';
 import { distance, distanceField, ground, tileIndex, touching, UNREACHED } from './grid';
 import { dice } from './random';
 import { setUp } from './scenarios';
@@ -84,7 +84,7 @@ export function makeRoom(runSeed: number, room: number, seed: number, players: {
       const band = Math.floor(h / 3);
       const y = third === 0 ? roll(band + 1) : third === 1 ? h - 1 - roll(band + 1) : band + roll(h - 2 * band);
       const x = quiet ? Math.floor(w / 2) - 1 + roll(Math.ceil(w / 2) + 1) : w - 4 + roll(4);
-      if (starts.some((s) => distance(s, { x, y }) < (quiet ? 5 : 7))) continue;
+      if (starts.some((s) => distance(s, { x, y }) < (quiet ? NOTICE + 2 : 7))) continue;
       const at = place(x, y);
       if (at) spots.push(at);
     }

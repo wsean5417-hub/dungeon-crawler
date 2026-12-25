@@ -47,7 +47,7 @@ export const BURN = { damage: 2, turns: 2 };
 export const FIRE_ROUNDS = 3;
 
 /** How close a player can come before enemies that have not noticed them do. */
-export const NOTICE = 3;
+export const NOTICE = 4;
 /** How far an enemy who has noticed nobody wanders from its post, one tile a turn. */
 export const PATROL = 2;
 
