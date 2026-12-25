@@ -39,6 +39,8 @@ import { NOISE, spot } from './real';
 const TILES = GRID_W * GRID_H;
 /** See-through sheets the smoke is drawn on, from back to front. */
 const SHEETS = 30;
+/** How wide an explosion's mark is, in tiles: three across, and some soot past the edge. */
+const BLAST = 3.3;
 const LAMPS = 6;
 const RIPPLES = 10;
 const SPECKS = 420;
@@ -75,6 +77,10 @@ export class Effects {
   private readonly pools: InstancedMesh;
   private readonly icy = new InstancedBufferAttribute(new Float32Array(TILES), 1);
   private readonly scorch: InstancedMesh;
+  /** One big mark for each explosion, over every tile where it hurt people. */
+  private readonly blasted: InstancedMesh;
+  private readonly blasts = new Map<number, { x: number; y: number; at: number }>();
+  private readonly edge = { value: new Vector2() };
   private readonly glow: InstancedMesh;
   private readonly fires: InstancedMesh;
   private readonly blaze = new PointLight(0xff7a2a, 0, 5, 1.6);
@@ -115,7 +121,8 @@ export class Effects {
     pool.setAttribute('icy', this.icy);
     this.pools = many(pool, this.poolMaterial());
     this.pools.receiveShadow = true;
-    this.scorch = many(flat(), new MeshBasicMaterial({ map: scorchMark(), transparent: true, depthWrite: false }));
+    this.scorch = many(flat(), this.markMaterial(scorchMark()));
+    this.blasted = many(new PlaneGeometry(BLAST, BLAST).rotateX(-Math.PI / 2), this.markMaterial(blastMark()));
     this.glow = many(new PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: spot('rgba(255,90,20,.28)'), blending: AdditiveBlending, transparent: true, depthWrite: false }));
     this.fires = many(flameGeometry(), flameMaterial(this.time, this.cloud));
     this.blaze.position.y = 0.7;
@@ -137,11 +144,11 @@ export class Effects {
     };
 
     // What lies flat on the floor is drawn in this order, then flames, then smoke, whichever way the camera looks.
-    [this.scorch, this.pools, this.glow].forEach((m, i) => (m.renderOrder = 2 + i * 0.1));
+    [this.blasted, this.scorch, this.pools, this.glow].forEach((m, i) => (m.renderOrder = 2 + i * 0.1));
     this.fires.renderOrder = 10;
     this.smoke.renderOrder = 11;
     this.specks.renderOrder = 12;
-    this.group.add(this.pools, this.scorch, this.glow, this.fires, this.blaze, this.smoke, this.specks);
+    this.group.add(this.pools, this.blasted, this.scorch, this.glow, this.fires, this.blaze, this.smoke, this.specks);
   }
 
   /** A new room: clear air, and nothing scorched. `standing` is what the air has to go round. */
@@ -155,6 +162,8 @@ export class Effects {
     this.lampColours.forEach((c, i) => c.copy(lamps[Math.min(i, lamps.length - 1)]!));
     this.smoke.visible = false;
     this.burnt.clear();
+    this.blasts.clear();
+    this.edge.value.set(w, h);
     this.seen.clear();
     this.left.fill(0);
     this.size.fill(0);
@@ -208,6 +217,21 @@ export class Effects {
     }
     this.scorch.count = n;
     this.scorch.instanceMatrix.needsUpdate = true;
+    n = 0;
+    for (const { x, y } of this.blasts.values()) this.blasted.setMatrixAt(n++, matrix.makeRotationY((((x * 7 + y * 11) % 4) * Math.PI) / 2).setPosition(x + 0.5, 0.0065, y + 0.5));
+    this.blasted.count = n;
+    this.blasted.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Marks on the floor stop at the walls. */
+  private markMaterial(map: CanvasTexture): MeshBasicMaterial {
+    const m = new MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+    m.onBeforeCompile = (s) => {
+      s.uniforms['edge'] = this.edge;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = (instanceMatrix * vec4(position, 1.)).xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; uniform vec2 edge;').replace('#include <map_fragment>', '#include <map_fragment>\nif (vOn.x < 0. || vOn.y < 0. || vOn.x > edge.x || vOn.y > edge.y) discard;');
+    };
+    return m;
   }
 
   private flicker(): void {
@@ -219,6 +243,10 @@ export class Effects {
 
   /** Something goes up: a barrel, or a grenade when `leaves` is null. */
   bang(x: number, y: number, leaves: FloorKind | null): void {
+    if (leaves === null || leaves === 'fire') {
+      this.blasts.set(y * GRID_W + x, { x, y, at: this.time.value });
+      this.mark();
+    }
     if (this.still) return;
     const [cx, cz] = [x + 0.5, y + 0.5];
     const { air } = this;
@@ -238,11 +266,6 @@ export class Effects {
       for (let i = 0; i < 8; i++) air.puff(cx + some(1), 0.3 + Math.random() * 0.6, cz + some(1), 0.5, { smoke: 0.9 });
       this.throwUp('spark', 90, cx, 0.4, cz, 3.4, 3.2);
       this.throwUp('ash', 30, cx, 0.5, cz, 2, 2.4);
-      // A grenade leaves its mark too.
-      if (!leaves) {
-        this.burnt.set(y * GRID_W + x, { x, y, out: this.time.value - SMOULDER * 0.4 });
-        this.mark();
-      }
     }
     air.burst(cx, 0.3, cz, 1.1, 0.7);
   }
@@ -310,6 +333,12 @@ export class Effects {
       air.puff(x + 0.5 + sway, 0.16, y + 0.5 - sway * 0.6, 0.27, { smoke: 0.05 + 0.14 * much, warmth: 0.09 + 0.1 * much });
       if (Math.random() < 0.09 * much) this.speck('spark', x + 0.5 + some(0.35), 0.03, y + 0.5 + some(0.35), some(0.1), 0.5, some(0.1));
     }
+    for (const { x, y, at } of this.blasts.values()) {
+      const since = t - at;
+      if (since > SMOULDER || Math.random() > 0.5) continue;
+      // Wisps from anywhere in the burnt area.
+      air.puff(x + 0.5 + some(1.3), 0.14, y + 0.5 + some(1.3), 0.3, { smoke: 0.24 * (1 - since / SMOULDER) ** 1.4, warmth: 0.14 });
+    }
     for (const { x, y, kind } of this.floor) {
       if (kind === 'ice') {
         if (Math.random() < 0.3) air.puff(x + 0.5 + some(0.4), 0.12, y + 0.5 + some(0.4), 0.4, { mist: 0.085, warmth: -0.03 });
@@ -350,7 +379,7 @@ export class Effects {
       air.puff(x, 0.15, y, 0.45, { mist: 0.17, warmth: -0.05 });
     } else if (kind === 'fire') {
       for (let i = 0; i < 8; i++) this.speck('spark', x + some(0.25), 0.2, y + some(0.25), ux + some(0.9), 1.3 + Math.random() * 1.4, uy + some(0.9));
-    } else if (this.burnt.has(Math.floor(y) * GRID_W + Math.floor(x))) {
+    } else if (this.burnt.has(Math.floor(y) * GRID_W + Math.floor(x)) || [...this.blasts.values()].some((b) => Math.abs(x - b.x - 0.5) < 1.5 && Math.abs(y - b.y - 0.5) < 1.5)) {
       for (let i = 0; i < 3; i++) this.speck('ash', x + some(0.2), 0.05, y + some(0.2), ux * 0.4 + some(0.4), 0.5, uy * 0.4 + some(0.4));
     }
   }
@@ -604,28 +633,68 @@ void main() {
   });
 }
 
-/** Burnt floor: black in the middle, with soot blown outwards. */
-function scorchMark(): CanvasTexture {
+type Blot = (x: number, y: number, r: number, much: number, color?: string) => void;
+/** Draws soot on an empty square. */
+function soot(size: number, draw: (blot: Blot, roll: (n: number) => number) => void, seed: number): CanvasTexture {
   const el = document.createElement('canvas');
-  el.width = el.height = 256;
+  el.width = el.height = size;
   const c = el.getContext('2d')!;
-  const roll = dice(21);
-  const blot = (x: number, y: number, r: number, much: number) => {
+  draw((x, y, r, much, color = '7,5,4') => {
     const g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(7,5,4,${much})`);
-    g.addColorStop(1, 'rgba(7,5,4,0)');
+    g.addColorStop(0, `rgba(${color},${Math.abs(much)})`);
+    g.addColorStop(1, `rgba(${color},0)`);
     c.fillStyle = g;
+    // Less than nothing wipes some away again.
+    c.globalCompositeOperation = much < 0 ? 'destination-out' : 'source-over';
     c.fillRect(x - r, y - r, 2 * r, 2 * r);
-  };
-  for (let i = 0; i < 150; i++) {
-    const a = roll(628) / 100;
-    const far = (roll(100) / 100) ** 0.8 * 62;
-    blot(128 + Math.cos(a) * far, 128 + Math.sin(a) * far, 14 + roll(24), 0.17);
-  }
-  for (let i = 0; i < 46; i++) {
-    const a = roll(628) / 100;
-    const long = 62 + roll(50);
-    for (let r = 45; r < long; r += 4) blot(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 9 * (1 - r / 135), 0.16);
-  }
+  }, dice(seed));
   return new CanvasTexture(el);
 }
+
+/** Burnt floor: black in the middle, with soot blown outwards. */
+const scorchMark = () =>
+  soot(256, (blot, roll) => {
+    for (let i = 0; i < 150; i++) {
+      const a = roll(628) / 100;
+      const far = (roll(100) / 100) ** 0.8 * 62;
+      blot(128 + Math.cos(a) * far, 128 + Math.sin(a) * far, 14 + roll(24), 0.17);
+    }
+    for (let i = 0; i < 46; i++) {
+      const a = roll(628) / 100;
+      const long = 62 + roll(50);
+      for (let r = 45; r < long; r += 4) blot(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 9 * (1 - r / 135), 0.16);
+    }
+  }, 21);
+
+/** What an explosion leaves: all three by three tiles burnt out to their edges, and blackest in the middle. */
+const blastMark = () =>
+  soot(512, (blot, roll) => {
+    const tile = 512 / BLAST;
+    const half = tile * 1.5;
+    for (let i = 0; i < 620; i++) {
+      const r = 18 + roll(34);
+      const reach = half - r * 0.42;
+      blot(256 + ((roll(2001) - 1000) / 1000) * reach, 256 + ((roll(2001) - 1000) / 1000) * reach, r, 0.13);
+    }
+    for (let i = 0; i < 90; i++) blot(256 + ((roll(2001) - 1000) / 1000) * half, 256 + ((roll(2001) - 1000) / 1000) * half, 5 + roll(13), -0.22);
+    for (let i = 0; i < 80; i++) {
+      const a = roll(628) / 100;
+      const far = (roll(100) / 100) * tile * 0.75;
+      blot(256 + Math.cos(a) * far, 256 + Math.sin(a) * far, 22 + roll(40), 0.15);
+    }
+    // Streaks thrown out from the middle.
+    for (let i = 0; i < 70; i++) {
+      const a = roll(628) / 100;
+      const side = half / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+      const long = side * (0.7 + roll(32) / 100);
+      for (let r = tile * 0.5; r < long; r += 5) blot(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, 11 * (1.1 - r / side), 0.15);
+    }
+    // Pale ash blown up against the edge, so that how far it reached shows on a dark floor too.
+    for (let i = 0; i < 420; i++) {
+      const along = ((roll(2001) - 1000) / 1000) * half;
+      const out = half - 5 - (roll(100) / 100) ** 2 * 26;
+      const [x, y] = [[along, out], [along, -out], [out, along], [-out, along]][i % 4]!;
+      blot(256 + x!, 256 + y!, 4 + roll(10), 0.2, '138,128,116');
+    }
+    for (let i = 0; i < 160; i++) blot(256 + ((roll(2001) - 1000) / 1000) * half * 0.95, 256 + ((roll(2001) - 1000) / 1000) * half * 0.95, 2 + roll(5), 0.22, '120,112,102');
+  }, 34);
