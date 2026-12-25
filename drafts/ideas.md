@@ -6,6 +6,13 @@ Nothing here is in the game. Each idea is a starting point for the stage it belo
 
 Look and sound: realistic, "ultra realistic", for both. The cartoon look and the current sounds are placeholders. Sounds should come from, or be worked from, free recordings. Sound work pauses once the user has given their picks from the listening page, until the game is more fleshed out and running fully.
 
+How worlds and bosses fit together:
+
+- The first world is always the space ship. Every world after it has a random theme.
+- The bosses of those later worlds are picked at random from the list below, whatever the theme.
+- Each world always has its own main enemies. The user's examples: space ship, aliens and troopers; jungle, bugs; shipwreck (the pirate ship), pirates and crabs.
+- What follows from that (Claude's notes, not the user's): a boss that calls help should call the enemies of the world it is in, bosses must be fair in any world, and difficulty has to follow how far the run has got, not the theme.
+
 Bosses:
 
 - Hive Queen: a giant bee.
@@ -74,10 +81,10 @@ Worlds:
 
 **Worlds**
 - Space station (called the derelict ship in older drafts): aliens and troopers.
-- Derelict ship: a wooden pirate ship. Enemies still to be decided.
+- Derelict ship: a wooden pirate ship, with pirates and crabs.
 - Frozen mine: icy floors, burrowing beasts.
 - Haunted castle: knights and ghosts, suits of armour that wake up.
-- Overgrown jungle temple: tall cover, plants that grab.
+- Overgrown jungle temple: bugs, tall cover, plants that grab.
 - Volcano forge: fires on the floor, machines.
 - Neon city rooftops: gangs, drones, ledges to shove enemies off.
 
