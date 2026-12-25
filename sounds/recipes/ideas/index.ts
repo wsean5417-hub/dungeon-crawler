@@ -1,5 +1,6 @@
 /** Sounds for things that may come later. Each belongs to batch 2 unless it says otherwise. */
 import type { Group } from '../../types';
+import { bosses } from './bosses';
 import { guns } from './guns';
 import { melee } from './melee';
 import { thrown } from './thrown';
@@ -9,6 +10,11 @@ const LIST: Omit<Group, 'idea'>[] = [
     id: 'weapons', name: 'Weapons',
     intro: 'Each weapon has a rhythm of its own, so you can tell them apart without looking.',
     sounds: [...melee, ...guns, ...thrown],
+  },
+  {
+    id: 'bosses', name: 'Bosses',
+    intro: 'Each boss has a tune of its own. It comes back when it arrives, when it is half beaten and when it dies.',
+    sounds: bosses,
   },
 ];
 

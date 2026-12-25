@@ -216,6 +216,34 @@ A star means it stays the same in every world.
 | Ice ball gathers | `iceball-charge` | idea: spell starts | Gathering glass, Frost creeping |
 | Ice ball thrown | `iceball-cast` | idea: spell cast | Snap and streak, Cold rush |
 | Ice ball lands | `iceball-impact` | idea: spell lands | Locks solid, Shard burst |
+
+### Bosses
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Hive Queen spits acid | `queen-attack` | planned: boss attack | Three throats at once, Swelling and bursting |
+| Hive Queen at half health | `queen-half` | planned: boss at half health | Faster and faster, Tearing free |
+| Commander's theme | `commander-theme` | idea: boss room | Parade ground, Orders under fire |
+| Commander arrives | `commander-entrance` | idea: boss entrance | Bugle call, Attention! |
+| Commander orders a volley | `commander-attack` | idea: boss attack | Fire!, Artillery |
+| Commander at half health | `commander-half` | idea: boss at half health | Call in the wrong key, Loudspeaker screams |
+| Commander dies | `commander-death` | idea: boss death | Last call, unfinished, Radio goes quiet |
+| Warden's theme | `warden-theme` | idea: boss room | The missing stroke, Locked gate |
+| Warden arrives | `warden-entrance` | idea: boss entrance | Three tolls, Shield set down |
+| Warden slams the shield | `warden-attack` | idea: boss attack | Bell slam, Edge of the shield |
+| Hitting the Warden | `warden-shield` | idea: Hit on the Warden | From the front, then behind, Dull, then cracked |
+| Warden at half health | `warden-half` | idea: boss at half health | Cracked bell, The fourth stroke |
+| Warden dies | `warden-death` | idea: boss death | The bell falls, One last toll |
+| The Twins's theme | `twins-theme` | idea: boss room | Question and answer, Two drummers |
+| The Twins arrive | `twins-entrance` | idea: boss entrance | One calls, one answers, Footsteps on both sides |
+| The Twins strike | `twins-attack` | idea: boss attack | Left, right, Clap together |
+| One Twin is left | `twins-half` | idea: one of the Twins dies | No answer, Calling the other name |
+| The last Twin dies | `twins-death` | idea: boss death | Both fall silent, Echo of an answer |
+| The Foreman's theme | `foreman-theme` | idea: boss room | Work song, Double shift |
+| The Foreman arrives | `foreman-entrance` | idea: boss entrance | Start of the shift, Hammer on barrels |
+| The Foreman throws a barrel | `foreman-attack` | idea: boss attack | Rolling, rising, blowing, Heave and crash |
+| The Foreman at half health | `foreman-half` | idea: boss at half health | Double time, Steam valve bursts |
+| The Foreman dies | `foreman-death` | idea: boss death | End of the shift, Buried in barrels |
 <!-- end of list -->
 
 ## Still missing

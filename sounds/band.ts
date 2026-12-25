@@ -1,4 +1,11 @@
 import type { Layer, Sketch, Tone } from './kit';
+import type { World } from './worlds';
+
+/** The pitch of a step in a world's scale. Step 0 is its lowest note. */
+export function hz({ root, scale }: World, step: number): number {
+  const octave = Math.floor(step / scale.length);
+  return 440 * 2 ** ((root + octave * 12 + scale[step - octave * scale.length]! - 69) / 12);
+}
 
 /** Writes music in beats and scale steps instead of seconds and Hz. Step 0 is the world's lowest note, 7 is an octave up. */
 export class Band {
@@ -9,12 +16,11 @@ export class Band {
     this.beat = 60 / bpm;
   }
   hz(step: number): number {
-    const { root, scale } = this.s.world;
-    const octave = Math.floor(step / scale.length);
-    return 440 * 2 ** ((root + octave * 12 + scale[step - octave * scale.length]! - 69) / 12);
+    return hz(this.s.world, step);
   }
 
-  private play(at: number, beats: number, step: number, o: Omit<Tone, 'f' | 'd'>) {
+  /** One note, `at` beats in. */
+  play(at: number, beats: number, step: number, o: Omit<Tone, 'f' | 'd'>) {
     this.s.tone({ ...o, t: at * this.beat, d: beats * this.beat, f: this.hz(step) });
   }
 

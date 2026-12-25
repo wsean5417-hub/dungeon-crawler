@@ -231,8 +231,9 @@ function make<T extends HTMLElement>(html: string): T {
 /** 'New' or 'Changed' since the last batch. In the very first batch everything is new, so nothing is marked. */
 const freshness = (s: Sound) => (BATCH < 2 ? '' : s.batch === BATCH ? 'New' : s.versions.some((v) => v.changed === BATCH) ? 'Changed' : '');
 
-function row(sound: Sound): HTMLElement {
-  const fresh = freshness(sound);
+/** `quiet` leaves out the label, for when everything around it is new as well. */
+function row(sound: Sound, quiet: boolean): HTMLElement {
+  const fresh = quiet ? '' : freshness(sound);
   const el = make<HTMLElement>(`<div class="sound" role="group" aria-label="${sound.name}">
     <h3>${sound.name}</h3>${fresh ? `<span class="badge">${fresh}</span>` : ''}
     <span class="when dim">${sound.when}</span>
@@ -362,10 +363,11 @@ async function copyPicks() {
 /** The rows of a group, with a heading wherever a new part starts. */
 function rows(group: Group): HTMLElement[] {
   let part: string | undefined;
+  const allNew = group.sounds.every((s) => freshness(s) === 'New');
   return group.sounds.flatMap((s) => {
     const heading = s.part && s.part !== part ? [make(`<h3 class="part">${s.part}</h3>`)] : [];
     part = s.part;
-    return [...heading, row(s)];
+    return [...heading, row(s, allNew)];
   });
 }
 const intro = (text?: string) => (text ? `<p class="dim">${text}</p>` : '');
