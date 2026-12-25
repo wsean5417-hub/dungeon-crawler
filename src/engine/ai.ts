@@ -1,10 +1,13 @@
 import { CHARGE, ENEMY, GRID_H, GRID_W, READY, WEAPONS } from './balance';
-import { blockedTiles, cone, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
+import { blockedTiles, cone, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, sees, tileIndex, touching, UNREACHED } from './grid';
 import { clearFallen, hurt } from './damage';
 import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
 
 /** Rounds a flanker may spend circling before it has to close in. */
 const PATIENCE = 4;
+
+/** True for the first few rounds after the players were noticed. */
+const patient = (state: FightState) => state.round - (state.alertedAt ?? 1) < PATIENCE;
 
 const standing = (state: FightState) => state.players.filter((p) => p.hp > 0);
 
@@ -25,6 +28,9 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   const stats = ENEMY[enemy.kind];
   const range = WEAPONS.gun.range;
   const targets = standing(state);
+  const stunned = enemy.stunned;
+  enemy.stunned = false;
+  if (stunned) events.push({ type: 'stunned', id: enemy.id });
 
   // Walking distance to each player, ignoring other units so a queue of enemies still advances.
   let target = targets[0]!;
@@ -42,10 +48,10 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   let reach = distanceField(enemy, blocked, stats.move);
   if (enemy.nature === 'flanker' || enemy.nature === 'hunter') {
     // The clever ones go round anywhere a player is aiming, unless that would keep them out of the fight for good.
-    for (const p of targets) if (p.aiming) for (const t of cone(p, p.aiming)) blocked[tileIndex(t.x, t.y)] = 1;
+    for (const p of targets) if (p.aiming) for (const t of cone(state, p, p.aiming)) blocked[tileIndex(t.x, t.y)] = 1;
     const safe = distanceField(enemy, blocked, stats.move);
-    const canAttack = (t: Vec) => (stats.weapon === 'gun' ? distance(t, target) <= range : touching(t, target));
-    if (state.round <= PATIENCE || someTile(safe, canAttack)) reach = safe;
+    const canAttack = (t: Vec) => (stats.weapon === 'gun' ? distance(t, target) <= range && sees(state, t, target) : touching(t, target));
+    if (patient(state) || someTile(safe, canAttack)) reach = safe;
   }
   /** Returns false if someone's shot stopped it, which ends its turn. */
   const step = (score: (tile: Vec, walk: number) => number): boolean => {
@@ -54,12 +60,13 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   };
 
   if (stats.weapon === 'gun') {
+    if (stunned) return;
     // Moving and shooting are separate actions, as they are for players, and a trooper gets one a turn.
-    const inSight = targets.filter((p) => distance(enemy, p) <= range);
+    const inSight = targets.filter((p) => distance(enemy, p) <= range && sees(state, enemy, p));
     const clear = inSight.filter((p) => !inCover(crates, enemy, p));
     const pool = enemy.nature === 'hunter' && clear.length ? clear : inSight;
     const victim = pool.length ? pool.reduce((a, b) => (distance(enemy, b) < distance(enemy, a) ? b : a)) : null;
-    const canShoot = (t: Vec) => distance(t, target) <= range;
+    const canShoot = (t: Vec) => distance(t, target) <= range && sees(state, t, target);
     const canSee = (t: Vec) => canShoot(t) && !inCover(crates, t, target);
     if (enemy.nature === 'hunter' && !clear.length && (victim || !someTile(reach, canSee))) {
       // Keep working round the cover, even if it takes several turns. Shoot only if there is no way.
@@ -92,13 +99,17 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
 
   const allies = state.enemies.filter((e) => e !== enemy);
   // Circling is free for the first few rounds. After that every step must also close in, or a flanker could stay away for good.
-  const closerThan = state.round > PATIENCE ? field[tileIndex(enemy.x, enemy.y)]! : Infinity;
+  const closerThan = !patient(state) ? field[tileIndex(enemy.x, enemy.y)]! : Infinity;
   // With nobody else to keep the player busy, circling only wastes time.
+  const from = { x: enemy.x, y: enemy.y };
   let going: boolean;
-  if (enemy.nature === 'flanker' && allies.length) going = step(flank(enemy, target, closerThan, allies, crates, someTile(reach, (t) => touching(t, target))));
+  // Stunned, it has one action instead of two: attack if it can, otherwise move.
+  if (stunned && targets.some((p) => touching(enemy, p))) going = true;
+  else if (enemy.nature === 'flanker' && allies.length) going = step(flank(enemy, target, closerThan, allies, crates, someTile(reach, (t) => touching(t, target))));
   else if (enemy.kind === 'brute') going = step((tile, walk) => -walk * 10 + (touching(tile, target) ? 30 : lane(tile, target, crates) ? 25 : 0));
   else going = step((tile, walk) => (touching(tile, target) ? 0 : -walk * 10));
   if (!going) return;
+  if (stunned && !(from.x === enemy.x && from.y === enemy.y)) return;
 
   // The intended target first, then whoever else is close enough.
   const victim = [target, ...targets].find((p) => touching(enemy, p));
@@ -133,7 +144,7 @@ function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[
 
 /** The first player ready to fire at this tile. */
 const watcher = (state: FightState, tile: Vec) =>
-  standing(state).find((p) => p.aiming && p.ammo > 0 && cone(p, p.aiming).some((t) => t.x === tile.x && t.y === tile.y));
+  standing(state).find((p) => p.aiming && p.ammo > 0 && cone(state, p, p.aiming).some((t) => t.x === tile.x && t.y === tile.y));
 
 /** One shot. Cover counts, as it does for any handgun. */
 function snap(state: FightState, shooter: Player, enemy: Enemy, events: GameEvent[]): void {
@@ -255,7 +266,7 @@ export function threatened(state: FightState, enemy: Enemy): Uint8Array {
   zone.forEach((_, i) => {
     const tile = tileAt(i);
     if (crates[i]) return;
-    const hit = reach ? someTile(reach, (t) => touching(t, tile)) : distance(enemy, tile) <= WEAPONS.gun.range;
+    const hit = reach ? someTile(reach, (t) => touching(t, tile)) : distance(enemy, tile) <= WEAPONS.gun.range && sees(state, enemy, tile);
     if (hit) zone[i] = 1;
   });
   return zone;

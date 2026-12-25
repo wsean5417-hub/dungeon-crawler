@@ -77,6 +77,38 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         view.floatText(e.id, `+${e.amount}`, '#8fe07a');
         view.setHealth(e.id, e.hp / (maxHp.get(e.id) ?? e.hp));
         break;
+      case 'shove': {
+        const from = view.units.get(e.id);
+        const u = view.units.get(e.target);
+        if (!from || !u) break;
+        const { x, z } = from.body.position;
+        const ax = u.body.position.x;
+        const az = u.body.position.z;
+        const dx = ax - x;
+        const dz = az - z;
+        face(from, ax, az);
+        const blocked = e.hits.length > 0;
+        await view.tween(190, (t) => {
+          const k = Math.sin(t * Math.PI) * 0.35;
+          from.body.position.set(x + dx * k, 0, z + dz * k);
+          // Bounces off whatever is in the way, or slides to the next tile.
+          const slide = blocked ? Math.sin(t * Math.PI) * 0.25 : ease(t);
+          view.place(u, ax - 0.5 + dx * slide, az - 0.5 + dz * slide);
+        });
+        from.body.position.set(x, 0, z);
+        view.place(u, e.to.x, e.to.y);
+        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        if (e.stunned) view.floatText(e.target, 'Stunned', '#ffd166');
+        break;
+      }
+      case 'stunned':
+        view.floatText(e.id, 'Stunned', '#ffd166');
+        await view.wait(350);
+        break;
+      case 'alert':
+        for (const id of e.ids) view.floatText(id, '!', '#ff8a8d');
+        await view.wait(500);
+        break;
       case 'momentum':
         on.bonus();
         await view.wait(450);

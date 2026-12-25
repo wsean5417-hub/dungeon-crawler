@@ -60,7 +60,8 @@ async function playOn([name, options]) {
   await page.focus('#end').catch(() => {});
   if (await page.evaluate(() => document.activeElement?.id === 'end')) errors.push('The fight behind the panel can be focused');
 
-  await press('#play-standard');
+  const practise = (id) => page.evaluate((id) => window.__game.practise(id), id);
+  await practise('standard');
   // A resize wipes the canvas, so it has to be redrawn before that same frame is shown.
   const redrawn = await page.evaluate(
     () =>
@@ -216,8 +217,7 @@ async function playOn([name, options]) {
     if (fight && !cheered) errors.push('A kill did not announce the bonus action');
     return (await game()).s.status;
   };
-  let won = await outcome(true);
-  if (won === 'exploring') {
+  const leave = async () => {
     // No turns now: walk to the door and press it.
     await shot('explore');
     for (let i = 0; i < 12 && !(await page.isEnabled('#end')); i++) {
@@ -228,15 +228,39 @@ async function playOn([name, options]) {
     }
     await shot('door');
     await mark();
-    await point(9.75, 3.5, 0.3);
+    const { w, h } = (await game()).s;
+    await point(w - 0.25, h / 2 - 0.5, 0.3);
     await landed();
-    if ((await game()).s.status === 'left') won = 'won';
-  }
+  };
+  let won = await outcome(true);
+  if (won === 'exploring') await leave();
+  if ((await game()).s.status === 'left') won = 'won';
   await shot('won');
-  await press('#play-standard');
+  await practise('standard');
   const lost = await outcome(false);
   await shot('lost');
-  await press('#play-hard');
+  // A run: clear the first room, walk into the second, lose a life there and try again.
+  await page.evaluate(() => window.__game.practise('standard'));
+  await press('#quit');
+  await press('#play-run');
+  const run = () => page.evaluate(() => window.__game.run);
+  await shot('run');
+  if ((await outcome(true)) !== 'exploring') errors.push('Could not clear room 1');
+  await leave();
+  if ((await run())?.room !== 1 || (await page.isVisible('#overlay'))) errors.push('Leaving did not lead to room 2');
+  await page.waitForTimeout(300);
+  await shot('room2');
+  await outcome(false);
+  if ((await run()).lives !== 2 || !(await page.isVisible('#overlay'))) errors.push('Going down did not cost a life');
+  await shot('retry');
+  await press('#play-run');
+  if ((await run()).room !== 1 || (await game()).s.status !== 'fighting') errors.push('Could not try the room again');
+  for (const [name, room, seed] of [['tall', 5, 3], ['big', 4, 2]]) {
+    await page.evaluate(([room, seed]) => window.__game.visit(room, seed), [room, seed]);
+    await page.waitForTimeout(shots ? 1500 : 0);
+    await shot(name);
+  }
+  await practise('hard');
   await shot('hard');
 
   finished();

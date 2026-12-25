@@ -7,7 +7,7 @@ import type { Action, FightState } from '../src/engine/types';
 function options(s: FightState, id: string): Action[] {
   const p = s.players.find((q) => q.id === id)!;
   const list: Action[] = [{ type: 'reload' }, { type: 'defend' }];
-  for (const e of s.enemies) list.push({ type: 'attack', weapon: 'sword', target: e.id }, { type: 'attack', weapon: 'gun', target: e.id });
+  for (const e of s.enemies) list.push({ type: 'attack', weapon: 'sword', target: e.id }, { type: 'attack', weapon: 'gun', target: e.id }, { type: 'shove', target: e.id });
   moveField(s, p).forEach((d, i) => {
     if (d !== UNREACHED && d > 0) list.push({ type: 'move', x: i % GRID_W, y: Math.floor(i / GRID_W) });
   });

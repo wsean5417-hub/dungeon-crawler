@@ -44,9 +44,14 @@ npm run dev
 - **Easy must not mean dull.** Early rooms stay simple but should still ask for choices, including for upgraded characters. Stage 2 should add optional goals or twists to early rooms, and stage 3 should scale enemies with upgrades.
 - **Players leave when they choose.** Once a room is clear there are no turns: walk 4 tiles at a time, pick things up, then click the door when it is within one move. `exits` is a list so secret doors can be added.
 - **Teams leave together.** Everyone standing must click the same exit. Walking off or cancelling takes you back out, so a teammate can go after a secret. Stage 4 adds the buttons, shows who is waiting, and gives a 3-second countdown anyone can cancel.
+- **Healing.** Leaving a room heals a third of missing health, on top of any med cells picked up.
+- **Rooms are random,** laid out from a seed in `src/engine/rooms.ts` and thrown away until they are fair. Rooms get harder in order.
+- **Shove.** One action pushes an enemy beside you one tile straight back. A crate or wall does 2 damage and stuns: one action less on its next turn (a crawler can move or bite, a trooper loses its turn). Another enemy in the way: both take 2. Brutes are too heavy.
+- **Unaware enemies.** One or two rooms per run are bigger, and nobody has noticed the players. Attacking, or coming within 3 tiles in plain sight, wakes them all.
+- **Tall crates** stop every shot both ways, ready to fire included. They turn up from room 3, and are drawn slightly see-through so nobody is hidden behind them.
 - **Enemies have names.** Ordinary ones get everyday names (Space trooper Steven, Crawler Joe). Bosses and specialised enemies get over the top ones (Jason the Bloodthirsty).
 - **Enemies are numbered in turn order.** The number is fixed for the fight and shown on the board and in the turn order. Pointing at an enemy shows everywhere it could reach, never what it plans to do.
-- **Three lives per world (stage 2).** A world is six rooms and a boss. Going down costs a life and restarts that room at full health; losing the third ends the run. XP is kept either way. Later, extra lives can be found in rooms, above all in secret ones. For teams, still to agree in stage 4: whether lives are shared.
+- **Three lives per world.** A world is six rooms and a boss. Going down costs a life and restarts that room with the health you came in with, but never less than half, so losing is never a way to heal. Losing the third ends the run; XP is kept either way. Later, extra lives can be found in rooms, above all in secret ones. Still to agree in stage 4: whether a team shares its lives.
 - **Planned: parry.** Being hit while defending triggers a counter. Probably an upgrade players buy, so stage 3.
 - **Ready to fire.** Aim one of four ways for one action. The first enemy to move inside the gold tiles is shot for 8 (a healthy crawler dies) and its turn ends, though a brute keeps coming. It uses a bullet, follows you if you walk, and lasts until your next turn. Flankers and hunters go round the gold tiles when they can.
 - **Every enemy is slower than the player,** so keeping your distance and picking your ground pays off.
@@ -79,10 +84,18 @@ npm run dev
 - An enemy's `nature` can be sent to browsers, because its looks already show it.
 - Send `frame-ancestors` as a real header, and add the multiplayer host to `connect-src`.
 
+## Stage 2, part by part
+
+1. Done: runs of random rooms, lives, healing, bigger rooms, tall crates, shove, unaware enemies.
+2. Explosive barrels, and burning, icy and wet floors. Barrels blow up when hit, hurting everything around, and enemies can set them off too. Fire burns whoever stands in it, ice slows movement, water puts fire out. Few and far between.
+3. Choosing between two doors. Each has a hint, never an answer, and what a hint means changes every run: guided luck. Optional goals.
+4. Two puzzle rooms.
+5. The Hive Queen.
+
+The user turned down breakable crates, a steady shot bonus, enemies climbing out of vents, and saving actions. Gadgets may come later, as upgrades (stage 3).
+
 ## To settle in stage 2
 
-- **Full-height cover.** Today's crates are half height: shots pass over them for half damage. Add a tall kind that blocks shots completely, both ways, including ready to fire (the gold tiles stop at it) and the reach shown for enemies. It must look clearly different, and must not hide whoever stands behind it. Build it into the room rules in stage 2, then bring it in from later rooms or worlds. Troopers must be able to walk round it, or a player could hide for good.
-- **Every room is laid out at random,** different each run, so no side of a room can be learned as the safe one. Expect some variation: the game is meant to reward slow, tactical play. Check each layout before using it (every start reaches the door, enough cover, no enemy too close at the start), and measure many of them: opening towards one side should win about as often as the other. The hand-made harder room does not pass (78% towards the top, 67% towards the bottom). Where enemies start caused that, not the crates.
 - In a four-player fight, some enemies at the back never reach a player who stands still.
 - Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder.
 - A player can stand on a downed teammate after a fight, so revive (stage 4) must handle two players on one tile.

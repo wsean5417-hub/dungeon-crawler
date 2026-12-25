@@ -19,6 +19,7 @@
           <b id="hp-text"></b>
         </div>
         <div class="stat"><span class="label">Ammo</span><span class="pips ammo" id="ammo"></span></div>
+        <div class="stat"><span class="label" id="room"></span><span class="pips lives" id="lives"></span></div>
         <ol id="order" aria-label="Turn order"></ol>
         <div id="turn" role="status"></div>
         <!-- For testing only: remove before release. -->
@@ -29,11 +30,12 @@
         <canvas id="view" tabindex="0" aria-label="Battle grid. WASD or arrow keys choose a tile, Enter moves or attacks."></canvas>
         <div id="labels" aria-hidden="true"></div>
         <!-- Hides itself again when its animation ends. -->
-        <p id="banner" aria-hidden="true" hidden><b>Kill!</b> +1 action</p>
+        <p id="banner" aria-hidden="true" hidden></p>
         <div id="target" hidden>
           <p id="target-name"></p>
           <button id="use-sword" type="button"></button>
           <button id="use-gun" type="button"></button>
+          <button id="use-shove" type="button"></button>
         </div>
       </main>
       <footer id="actions">
@@ -48,22 +50,25 @@
     </div>
     <div id="overlay">
       <div id="panel">
-        <h1 id="panel-title">Clear the room</h1>
-        <p id="panel-text">The door stays locked until every enemy is down. After that, look around as long as you like and leave when you are ready. You get two actions a turn. Enemies that look different think differently, so watch how each one moves.</p>
+        <h1 id="panel-title">Clear the ship</h1>
+        <p id="panel-text">Six rooms, three lives, and no two runs the same. Clear a room to open its door, then look around as long as you like. You get two actions a turn. Enemies that look different think differently, so watch how each one moves.</p>
+        <div class="choices">
+          <button id="play-run" class="primary" type="button">Start a run</button>
+          <!-- For testing only: remove before release. -->
+          <button id="play-practice" type="button">Practice the harder fight</button>
+        </div>
         <ul id="howto">
           <li><b>Tap a lit tile</b> to move up to 4 tiles. <span class="touch">Hold first</span><span class="mouse">Hover first</span> to see your reach from there.</li>
           <li><b>Tap an enemy</b> to attack it. Orange tiles are in reach of your sword, gold of your handgun.</li>
           <li><b><span class="touch">Hold</span><span class="mouse">Hover over</span> an enemy</b> to see its reach in purple. Numbers show turn order.</li>
           <li><b>Aim</b> to be ready to fire. The first enemy to move into the gold tiles is shot for 8 and stopped, though a brute keeps coming.</li>
-          <li><b>Crates</b> halve handgun damage from the far side, for you and for them.</li>
+          <li><b>Crates</b> halve handgun damage from the far side, for you and for them. Tall steel ones stop shots completely.</li>
+          <li><b>Shove</b> an enemy beside you one tile back. A crate or wall hurts and stuns it, so it has one action less.</li>
+          <li><b>Sometimes nobody has noticed you.</b> Get into position first: attacking, or stepping on a purple tile, wakes them all.</li>
           <li><b>Finish an enemy</b> for a bonus action. Fallen aliens drop med cells that heal 3.</li>
           <li><b>Red tiles</b> are about to be hit by the brute. It hurts aliens too, so lure them in.</li>
           <li class="keys"><b>On a keyboard,</b> WASD or arrow keys choose a tile and Enter uses it.</li>
         </ul>
-        <div class="choices">
-          <button id="play-standard" class="primary" type="button">Standard fight</button>
-          <button id="play-hard" type="button">Harder fight</button>
-        </div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

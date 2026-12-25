@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { ENEMY, GRID_W, WEAPONS } from '../src/engine/balance';
 import { finalDamage } from '../src/engine/damage';
 import { applyAction, moveField } from '../src/engine/fight';
-import { cone, cratesOnly, distance, inCover, touching, UNREACHED } from '../src/engine/grid';
+import { cone, cratesOnly, distance, inCover, sees, touching, UNREACHED } from '../src/engine/grid';
 import { createFight, SCENARIOS } from '../src/engine/scenarios';
 import type { Action, EnemyKind, FightState, ScenarioId } from '../src/engine/types';
 
@@ -52,7 +52,7 @@ function options(s: FightState, style: Style): Action[] {
   if (style.gun !== false) for (const dir of ['up', 'down', 'left', 'right'] as const) list.push({ type: 'aim', dir });
   if (style.defend !== false) list.push({ type: 'defend' });
   for (const { id: target } of s.enemies) {
-    if (style.sword !== false) list.push({ type: 'attack', weapon: 'sword', target });
+    if (style.sword !== false) list.push({ type: 'attack', weapon: 'sword', target }, { type: 'shove', target });
     if (style.gun !== false) list.push({ type: 'attack', weapon: 'gun', target });
   }
   moveField(s, s.players[0]!).forEach((steps, i) => {
@@ -70,7 +70,7 @@ function threat(s: FightState): number {
     const { move, damage: base, weapon } = ENEMY[e.kind];
     const gap = distance(e, me);
     if (e.kind === 'brute') damage += e.windup?.some((t) => t.x === me.x && t.y === me.y) ? base : 0;
-    else if (weapon === 'gun') damage += gap <= WEAPONS.gun.range ? finalDamage(base, inCover(crates, e, me), false) : 0;
+    else if (weapon === 'gun') damage += e.stunned ? 0 : gap <= WEAPONS.gun.range && sees(s, e, me) ? finalDamage(base, inCover(crates, e, me), false) : 0;
     else damage += gap <= move + 2 ? base : 0;
   }
   return me.defending ? damage / 2 : damage;
@@ -89,7 +89,7 @@ function appeal(s: FightState, style: Style): number {
   }
   const gun = style.gun !== false;
   // Aiming is worth it when something that has to come closer could walk into it.
-  const tiles = me.aiming ? cone(me, me.aiming) : [];
+  const tiles = me.aiming ? cone(s, me, me.aiming) : [];
   const catches = s.enemies.some((e) => e.kind !== 'trooper' && !touching(e, me) && distance(e, me) <= ENEMY[e.kind].move + 6 && tiles.some((t) => distance(t, e) <= 1));
   const ready = catches ? 6 * (style.ambush ?? 1) : 0;
   return me.hp * 0.8 - left * 1.2 - damage * (style.care ?? 1.5) - (damage >= me.hp ? 1000 : 0) + (gun ? me.ammo * 0.5 : 0) + ready - nearest * (gun ? 0.05 : 0.4);
@@ -103,7 +103,7 @@ function wins(scenario: ScenarioId, style: Style, seed: number, mistakes: number
     const seen = new Map<string, FightState>();
     const add = (state: FightState) => {
       const p = state.players[0]!;
-      const key = [p.x, p.y, p.ammo, p.defending, p.aiming, p.ap, p.hp, ...state.enemies.map((e) => e.id + e.hp)].join();
+      const key = [p.x, p.y, p.ammo, p.defending, p.aiming, p.ap, p.hp, ...state.enemies.map((e) => [e.id, e.hp, e.x, e.y, e.stunned])].join();
       if (!seen.has(key)) seen.set(key, state);
     };
     add(s);

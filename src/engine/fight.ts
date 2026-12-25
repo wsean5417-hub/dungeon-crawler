@@ -1,8 +1,8 @@
 import { runEnemies } from './ai';
-import { MED_CELL, PLAYER, WEAPONS } from './balance';
+import { MED_CELL, PLAYER, SHOVE, WEAPONS } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
-import { blockedTiles, cratesOnly, distance, distanceField, FACING, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
-import type { Dir, Enemy, Exit, FightState, GameEvent, Player, Result, Vec, Weapon } from './types';
+import { blockedTiles, cratesOnly, distance, distanceField, FACING, inBounds, inCover, inRoom, noticed, pathTo, sees, tileIndex, touching, UNREACHED } from './grid';
+import type { Dir, Enemy, Exit, FightState, GameEvent, Hit, Player, Result, Vec, Weapon } from './types';
 
 const fail = (reason: string): Result => ({ ok: false, reason });
 
@@ -32,6 +32,7 @@ export function previewAttack(
   }
   if (player.ammo < 1) return { ok: false, reason: 'Reload first' };
   if (gap > WEAPONS.gun.range) return { ok: false, reason: `${gap} tiles away, reaches ${WEAPONS.gun.range}` };
+  if (!sees(state, player, enemy)) return { ok: false, reason: 'No clear shot' };
   const cover = inCover(cratesOnly(state), player, enemy);
   return { ok: true, damage: finalDamage(WEAPONS.gun.damage, cover, false), cover };
 }
@@ -88,6 +89,10 @@ export function applyAction(state: FightState, playerId: string, action: unknown
       // Using a med cell clears the list, because it cannot be put back.
       if (events.length === 1) next.undo.push({ id: player.id, x, y });
       else next.undo = [];
+      // Being seen cannot be undone either, or players could peek.
+      const path = (events[0] as { path: Vec[] }).path;
+      const seen = noticed(next);
+      if (path.some((t) => seen[tileIndex(t.x, t.y)])) alert(next, events);
       break;
     }
     case 'attack': {
@@ -96,17 +101,22 @@ export function applyAction(state: FightState, playerId: string, action: unknown
       if (!enemy) return fail('Unknown target');
       const preview = previewAttack(next, player, enemy, a.weapon);
       if (!preview.ok) return preview;
+      alert(next, events);
       if (a.weapon === 'gun' && --player.ammo === 0) player.aiming = null;
       const hit = hurt(enemy, a.weapon === 'sword' ? PLAYER.swordDamage : WEAPONS.gun.damage, preview.cover);
       events.push({ type: 'attack', id: player.id, style: a.weapon, hit });
-      if (enemy.hp <= 0) {
-        clearFallen(next, events);
-        // Finishing an enemy costs nothing, so good set-ups chain together.
-        if (next.enemies.length) {
-          player.ap++;
-          events.push({ type: 'momentum', id: player.id });
-        }
-      }
+      reward(next, player, events);
+      next.undo = [];
+      break;
+    }
+    case 'shove': {
+      const enemy = next.enemies.find((e) => e.id === a.target);
+      if (!enemy) return fail('Unknown target');
+      const reason = cannotShove(player, enemy);
+      if (reason) return fail(reason);
+      alert(next, events);
+      shove(next, player, enemy, events);
+      reward(next, player, events);
       next.undo = [];
       break;
     }
@@ -138,6 +148,43 @@ export function applyAction(state: FightState, playerId: string, action: unknown
   player.ap--;
   if (next.enemies.length === 0) clearRoom(next, events);
   return { ok: true, state: next, events };
+}
+
+/** Finishing an enemy costs nothing, so good set-ups chain together. One action never earns more than itself back. */
+function reward(state: FightState, player: Player, events: GameEvent[]): void {
+  const before = state.enemies.length;
+  clearFallen(state, events);
+  if (state.enemies.length === before || !state.enemies.length) return;
+  player.ap++;
+  events.push({ type: 'momentum', id: player.id });
+}
+
+/** Why a shove is not possible, or null if it is. */
+export function cannotShove(player: Player, enemy: Enemy): string | null {
+  if (player.ap < 1) return 'No actions left';
+  if (!touching(player, enemy)) return 'Too far';
+  return enemy.kind === 'brute' ? 'Too heavy' : null;
+}
+
+/** Pushes an enemy one tile straight back. Anything in the way hurts it, and a crate or wall stuns it too. */
+function shove(state: FightState, player: Player, enemy: Enemy, events: GameEvent[]): void {
+  const to = { x: enemy.x * 2 - player.x, y: enemy.y * 2 - player.y };
+  const solid = !inRoom(state, to.x, to.y) || cratesOnly(state)[tileIndex(to.x, to.y)] === 1;
+  const other = [...state.players, ...state.enemies].find((u) => u.x === to.x && u.y === to.y);
+  const hits: Hit[] = [];
+  if (solid || other) hits.push(hurt(enemy, SHOVE.damage, false));
+  else Object.assign(enemy, to);
+  if (other && other.kind !== 'player') hits.push(hurt(other, SHOVE.damage, false));
+  if (solid) enemy.stunned = true;
+  events.push({ type: 'shove', id: player.id, target: enemy.id, to: { x: enemy.x, y: enemy.y }, hits, stunned: solid && enemy.hp > 0 });
+}
+
+/** Wakes every enemy, the first time a player attacks or comes too close. */
+function alert(state: FightState, events: GameEvent[]): void {
+  if (state.alertedAt !== null) return;
+  state.alertedAt = state.round;
+  state.undo = [];
+  events.push({ type: 'alert', ids: state.enemies.map((e) => e.id) });
 }
 
 function clearRoom(state: FightState, events: GameEvent[]): void {
@@ -227,7 +274,7 @@ function collect(state: FightState, player: Player, path: Vec[], events: GameEve
 
 function enemyPhase(state: FightState, events: GameEvent[]): void {
   events.push({ type: 'enemyPhase' });
-  runEnemies(state, events);
+  if (state.alertedAt !== null) runEnemies(state, events);
   if (state.players.every((p) => p.hp <= 0)) {
     state.status = 'lost';
     events.push({ type: 'lost' });

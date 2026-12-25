@@ -1,6 +1,6 @@
-import { ENEMY, ENEMY_COUNT, GRID_H, GRID_W, MAX_PLAYERS, PLAYER, WEAPONS } from './balance';
+import { ENEMY, ENEMY_COUNT, MAX_PLAYERS, PLAYER, WEAPONS } from './balance';
 import { enemyName } from './names';
-import type { Enemy, EnemyKind, FightState, Nature, Player, ScenarioId, Vec } from './types';
+import type { Crate, Enemy, EnemyKind, FightState, Nature, Player, ScenarioId, Vec } from './types';
 
 interface Scenario {
   title: string;
@@ -41,9 +41,6 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
   },
 };
 
-/** The two tiles in front of the main door, half-way up the right wall. */
-export const DOOR_TILES = [GRID_H / 2 - 1, GRID_H / 2].map((y) => ({ x: GRID_W - 1, y }));
-
 const STARTS = '0123456789ABCDE';
 const KINDS: EnemyKind[] = ['crawler', 'trooper', 'brute'];
 const NATURES: Record<EnemyKind, Nature[]> = {
@@ -56,37 +53,66 @@ export function isScenarioId(value: unknown): value is ScenarioId {
   return typeof value === 'string' && Object.hasOwn(SCENARIOS, value);
 }
 
-/**
- * `seed` decides which enemies get which nature, so replaying a fight is not a repeat of the last
- * one. Enemies of the same kind take turns through the natures, so a pair always differs.
- */
+/** Sets up one of the hand-made fights, which are for testing and practice. */
 export function createFight(scenario: ScenarioId, players: { id: string; name: string }[], seed: number): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
-  if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error('Player ids must be unique');
-
   const { map, enemies: lineup } = SCENARIOS[scenario];
+  const w = map[0]!.length;
+  const h = map.length;
   const crates: Vec[] = [];
-  const starts = new Map<string, Vec>();
-  for (let y = 0; y < GRID_H; y++) {
-    for (let x = 0; x < GRID_W; x++) {
-      const cell = map[y]![x]!;
+  const found = new Map<string, Vec>();
+  map.forEach((row, y) =>
+    [...row].forEach((cell, x) => {
       if (cell === '#') crates.push({ x, y });
-      else if (cell !== '.') starts.set(cell, { x, y });
-    }
-  }
-
-  const made: Record<EnemyKind, number> = { crawler: 0, trooper: 0, brute: 0 };
+      else if (cell !== '.') found.set(cell, { x, y });
+    }),
+  );
   const count = Math.round(lineup.length * ENEMY_COUNT[players.length - 1]!);
+  return setUp(
+    {
+      w,
+      h,
+      crates,
+      starts: players.map((_, i) => found.get('abcd'[i]!)!),
+      enemies: Array.from({ length: count }, (_, i) => ({ ...found.get(STARTS[i]!)!, kind: lineup[i % lineup.length]! })),
+      door: [h / 2 - 1, h / 2].map((y) => ({ x: w - 1, y })),
+      quiet: false,
+    },
+    players,
+    seed,
+  );
+}
+
+export interface Layout {
+  w: number;
+  h: number;
+  crates: Crate[];
+  starts: Vec[];
+  /** In the order they act. */
+  enemies: (Vec & { kind: EnemyKind })[];
+  door: Vec[];
+  /** True if the enemies have not noticed the players yet. */
+  quiet: boolean;
+}
+
+/**
+ * Puts everyone in place. `seed` decides which enemies get which nature and name. Enemies of the same
+ * kind take turns through the natures, so a pair always differs.
+ */
+export function setUp(layout: Layout, players: { id: string; name: string }[], seed: number): FightState {
+  if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error('Player ids must be unique');
+  const made: Record<EnemyKind, number> = { crawler: 0, trooper: 0, brute: 0 };
   return {
-    scenario,
-    crates,
+    w: layout.w,
+    h: layout.h,
+    crates: layout.crates,
     pickups: [],
     players: players.map(
       (p, i): Player => ({
         id: p.id,
         name: p.name,
         kind: 'player',
-        ...starts.get('abcd'[i]!)!,
+        ...layout.starts[i]!,
         hp: PLAYER.hp,
         maxHp: PLAYER.hp,
         ap: PLAYER.ap,
@@ -97,16 +123,17 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
         leaving: null,
       }),
     ),
-    enemies: Array.from({ length: count }, (_, i): Enemy => {
-      const kind = lineup[i % lineup.length]!;
+    enemies: layout.enemies.map(({ kind, x, y }, i): Enemy => {
       const nth = made[kind]++;
       const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + nth) % NATURES[kind].length]!;
+      const { hp } = ENEMY[kind];
       // The colon keeps enemy ids from ever matching a player id.
-      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, ...starts.get(STARTS[i]!)!, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false };
+      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, windup: null, charging: false, stunned: false };
     }),
     round: 1,
+    alertedAt: layout.quiet ? null : 1,
     status: 'fighting',
-    exits: [{ id: 'door', tiles: DOOR_TILES }],
+    exits: [{ id: 'door', tiles: layout.door }],
     undo: [],
   };
 }

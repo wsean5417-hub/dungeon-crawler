@@ -26,7 +26,7 @@ import {
 } from 'three';
 import { GRID_H, GRID_W } from '../engine/balance';
 import type { Enemy, FightState, Player, Vec, Weapon } from '../engine/types';
-import { crateGeometry, doorGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
+import { crateGeometry, tallCrateGeometry, doorGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
 
 const TILES = GRID_W * GRID_H;
 const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
@@ -63,7 +63,9 @@ export class View {
   private readonly ray = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
   private readonly floor: InstancedMesh;
+  private room: Mesh | null = null;
   private readonly crates: InstancedMesh;
+  private readonly tall: InstancedMesh;
   private readonly medCells: InstancedMesh;
   private readonly door: Mesh;
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
@@ -74,6 +76,9 @@ export class View {
   private readonly shadowMaterial = new MeshBasicMaterial({ color: 0x0b181b, transparent: true, opacity: 0.35, depthWrite: false });
   private readonly tweens = new Set<Tween>();
   private frame = 0;
+  /** Size of the current room in tiles. */
+  private w = 0;
+  private h = 0;
   private width = 1;
   private height = 1;
   private maxRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -104,28 +109,26 @@ export class View {
     sun.position.set(-3.5, 8, 6.5);
     this.scene.add(new AmbientLight(0xbfe3e6, 1.5), sun);
 
-    const room = new Mesh(roomGeometry(GRID_W, GRID_H), this.toonMaterial());
     this.floor = new InstancedMesh(new PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2), new MeshBasicMaterial(), TILES);
-    for (let i = 0; i < TILES; i++) {
-      matrix.makeTranslation((i % GRID_W) + 0.5, 0, Math.floor(i / GRID_W) + 0.5);
-      this.floor.setMatrixAt(i, matrix);
-      this.floor.setColorAt(i, FLOOR[0]!);
-    }
+    for (let i = 0; i < TILES; i++) this.floor.setColorAt(i, FLOOR[0]!);
+    this.floor.frustumCulled = false;
     this.crates = new InstancedMesh(crateGeometry(), this.toonMaterial(), TILES);
     this.crates.frustumCulled = false;
+    const glassy = this.toonMaterial();
+    glassy.transparent = true;
+    glassy.opacity = 0.88;
+    this.tall = new InstancedMesh(tallCrateGeometry(), glassy, TILES);
+    this.tall.frustumCulled = false;
     this.medCells = new InstancedMesh(medCellGeometry(), this.toonMaterial(), TILES);
     this.medCells.frustumCulled = false;
     this.door = new Mesh(doorGeometry(), this.toonMaterial());
-    this.scene.add(room, this.floor, this.crates, this.medCells, this.door, this.bolt);
+    this.scene.add(this.floor, this.crates, this.tall, this.medCells, this.door, this.bolt);
     this.bolt.visible = false;
-    this.doorway.position.set(GRID_W + 0.33, 0.006, GRID_H / 2);
     this.scene.add(this.doorway);
     this.doorway.visible = false;
 
-    this.camera.position.set(GRID_W / 2, 15, GRID_H / 2 + 13.5);
-    this.camera.lookAt(GRID_W / 2, 0, GRID_H / 2);
-    this.camera.updateMatrixWorld();
     this.baseProjection.copy(this.camera.projectionMatrix);
+    this.setRoom(10, 8);
 
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
     canvas.addEventListener('webglcontextrestored', () => this.invalidate());
@@ -134,6 +137,32 @@ export class View {
 
   private toonMaterial() {
     return new MeshToonMaterial({ vertexColors: true, gradientMap: this.toon });
+  }
+
+  /** Builds the floor and walls, and points the camera at them. */
+  private setRoom(w: number, h: number): void {
+    if (w === this.w && h === this.h) return;
+    this.w = w;
+    this.h = h;
+    if (this.room) {
+      this.scene.remove(this.room);
+      this.room.geometry.dispose();
+      (this.room.material as MeshToonMaterial).dispose();
+    }
+    this.room = new Mesh(roomGeometry(w, h), this.toonMaterial());
+    this.scene.add(this.room);
+    for (let i = 0; i < TILES; i++) {
+      const x = i % GRID_W;
+      const y = Math.floor(i / GRID_W);
+      // Tiles outside the room shrink to nothing.
+      const size = x < w && y < h ? 1 : 0;
+      this.floor.setMatrixAt(i, matrix.makeScale(size, size, size).setPosition(x + 0.5, 0, y + 0.5));
+    }
+    this.floor.instanceMatrix.needsUpdate = true;
+    this.doorway.position.set(w + 0.33, 0.006, h / 2);
+    this.camera.position.set(w / 2, 15, h / 2 + 13.5);
+    this.camera.lookAt(w / 2, 0, h / 2);
+    this.camera.updateMatrixWorld();
   }
 
   /** Crops the camera so the room exactly fills the space available, whatever its shape. */
@@ -146,8 +175,8 @@ export class View {
     this.renderer.setSize(w, h, false);
 
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const x of [-0.4, GRID_W + 0.45]) {
-      for (const [y, z] of [[2.15, 0], [1.6, -0.4], [-0.4, GRID_H + 0.4]] as const) {
+    for (const x of [-0.4, this.w + 0.45]) {
+      for (const [y, z] of [[2.15, 0], [1.6, -0.4], [-0.4, this.h + 0.4]] as const) {
         v3.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse).applyMatrix4(this.baseProjection);
         x0 = Math.min(x0, v3.x);
         x1 = Math.max(x1, v3.x);
@@ -223,16 +252,17 @@ export class View {
   /** Clears the last fight and sets up a new one. */
   load(state: FightState): void {
     for (const id of [...this.units.keys()]) this.remove(id);
-    state.crates.forEach((c, i) => {
-      matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5);
-      this.crates.setMatrixAt(i, matrix);
-    });
-    this.crates.count = state.crates.length;
-    this.crates.instanceMatrix.needsUpdate = true;
-    this.door.position.set(GRID_W + 0.25, 0, GRID_H / 2);
+    this.setRoom(state.w, state.h);
+    for (const [mesh, crates] of [[this.crates, state.crates.filter((c) => !c.tall)], [this.tall, state.crates.filter((c) => c.tall)]] as const) {
+      crates.forEach((c, i) => mesh.setMatrixAt(i, matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5)));
+      mesh.count = crates.length;
+      mesh.visible = crates.length > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.door.position.set(state.w + 0.25, 0, state.h / 2);
     this.setMedCells(state.pickups);
     for (const u of [...state.players, ...state.enemies]) this.add(u);
-    this.invalidate();
+    this.resize();
   }
 
   private add(u: Player | Enemy): void {
@@ -314,13 +344,14 @@ export class View {
   }
 
   /** Colours the floor. Tiles can be reachable, in range of a weapon, about to be smashed, and hovered at once. */
-  paint(reachable: (i: number) => boolean, inRange: (i: number) => Weapon | 'threat' | 'aim' | null, danger: Vec[], hover: number): void {
+  paint(reachable: (i: number) => boolean, inRange: (i: number) => Weapon | 'threat' | 'close' | 'aim' | null, danger: Vec[], hover: number): void {
     const color = new Color();
     for (let i = 0; i < TILES; i++) {
       color.copy(FLOOR[(i + Math.floor(i / GRID_W)) % 2]!);
       if (reachable(i)) color.lerp(MOVE, 0.65);
       const weapon = inRange(i);
       if (weapon === 'threat') color.lerp(THREAT, 0.55);
+      else if (weapon === 'close') color.lerp(THREAT, 0.28);
       else if (weapon === 'aim') color.lerp(RANGE.gun, 0.65);
       else if (weapon) color.lerp(RANGE[weapon], weapon === 'sword' ? 0.7 : 0.4);
       if (danger.some((d) => d.y * GRID_W + d.x === i)) color.lerp(DANGER, 0.8);
@@ -386,8 +417,8 @@ export class View {
     const py = clientY - r.top;
     const slack = 10;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const x of [GRID_W, GRID_W + 0.5]) {
-      for (const y of [GRID_H / 2 - 1, GRID_H / 2 + 1]) {
+    for (const x of [this.w, this.w + 0.5]) {
+      for (const y of [this.h / 2 - 1, this.h / 2 + 1]) {
         for (const up of [0, 1.1]) {
           const p = this.toScreen(x - 0.5, y - 0.5, up);
           x0 = Math.min(x0, p.x);
@@ -408,7 +439,7 @@ export class View {
     this.ray.setFromCamera(new Vector2((px / r.width) * 2 - 1, 1 - (py / r.height) * 2), this.camera);
     const at = this.ray.ray.intersectPlane(this.ground, v3);
     let tile: Vec | null = null;
-    if (at && at.x >= 0 && at.z >= 0 && at.x < GRID_W && at.z < GRID_H) tile = { x: Math.floor(at.x), y: Math.floor(at.z) };
+    if (at && at.x >= 0 && at.z >= 0 && at.x < this.w && at.z < this.h) tile = { x: Math.floor(at.x), y: Math.floor(at.z) };
 
     // Whoever is drawn in front wins, so a press on a body never picks the enemy standing behind it.
     let enemy: Enemy | null = null;

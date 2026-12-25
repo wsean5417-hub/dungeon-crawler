@@ -1,8 +1,9 @@
 import type { EnemyKind } from './types';
 
 /** Every tuning number in one place. */
-export const GRID_W = 10;
-export const GRID_H = 8;
+/** The biggest a room can be. Smaller rooms use the top left corner, so a tile has the same number in every room. */
+export const GRID_W = 12;
+export const GRID_H = 10;
 export const MAX_PLAYERS = 4;
 
 /**
@@ -32,6 +33,15 @@ export const ENEMY: Record<EnemyKind, { hp: number; move: number; damage: number
 
 /** Damage of a shot fired when ready. More than a normal shot, as the reward for guessing right: it kills a healthy crawler. */
 export const READY = { damage: 8 };
+
+/** Damage from being shoved into something solid. */
+export const SHOVE = { damage: 2 };
+
+/** How close a player can come before enemies that have not noticed them do. */
+export const NOTICE = 3;
+
+/** Lives at the start of each world. */
+export const LIVES = 3;
 
 /** Health a med cell restores. */
 export const MED_CELL = 3;

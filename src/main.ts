@@ -1,7 +1,9 @@
-import { GRID_H, GRID_W, PLAYER, WEAPONS } from './engine/balance';
+import { GRID_H, GRID_W, LIVES, PLAYER, WEAPONS } from './engine/balance';
 import { threatened } from './engine/ai';
-import { applyAction, moveField, pathToExit, previewAttack } from './engine/fight';
-import { cone, cratesOnly, distance, distanceField, FACING, tileIndex, touching, UNREACHED } from './engine/grid';
+import { applyAction, cannotShove, moveField, pathToExit, previewAttack } from './engine/fight';
+import { cone, cratesOnly, distance, distanceField, FACING, noticed, sees, tileIndex, touching, UNREACHED } from './engine/grid';
+import { ROOMS } from './engine/rooms';
+import { enterRoom, loseLife, nextRoom, startRun, type Run } from './engine/run';
 import { createFight } from './engine/scenarios';
 import type { Action, Dir, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
 import { playEvents } from './render/playback';
@@ -16,10 +18,13 @@ const STEPS: Record<string, [number, number]> = {
   arrowup: [0, -1], w: [0, -1],
   arrowdown: [0, 1], s: [0, 1],
 };
-const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', q: 'aim', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun' };
+const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', q: 'aim', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun', '3': 'use-shove' };
 
 let view: View;
 let state: FightState | null = null;
+/** The run in progress, or null in a practice fight. */
+let run: Run | null = null;
+let practice: ScenarioId = 'hard';
 let selected: string | null = null;
 let hover = -1;
 /** Stands for the door in `hover`: one past the last tile. */
@@ -124,11 +129,20 @@ function init() {
   };
   button('use-sword').onclick = () => attack('sword');
   button('use-gun').onclick = () => attack('gun');
-  button('play-standard').onclick = () => start('standard');
-  button('play-hard').onclick = () => start('hard');
-  button('restart').onclick = () => state && start(state.scenario);
+  button('use-shove').onclick = () => selected && void act({ type: 'shove', target: selected });
+  button('play-run').onclick = () => {
+    if (busy) return;
+    // After losing a life, this goes back into the same room.
+    if (run?.status !== 'playing') run = startRun(newSeed(), [{ id: ME, name: 'You' }]);
+    begin(enterRoom(run));
+    showBanner(`Room ${run.room + 1}`, `of ${ROOMS}`);
+  };
+  button('play-practice').onclick = () => startPractice('hard');
+  button('restart').onclick = () => (run ? begin(enterRoom(run)) : startPractice(practice));
   button('quit').onclick = () => {
-    if (!busy) showPanel('Clear the room', 'Pick a fight. Each one starts fresh with full health.', true);
+    if (busy) return;
+    run = null;
+    showPanel('Clear the ship', 'Start a new run whenever you like.', 'menu');
   };
   $('banner').addEventListener('animationend', () => ($('banner').hidden = true));
   // Pointing at the turn order lights up that enemy in the room.
@@ -183,21 +197,26 @@ function init() {
   new ResizeObserver(() => selected && placeTarget()).observe($('stage'));
 
   // Shown behind the start panel.
-  state = newFight('standard');
+  state = createFight('standard', [{ id: ME, name: 'You' }], newSeed());
   named = '';
   view.load(state);
   refresh();
 }
 
-/** Enemies are dealt their natures at random, except in the automated playtest, which has to repeat exactly. */
-function newFight(scenario: ScenarioId): FightState {
-  const seed = import.meta.env.MODE === 'e2e' ? 1 : Math.floor(Math.random() * 2 ** 32);
-  return createFight(scenario, [{ id: ME, name: 'You' }], seed);
+/** Random, except in the automated playtest, which has to repeat exactly. */
+const newSeed = () => (import.meta.env.MODE === 'e2e' ? 1 : Math.floor(Math.random() * 2 ** 32));
+
+function startPractice(scenario: ScenarioId) {
+  if (busy) return;
+  run = null;
+  practice = scenario;
+  begin(createFight(scenario, [{ id: ME, name: 'You' }], newSeed()));
 }
 
-function start(scenario: ScenarioId) {
+/** Puts a fight on screen and hands over the controls. */
+function begin(fight: FightState) {
   if (busy) return;
-  state = newFight(scenario);
+  state = fight;
   selected = null;
   hover = cursor = -1;
   aiming = bonus = false;
@@ -254,8 +273,8 @@ function choose(tile: Vec | null, enemy: Enemy | null) {
 function moveCursor(dx: number, dy: number) {
   if (!state) return;
   const from = cursor < 0 ? tileIndex(me(state).x, me(state).y) : cursor;
-  const x = Math.max(0, Math.min(GRID_W - 1, (from % GRID_W) + dx));
-  const y = Math.max(0, Math.min(GRID_H - 1, Math.floor(from / GRID_W) + dy));
+  const x = Math.max(0, Math.min(state.w - 1, (from % GRID_W) + dx));
+  const y = Math.max(0, Math.min(state.h - 1, Math.floor(from / GRID_W) + dy));
   cursor = tileIndex(x, y);
   hover = -1;
   $('view').focus({ preventScroll: true });
@@ -313,9 +332,7 @@ async function act(action: Action) {
       bonus: () => {
         bonus = true;
         showMoves(me(after).ap);
-        const banner = $('banner');
-        banner.hidden = false;
-        banner.getAnimations({ subtree: true }).forEach((a) => (a.currentTime = 0));
+        showBanner('Kill!', '+1 action');
       },
       snap: () => {
         pips('ammo', me(after).ammo, WEAPONS.gun.clip);
@@ -328,8 +345,46 @@ async function act(action: Action) {
     if (before.status !== state.status) clearedAt = performance.now();
     refresh();
   }
-  if (state.status === 'left') showPanel('Room cleared', `You left with ${me(state).hp} of ${PLAYER.hp} health after ${state.round} ${state.round === 1 ? 'round' : 'rounds'}.`);
-  if (state.status === 'lost') showPanel('You went down', `You lasted ${state.round} ${state.round === 1 ? 'round' : 'rounds'}. The aliens reset, and so do you.`);
+  if (state.status === 'left') moveOn(state);
+  if (state.status === 'lost') goDown(state);
+}
+
+/** Through the door: on to the next room, or the end of the run. */
+function moveOn(fight: FightState) {
+  if (!run) {
+    showPanel('Room cleared', `You left with ${me(fight).hp} of ${PLAYER.hp} health.`, 'practice');
+    return;
+  }
+  run = nextRoom(run, fight);
+  if (run.status === 'cleared') {
+    showPanel('World cleared', `All ${ROOMS} rooms, with ${count(run.lives, 'life', 'lives')} to spare.`, 'over');
+    return;
+  }
+  const healed = run.players[0]!.hp - me(fight).hp;
+  begin(enterRoom(run));
+  showBanner(`Room ${run.room + 1}`, healed ? `+${healed} health` : `of ${ROOMS}`);
+}
+
+function goDown(fight: FightState) {
+  const lasted = `You lasted ${count(fight.round, 'round', 'rounds')}.`;
+  if (!run) {
+    showPanel('You went down', lasted, 'practice');
+    return;
+  }
+  run = loseLife(run);
+  if (run.status === 'over') showPanel('Run over', `${lasted} You reached room ${run.room + 1} of ${ROOMS}.`, 'over');
+  else showPanel('You went down', `${lasted} You have ${count(run.lives, 'life', 'lives')} left. The room starts again, and you go in with ${run.players[0]!.hp} health.`, 'retry');
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function showBanner(strong: string, rest: string) {
+  const banner = $('banner');
+  const b = document.createElement('b');
+  b.textContent = strong;
+  banner.replaceChildren(b, ` ${rest}`);
+  banner.hidden = false;
+  banner.getAnimations({ subtree: true }).forEach((a) => (a.currentTime = 0));
 }
 
 function select(id: string | null) {
@@ -351,6 +406,12 @@ function select(id: string | null) {
     key.textContent = weapon === 'sword' ? '1' : '2';
     b.replaceChildren(p.ok ? `${name}: ${p.damage}${p.cover ? ' (in cover)' : ' damage'}` : `${name}: ${p.reason.toLowerCase()}`, key);
   }
+  const shove = button('use-shove');
+  const why = cannotShove(me(state), enemy);
+  shove.disabled = why !== null;
+  const key = document.createElement('kbd');
+  key.textContent = '3';
+  shove.replaceChildren(why ? `Shove: ${why.toLowerCase()}` : 'Shove back', key);
   box.hidden = false;
   placeTarget(enemy);
   paint();
@@ -375,6 +436,7 @@ const describeReach = (e: Enemy) =>
 
 const restingHint = () => {
   if (aiming) return 'Pick a direction. The first enemy to move there gets shot.';
+  if (state?.alertedAt === null) return 'Nobody has noticed you. Purple tiles are too close.';
   return state && !me(state).ap ? 'End your turn when you are ready' : '';
 };
 
@@ -387,6 +449,9 @@ function showMoves(left: number) {
   const text = !bonus ? count : left === 1 ? '1 bonus action left' : `${left} actions left (1 bonus)`;
   if ($('moves-text').textContent !== text) $('moves-text').textContent = text;
 }
+
+/** What shows above an enemy when it is not being pointed at. */
+const conditionOf = (s: FightState, id: string) => (s.enemies.find((e) => e.id === id)?.stunned ? 'Stunned' : '');
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
 
@@ -433,14 +498,15 @@ function paint(s = state) {
   const zone = pointed && threatened(s, pointed);
   // Where the player is ready to fire. While choosing, all four options show until one is pointed at.
   const facing = aiming ? aimDir : me(s).aiming;
-  const watched = new Set((facing ? cone(me(s), facing) : []).map((t) => tileIndex(t.x, t.y)));
-  const choices = new Set((aiming && !aimDir ? (Object.keys(FACING) as Dir[]).flatMap((d) => cone(me(s), d)) : []).map((t) => tileIndex(t.x, t.y)));
+  const watched = new Set((facing ? cone(s, me(s), facing) : []).map((t) => tileIndex(t.x, t.y)));
+  const choices = new Set((aiming && !aimDir ? (Object.keys(FACING) as Dir[]).flatMap((d) => cone(s, me(s), d)) : []).map((t) => tileIndex(t.x, t.y)));
   const shown = target?.id ?? (pointed && !busy ? pointed.id : '');
   if (shown !== named) {
-    view.setStatus(named, '');
+    if (s.enemies.some((e) => e.id === named)) view.setStatus(named, conditionOf(s, named));
     view.setStatus(shown, s.enemies.find((e) => e.id === shown)?.name ?? '');
     named = shown;
   }
+  const close = noticed(s);
   const from = target ? me(s) : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
   if (!busy && s.status === 'fighting') hint(pointed ? describeReach(pointed) : restingHint());
   view.paint(
@@ -449,9 +515,10 @@ function paint(s = state) {
       zone ? (zone[i] ? 'threat' : null)
       : watched.has(i) && !from ? 'aim'
       : choices.has(i) ? 'gun'
+      : close[i] ? 'close'
       : !from ? null
       : touching(from, at(i)) ? 'sword'
-      : distance(from, at(i)) <= WEAPONS.gun.range ? 'gun'
+      : distance(from, at(i)) <= WEAPONS.gun.range && sees(s, from, at(i)) ? 'gun'
       : null,
     s.enemies.flatMap((e) => e.windup ?? []),
     lit,
@@ -473,7 +540,7 @@ function refresh() {
   view.setHealth(ME, p.hp / p.maxHp);
   showMoves(p.ap);
   pips('ammo', p.ammo, WEAPONS.gun.clip);
-  $('turn').textContent = live ? `Round ${state.round}, your turn` : exploring ? 'Room clear' : '';
+  $('turn').textContent = live ? (state.alertedAt === null ? 'Unnoticed, your turn' : `Round ${state.round}, your turn`) : exploring ? 'Room clear' : '';
   button('undo').disabled = !live || !state.undo.length;
   button('reload').disabled = !live || p.ap < 1 || p.ammo >= WEAPONS.gun.clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
@@ -488,6 +555,10 @@ function refresh() {
   button('restart').disabled = button('quit').disabled = false;
 
   showOrder(state);
+  for (const e of state.enemies) if (e.id !== named) view.setStatus(e.id, conditionOf(state, e.id));
+  $('room').textContent = run ? `Room ${run.room + 1} of ${ROOMS}` : 'Practice';
+  $('lives').hidden = !run;
+  if (run) pips('lives', run.lives, LIVES);
   hint(live ? restingHint() : exploring ? (near ? 'Look around, or leave by the door' : 'Look around, then head for the door') : '');
   view.setStatus(ME, [p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
   paint();
@@ -511,14 +582,17 @@ function hint(text: string) {
   if ($('hint').textContent !== text) $('hint').textContent = text;
 }
 
-function showPanel(title: string, text: string, howto = false) {
+/** `kind` decides what the buttons offer. */
+function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'retry' | 'over') {
   select(null);
   $('panel-title').textContent = title;
   $('panel-text').textContent = text;
-  $('howto').hidden = !howto;
+  $('howto').hidden = kind !== 'menu';
+  button('play-run').textContent = kind === 'retry' ? 'Try again' : kind === 'over' ? 'New run' : 'Start a run';
+  button('play-practice').hidden = kind === 'retry' || kind === 'over';
   $('overlay').hidden = false;
   $('app').inert = true;
-  button('play-standard').focus({ preventScroll: true });
+  button('play-run').focus({ preventScroll: true });
 }
 
 // Lets the automated playtest find tiles on screen. Not included in normal builds.
@@ -534,6 +608,14 @@ if (import.meta.env.MODE === 'e2e') {
       },
       get stats() {
         return view.stats;
+      },
+      get run() {
+        return run;
+      },
+      practise: startPractice,
+      visit: (room: number, seed: number) => {
+        run = { ...startRun(seed, [{ id: ME, name: 'You' }]), room };
+        begin(enterRoom(run));
       },
       plan: () => botPlan(state!, ME).actions,
       /** Next tile on the way to the door. */

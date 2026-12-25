@@ -140,6 +140,16 @@ export const crateGeometry = () =>
     [box(0.3, 0.2, 0.88), 0xf3efe2, 0, 0.34, 0],
   ]);
 
+/** A steel locker stack. Drawn see-through, so it never hides who is behind it. */
+export const tallCrateGeometry = () =>
+  build([
+    [box(0.84, 1.3, 0.84), 0x7f9bb8, 0, 0.65, 0],
+    [box(0.9, 0.1, 0.9), 0x3d5270, 0, 1.3, 0],
+    [box(0.9, 0.1, 0.9), 0x3d5270, 0, 0.68, 0],
+    [box(0.9, 0.1, 0.9), 0x3d5270, 0, 0.05, 0],
+    [box(0.4, 0.14, 0.88), 0xff7a3d, 0, 1, 0],
+  ]);
+
 export const roomGeometry = (w: number, h: number) =>
   build([
     [box(w + 0.8, 0.5, h + 0.8), 0x1d3a3f, w / 2, -0.32, h / 2],
@@ -153,7 +163,7 @@ export const roomGeometry = (w: number, h: number) =>
     [box(0.36, 1.3, 0.24), 0x4e8a8c, w + 0.25, 0.57, h / 2 - 1.1],
     [box(0.36, 1.3, 0.24), 0x4e8a8c, w + 0.25, 0.57, h / 2 + 1.1],
     // Ceiling lamps on the back wall.
-    ...[1.5, 5, 8.5].map((x): Part => [box(1, 0.16, 0.06), 0xfff3c9, x, 1.05, 0.02]),
+    ...[0.15, 0.5, 0.85].map((at) => at * w).map((x): Part => [box(1, 0.16, 0.06), 0xfff3c9, x, 1.05, 0.02]),
   ]);
 
 export const medCellGeometry = () =>

@@ -123,8 +123,16 @@ button:disabled {
   border-radius: 4px 4px 1px 1px;
   border-color: #ffd166;
 }
+.pips.lives i {
+  width: 13px;
+  height: 13px;
+  border-color: var(--good);
+}
 .pips i.on {
   background: var(--suit);
+}
+.pips.lives i.on {
+  background: var(--good);
 }
 .pips.ammo i.on {
   background: #ffd166;
@@ -452,7 +460,7 @@ kbd {
   margin: 12px 0;
 }
 #panel ul {
-  margin: 0 0 20px;
+  margin: 20px 0 0;
   padding-left: 20px;
   color: var(--dim);
 }
@@ -489,9 +497,10 @@ kbd {
     width: 90px;
   }
   #turn {
+    /* A row of its own, so the room does not change size when the message does. */
+    order: 2;
+    flex-basis: 100%;
     margin-left: 0;
-    /* Wide enough for both messages, so the room does not change size between turns. */
-    min-width: 8.5em;
   }
   #restart + #quit {
     margin-left: 0;
@@ -606,7 +615,7 @@ kbd {
     margin: 6px 0;
   }
   #panel ul {
-    margin-bottom: 12px;
+    margin-top: 12px;
   }
 }
 

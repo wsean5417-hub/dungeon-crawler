@@ -6,7 +6,7 @@ import type { FightState, GameEvent } from '../src/engine/types';
 export function forecast(state: FightState): Map<string, number> {
   const copy = cloneState(state);
   const events: GameEvent[] = [];
-  runEnemies(copy, events);
+  if (copy.alertedAt !== null) runEnemies(copy, events);
   const damage = new Map<string, number>();
   for (const ev of events) {
     const hits = ev.type === 'attack' ? [ev.hit] : ev.type === 'smash' || ev.type === 'charge' ? ev.hits : [];

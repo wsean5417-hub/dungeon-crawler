@@ -9,6 +9,11 @@ export interface Exit {
   tiles: Vec[];
 }
 
+/** Low crates halve handgun damage. Tall ones stop shots, and hide you. */
+export interface Crate extends Vec {
+  tall?: boolean;
+}
+
 export type EnemyKind = 'crawler' | 'trooper' | 'brute';
 export type UnitKind = 'player' | EnemyKind;
 /** How an enemy thinks. Two enemies of the same kind can behave quite differently. */
@@ -58,17 +63,23 @@ export interface Enemy extends Unit {
   windup: Vec[] | null;
   /** True when the wind-up is a charge along those tiles rather than a smash on the spot. */
   charging: boolean;
+  /** Shoved into something solid: it has one action less on its next turn. */
+  stunned: boolean;
 }
 
 /** Plain JSON, so it can be saved or sent over the network as is. */
 export interface FightState {
-  scenario: ScenarioId;
-  crates: Vec[];
+  /** Size of the room in tiles. */
+  w: number;
+  h: number;
+  crates: Crate[];
   /** Med cells dropped by fallen enemies. */
   pickups: Vec[];
   players: Player[];
   enemies: Enemy[];
   round: number;
+  /** The round the enemies noticed the players, or null while they have not. */
+  alertedAt: number | null;
   /** After the last enemy falls, players explore freely until they leave through an exit. */
   status: 'fighting' | 'exploring' | 'left' | 'lost';
   /** Ways out. Only one for now; secret doors can join the list later. */
@@ -82,6 +93,7 @@ export type ScenarioId = 'standard' | 'hard';
 export type Action =
   | { type: 'move'; x: number; y: number }
   | { type: 'attack'; weapon: Weapon; target: string }
+  | { type: 'shove'; target: string }
   | { type: 'reload' }
   | { type: 'defend' }
   | { type: 'aim'; dir: Dir }
@@ -104,6 +116,12 @@ export type GameEvent =
   | { type: 'move'; id: string; path: Vec[] }
   | { type: 'undo'; id: string; x: number; y: number }
   | { type: 'attack'; id: string; style: 'sword' | 'gun' | 'bite'; hit: Hit }
+  /** `to` is where the target ends up. `hits` is empty when it had room to move. */
+  | { type: 'shove'; id: string; target: string; to: Vec; hits: Hit[]; stunned: boolean }
+  /** A stunned enemy lost an action. */
+  | { type: 'stunned'; id: string }
+  /** The enemies have noticed the players. */
+  | { type: 'alert'; ids: string[] }
   | { type: 'reload'; id: string }
   | { type: 'defend'; id: string }
   | { type: 'aim'; id: string; dir: Dir }
