@@ -244,6 +244,88 @@ A star means it stays the same in every world.
 | The Foreman throws a barrel | `foreman-attack` | idea: boss attack | Rolling, rising, blowing, Heave and crash |
 | The Foreman at half health | `foreman-half` | idea: boss at half health | Double time, Steam valve bursts |
 | The Foreman dies | `foreman-death` | idea: boss death | End of the shift, Buried in barrels |
+
+### World: Derelict ship
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Derelict ship: background | `ship-air` | idea: loop under everything | Sleeping engines, Drips and vents |
+
+### World: Frozen mine
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Frozen mine: fight | `mine-fight` | idea: fight in this world | Cracking ice, Runaway cart |
+| Frozen mine: calm | `mine-calm` | idea: room cleared in this world | Music box in the snow, Lamps far below |
+| Frozen mine: sneaking | `mine-sneak` | idea: nobody aware in this world | Thin ice, Held breath |
+| Frozen mine: background | `mine-air` | idea: loop under everything | Wind through the shaft, Creaking supports |
+| Frozen mine: door | `mine-door` | idea: cleared, in this world | Breaking free of the ice, Frozen gate |
+| Frozen mine: footsteps | `step-mine` | idea: move, in this world | Crunching frost, Squeaky snow |
+| Beast digs closer | `burrower-move` | idea: enemy moves | Rumble under the floor, Chewing stone |
+| Beast bursts out | `burrower-attack` | idea: enemy attacks | Up through the floor, Grinding bite |
+| Beast dies | `burrower-death` | idea: enemy dies | Teeth wind down, Tunnel falls in |
+
+### World: Haunted castle
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Haunted castle: fight | `castle-fight` | idea: fight in this world | Danse macabre, Full organ |
+| Haunted castle: calm | `castle-calm` | idea: room cleared in this world | Empty chapel, Old clock waltz |
+| Haunted castle: sneaking | `castle-sneak` | idea: nobody aware in this world | Behind the tapestry, Whispering stairs |
+| Haunted castle: background | `castle-air` | idea: loop under everything | Draught and distant voices, Candles and rattling windows |
+| Haunted castle: door | `castle-door` | idea: cleared, in this world | Groaning hinge, Bolt, then oak |
+| Haunted castle: footsteps | `step-castle` | idea: move, in this world | Dull stone, Heel on flagstone |
+| Knight walks | `knight-step` | idea: enemy moves | Clanking plates, Chain and boot |
+| Knight strikes | `knight-attack` | idea: enemy attacks | Creak and cleave, Whole suit swings |
+| Knight falls apart | `knight-death` | idea: enemy dies | Heap of armour, Helmet rolls away |
+| Ghost drifts | `ghost-move` | idea: enemy moves | Sliding vowel, Breath on your neck |
+| Ghost wails | `ghost-attack` | idea: enemy attacks | Breathed-in wail, Cold choir |
+| Ghost fades | `ghost-death` | idea: enemy dies | Falling sigh, Blown out like a candle |
+
+### World: Jungle temple
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Jungle temple: fight | `jungle-fight` | idea: fight in this world | Five drums, Clay and bark |
+| Jungle temple: calm | `jungle-calm` | idea: room cleared in this world | Flute over the canopy, Rain on wooden bars |
+| Jungle temple: sneaking | `jungle-sneak` | idea: nobody aware in this world | Eyes in the leaves, Snake rattle |
+| Jungle temple: background | `jungle-air` | idea: loop under everything | Insects at noon, Night by the water |
+| Jungle temple: door | `jungle-door` | idea: cleared, in this world | Stone slab grinding, Vines snap |
+| Jungle temple: footsteps | `step-jungle` | idea: move, in this world | Wet leaves, Soft mud |
+| Plant stretches | `plant-move` | idea: enemy turns or warns | Rubbery creak, Uncoiling |
+| Plant grabs | `plant-attack` | idea: enemy attacks | Snap and pull, Wrapped tight |
+| Plant withers | `plant-death` | idea: enemy dies | Dry and brittle, Burst pod |
+
+### World: Volcano forge
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Volcano forge: fight | `forge-fight` | idea: fight in this world | Hammers in time, River of fire |
+| Volcano forge: calm | `forge-calm` | idea: room cleared in this world | Banked fires, Smith alone at work |
+| Volcano forge: sneaking | `forge-sneak` | idea: nobody aware in this world | Under the grating, Ticking hot metal |
+| Volcano forge: background | `forge-air` | idea: loop under everything | Lava below, Great bellows |
+| Volcano forge: door | `forge-door` | idea: cleared, in this world | Chain hauls the gate up, Furnace hatch |
+| Volcano forge: footsteps | `step-forge` | idea: move, in this world | Iron grating, Hot cinders |
+| Machine walks | `machine-step` | idea: enemy moves | Piston and hiss, Two iron feet |
+| Machine stamps | `machine-attack` | idea: enemy attacks | Steam hammer, Three quick presses |
+| Machine breaks down | `machine-death` | idea: enemy dies | Losing the beat, Boiler bursts |
+
+### World: Neon rooftops
+
+| Sound | Id | Set off by | Versions |
+|---|---|---|---|
+| Neon rooftops: fight | `neon-fight` | idea: fight in this world | Rooftop chase, Blue lights below |
+| Neon rooftops: calm | `neon-calm` | idea: room cleared in this world | Rain on neon, Last train home |
+| Neon rooftops: sneaking | `neon-sneak` | idea: nobody aware in this world | Fingers snap in the dark, Security cameras |
+| Neon rooftops: background | `neon-air` | idea: loop under everything | City far below, Buzzing sign in the rain |
+| Neon rooftops: door | `neon-door` | idea: cleared, in this world | Buzz and click, Key card |
+| Neon rooftops: footsteps | `step-neon` | idea: move, in this world | Wet concrete, Tin roof |
+| Gang member runs | `gang-step` | idea: enemy moves | Light trainers, Squeaking soles |
+| Gang attacks | `gang-attack` | idea: enemy attacks | Snap, then bat, Whistle and rush |
+| Gang member is out | `gang-death` | idea: enemy dies | Falling whistle, Last snap |
+| Drone flies | `drone-move` | idea: enemy moves | Four thin rotors, Tiny helicopter |
+| Drone zaps | `drone-attack` | idea: enemy attacks | Dip and zap, Lock and pulse |
+| Drone crashes | `drone-death` | idea: enemy dies | Stall and shatter, Error tone |
 <!-- end of list -->
 
 ## Still missing

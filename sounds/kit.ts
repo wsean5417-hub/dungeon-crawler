@@ -61,6 +61,8 @@ export interface Growl extends Omit<Layer, 'lp' | 'hp' | 'bp' | 'q'> {
   rough?: [number, number];
   /** Air in the voice, from 0 to 1. */
   breath?: number;
+  /** Wobble in pitch, as for a tone. */
+  vib?: [number, number];
   type?: OscillatorType;
 }
 
@@ -349,7 +351,9 @@ export class Stage extends Sketch {
 
   growl(o: Growl): void {
     const mouth = this.gain(1);
-    this.osc(o.type ?? 'sawtooth', o.f, o).connect(mouth);
+    const osc = this.osc(o.type ?? 'sawtooth', o.f, o);
+    if (o.vib) this.osc('sine', o.vib[0], o, 1).connect(this.gain(o.vib[1])).connect(osc.detune);
+    osc.connect(mouth);
     if (o.breath) this.noiseSource('white', 1, o).connect(this.gain(o.breath)).connect(mouth);
     const voice = o.rough ? mouth.connect(this.wobble(o.rough, o)) : mouth;
     const throat = this.gain(1);

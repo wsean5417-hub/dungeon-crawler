@@ -4,6 +4,7 @@ import { bosses } from './bosses';
 import { guns } from './guns';
 import { melee } from './melee';
 import { thrown } from './thrown';
+import { worlds } from './worlds';
 
 const LIST: Omit<Group, 'idea'>[] = [
   {
@@ -16,6 +17,7 @@ const LIST: Omit<Group, 'idea'>[] = [
     intro: 'Each boss has a tune of its own. It comes back when it arrives, when it is half beaten and when it dies.',
     sounds: bosses,
   },
+  ...worlds,
 ];
 
 export const IDEAS: Group[] = LIST.map((g) => ({ ...g, idea: true, sounds: g.sounds.map((s) => ({ ...s, batch: 2 })) }));

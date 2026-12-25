@@ -136,7 +136,7 @@ export const FORGE: World = {
 export const NEON: World = {
   id: 'neon',
   name: 'Neon rooftops',
-  floor: { knock: { f: 150, d: 0.045, g: 0.5 }, grit: { kind: 'white', f: 3600, q: 0.8, d: 0.09, g: 0.5 } },
+  floor: { knock: { f: 150, d: 0.045, g: 0.5 }, grit: { kind: 'pink', f: 1500, q: 0.8, d: 0.17, g: 1.1 } },
   crate: { knock: { f: 240, d: 0.09, g: 0.6 }, grit: { kind: 'white', f: 1700, q: 2, d: 0.05, g: 0.8 } },
   wall: { knock: { f: 100, d: 0.15, g: 0.9 }, grit: { kind: 'white', f: 900, q: 0.8, d: 0.07, g: 0.9 } },
   // One slap back from the building opposite.
