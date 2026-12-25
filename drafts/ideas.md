@@ -28,6 +28,17 @@ Nothing here is in the game. Each idea is a starting point for the stage it belo
 **Upgrades, one step each:** +4 health, +2 sword, +1 or +2 handgun, +1 or +2 ammo, +1 move, +4 ready to fire, +2 shove, +1 action, parry, fireproof, one puzzle hint a run.
 **Gadgets, once a room for one action:** grenade (4 damage around a target), flash (stuns around a target), medkit (heals 5), grapple (pulls an enemy to you, stunned), swap (trade places with an enemy), frost (ice around a target), decoy (a 4-health dummy enemies go for).
 
+**Weapons the user wants** (the roles are first thoughts, not tested or agreed)
+- Dagger: light hits, maybe two for one action, stronger on unaware enemies.
+- Battle axe: heavy, slow, could hit several tiles beside each other.
+- Energy sword: a later, better sword, perhaps ignoring some protection.
+- Machine gun: several weak shots, or a line of tiles; eats ammo.
+- Shotgun: short cone, strongest up close, could push.
+- Laser rifle: long range, could pass through everyone in a line.
+- Acid gun: leaves acid on the floor. Shares its rules with the spitter.
+- Grenades: frag (damage), stun or static, cluster (several small blasts), shockwave (pushes everyone away, like shove).
+- Magic, maybe: fireball (leaves fire), ice ball (leaves ice). Both reuse the barrel floors, and suit the castle world.
+
 ## Stage 6: classes and worlds
 
 **Classes**
