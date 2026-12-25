@@ -58,10 +58,12 @@ describe('choosing a door', () => {
       expect(special.at(-1)).toBe(special[0]);
       if (special.length === 3) expect(isHarder(special[1]!)).toBe(!isHarder(special[0]!));
       if (isHarder(special[0]!)) count.harder++;
-      expect(rooms.filter((room) => offer(seed, room).usual === 'quiet')).toHaveLength(1);
+      for (const kind of ['quiet', 'crates', 'mirrors']) expect(rooms.filter((room) => offer(seed, room).usual === kind)).toHaveLength(1);
       for (const room of rooms) {
         const o = offer(seed, room);
-        expect(['plain', 'quiet']).toContain(o.usual);
+        expect(['plain', 'quiet', 'crates', 'mirrors']).toContain(o.usual);
+        // Puzzles are never beside a special door, or that would be a way round them.
+        if (o.usual === 'crates' || o.usual === 'mirrors') expect(o.special).toBeNull();
         expect(behind(seed, room)).toHaveLength(o.special ? 2 : 1);
         if (o.special) count.all++;
         if (o.special && o.first) count.first++;

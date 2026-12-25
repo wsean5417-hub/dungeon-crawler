@@ -2,6 +2,7 @@ import { patrol, runEnemies } from './ai';
 import { BARREL, MED_CELL, PLAYER, SHOVE, WEAPONS } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { trackGoal } from './goals';
+import { locked, solve } from './puzzle';
 import { burn, explode, fadeFires, touchFloor } from './hazards';
 import { blockedTiles, cratesOnly, distance, distanceField, ground, heading, inBounds, inCover, inRoom, noticed, pathTo, pinched, sees, strikes, tileIndex, touching, UNREACHED } from './grid';
 import type { Barrel, Enemy, Exit, FightState, GameEvent, Hit, Player, Result, Vec, Weapon } from './types';
@@ -302,9 +303,14 @@ function explore(state: FightState, player: Player, a: Record<string, unknown>, 
     explode(state, barrel, events);
     return { ok: true, state, events };
   }
+  if (state.puzzle && (a.type === 'push' || a.type === 'turn' || a.type === 'undo' || a.type === 'reset')) {
+    const reason = solve(state, player, a, events);
+    return reason ? fail(reason) : { ok: true, state, events };
+  }
   if (a.type !== 'exit') return fail('The fight is over');
   const exit = state.exits.find((e) => e.id === a.exit);
   if (!exit) return fail('Unknown exit');
+  if (locked(state)) return fail('The door is locked');
   const path = pathToExit(state, player, exit);
   if (!path) return fail('Move closer to the door');
   const end = path.at(-1) ?? player;

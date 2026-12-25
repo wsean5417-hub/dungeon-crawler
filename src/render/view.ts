@@ -26,8 +26,9 @@ import {
   WebGLRenderer,
 } from 'three';
 import { GRID_H, GRID_W } from '../engine/balance';
-import type { Barrel, Enemy, FightState, FloorKind, FloorTile, Player, Vec, Weapon } from '../engine/types';
-import { barrelGeometry, crateGeometry, eyeGeometry, flameGeometry, tallCrateGeometry, doorGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
+import { flipped, trace } from '../engine/puzzle';
+import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
+import { barrelGeometry, crateGeometry, eyeGeometry, flameGeometry, tallCrateGeometry, doorGeometry, lampGeometry, looseCrateGeometry, mirrorGeometry, plateGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
 
 const TILES = GRID_W * GRID_H;
 const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
@@ -44,6 +45,13 @@ const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new C
 const BARREL_HEIGHT = 0.8;
 /** Tints a whole model: greyed out while it has not noticed anyone, orange while it burns. */
 const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };
+
+/** What a plate or lamp looks like before and after it has what it needs. */
+const WAITING = new Color(0xff9a3d);
+const DONE = new Color(0x6fe08a);
+const BEAM = new Color(0xff5a4d);
+/** More than any puzzle uses. */
+const PIECES = 12;
 
 const matrix = new Matrix4();
 const v3 = new Vector3();
@@ -92,6 +100,14 @@ export class View {
   private readonly flames: InstancedMesh;
   private readonly eyes: InstancedMesh;
   private readonly boom = new Mesh(new SphereGeometry(1, 16, 10), new MeshBasicMaterial({ color: 0xffd166, transparent: true, depthWrite: false }));
+  private readonly loose: InstancedMesh;
+  private readonly mirrors: InstancedMesh;
+  private readonly plates: InstancedMesh;
+  private readonly beam: InstancedMesh;
+  /** Where the beam comes in, and the lamp it has to reach. */
+  private readonly lamps: InstancedMesh;
+  private puzzle: Puzzle | null = null;
+  private crateList: Crate[] = [];
   private barrelList: Barrel[] = [];
   private readonly spills = new Map<number, FloorKind>();
   private readonly doors: DoorView[] = [];
@@ -164,6 +180,15 @@ export class View {
     this.scene.add(this.barrels, this.flames, this.eyes, this.boom);
     this.scene.add(this.floor, this.crates, this.tall, this.medCells, this.bolt);
     this.bolt.visible = false;
+    this.loose = new InstancedMesh(looseCrateGeometry(), this.toonMaterial(), PIECES);
+    this.mirrors = new InstancedMesh(mirrorGeometry(), this.toonMaterial(), PIECES);
+    this.plates = new InstancedMesh(plateGeometry(), new MeshBasicMaterial({ vertexColors: true }), PIECES);
+    this.lamps = new InstancedMesh(lampGeometry(), new MeshBasicMaterial({ vertexColors: true }), 2);
+    this.beam = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xff5a4d }), 2 * TILES);
+    for (const m of this.puzzleMeshes) {
+      m.frustumCulled = false;
+      this.scene.add(m);
+    }
     const slab = doorGeometry();
     const strip = new PlaneGeometry(0.62, 1.96).rotateX(-Math.PI / 2);
     for (let i = 0; i < 2; i++) {
@@ -317,7 +342,7 @@ export class View {
   load(state: FightState): void {
     for (const id of [...this.units.keys()]) this.remove(id);
     this.setRoom(state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1));
-    for (const [mesh, crates] of [[this.crates, state.crates.filter((c) => !c.tall)], [this.tall, state.crates.filter((c) => c.tall)]] as const) {
+    for (const [mesh, crates] of [[this.crates, state.crates.filter((c) => !c.tall && !c.loose && !c.mirror)], [this.tall, state.crates.filter((c) => c.tall)]] as const) {
       crates.forEach((c, i) => mesh.setMatrixAt(i, matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5)));
       mesh.count = crates.length;
       mesh.visible = crates.length > 0;
@@ -332,6 +357,8 @@ export class View {
       d.slab.position.set(state.w + 0.25, 0, at ?? 0);
       d.strip.position.set(state.w + 0.33, 0.006, at ?? 0);
     });
+    this.puzzle = state.puzzle;
+    this.setPieces(state.crates);
     this.setMedCells(state.pickups);
     this.setBarrels(state.barrels);
     this.setFloor(state.floor);
@@ -395,6 +422,78 @@ export class View {
     u.body.position.set(x + 0.5, 0, y + 0.5);
     u.shadow.position.set(x + 0.5, 0.012, y + 0.5);
     this.invalidate();
+  }
+
+  private get puzzleMeshes() {
+    return [this.loose, this.mirrors, this.plates, this.beam, this.lamps];
+  }
+
+  /** Shows where the parts of the puzzle are, and what the beam and plates make of it. */
+  setPieces(crates: Crate[]): void {
+    this.crateList = crates;
+    const { puzzle } = this;
+    for (const m of this.puzzleMeshes) m.count = 0;
+    if (puzzle) {
+      const put = (m: InstancedMesh) => {
+        m.setMatrixAt(m.count++, matrix);
+        m.instanceMatrix.needsUpdate = true;
+      };
+      const tint = (m: InstancedMesh, i: number, color: Color) => {
+        m.setColorAt(i, color);
+        m.instanceColor!.needsUpdate = true;
+      };
+      for (const c of crates) {
+        if (c.loose) put((matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5), this.loose));
+        if (c.mirror) put((matrix.makeRotationY(c.mirror === '/' ? Math.PI / 4 : -Math.PI / 4).setPosition(c.x + 0.5, 0, c.y + 0.5), this.mirrors));
+      }
+      if (puzzle.kind === 'crates') {
+        puzzle.plates.forEach((p, i) => {
+          put((matrix.makeTranslation(p.x + 0.5, 0.01, p.y + 0.5), this.plates));
+          tint(this.plates, i, crates.some((c) => c.loose && c.x === p.x && c.y === p.y) ? DONE : WAITING);
+        });
+      } else {
+        const path = trace(crates, this.w, this.h, puzzle.from, puzzle.dir);
+        // Points outside the room move to the wall.
+        const spots = path.map((t) => ({ x: Math.max(-0.1, Math.min(this.w + 0.1, t.x + 0.5)), y: Math.max(0.06, Math.min(this.h + 0.1, t.y + 0.5)) }));
+        for (let i = 1; i < spots.length; i++) {
+          const [a, b] = [spots[i - 1]!, spots[i]!];
+          const thick = 0.09;
+          put((matrix.makeScale(Math.abs(b.x - a.x) + thick, thick, Math.abs(b.y - a.y) + thick).setPosition((a.x + b.x) / 2, 0.45, (a.y + b.y) / 2), this.beam));
+        }
+        const end = path.at(-1)!;
+        [puzzle.from, puzzle.to].forEach((t, i) => {
+          const across = t.x < 0 || t.x >= this.w;
+          matrix.makeRotationY(across ? Math.PI / 2 : 0).setPosition(Math.max(-0.1, Math.min(this.w + 0.1, t.x + 0.5)), 0, Math.max(0.06, Math.min(this.h + 0.1, t.y + 0.5)));
+          put(this.lamps);
+          tint(this.lamps, i, i === 0 ? BEAM : end.x === t.x && end.y === t.y ? DONE : WAITING);
+        });
+      }
+    }
+    for (const m of this.puzzleMeshes) m.visible = m.count > 0;
+    this.invalidate();
+  }
+
+  /** Slides a crate, one step at a time as the pusher walks. */
+  async slide(index: number, to: Vec, ms: number): Promise<void> {
+    const crate = this.crateList[index]!;
+    const nth = this.crateList.slice(0, index).filter((c) => c.loose).length;
+    await this.tween(ms, (t) => {
+      this.loose.setMatrixAt(nth, matrix.makeTranslation(crate.x + (to.x - crate.x) * t + 0.5, 0, crate.y + (to.y - crate.y) * t + 0.5));
+      this.loose.instanceMatrix.needsUpdate = true;
+    });
+    this.setPieces(this.crateList.map((c, i) => (i === index ? { ...c, x: to.x, y: to.y } : c)));
+  }
+
+  /** Swings a mirror round, and then shows where the beam goes. */
+  async swing(index: number): Promise<void> {
+    const crate = this.crateList[index]!;
+    const nth = this.crateList.slice(0, index).filter((c) => c.mirror).length;
+    const from = crate.mirror === '/' ? Math.PI / 4 : -Math.PI / 4;
+    await this.tween(180, (t) => {
+      this.mirrors.setMatrixAt(nth, matrix.makeRotationY(from + (t * Math.PI) / 2).setPosition(crate.x + 0.5, 0, crate.y + 0.5));
+      this.mirrors.instanceMatrix.needsUpdate = true;
+    });
+    this.setPieces(this.crateList.map((c, i) => (i === index ? flipped(c) : c)));
   }
 
   setMedCells(cells: Vec[]): void {
@@ -622,7 +721,7 @@ export class View {
   }
 
   /** Works out what is under the pointer: something that can be attacked first, otherwise the tile. */
-  pick<T extends Enemy | Barrel>(clientX: number, clientY: number, enemies: T[]): { tile: Vec | null; enemy: T | null } {
+  pick<T extends Enemy | Barrel | Crate>(clientX: number, clientY: number, enemies: T[]): { tile: Vec | null; enemy: T | null } {
     const r = this.canvas.getBoundingClientRect();
     const px = clientX - r.left;
     const py = clientY - r.top;

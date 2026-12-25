@@ -140,6 +140,7 @@ export function setUp(layout: Layout, players: { id: string; name: string }[], s
     status: 'fighting',
     exits: layout.doors,
     goal: null,
+    puzzle: null,
     undo: [],
   };
 }

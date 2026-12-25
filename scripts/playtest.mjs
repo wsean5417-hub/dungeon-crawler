@@ -238,6 +238,8 @@ async function playOn([name, options]) {
     for (let round = 0; round < 30; round++) {
       await settle();
       if ((await game()).s.status !== 'fighting') break;
+      // Once an enemy turn and a kill have been watched at full length, the rest is more of the same.
+      if (cheered && round > 0) await page.evaluate((times) => window.__game.hurry(times), Math.max(times, 3));
       for (const a of fight ? await page.evaluate(() => window.__game.plan()) : []) {
         await mark();
         if (a.type === 'move') await point(a.x, a.y, 0);
@@ -370,6 +372,50 @@ async function playOn([name, options]) {
   if ((await run()).path.at(-1) !== behind) errors.push(`The special door led to ${(await run()).path.at(-1)}, not ${behind}`);
   if (cramped.length) errors.push(`Does not fit: ${cramped.join(', ')}`);
   await shot('crowd');
+  // Solve one puzzle of each kind, with real presses, and find the door open.
+  await page.evaluate(() => window.__game.hurry(6));
+  for (const kind of ['crates', 'mirrors']) {
+    await page.evaluate((kind) => window.__game.visit(3, 2, kind), kind);
+    await page.waitForTimeout(shots ? 1500 : 100);
+    await shot(kind);
+    const fits = await page.evaluate(() => ['hint', 'status'].every((id) => {
+      const el = document.getElementById(id);
+      return el.getBoundingClientRect().top >= 0 && el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
+    }));
+    if (!fits) errors.push(`The text in the ${kind} room is cut off`);
+    if (await page.isEnabled('#end')) errors.push(`The ${kind} room can be left at once`);
+    let undone = false;
+    for (let i = 0; i < 60 && !(await game()).s.puzzle.solved; i++) {
+      const a = await page.evaluate(() => window.__game.nextStep());
+      await mark();
+      await point(a.x, a.y, a.type === 'move' ? 0 : 0.3);
+      await landed();
+      if (a.type === 'move' || undone || (await game()).s.puzzle.solved) continue;
+      // Take the first step back, and do it again.
+      undone = true;
+      await shot(`${kind}-step`);
+      await mark();
+      await press('#undo');
+      await landed();
+      if ((await game()).s.puzzle.log.length) errors.push(`Undo did not work in the ${kind} room`);
+      // Starting over asks first, and costs 2 health.
+      const redo = await page.evaluate(() => window.__game.nextStep());
+      await mark();
+      await point(redo.x, redo.y, 0.3);
+      await landed();
+      await press('#reload');
+      await shot(`${kind}-sure`);
+      if ((await game()).s.players[0].hp !== 20) errors.push('Starting over did not ask first');
+      await mark();
+      await press('#reload');
+      await landed();
+      const reset = (await game()).s;
+      if (reset.puzzle.log.length || reset.players[0].hp !== 18) errors.push(`Starting over did not work in the ${kind} room`);
+    }
+    if ((await game()).s.goal.status !== 'won') errors.push(`The ${kind} puzzle was not solved the short way`);
+    await shot(`${kind}-done`);
+  }
+  await page.evaluate(() => window.__game.hurry(1));
   // Nobody has noticed the player, until a barrel goes up.
   await page.evaluate(() => {
     for (let seed = 1; ; seed++) {

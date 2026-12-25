@@ -57,9 +57,13 @@ export function offer(seed: number, room: number): Offer {
   const between = roll(2) === 1;
   const specialIn = (r: number) => (r === start || r === end ? a! : r === 2 && between ? b! : null);
   const special = specialIn(room);
+  // One early and one late puzzle, behind doors with nothing beside them, so that no run goes without.
+  const puzzles = shuffled<RoomKind>(['crates', 'mirrors'], roll);
+  const puzzleIn = [1 - start, 7 - end];
   // Once a run, an ordinary door leads to enemies who have not noticed anyone, but never beside a special door that does too.
-  const calm = [1, 2, 3, 4].filter((r) => specialIn(r) !== 'quiet');
-  const usual = room === calm[roll(calm.length)] ? 'quiet' : 'plain';
+  const calm = [1, 2, 3, 4].filter((r) => specialIn(r) !== 'quiet' && !puzzleIn.includes(r));
+  const quiet = calm[roll(calm.length)];
+  const usual = puzzles[puzzleIn.indexOf(room)] ?? (room === quiet ? 'quiet' : 'plain');
   return { usual, special, first: dice(mix(seed, 200 + room))(2) === 1 };
 }
 

@@ -206,3 +206,34 @@ export const doorGeometry = () =>
     [box(0.2, 1.05, 1.98), 0xb8481a, 0, 0.52, 0],
     [box(0.24, 0.14, 1.98), 0xffd166, 0, 0.5, 0],
   ]);
+
+/** A crate that can be pushed. Blue with a bright rim, to set it apart from the ones that cannot. */
+export const looseCrateGeometry = () =>
+  build([
+    [box(0.78, 0.56, 0.78), 0x3f9fd8, 0, 0.36, 0],
+    [box(0.86, 0.08, 0.86), 0xffd166, 0, 0.62, 0],
+    [box(0.66, 0.04, 0.66), 0x7cc8f2, 0, 0.66, 0],
+    [box(0.86, 0.08, 0.86), 0xffd166, 0, 0.12, 0],
+    [box(0.66, 0.1, 0.66), 0x23343a, 0, 0.05, 0],
+  ]);
+
+/** A frame on the floor, white so that it can be tinted. */
+export const plateGeometry = () =>
+  build([
+    [box(0.86, 0.03, 0.12), 0xffffff, 0, 0.015, -0.37],
+    [box(0.86, 0.03, 0.12), 0xffffff, 0, 0.015, 0.37],
+    [box(0.12, 0.03, 0.62), 0xffffff, -0.37, 0.015, 0],
+    [box(0.12, 0.03, 0.62), 0xffffff, 0.37, 0.015, 0],
+    [box(0.3, 0.02, 0.3), 0xffffff, 0, 0.01, 0],
+  ]);
+
+/** Stands along x, and is turned by the view. */
+export const mirrorGeometry = () =>
+  build([
+    [tube(0.3, 0.12), 0x3d5270, 0, 0.06, 0],
+    [box(1.04, 0.74, 0.08), 0xb9824a, 0, 0.5, 0],
+    [box(0.92, 0.6, 0.12), 0xd8f4ff, 0, 0.5, 0],
+  ]);
+
+/** Where the beam comes from, or has to go. White so that it can be tinted. */
+export const lampGeometry = () => build([[box(0.6, 0.62, 0.16), 0x23343a, 0, 0.45, 0], [ball(0.25), 0xffffff, 0, 0.45, 0], [box(0.14, 0.45, 0.14), 0x3d5270, 0, 0.05, 0]]);

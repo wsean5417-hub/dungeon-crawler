@@ -2,7 +2,7 @@ import { dice } from './random';
 import type { FightState, GameEvent, Goal, GoalKind, Hit } from './types';
 
 /** What each goal needs, and how many times. */
-const NEEDED: Record<GoalKind, number> = { unhurt: 1, barrel: 1, turncoat: 1, stun: 2, sword: 2, ready: 1 };
+const NEEDED: Record<Exclude<GoalKind, 'pushes' | 'turns'>, number> = { unhurt: 1, barrel: 1, turncoat: 1, stun: 2, sword: 2, ready: 1 };
 
 /** Whether a room has what a goal takes. */
 function possible(kind: GoalKind, state: FightState): boolean {
@@ -24,7 +24,7 @@ function stillPossible(goal: Goal, state: FightState): boolean {
 
 /** Picks a goal this room can offer. Nobody is asked to go unhurt before they know the ropes. */
 export function pickGoal(state: FightState, room: number, seed: number): Goal {
-  const kinds = (Object.keys(NEEDED) as GoalKind[]).filter((k) => possible(k, state) && (k !== 'unhurt' || room > 1));
+  const kinds = (Object.keys(NEEDED) as (keyof typeof NEEDED)[]).filter((k) => possible(k, state) && (k !== 'unhurt' || room > 1));
   const kind = kinds[dice(seed ^ 0x51ab)(kinds.length)]!;
   return { kind, done: 0, need: NEEDED[kind], status: 'open' };
 }

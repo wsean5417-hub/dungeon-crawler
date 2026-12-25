@@ -163,6 +163,21 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'defend':
         view.floatText(e.id, 'Defend', '#9ff3ff');
         break;
+      case 'push': {
+        const u = view.units.get(e.id);
+        await Promise.all([walk(view, u, [{ x: e.x, y: e.y }], 200), view.slide(e.crate, e.to, 200)]);
+        break;
+      }
+      case 'turn':
+        await view.swing(e.crate);
+        break;
+      case 'rewind':
+        for (const p of e.players) {
+          const u = view.units.get(p.id);
+          if (u) view.place(u, p.x, p.y);
+        }
+        view.setPieces(e.crates);
+        break;
       case 'exit':
         await walk(view, view.units.get(e.id), e.path);
         break;

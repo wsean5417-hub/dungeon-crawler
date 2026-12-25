@@ -12,7 +12,7 @@ export interface Exit {
 }
 
 /** What a room is like. Three are safer than usual, and three are harder but come with a goal. */
-export type RoomKind = 'plain' | 'quiet' | 'medbay' | 'store' | 'nest' | 'guards' | 'lair';
+export type RoomKind = 'plain' | 'quiet' | 'medbay' | 'store' | 'nest' | 'guards' | 'lair' | 'crates' | 'mirrors';
 
 export type GoalKind =
   /** Clear the room without losing health. */
@@ -26,7 +26,27 @@ export type GoalKind =
   /** Finish enemies with the sword. */
   | 'sword'
   /** Finish an enemy with the shot you get for aiming. */
-  | 'ready';
+  | 'ready'
+  /** Open the door in at most `need` pushes. */
+  | 'pushes'
+  /** The same with turned mirrors. */
+  | 'turns';
+
+/** What keeps the door shut in a puzzle room. There are no enemies and no turns. */
+export type Puzzle = {
+  solved: boolean;
+  /** The last few pushes or turns, with where the player stood, so that they can be undone. */
+  log: { crate: number; by: string; x: number; y: number }[];
+  /** Steps too long ago to undo. They still count for the goal. */
+  dropped: number;
+  /** How the room looked at first. */
+  start: { crates: Crate[]; players: Vec[] };
+} & (
+  /** Every plate needs a crate on it. */
+  | { kind: 'crates'; plates: Vec[] }
+  /** The beam comes in at `from`, just outside the room, and has to leave it at `to`. */
+  | { kind: 'mirrors'; from: Vec; dir: Vec; to: Vec }
+);
 
 /** Something extra to do in a room. It is never needed to get out. */
 export interface Goal {
@@ -41,6 +61,10 @@ export interface Goal {
 /** Low crates halve handgun damage. Tall ones stop shots, and hide you. */
 export interface Crate extends Vec {
   tall?: boolean;
+  /** Can be pushed, in puzzle rooms. */
+  loose?: boolean;
+  /** A mirror on a stand, and which way it leans seen from above. */
+  mirror?: '/' | '\\';
 }
 
 /** Fire burns, ice takes two steps to cross, and water puts out anyone burning. */
@@ -138,6 +162,8 @@ export interface FightState {
   exits: Exit[];
   /** The team's bonus goal, or null in rooms without one. */
   goal: Goal | null;
+  /** What has to be solved to open the door, or null in rooms with a fight. */
+  puzzle: Puzzle | null;
   /** Moves that can still be undone, oldest first. Cleared by anything that is not a move. */
   undo: { id: string; x: number; y: number }[];
 }
@@ -153,6 +179,11 @@ export type Action =
   /** Be ready to fire towards a tile. */
   | { type: 'aim'; x: number; y: number }
   | { type: 'undo' }
+  /** In puzzle rooms: push the crate, or turn the mirror, on a tile. */
+  | { type: 'push'; x: number; y: number }
+  | { type: 'turn'; x: number; y: number }
+  /** Put the puzzle back to how it was at first. */
+  | { type: 'reset' }
   | { type: 'end' }
   | { type: 'exit'; exit: string }
   /** Stop waiting at an exit. */
@@ -187,6 +218,7 @@ export type GameEvent =
   /** Caught fire, or stopped burning. */
   | { type: 'burning'; target: string; on: boolean }
   /** Damage from burning. */
+  /** Health lost without anyone attacking. */
   | { type: 'burn'; hit: Hit }
   | { type: 'reload'; id: string }
   | { type: 'defend'; id: string }
@@ -202,6 +234,11 @@ export type GameEvent =
   | { type: 'heal'; id: string; x: number; y: number; amount: number; hp: number }
   /** Finishing an enemy gave the action back. */
   | { type: 'momentum'; id: string }
+  /** A player steps to `x`, `y`, and the crate that stood there moves on. `crate` is its place in the list. */
+  | { type: 'push'; id: string; crate: number; x: number; y: number; to: Vec }
+  | { type: 'turn'; id: string; crate: number }
+  /** Part or all of the puzzle was undone. */
+  | { type: 'rewind'; id: string; crates: Crate[]; players: { id: string; x: number; y: number }[] }
   | { type: 'enemyPhase' }
   | { type: 'round'; round: number }
   | { type: 'cleared' }

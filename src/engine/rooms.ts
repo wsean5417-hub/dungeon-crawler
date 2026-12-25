@@ -1,5 +1,6 @@
 import { ENEMY_COUNT, MAX_PLAYERS, NOTICE } from './balance';
 import { distance, distanceField, ground, tileIndex, touching, UNREACHED } from './grid';
+import { crateBoard, mirrorBoard } from './boards';
 import { pickGoal } from './goals';
 import { dice } from './random';
 import { setUp } from './scenarios';
@@ -65,6 +66,7 @@ export interface Door {
  */
 export function makeRoom(room: number, kind: RoomKind, seed: number, players: { id: string; name: string }[], doors: Door[] = [{ id: 'door' }]): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
+  if (kind === 'crates' || kind === 'mirrors') return makePuzzle(room, kind, seed, players, doors);
   const roll = dice(seed);
   const quiet = kind === 'quiet';
   const hard = kind === 'nest' || kind === 'guards' || kind === 'lair';
@@ -75,7 +77,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: { 
 
   for (;;) {
     const middle = Math.floor(h / 2) - roll(2);
-    const starts = [0, -2, 2, -3].map((dy, i): Vec => ({ x: i % 2, y: middle + dy })).slice(0, players.length);
+    const starts = startTiles(middle, players.length);
     const taken = new Set<number>(starts.map((t) => tileIndex(t.x, t.y)));
     const place = (x: number, y: number): Vec | null => {
       const i = tileIndex(x, y);
@@ -84,8 +86,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: { 
       return { x, y };
     };
     // The tiles by the doors stay clear.
-    const tops = doors.length > 1 ? [1, h - 3] : [h / 2 - 1];
-    const exits = doors.map((d, i): Exit => ({ ...d, tiles: [0, 1].map((dy) => ({ x: w - 1, y: tops[i]! + dy })) }));
+    const exits = placeDoors(doors, w, h);
     const door = exits.flatMap((e) => e.tiles);
     for (const t of door) taken.add(tileIndex(t.x, t.y));
 
@@ -138,6 +139,29 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: { 
     if (hard || room === 0 || (kind === 'plain' && room < ROOMS - 1 && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
     return state;
   }
+}
+
+const startTiles = (middle: number, count: number) => [0, -2, 2, -3].map((dy, i): Vec => ({ x: i % 2, y: middle + dy })).slice(0, count);
+
+function placeDoors(doors: Door[], w: number, h: number): Exit[] {
+  const tops = doors.length > 1 ? [1, h - 3] : [h / 2 - 1];
+  return doors.map((d, i) => ({ ...d, tiles: [0, 1].map((dy) => ({ x: w - 1, y: tops[i]! + dy })) }));
+}
+
+/** A room without enemies, whose door opens once the puzzle is solved. Solving it in few steps is the bonus goal. */
+function makePuzzle(room: number, kind: 'crates' | 'mirrors', seed: number, players: { id: string; name: string }[], doors: Door[]): FightState {
+  const roll = dice(seed);
+  const { w, h } = SMALL[0]!;
+  const starts = startTiles(h / 2, players.length);
+  const exits = placeDoors(doors, w, h);
+  const late = room > 2;
+  const { crates, best, ...board } = (kind === 'crates' ? crateBoard : mirrorBoard)({ w, h, starts, doors: exits, roll }, late);
+  const state = setUp({ w, h, crates, starts, enemies: [], doors: exits, quiet: false }, players, seed);
+  state.status = 'exploring';
+  state.puzzle = { ...board, solved: false, log: [], dropped: 0, start: { crates, players: starts } };
+  // Finding the very shortest way with crates is hard, so there is some room.
+  state.goal = { kind: kind === 'crates' ? 'pushes' : 'turns', done: 0, need: kind === 'crates' ? best + 2 : best, status: 'open' };
+  return state;
 }
 
 /** Nothing walled off, and never two tall crates in a row to hide behind for good. */

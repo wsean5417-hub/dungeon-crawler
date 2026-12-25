@@ -57,6 +57,11 @@ export const LIVES = 3;
 /** Extra health for the next room, on top of full health, for reaching a room's goal. */
 export const GOAL_HEALTH = 4;
 
+/** Health it costs to start a puzzle over. It never puts anyone down. */
+export const RESET_COST = 2;
+/** How many of the last steps of a puzzle can be taken back, so that undoing is no way round that. */
+export const UNDO_STEPS = 3;
+
 /** Health a med cell restores. */
 export const MED_CELL = 3;
 

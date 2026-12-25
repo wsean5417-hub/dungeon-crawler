@@ -4,9 +4,10 @@ import { caught } from './engine/hazards';
 import { applyAction, cannotShove, carefulField, moveField, pathToExit, previewAttack } from './engine/fight';
 import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, UNREACHED } from './engine/grid';
 import { ROOMS } from './engine/rooms';
+import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/puzzle';
 import { enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
 import { createFight } from './engine/scenarios';
-import type { Action, Barrel, Enemy, FightState, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
+import type { Action, Barrel, Crate, Enemy, FightState, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
 import { nextTip } from './ui/tips';
 import { playEvents } from './render/playback';
@@ -70,7 +71,7 @@ function init() {
       paint();
       return;
     }
-    const { tile, enemy } = view.pick(e.clientX, e.clientY, targets(state));
+    const { tile, enemy } = view.pick(e.clientX, e.clientY, [...targets(state), ...pieces(state)]);
     const at = enemy ?? tile;
     const door = atDoor(e, !at);
     const next = door >= 0 ? DOOR + door : at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : -1;
@@ -100,14 +101,14 @@ function init() {
       aimAt(aimSpot(e));
       return;
     }
-    const { tile, enemy } = view.pick(e.clientX, e.clientY, targets(state));
+    const { tile, enemy } = view.pick(e.clientX, e.clientY, [...targets(state), ...pieces(state)]);
     cursor = -1;
     if (e.pointerType === 'touch') hover = -1;
     const door = atDoor(e, !tile && !enemy);
-    if (door < 0) choose(tile, enemy);
     paint();
-    // Last, so that the reason stays on screen if it is too far away.
+    // Last, so that the reason stays on screen if it cannot be done.
     if (door >= 0) leave(door);
+    else choose(tile, enemy);
   });
   // Browsers follow a tap with a click, which could land on an attack button that has only just appeared.
   canvas.addEventListener('touchend', (e) => e.cancelable && e.preventDefault(), { passive: false });
@@ -132,7 +133,7 @@ function init() {
   });
 
   button('undo').onclick = () => void act({ type: 'undo' });
-  button('reload').onclick = () => void act({ type: 'reload' });
+  button('reload').onclick = () => (state && locked(state) ? startOver(state) : void act({ type: 'reload' }));
   button('defend').onclick = () => void act({ type: 'defend' });
   button('aim').onclick = () => {
     setAiming(!aiming);
@@ -152,7 +153,7 @@ function init() {
     // After losing a life, this goes back into the same room.
     if (run?.status !== 'playing') run = startRun(newSeed(), [{ id: ME, name: 'You' }]);
     begin(enterRoom(run));
-    showBanner(`Room ${run.room + 1}`, `of ${ROOMS}`);
+    showTitle(run);
   };
   button('play-practice').onclick = () => startPractice('hard');
   button('restart').onclick = () => (run ? begin(enterRoom(run)) : startPractice(practice));
@@ -203,7 +204,7 @@ function init() {
       }
       if (cursor < 0 || !state) return;
       const tile = { x: cursor % GRID_W, y: Math.floor(cursor / GRID_W) };
-      choose(tile, targets(state).find((u) => u.x === tile.x && u.y === tile.y) ?? null);
+      choose(tile, [...targets(state), ...pieces(state)].find((u) => u.x === tile.x && u.y === tile.y) ?? null);
       if (selected) document.querySelector<HTMLElement>('#target button:enabled')?.focus({ preventScroll: true });
       return;
     }
@@ -234,7 +235,7 @@ function begin(fight: FightState) {
   if (busy) return;
   state = fight;
   keepTurn();
-  tip = nextTip(fight);
+  tip = locked(fight) ? '' : nextTip(fight);
   goalNote = fight.goal ? goalHint(fight.goal, GOAL_HEALTH) : '';
   selected = null;
   hover = cursor = -1;
@@ -253,6 +254,9 @@ type Target = Enemy | Barrel;
 const isBarrel = (t: Target): t is Barrel => 'leaves' in t;
 /** Everything that can be attacked. */
 const targets = (s: FightState): Target[] => [...s.enemies, ...s.barrels];
+/** Crates to push and mirrors to turn, while the door is locked. */
+const pieces = (s: FightState): Crate[] => (locked(s) ? s.crates.filter((c) => c.loose || c.mirror) : []);
+const cannotUse = (s: FightState, c: Crate) => (c.loose ? cannotPush(s, me(s), c) : cannotTurn(me(s), c));
 
 /** Asks once more if there are actions left. */
 function endTurn() {
@@ -263,9 +267,21 @@ function endTurn() {
   button('end').classList.add('sure');
 }
 
+/** Asks once more if it costs health. */
+function startOver(s: FightState) {
+  const cost = resetCost(s, me(s));
+  if (busy || !cost || ending) return void act({ type: 'reset' });
+  ending = window.setTimeout(keepTurn, 3000);
+  button('reload').firstChild!.textContent = `Lose ${cost} health?`;
+  button('reload').classList.add('sure');
+}
+
+/** Takes back a question that was not answered. */
 function keepTurn() {
   clearTimeout(ending);
   ending = 0;
+  button('reload').classList.remove('sure');
+  if (state && locked(state)) button('reload').firstChild!.textContent = 'Start over';
   button('end').classList.remove('sure');
   if (state?.status === 'fighting') $('end-label').textContent = 'End turn';
 }
@@ -319,8 +335,9 @@ function aimAt(tile: Vec | null) {
 }
 
 /** Acts on a tile or enemy, whether it was tapped, clicked or picked with the keyboard. */
-function choose(tile: Vec | null, enemy: Target | null) {
-  if (enemy) select(enemy.id === selected ? null : enemy.id);
+function choose(tile: Vec | null, enemy: Target | Crate | null) {
+  if (enemy && !('id' in enemy)) void act({ type: enemy.loose ? 'push' : 'turn', x: enemy.x, y: enemy.y });
+  else if (enemy) select(enemy.id === selected ? null : enemy.id);
   else if (selected) select(null);
   else if (tile && canReach(tile)) void act({ type: 'move', x: tile.x, y: tile.y });
 }
@@ -355,7 +372,8 @@ async function act(action: Action) {
   busy = true;
   keepTurn();
   if (action.type === 'end') tip = '';
-  goalNote = '';
+  // In puzzle rooms it says what to do, so it stays.
+  if (!locked(before)) goalNote = '';
   aiming = false;
   aimTile = null;
   button('aim').setAttribute('aria-pressed', 'false');
@@ -402,13 +420,14 @@ async function act(action: Action) {
       },
       goal: (goal) => {
         showGoal(goal);
+        if (after.puzzle && goal.status !== 'won') showBanner('Door open', '');
         if (goal.status === 'won') showBanner('Bonus goal!', `+${GOAL_HEALTH} health next room`);
       },
     });
   } finally {
     // The rules have already moved on, so never leave the controls locked.
     busy = false;
-    if (before.status !== state.status) clearedAt = performance.now();
+    if (before.status !== state.status || locked(before) !== locked(state)) clearedAt = performance.now();
     refresh();
   }
   if (state.status === 'left') moveOn(state);
@@ -427,11 +446,10 @@ function moveOn(fight: FightState) {
     return;
   }
   const healed = run.players[0]!.hp - me(fight).hp;
-  const kind = run.path[run.room]!;
   const next = enterRoom(run);
   begin(next);
   enteredAt = performance.now();
-  showBanner(`Room ${run.room + 1}`, ROOM_NAMES[kind]);
+  showTitle(run);
   if (healed > 0) view.floatText(ME, `+${healed}`, '#8fe07a');
 }
 
@@ -448,8 +466,14 @@ function goDown(fight: FightState) {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function showBanner(strong: string, rest: string) {
+/** The room's name, which stays long enough to read and remember. */
+function showTitle({ room, path }: Run) {
+  showBanner(`Room ${room + 1}`, ROOM_NAMES[path[room]!], true);
+}
+
+function showBanner(strong: string, rest: string, title = false) {
   const banner = $('banner');
+  banner.classList.toggle('title', title);
   const b = document.createElement('b');
   b.textContent = strong;
   banner.replaceChildren(b, ` ${rest}`);
@@ -519,7 +543,7 @@ const describeReach = (e: Enemy) =>
   e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : `${e.name} can hit purple tiles`;
 
 /** Steps to each door, or Infinity for those more than one move away. */
-const doorSteps = (s: FightState) => s.exits.map((e) => (s.status === 'exploring' ? (pathToExit(s, me(s), e)?.length ?? Infinity) : Infinity));
+const doorSteps = (s: FightState) => s.exits.map((e) => (s.status === 'exploring' && !locked(s) ? (pathToExit(s, me(s), e)?.length ?? Infinity) : Infinity));
 /** The door in reach that is closest, or -1 if there is none, or two just as close. */
 function nearestDoor(s: FightState): number {
   const steps = doorSteps(s);
@@ -528,12 +552,14 @@ function nearestDoor(s: FightState): number {
 }
 /** Never says what a sign led to before: remembering that is up to the player. */
 const describeDoor = (i: number) => {
+  if (state && locked(state)) return 'The door is locked';
   const sign = state?.exits[i]?.sign;
   if (sign === undefined) return state && state.exits.length > 1 ? 'Ordinary door: more of the usual' : 'The way out';
   return `${SIGNS[sign]!.name} door: something special, good or bad`;
 };
 
 const restingHint = () => {
+  if (state && locked(state)) return goalNote;
   if (state?.status === 'exploring') return state.exits.length > 1 ? 'Take the ordinary door, or chance the one with a sign?' : `Look around, ${nearestDoor(state) < 0 ? 'then head for the door' : 'or leave by the door'}`;
   if (aiming) return 'Pick a tile. The first enemy to step into the gold gets shot.';
   if (goalNote) return goalNote;
@@ -629,13 +655,17 @@ function paint(s = state) {
   view.setEyes(eyes);
   const open = ground(s);
   const from = target ? me(s) : aiming ? null : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
-  if (!busy && !over(s)) hint(lit >= DOOR ? describeDoor(lit - DOOR) : barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
+  const piece = busy ? undefined : pieces(s).find((c) => tileIndex(c.x, c.y) === lit);
+  const stuck = piece && cannotUse(s, piece);
+  // Where a crate would go.
+  const to = piece?.loose && !stuck ? tileIndex(2 * piece.x - me(s).x, 2 * piece.y - me(s).y) : -1;
+  if (!busy && !over(s)) hint(piece ? (stuck ?? (piece.loose ? 'Push it away from you' : 'Turn this mirror')) : lit >= DOOR ? describeDoor(lit - DOOR) : barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
   view.paint(
     (i) => !target && !under && !aiming && canReach(at(i)),
     (i) =>
       zone ? (zone[i] ? 'threat' : null)
       : barrel ? (caught(s, barrel, at(i)) ? 'blast' : null)
-      : watched.has(i) && !from ? 'aim'
+      : (watched.has(i) && !from) || i === to ? 'aim'
       : aiming ? (!aimTile && distance(me(s), at(i)) > 0 && distance(me(s), at(i)) <= WEAPONS.gun.range && sees(s, me(s), at(i)) ? 'gun' : null)
       : !from ? null
       : strikes(open, from, at(i)) ? 'sword'
@@ -645,7 +675,7 @@ function paint(s = state) {
     lit,
   );
   const exploring = s.status === 'exploring' && !busy;
-  view.paintDoors(exploring, doorSteps(s).map((n) => n < Infinity), hover - DOOR);
+  view.paintDoors(exploring && !locked(s), doorSteps(s).map((n) => n < Infinity), hover - DOOR);
 }
 
 /** Brings every part of the screen in line with the current state. */
@@ -654,6 +684,7 @@ function refresh() {
   const p = me(state);
   const live = state.status === 'fighting';
   const exploring = state.status === 'exploring';
+  const shut = locked(state);
   reach = exploring || (live && p.ap > 0) ? moveField(state, p) : null;
 
   careful = reach && carefulField(state, p);
@@ -664,15 +695,18 @@ function refresh() {
   view.setHealth(ME, p.hp / p.maxHp);
   showMoves(p.ap);
   pips('ammo', p.ammo, WEAPONS.gun.clip);
-  $('turn').textContent = live ? (state.alertedAt === null ? 'Unnoticed, your turn' : `Round ${state.round}, your turn`) : exploring ? 'Room clear' : '';
-  button('undo').disabled = !live || !state.undo.length;
-  button('reload').disabled = !live || p.ap < 1 || p.ammo >= WEAPONS.gun.clip;
+  $('turn').textContent = live ? (state.alertedAt === null ? 'Unnoticed, your turn' : `Round ${state.round}, your turn`) : !exploring ? '' : !state.puzzle ? 'Room clear' : shut ? 'Door locked' : 'Door open';
+  $('actions').classList.toggle('puzzle', shut);
+  button('undo').firstChild!.textContent = shut ? 'Undo' : 'Undo move';
+  button('reload').firstChild!.textContent = shut ? 'Start over' : 'Reload';
+  button('undo').disabled = shut ? !state.puzzle!.log.length : !live || !state.undo.length;
+  button('reload').disabled = shut ? !canReset(state) : !live || p.ap < 1 || p.ammo >= WEAPONS.gun.clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
   button('aim').disabled = !live || p.ammo < 1 || (p.ap < 1 && !p.aiming);
   const door = nearestDoor(state);
   const sign = state.exits[door]?.sign;
   button('end').disabled = !live && door < 0;
-  $('end-label').textContent = !exploring ? 'End turn' : sign === undefined ? 'Leave room' : `Leave: ${SIGNS[sign]!.name}`;
+  $('end-label').textContent = !exploring ? 'End turn' : shut ? 'Locked' : sign === undefined ? 'Leave room' : `Leave: ${SIGNS[sign]!.name}`;
   state.exits.forEach((e, i) => view.setSign(i, e.sign ?? null, signIcon));
   showGoal(state.goal);
   // Actions mean nothing once the room is clear.
@@ -740,6 +774,7 @@ function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'ret
 // Lets the automated playtest find tiles on screen. Not included in normal builds.
 if (import.meta.env.MODE === 'e2e') {
   const { botPlan } = await import('../tests/bot');
+  const { nextStep } = await import('../tests/solver');
   Object.assign(window, {
     __game: {
       get state() {
@@ -765,6 +800,8 @@ if (import.meta.env.MODE === 'e2e') {
         begin(enterRoom(run));
       },
       plan: () => botPlan(state!, ME).actions,
+      /** The next thing to do in a puzzle room. */
+      nextStep: () => nextStep(state!),
       /** What is behind each door. */
       behind: () => behind(run!.seed, run!.room),
       /** Next tile on the way to the first door. */

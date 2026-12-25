@@ -204,7 +204,8 @@ button:disabled {
 }
 
 /* Keeps its space, so the room does not change size. */
-.idle {
+.idle,
+.puzzle :is(#defend, #aim) {
   visibility: hidden;
 }
 #turn {
@@ -492,6 +493,20 @@ kbd {
 #banner b {
   color: var(--ink);
 }
+/* The name of a room. It covers nothing that matters, and lets presses through. */
+#banner.title {
+  animation: title 4s ease-in-out forwards;
+}
+@keyframes title {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  85% {
+    opacity: 1;
+  }
+}
 @keyframes banner {
   0% {
     transform: scale(0.6);
@@ -510,6 +525,7 @@ kbd {
     opacity: 0;
   }
 }
+#reload.sure,
 #end.sure {
   border-color: #ffd166;
   background: #ffd166;
@@ -730,7 +746,8 @@ kbd {
   }
   /* No use in a cleared room, where the hints about doors need the space. */
   #moves.idle,
-  #moves.idle ~ button:not(#end) {
+  #actions:not(.puzzle) #moves.idle ~ button:not(#end),
+  .puzzle :is(#defend, #aim) {
     display: none;
   }
   #moves .pips i {

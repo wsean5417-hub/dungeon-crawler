@@ -10,15 +10,17 @@ export const SIGNS = [
   { name: 'Leaf', path: 'M4 20C2 9 9 3 21 3c0 12-6 19-15 16M4 22c2-6 6-10 11-13' },
 ];
 
-/** Shown for a moment on entering, and never on a door. */
+/** Shown on entering, and never on a door. These suit the space ship; other worlds need their own. */
 export const ROOM_NAMES: Record<RoomKind, string> = {
-  plain: 'Patrol',
-  quiet: 'Unaware enemies',
-  medbay: 'Med bay',
-  store: 'Barrel store',
+  plain: 'Cargo bay',
+  quiet: 'Rest area',
+  medbay: 'Med room',
+  store: 'Storeroom',
   nest: 'Crawler nest',
-  guards: 'Guard post',
-  lair: "Brute's lair",
+  guards: 'Guard room',
+  lair: 'Brute room',
+  crates: 'Loading bay',
+  mirrors: 'Laser lab',
 };
 
 export function signIcon(sign: number): SVGSVGElement {
@@ -38,7 +40,14 @@ const GOALS: Record<GoalKind, { short: string; long: string }> = {
   stun: { short: 'Shove stuns', long: 'Shove 2 enemies into something solid' },
   sword: { short: 'Sword kills', long: 'Kill 2 enemies by sword' },
   ready: { short: 'Aimed kill', long: 'Kill an enemy with an aimed shot' },
+  pushes: { short: 'Pushes', long: 'pushes or fewer' },
+  turns: { short: 'Turns', long: 'turns or fewer' },
 };
 
 export const goalText = (g: Goal) => `${GOALS[g.kind].short}${g.need > 1 ? ` ${g.done}/${g.need}` : ''}`;
-export const goalHint = (g: Goal, reward: number) => `☆ ${GOALS[g.kind].long}: +${reward} health`;
+export const goalHint = (g: Goal, reward: number) => {
+  const { long } = GOALS[g.kind];
+  if (g.kind === 'pushes') return `Push the blue crates onto the plates. ☆ ${g.need} ${long}: +${reward} health`;
+  if (g.kind === 'turns') return `Turn mirrors to light the lamp. ☆ ${g.need} ${long}: +${reward} health`;
+  return `☆ ${long}: +${reward} health`;
+};
