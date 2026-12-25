@@ -29,9 +29,13 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
     state.barrels = state.barrels.filter((b) => b !== barrel);
     const near = [...state.players, ...state.enemies].filter((u) => u.hp > 0 && inBlast(barrel, u));
     const hits = near.map((u) => {
+      const before = u.hp;
       const hit = hurt(u, BARREL.damage, false);
       // Once the room is clear it can hurt, but never put anyone down.
-      if (calm) u.hp = hit.hp = Math.max(1, hit.hp);
+      if (calm && hit.hp < 1) {
+        u.hp = hit.hp = 1;
+        hit.damage = before - 1;
+      }
       return hit;
     });
     // The spill is smaller than the blast: the barrel's own tile and the four beside it.

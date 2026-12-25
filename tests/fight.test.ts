@@ -397,7 +397,9 @@ describe('barrels', () => {
     const s = withBarrel('fire', [5, 4], [4, 4]);
     s.status = 'exploring';
     Object.assign(s.players[0]!, { hp: 3, ap: 0 });
-    const r = ok(s, shoot).state;
+    const { state: r, events } = ok(s, shoot);
+    // The damage shown is the health really lost.
+    expect(events).toContainEqual(expect.objectContaining({ type: 'blast', hits: [expect.objectContaining({ damage: 2, hp: 1 })] }));
     expect(r).toMatchObject({ status: 'exploring', barrels: [], floor: [], players: [{ hp: 1, burning: 0, ammo: 3 }] });
     expect(reason(s, { type: 'attack', weapon: 'laser', target: 'b' })).toBe('Unknown target');
     expect(reason({ ...s, players: [{ ...s.players[0]!, x: 0, y: 0 }] }, shoot)).toBe('9 tiles away, reaches 6');

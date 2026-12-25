@@ -98,6 +98,8 @@ export class View {
   private h = 0;
   /** On a tall, narrow screen the room is seen from the left, so that it runs up the screen and the tiles are bigger. */
   turned = false;
+  /** Window size when `turned` was last decided. A longer hint also resizes the room, and must not swing it round. */
+  private shape = '';
   private width = 1;
   private height = 1;
   private maxRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -204,7 +206,9 @@ export class View {
     if (!w || !h) return;
     this.width = w;
     this.height = h;
-    if (w < h !== this.turned) {
+    const shape = `${innerWidth}x${innerHeight}`;
+    if (shape !== this.shape) {
+      this.shape = shape;
       this.turned = w < h;
       this.placeCamera();
     }
@@ -303,6 +307,7 @@ export class View {
     for (const u of [...state.players, ...state.enemies]) this.add(u);
     // Nobody is looking your way yet.
     if (state.alertedAt === null) for (const e of state.enemies) this.units.get(e.id)!.body.rotation.y = 0.5;
+    this.shape = '';
     this.resize();
   }
 

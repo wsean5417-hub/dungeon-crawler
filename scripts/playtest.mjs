@@ -89,6 +89,17 @@ async function playOn([name, options]) {
       ),
   );
   if (!redrawn) errors.push('The room goes blank for a frame when resized');
+  // Only turning the device turns the room. A long hint can also change its shape, which must not.
+  const swung = await page.evaluate(async () => {
+    const stage = document.getElementById('stage');
+    const { turned } = window.__game;
+    stage.style.cssText = turned ? 'flex: none; width: 300px; height: 200px' : 'flex: none; width: 200px; height: 300px';
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    const now = window.__game.turned;
+    stage.style.cssText = '';
+    return now !== turned;
+  });
+  if (swung) errors.push('The room turned round without the screen changing');
   // Let that resize finish, and be drawn, before aiming at anything.
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50)))));
 
@@ -336,6 +347,10 @@ async function playOn([name, options]) {
     }
   });
   const last = (await game()).s.barrels[0];
+  await point(last.x, last.y, 0.2);
+  // The hint must not stay on the barrel once the box is closed.
+  await page.keyboard.press('Escape');
+  if (!(await page.textContent('#hint')).startsWith('Look around')) errors.push('The hint is stuck on a barrel');
   await point(last.x, last.y, 0.2);
   if (await page.isEnabled('#use-gun')) {
     await mark();

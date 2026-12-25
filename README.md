@@ -2,7 +2,7 @@
 
 A turn-based co-op dungeon crawler for the browser. Clear six rooms and a boss, then move on to a harder level with a new theme.
 
-**Current stage: 1 of 6.** One solo fight, in a standard and a harder version, with placeholder art.
+**Current stage: 2 of 6.** Solo runs of six random rooms with three lives, plus a practice fight, with placeholder art.
 
 ## Run it
 
@@ -26,7 +26,7 @@ npm run dev
 | `src/render` | Three.js view. Plays back the events the engine returns and never decides rules |
 | `src/main.ts` | Controls and on-screen text |
 
-- Tuning numbers are in `src/engine/balance.ts`. Room layouts are in `src/engine/scenarios.ts`.
+- Tuning numbers are in `src/engine/balance.ts`. Rooms are laid out in `src/engine/rooms.ts`, and the practice fights in `src/engine/scenarios.ts`.
 - `applyAction` is the only way to change a fight. It treats every action as untrusted.
 - Attacks never miss. The only chance is the seed passed to `createFight`, which decides how each enemy thinks.
 

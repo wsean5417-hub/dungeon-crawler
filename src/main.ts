@@ -442,7 +442,7 @@ function select(id: string | null) {
     return;
   }
   const mine = isBarrel(enemy) && caught(state, enemy, me(state));
-  $('target-name').textContent = isBarrel(enemy) ? `${BARRELS[enemy.leaves].name}, leaves ${enemy.leaves}.${mine ? ' You are too close!' : ' Hurts everyone on the red tiles.'}` : `${enemy.name}, ${enemy.hp} health`;
+  $('target-name').textContent = isBarrel(enemy) ? `${BARRELS[enemy.leaves].name}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Hurts everyone on the red tiles.'}` : `${enemy.name}, ${enemy.hp} health`;
   for (const [weapon, name] of [['sword', 'Sword'], ['gun', 'Handgun']] as const) {
     const b = button(`use-${weapon}`);
     const p = previewAttack(state, me(state), enemy, weapon);
@@ -483,11 +483,17 @@ const BARRELS = {
   ice: { name: 'Coolant barrel', leaves: 'ice, which is slow to cross' },
   water: { name: 'Water barrel', leaves: 'water, which puts out fire' },
 };
-const describeBarrel = (b: Barrel) => `${BARRELS[b.leaves].name}: hit it to hurt everyone on the red tiles. Leaves ${BARRELS[b.leaves].leaves}.`;
+/** Nothing burns once the room is clear. */
+const spills = (b: Barrel) => b.leaves !== 'fire' || state?.status !== 'exploring';
+const describeBarrel = (b: Barrel) =>
+  `${BARRELS[b.leaves].name}: hit it to hurt everyone on the red tiles.${spills(b) ? ` Leaves ${BARRELS[b.leaves].leaves}.` : ''}`;
 const describeReach = (e: Enemy) =>
   e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : `${e.name} can hit purple tiles`;
 
+const canLeave = (s: FightState) => s.status === 'exploring' && pathToExit(s, me(s), s.exits[0]!) !== null;
+
 const restingHint = () => {
+  if (state?.status === 'exploring') return `Look around, ${canLeave(state) ? 'or leave by the door' : 'then head for the door'}`;
   if (aiming) return 'Pick a direction. The first enemy to move there gets shot.';
   if (tip) return tip;
   if (state?.alertedAt === null) return 'Bright eyes give you away. Dim ones might, once they have moved.';
@@ -581,7 +587,7 @@ function paint(s = state) {
   }
   view.setEyes(eyes);
   const from = target ? me(s) : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
-  if (!busy && (s.status === 'fighting' || barrel)) hint(barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
+  if (!busy && !over(s)) hint(barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
   view.paint(
     (i) => !target && !under && !aiming && canReach(at(i)),
     (i) =>
@@ -597,7 +603,7 @@ function paint(s = state) {
     lit,
   );
   const exploring = s.status === 'exploring' && !busy;
-  view.paintDoor(exploring, exploring && pathToExit(s, me(s), s.exits[0]!) !== null, hover === DOOR);
+  view.paintDoor(exploring, exploring && canLeave(s), hover === DOOR);
 }
 
 /** Brings every part of the screen in line with the current state. */
@@ -621,8 +627,7 @@ function refresh() {
   button('reload').disabled = !live || p.ap < 1 || p.ammo >= WEAPONS.gun.clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
   button('aim').disabled = !live || p.ammo < 1 || (p.ap < 1 && !p.aiming);
-  const near = exploring && pathToExit(state, p, state.exits[0]!) !== null;
-  button('end').disabled = !live && !near;
+  button('end').disabled = !live && !canLeave(state);
   $('end-label').textContent = exploring ? 'Leave room' : 'End turn';
   // Actions mean nothing once the room is clear.
   $('moves').classList.toggle('idle', !live);
@@ -639,7 +644,7 @@ function refresh() {
   $('room').textContent = run ? `Room ${run.room + 1} of ${ROOMS}` : 'Practice';
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
-  hint(live ? restingHint() : exploring ? (near ? 'Look around, or leave by the door' : 'Look around, then head for the door') : '');
+  if (over(state)) hint('');
   view.setStatus(ME, [p.burning && 'On fire', p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
   paint();
 }
