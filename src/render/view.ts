@@ -304,6 +304,13 @@ export class View {
     if (!el) return;
     el.hidden = !text;
     el.textContent = text;
+    el.style.translate = '';
+    if (!text) return;
+    // Long names stay on screen even when the enemy stands by a wall.
+    const at = el.getBoundingClientRect();
+    const stage = this.labels.getBoundingClientRect();
+    const shift = Math.max(stage.left + 2 - at.left, Math.min(0, stage.right - 2 - at.right));
+    if (shift) el.style.translate = `${shift}px`;
   }
 
   /** Colours the floor. Tiles can be reachable, in range of a weapon, about to be smashed, and hovered at once. */

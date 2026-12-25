@@ -42,9 +42,14 @@ async function playOn([name, options]) {
   const mark = () => page.evaluate(() => void (window.__before = window.__game.state));
   const landed = () => page.waitForFunction(() => window.__game.state !== window.__before && !window.__game.busy);
   const point = async (x, y, up) => {
-    const p = await page.evaluate(([x, y, up]) => window.__game.at(x, y, up), [x, y, up]);
-    const box = await page.locator('#stage').boundingBox();
-    await (touch ? page.touchscreen.tap(box.x + p.x, box.y + p.y) : page.mouse.click(box.x + p.x, box.y + p.y));
+    // Read in one go, so a layout change cannot come between the two positions.
+    const spot = await page.evaluate(([x, y, up]) => {
+      const p = window.__game.at(x, y, up);
+      const box = document.getElementById('stage').getBoundingClientRect();
+      return [box.x + p.x, box.y + p.y];
+    }, [x, y, up]);
+    await (touch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+    return spot;
   };
 
   await page.goto('http://127.0.0.1:4199/');
@@ -71,12 +76,21 @@ async function playOn([name, options]) {
       ),
   );
   if (!redrawn) errors.push('The room goes blank for a frame when resized');
-  await page.waitForTimeout(50);
+  // Let that resize finish, and be drawn, before aiming at anything.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50)))));
 
   // Undo puts everything back.
-  await point(1, 2, 0);
-  await settle();
-  if ((await game()).s.players[0].x !== 1) errors.push('Pressing a tile did not move there');
+  await page.evaluate(() => {
+    window.__presses = [];
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'pointerleave'])
+      document.addEventListener(type, (e) => window.__presses.push(`${type} ${e.target.id} ${Math.round(e.clientX)},${Math.round(e.clientY)}`), true);
+  });
+  await mark();
+  const aimed = await point(1, 2, 0);
+  await landed().catch(async () => {
+    throw new Error(`${name}: pressing a tile did nothing. Aimed at ${aimed.map(Math.round)}, got ${await page.evaluate(() => window.__presses.join('; '))}`);
+  });
+  if ((await game()).s.players[0].x !== 1) errors.push('Pressing a tile moved somewhere else');
   await press('#undo');
   await settle();
   if ((await game()).s.players[0].x !== 0) errors.push('Undo did not restore the position');

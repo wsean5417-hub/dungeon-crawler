@@ -196,13 +196,14 @@ function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
 /**
  * Every tile an enemy could attack on its next turn, whatever it decides to do. This is only its reach:
  * it says nothing about its plans. For a brute, these are the tiles it could ready a smash on.
+ * Other enemies are not treated as in the way, because those that act first may move and open a path.
  */
 export function threatened(state: FightState, enemy: Enemy): Uint8Array {
   const { move, weapon } = ENEMY[enemy.kind];
   const zone = new Uint8Array(GRID_W * GRID_H);
   const crates = cratesOnly(state);
   // Shooting takes the whole turn, so a gun reaches only from where it stands.
-  const reach = WEAPONS[weapon].melee ? distanceField(enemy, blockedTiles(state, enemy), move) : null;
+  const reach = WEAPONS[weapon].melee ? distanceField(enemy, blockedTiles({ ...state, enemies: [] }), move) : null;
   zone.forEach((_, i) => {
     const tile = tileAt(i);
     if (crates[i]) return;

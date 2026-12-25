@@ -110,6 +110,7 @@ function init() {
     paint();
   });
   $('order').addEventListener('pointerout', () => {
+    if (hover < 0) return;
     hover = -1;
     paint();
   });
@@ -290,6 +291,11 @@ function showOrder(s: FightState) {
     el.className = `tag ${kind}`;
     el.textContent = text;
     el.title = name;
+    // A screen reader hears the name as well as the number.
+    const spoken = document.createElement('span');
+    spoken.className = 'spoken';
+    spoken.textContent = ` ${name}`;
+    if (name !== text) el.append(spoken);
     return el;
   };
   $('order').replaceChildren(
@@ -301,7 +307,12 @@ function showOrder(s: FightState) {
 }
 
 function showActing(id: string) {
-  for (const c of $('order').children) c.classList.toggle('acting', c instanceof HTMLElement && c.dataset.id === id);
+  for (const c of $('order').children) {
+    const acting = c instanceof HTMLElement && c.dataset.id === id;
+    c.classList.toggle('acting', acting);
+    if (acting) c.setAttribute('aria-current', 'true');
+    else c.removeAttribute('aria-current');
+  }
 }
 
 function paint(s = state) {
@@ -380,7 +391,8 @@ function pips(id: string, on: number, total: number) {
 }
 
 function hint(text: string) {
-  $('hint').textContent = text;
+  // Setting the same text again would make a screen reader repeat it.
+  if ($('hint').textContent !== text) $('hint').textContent = text;
 }
 
 function showPanel(title: string, text: string, howto = false) {

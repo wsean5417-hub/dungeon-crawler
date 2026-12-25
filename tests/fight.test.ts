@@ -303,6 +303,15 @@ describe('enemies', () => {
     }
   });
 
+  it('still shows the full reach when an enemy ahead of it moves out of the way', () => {
+    // The first crawler plugs the only gap in the wall, then goes through it and lets the second one follow.
+    const wall = [0, 1, 2, 3, 5, 6, 7].map((y): [number, number] => [5, y]);
+    const s = arena([2, 4], [['crawler', 5, 4], ['crawler', 6, 4]], wall);
+    const r = ok(s, { type: 'end' });
+    expect(r.events.filter((e) => e.type === 'attack').map((e) => e.id)).toEqual(['e0', 'e1']);
+    for (const enemy of s.enemies) expect(threatened(s, enemy)[tileIndex(2, 4)]).toBe(1);
+  });
+
   it('a trooper reaches 6 tiles, a crawler its move plus the squares around', () => {
     const zone = (kind: EnemyKind) => {
       const s = arena([9, 7], [[kind, 0, 0]]);

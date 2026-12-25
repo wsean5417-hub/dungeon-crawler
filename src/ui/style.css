@@ -180,6 +180,20 @@ button:disabled {
 #order .gone {
   opacity: 0.2;
 }
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* On a row of its own, so the room does not change size as enemies fall. */
+@media (max-width: 1000px) {
+  #order {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
 
 /* Keeps its space, so the room does not change size. */
 .idle {
@@ -246,6 +260,10 @@ kbd {
   margin: 0 0 0 -80px;
   font-size: 13px;
   line-height: 1;
+}
+/* A name being shown sits on top of its neighbours' health bars. */
+.unit:has(.status:not([hidden])) {
+  z-index: 1;
 }
 /* One segment per point of health. */
 .unit .hp {
@@ -378,6 +396,10 @@ kbd {
 }
 
 @media (max-width: 600px) {
+  #hint {
+    /* Room for the longest hint, so the room does not move when you point at an enemy. */
+    min-height: 2.7em;
+  }
   .unit .hp {
     --step: 3px;
     height: 7px;
@@ -414,6 +436,10 @@ kbd {
 
 /* Phone held sideways: controls sit either side so the grid gets the full height. */
 @media (max-height: 520px) and (orientation: landscape) {
+  #order {
+    order: 0;
+    flex-basis: auto;
+  }
   #order .tag {
     min-width: 22px;
     height: 22px;
