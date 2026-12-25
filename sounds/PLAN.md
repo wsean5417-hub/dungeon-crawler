@@ -2,6 +2,31 @@
 
 How every world, enemy, boss and weapon gets a sound of its own, so that you could tell them apart with your eyes closed. Everything beyond the ship is a draft and may change with the game. All of it can be heard on the listening page, under "Ideas for later".
 
+**Sound work is paused** until the game is more fleshed out. When it starts again, read [PICKS.md](PICKS.md) first, then [SOURCES.md](SOURCES.md) for free recordings. Both win over anything below.
+
+## The user's picture
+
+Everything should look and sound realistic. The sounds made in code are placeholders, to be replaced by recordings or things worked from them.
+
+| Boss | The user's picture | Points the sound towards |
+|---|---|---|
+| Hive Queen | A giant bee | Wings and buzzing first, a shrieking bellow on top. She dies in a buzz that slowly fades |
+| Commander | Military, prim and proper | A realistic bugle, a strict and repetitive parade beat, orders given as a roar |
+| Warden | An ancient guardian of a tomb | Stone, dust and three deep tolls |
+| The Twins | Two of the same thing in different clothes | One tune passed between them line by line, at slightly different pitch and from different sides |
+| The Foreman | A working man, like a blacksmith | Hammer, anvil and bellows, and a start-of-shift bell |
+
+| World | The user's picture | Points the sound towards |
+|---|---|---|
+| Derelict ship | An old wooden pirate ship. The current first theme is in space, so whether this is a separate world is still open | Waves, creaking timber, rope, a ship's bell |
+| Frozen mine | An Indiana Jones mineshaft in snow and ice | Wind in the shaft, snow crunch with the odd tink of ice |
+| Haunted castle | Dracula's castle | Storm, organ, ravens, plate armour |
+| Jungle temple | Vines, overgrowth, carved stone and rocks | Insects and birds, leaves brushed aside at the door |
+| Volcano forge | Inside a volcano, on burnt rock | A gentle bubble of lava, hammers in time |
+| Neon rooftops | An 80s disco or club, almost Hotline Miami | Synth music, and the crowd heard through a door |
+
+Where a table below disagrees, this one is right.
+
 ## Three rules
 
 1. **One owner per trick.** The bold words below are each used in one place only. Anything new has to pick one that is free.

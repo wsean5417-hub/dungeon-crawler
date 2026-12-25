@@ -1,6 +1,8 @@
 # Sounds
 
-Every sound in the game, made in code with the browser's own audio tools. There are no recordings, so there is nothing to download and no licence to worry about. **None of it is in the game yet.** The listening page is for choosing favourites first.
+Every sound in the game, made in code with the browser's own audio tools. There are no recordings yet. **None of it is in the game yet.** The listening page is for choosing favourites first.
+
+**Paused.** The user has chosen: see [PICKS.md](PICKS.md). They want realistic sounds, so these are placeholders. [SOURCES.md](SOURCES.md) lists free recordings to start from.
 
 The page lists the current game first. Sounds for things that may never be made (weapons, bosses, worlds, gadgets, classes) are folded away under "Ideas for later" and counted separately. [PLAN.md](PLAN.md) says what each of them is meant to be.
 
