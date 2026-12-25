@@ -8,7 +8,7 @@ The page lists the current game first. Sounds for things that may never be made 
 |---|---|
 | `npx vite -c sounds/vite.config.ts` | Opens the listening page while working on it |
 | `npx vite build -c sounds/vite.config.ts` | Builds it into one file, `sounds/dist/index.html`, which loads nothing else |
-| `node sounds/check.mjs` | Renders and measures every version, and updates the list below. Takes a minute or two |
+| `node sounds/check.mjs` | Renders and measures every version, and updates the list below. Takes two to three minutes |
 | `node sounds/check.mjs step/ music` | Only sounds whose id starts with one of these |
 | `node sounds/check.mjs --level` | Works out how loud each new version should be and adds it to `levels.ts` |
 | `node sounds/check.mjs --level step/` | The same again for these, after changing them. Run it before the check |
