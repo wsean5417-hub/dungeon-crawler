@@ -1,4 +1,4 @@
-import { CHARGE, ENEMY, GRID_W, WEAPONS } from './balance';
+import { CHARGE, ENEMY, GRID_H, GRID_W, WEAPONS } from './balance';
 import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
 import { clearFallen, hurt } from './damage';
 import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
@@ -191,4 +191,23 @@ function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
     }
   }
   clearFallen(state, events);
+}
+
+/**
+ * Every tile an enemy could attack on its next turn, whatever it decides to do. This is only its reach:
+ * it says nothing about its plans. For a brute, these are the tiles it could ready a smash on.
+ */
+export function threatened(state: FightState, enemy: Enemy): Uint8Array {
+  const { move, weapon } = ENEMY[enemy.kind];
+  const zone = new Uint8Array(GRID_W * GRID_H);
+  const crates = cratesOnly(state);
+  // Shooting takes the whole turn, so a gun reaches only from where it stands.
+  const reach = WEAPONS[weapon].melee ? distanceField(enemy, blockedTiles(state, enemy), move) : null;
+  zone.forEach((_, i) => {
+    const tile = tileAt(i);
+    if (crates[i]) return;
+    const hit = reach ? someTile(reach, (t) => touching(t, tile)) : distance(enemy, tile) <= WEAPONS.gun.range;
+    if (hit) zone[i] = 1;
+  });
+  return zone;
 }

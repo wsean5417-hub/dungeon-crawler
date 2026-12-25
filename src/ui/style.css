@@ -129,6 +129,58 @@ button:disabled {
 .pips.ammo i.on {
   background: #ffd166;
 }
+/* An enemy's number: the same on the board and in the turn order. */
+.tag {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: #0b181b;
+  font: 700 13px/1 'Chakra Petch', system-ui, sans-serif;
+}
+.tag.player {
+  padding: 0 6px;
+  background: var(--suit);
+}
+.tag.crawler {
+  background: #a5e35c;
+}
+.tag.trooper {
+  background: #a9c0ec;
+}
+.tag.brute {
+  background: #f08ab8;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+#order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#order .tag {
+  min-width: 26px;
+  height: 26px;
+  font-size: 15px;
+  opacity: 0.6;
+}
+#order .acting {
+  opacity: 1;
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+#order .gone {
+  opacity: 0.2;
+}
+
 /* Keeps its space, so the room does not change size. */
 .idle {
   visibility: hidden;
@@ -190,8 +242,8 @@ kbd {
   display: grid;
   justify-items: center;
   gap: 2px;
-  width: 130px;
-  margin: 0 0 0 -65px;
+  width: 160px;
+  margin: 0 0 0 -80px;
   font-size: 13px;
   line-height: 1;
 }
@@ -362,6 +414,11 @@ kbd {
 
 /* Phone held sideways: controls sit either side so the grid gets the full height. */
 @media (max-height: 520px) and (orientation: landscape) {
+  #order .tag {
+    min-width: 22px;
+    height: 22px;
+    font-size: 13px;
+  }
   .unit .hp {
     --step: 4px;
     height: 7px;

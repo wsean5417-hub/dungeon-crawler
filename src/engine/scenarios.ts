@@ -1,4 +1,5 @@
 import { ENEMY, ENEMY_COUNT, GRID_H, GRID_W, MAX_PLAYERS, PLAYER, WEAPONS } from './balance';
+import { enemyName } from './names';
 import type { Enemy, EnemyKind, FightState, Nature, Player, ScenarioId, Vec } from './types';
 
 interface Scenario {
@@ -97,9 +98,10 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
     ),
     enemies: Array.from({ length: count }, (_, i): Enemy => {
       const kind = lineup[i % lineup.length]!;
-      const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + made[kind]++) % NATURES[kind].length]!;
+      const nth = made[kind]++;
+      const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + nth) % NATURES[kind].length]!;
       // The colon keeps enemy ids from ever matching a player id.
-      return { id: `enemy:${i}`, kind, nature, ...starts.get(STARTS[i]!)!, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false };
+      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, nth, seed), kind, nature, ...starts.get(STARTS[i]!)!, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false };
     }),
     round: 1,
     status: 'fighting',

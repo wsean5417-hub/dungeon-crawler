@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY, GRID_H, GRID_W, PLAYER, WEAPONS } from '../src/engine/balance';
+import { threatened } from '../src/engine/ai';
 import { applyAction, previewAttack } from '../src/engine/fight';
 import { cratesOnly, distanceField, inCover, tileIndex, touching, UNREACHED } from '../src/engine/grid';
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
@@ -15,7 +16,7 @@ function arena(player: [number, number], enemies: [EnemyKind, number, number, Na
   const s = createFight('standard', team(1), 1);
   Object.assign(s.players[0]!, { x: player[0], y: player[1] });
   s.crates = crates.map(([x, y]) => ({ x, y }));
-  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false }));
+  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, number: i + 1, name: `Enemy ${i + 1}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, windup: null, charging: false }));
   return s;
 }
 function ok(s: FightState, action: unknown, id = 'p0') {
@@ -284,6 +285,42 @@ describe('enemies', () => {
     let s = arena([1, 4], [['trooper', 7, 4, 'hunter']], [[2, 4]]);
     for (let i = 0; i < 4 && s.players[0]!.hp === 20; i++) s = ok(s, { type: 'end' }).state;
     expect(s.players[0]!.hp).toBe(16);
+  });
+
+  it('never hits a player outside the reach it shows', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      let s = createFight(seed % 2 ? 'hard' : 'standard', team((seed % 4) + 1), seed);
+      for (let round = 0; round < 12 && s.status === 'fighting'; round++) {
+        // Checked one enemy at a time, because others moving first can open or close a path.
+        for (const enemy of s.enemies.filter((e) => e.kind !== 'brute')) {
+          const alone = { ...s, enemies: [enemy] };
+          const zone = threatened(alone, enemy);
+          const hits = forecast(alone);
+          for (const p of s.players) if (hits.has(p.id)) expect(zone[tileIndex(p.x, p.y)]).toBe(1);
+        }
+        for (const p of s.players) if (s.status === 'fighting' && p.hp > 0) s = ok(s, { type: 'end' }, p.id).state;
+      }
+    }
+  });
+
+  it('a trooper reaches 6 tiles, a crawler its move plus the squares around', () => {
+    const zone = (kind: EnemyKind) => {
+      const s = arena([9, 7], [[kind, 0, 0]]);
+      return [...threatened(s, s.enemies[0]!)].flatMap((on, i) => (on && i < 10 ? [i] : []));
+    };
+    expect(Math.max(...zone('trooper'))).toBe(6);
+    expect(Math.max(...zone('crawler'))).toBe(5);
+  });
+
+  it('names are all different within a fight, vary between fights and do not give away a nature', () => {
+    const seen = new Map<string, Set<string>>();
+    for (let i = 0; i < 2000; i++) {
+      const { enemies } = createFight('hard', team(4), Math.imul(i, 2654435761) >>> 0);
+      expect(new Set(enemies.map((e) => e.name)).size).toBe(enemies.length);
+      for (const e of enemies) seen.set(e.name, (seen.get(e.name) ?? new Set()).add(e.nature));
+    }
+    expect(seen.size).toBe(39);
+    for (const [name, natures] of seen) expect(natures.size, name).toBe(/^(Crawler|Space)/.test(name) ? 2 : 1);
   });
 
   it('a pair of the same kind always differs, and the seed changes who is who', () => {

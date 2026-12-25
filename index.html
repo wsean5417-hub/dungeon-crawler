@@ -20,6 +20,7 @@
         </div>
         <div class="stat"><span class="label">Actions</span><span class="pips" id="ap"></span></div>
         <div class="stat"><span class="label">Ammo</span><span class="pips ammo" id="ammo"></span></div>
+        <ol id="order" aria-label="Turn order"></ol>
         <div id="turn" role="status"></div>
         <!-- For testing only: remove before release. -->
         <button id="restart" class="quiet" type="button">Restart<kbd>T</kbd></button>
@@ -49,6 +50,7 @@
         <ul id="howto">
           <li><b>Tap a lit tile</b> to move up to 4 tiles. <span class="touch">Hold first</span><span class="mouse">Hover first</span> to see your reach from there.</li>
           <li><b>Tap an enemy</b> to attack it. Orange tiles are in reach of your sword, gold of your handgun.</li>
+          <li><b><span class="touch">Hold</span><span class="mouse">Hover over</span> an enemy</b> to see its reach in purple. Numbers show turn order.</li>
           <li><b>Crates</b> halve handgun damage from the far side, for you and for them.</li>
           <li><b>Finish an enemy</b> to get that action back. Fallen aliens drop med cells that heal 3.</li>
           <li><b>Red tiles</b> are about to be hit by the brute. It hurts aliens too, so lure them in.</li>

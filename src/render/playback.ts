@@ -4,8 +4,9 @@ import type { UnitView, View } from './view';
 const ease = (t: number) => t * (2 - t);
 
 /** Plays a list of events in order. Resolves once the last one has finished. */
-export async function playEvents(view: View, events: GameEvent[], cells: Vec[], maxHp: Map<string, number>, onHit: (h: Hit) => void) {
+export async function playEvents(view: View, events: GameEvent[], cells: Vec[], maxHp: Map<string, number>, onHit: (h: Hit) => void, onTurn: (id: string) => void) {
   for (const e of events) {
+    if ('id' in e) onTurn(e.id);
     switch (e.type) {
       case 'move':
         await walk(view, view.units.get(e.id), e.path);

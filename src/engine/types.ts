@@ -47,6 +47,9 @@ export interface Player extends Unit {
 
 export interface Enemy extends Unit {
   kind: EnemyKind;
+  name: string;
+  /** Its place in the turn order, fixed for the whole fight, which also tells apart enemies of the same kind. */
+  number: number;
   nature: Nature;
   /** Tiles a brute will smash on the next enemy phase. Null when not winding up. */
   windup: Vec[] | null;

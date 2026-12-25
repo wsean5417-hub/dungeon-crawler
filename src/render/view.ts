@@ -33,6 +33,7 @@ const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
 const DANGER = new Color(0xe5484d);
 const MOVE = new Color(0x79c7b8);
 const RANGE = { gun: new Color(0xffd166), sword: new Color(0xff7a3d) };
+const THREAT = new Color(0xb478f0);
 const HOVER = new Color(0xf3efe2);
 
 const matrix = new Matrix4();
@@ -252,7 +253,16 @@ export class View {
     hp.className = 'hp';
     hp.append(document.createElement('i'));
     hp.style.setProperty('--max', String(u.maxHp));
-    label.append(status, hp);
+    const row = document.createElement('span');
+    row.className = 'row';
+    if (u.kind !== 'player') {
+      const tag = document.createElement('b');
+      tag.className = `tag ${u.kind}`;
+      tag.textContent = String(u.number);
+      row.append(tag);
+    }
+    row.append(hp);
+    label.append(status, row);
     this.labels.append(label);
     this.scene.add(body, shadow);
     const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label };
@@ -297,13 +307,14 @@ export class View {
   }
 
   /** Colours the floor. Tiles can be reachable, in range of a weapon, about to be smashed, and hovered at once. */
-  paint(reachable: (i: number) => boolean, inRange: (i: number) => Weapon | null, danger: Vec[], hover: number): void {
+  paint(reachable: (i: number) => boolean, inRange: (i: number) => Weapon | 'threat' | null, danger: Vec[], hover: number): void {
     const color = new Color();
     for (let i = 0; i < TILES; i++) {
       color.copy(FLOOR[(i + Math.floor(i / GRID_W)) % 2]!);
       if (reachable(i)) color.lerp(MOVE, 0.65);
       const weapon = inRange(i);
-      if (weapon) color.lerp(RANGE[weapon], weapon === 'sword' ? 0.7 : 0.4);
+      if (weapon === 'threat') color.lerp(THREAT, 0.55);
+      else if (weapon) color.lerp(RANGE[weapon], weapon === 'sword' ? 0.7 : 0.4);
       if (danger.some((d) => d.y * GRID_W + d.x === i)) color.lerp(DANGER, 0.8);
       if (i === hover) color.lerp(HOVER, 0.55);
       this.floor.setColorAt(i, color);

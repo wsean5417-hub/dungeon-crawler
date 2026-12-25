@@ -107,6 +107,18 @@ async function playOn([name, options]) {
     await shot('preview');
   }
 
+  // Pointing at an enemy shows its reach and leaves the fight alone.
+  if (!touch) {
+    const e = (await game()).s.enemies[0];
+    const p = await page.evaluate(([x, y]) => window.__game.at(x, y, 0.3), [e.x, e.y]);
+    const box = await page.locator('#stage').boundingBox();
+    await page.mouse.move(box.x + p.x, box.y + p.y);
+    await page.waitForTimeout(100);
+    if (!(await page.textContent('#hint')).includes(`${e.name} can`)) errors.push('Hovering an enemy did not describe its reach');
+    await shot('reach');
+  }
+  if ((await page.locator('#order li').count()) !== (await game()).s.enemies.length + 1) errors.push('Turn order is incomplete');
+
   // The same by keyboard: WASD chooses a tile, Enter moves, Z undoes.
   for (const key of ['d', 'w', 'Enter']) await page.keyboard.press(key);
   await settle();

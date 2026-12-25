@@ -1,4 +1,5 @@
 import { GRID_H, GRID_W, PLAYER, WEAPONS } from './engine/balance';
+import { threatened } from './engine/ai';
 import { applyAction, moveField, pathToExit, previewAttack } from './engine/fight';
 import { cratesOnly, distance, distanceField, tileIndex, touching, UNREACHED } from './engine/grid';
 import { createFight } from './engine/scenarios';
@@ -16,7 +17,6 @@ const STEPS: Record<string, [number, number]> = {
   arrowdown: [0, 1], s: [0, 1],
 };
 const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun' };
-const NAMES = { crawler: 'Alien crawler', trooper: 'Space trooper', brute: 'Alien brute' };
 
 let view: View;
 let state: FightState | null = null;
@@ -27,6 +27,8 @@ const DOOR = GRID_W * GRID_H;
 /** Tile chosen with the arrow keys, or -1 while the pointer is in use. */
 let cursor = -1;
 let busy = false;
+/** Enemy whose name is showing above it. */
+let named = '';
 /** When the room was cleared. For a moment afterwards, pressing End turn out of habit must not leave the room. */
 let clearedAt = 0;
 let reach: Uint8Array | null = null;
@@ -99,6 +101,18 @@ function init() {
   button('quit').onclick = () => {
     if (!busy) showPanel('Clear the room', 'Pick a fight. Each one starts fresh with full health.', true);
   };
+  // Pointing at the turn order lights up that enemy in the room.
+  $('order').addEventListener('pointerover', (e) => {
+    const enemy = state?.enemies.find((u) => e.target instanceof HTMLElement && u.id === e.target.dataset.id);
+    if (busy || !enemy) return;
+    hover = tileIndex(enemy.x, enemy.y);
+    cursor = -1;
+    paint();
+  });
+  $('order').addEventListener('pointerout', () => {
+    hover = -1;
+    paint();
+  });
   addEventListener('keydown', (e) => {
     // Holding the key that opened the attack box or ended the fight must not press the button focused next.
     if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
@@ -131,6 +145,7 @@ function init() {
 
   // Shown behind the start panel.
   state = newFight('standard');
+  named = '';
   view.load(state);
   refresh();
 }
@@ -146,6 +161,7 @@ function start(scenario: ScenarioId) {
   state = newFight(scenario);
   selected = null;
   hover = cursor = -1;
+  named = '';
   view.load(state);
   $('overlay').hidden = true;
   $('app').inert = false;
@@ -209,7 +225,8 @@ async function act(action: Action) {
   try {
     await playEvents(view, result.events, before.pickups, maxHp, (h: Hit) => {
       if (h.target === ME) showHealth(h.hp);
-    });
+      else if (h.hp <= 0) orderChip(h.target)?.classList.add('gone');
+    }, showActing);
   } finally {
     // The rules have already moved on, so never leave the controls locked.
     busy = false;
@@ -230,7 +247,7 @@ function select(id: string | null) {
     paint();
     return;
   }
-  $('target-name').textContent = `${NAMES[enemy.kind]}, ${enemy.hp} health`;
+  $('target-name').textContent = `${enemy.name}, ${enemy.hp} health`;
   for (const [weapon, name] of [['sword', 'Sword'], ['gun', 'Handgun']] as const) {
     const b = button(`use-${weapon}`);
     const p = previewAttack(state, me(state), enemy, weapon);
@@ -258,16 +275,60 @@ function placeTarget(enemy: Enemy | undefined = state?.enemies.find((e) => e.id 
   box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
 }
 
+const describeReach = (e: Enemy) =>
+  e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : `${e.name} can hit purple tiles`;
+
+const restingHint = () => (state && !me(state).ap ? 'No actions left' : '');
+
+const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
+
+/** The turn order: you, then every enemy still standing, in the order they act. */
+function showOrder(s: FightState) {
+  const chip = (id: string, kind: string, text: string, name: string) => {
+    const el = document.createElement('li');
+    el.dataset.id = id;
+    el.className = `tag ${kind}`;
+    el.textContent = text;
+    el.title = name;
+    return el;
+  };
+  $('order').replaceChildren(
+    ...s.players.map((p) => chip(p.id, 'player', p.name, p.name)),
+    ...s.enemies.map((e) => chip(e.id, e.kind, String(e.number), e.name)),
+  );
+  if (s.status === 'fighting') showActing(ME);
+  $('order').classList.toggle('idle', s.status !== 'fighting');
+}
+
+function showActing(id: string) {
+  for (const c of $('order').children) c.classList.toggle('acting', c instanceof HTMLElement && c.dataset.id === id);
+}
+
 function paint(s = state) {
   if (!s) return;
   const target = s.enemies.find((e) => e.id === selected);
   const at = (i: number) => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) });
   const lit = target ? tileIndex(target.x, target.y) : busy ? -1 : cursor >= 0 ? cursor : hover;
-  // Shows what could be hit from a tile before moving there, or from here once an enemy is involved.
-  const from = lit < 0 || !s.enemies.length ? null : canReach(at(lit)) ? at(lit) : s.enemies.some((e) => tileIndex(e.x, e.y) === lit) ? me(s) : null;
+  // Pointing at a tile shows what you could hit from there, choosing an enemy shows what you can hit from
+  // here, and pointing at an enemy shows what it could hit.
+  const pointed = target ? undefined : s.enemies.find((e) => tileIndex(e.x, e.y) === lit);
+  const zone = pointed && threatened(s, pointed);
+  const shown = target?.id ?? (pointed && !busy ? pointed.id : '');
+  if (shown !== named) {
+    view.setStatus(named, '');
+    view.setStatus(shown, s.enemies.find((e) => e.id === shown)?.name ?? '');
+    named = shown;
+  }
+  const from = target ? me(s) : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
+  if (!busy && s.status === 'fighting') hint(pointed ? describeReach(pointed) : restingHint());
   view.paint(
-    (i) => !target && canReach(at(i)),
-    (i) => !from ? null : touching(from, at(i)) ? 'sword' : distance(from, at(i)) <= WEAPONS.gun.range ? 'gun' : null,
+    (i) => !target && !pointed && canReach(at(i)),
+    (i) =>
+      zone ? (zone[i] ? 'threat' : null)
+      : !from ? null
+      : touching(from, at(i)) ? 'sword'
+      : distance(from, at(i)) <= WEAPONS.gun.range ? 'gun'
+      : null,
     s.enemies.flatMap((e) => e.windup ?? []),
     lit,
   );
@@ -299,7 +360,8 @@ function refresh() {
   $('ap').parentElement!.classList.toggle('idle', exploring);
   button('restart').disabled = button('quit').disabled = false;
 
-  hint(live && !p.ap ? 'No actions left' : exploring ? (near ? 'Look around, or leave by the door' : 'Look around, then head for the door') : '');
+  showOrder(state);
+  hint(live ? restingHint() : exploring ? (near ? 'Look around, or leave by the door' : 'Look around, then head for the door') : '');
   view.setStatus(ME, p.defending ? 'Defending' : '');
   paint();
 }
