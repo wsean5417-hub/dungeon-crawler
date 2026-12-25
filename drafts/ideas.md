@@ -1,0 +1,52 @@
+# Draft ideas
+
+Nothing here is in the game. Each idea is a starting point for the stage it belongs to.
+
+## Stage 2: rooms, puzzles, doors, boss
+
+**Room shapes:** open arena, two lanes, pillars, ring, trenches, cluttered store room.
+**Furniture:** glass wall (blocks walking, not shots), low console, locker stack, barrel, medical station (one heal a room), switch that opens a side door, conveyor belt (carries you a tile a turn).
+**Optional goals:** win within 5 rounds, take no damage, finish an enemy with a barrel, make the brute hit an alien.
+**Door hints:** a symbol, a sound and a light over each door. What each means is dealt out again every run, and rooms already visited let you work it out.
+**Puzzles**
+- Alarm code: guess 3 symbols, told how many are right and how many are misplaced.
+- Power routing: turn pipes until power reaches the door.
+- Laser mirrors: turn mirrors to steer the beam.
+- Crate pushing onto plates. Reuses shove.
+- Safe path: the floor shows the way briefly, then you walk it from memory.
+- For 2 or more: one player sees the code and another has the keypad; two plates held down at once; one steers a beam while the other blocks a hazard.
+
+**Bosses**
+- Hive Queen: sits still calling crawlers and spitting acid that lands a turn later, then charges at half health. Her smash hurts her own brood.
+- Commander: the same shape with troopers, for a military world.
+- Warden: a shield that only faces one way, so you have to get round it or shove it.
+- The Twins: two smaller brutes. The one left alive gets angry.
+- The Foreman: throws barrels, which you can set off early.
+
+## Stage 3: upgrades and gadgets
+
+**Upgrades, one step each:** +4 health, +2 sword, +1 or +2 handgun, +1 or +2 ammo, +1 move, +4 ready to fire, +2 shove, +1 action, parry, fireproof, one puzzle hint a run.
+**Gadgets, once a room for one action:** grenade (4 damage around a target), flash (stuns around a target), medkit (heals 5), grapple (pulls an enemy to you, stunned), swap (trade places with an enemy), frost (ice around a target), decoy (a 4-health dummy enemies go for).
+
+## Stage 6: classes and worlds
+
+**Classes**
+- Marine: the character as it is now.
+- Breaker: 24 health, sword 8, handgun 3, 2 shots. Can shove brutes.
+- Sharpshooter: 16 health, sword 4, handgun 5, 4 shots, ready to fire 10.
+- Scout: 16 health, moves 6, sword 7.
+- Medic: 18 health, 2 medkits a room, which work on friends.
+- Engineer: 16 health, 2 decoys a room.
+- Demolitions: 18 health, sword 5, 2 grenades a room.
+
+**Worlds**
+- Derelict ship: aliens and troopers.
+- Frozen mine: icy floors, burrowing beasts.
+- Haunted castle: knights and ghosts, suits of armour that wake up.
+- Overgrown jungle temple: tall cover, plants that grab.
+- Volcano forge: fires on the floor, machines.
+- Neon city rooftops: gangs, drones, ledges to shove enemies off.
+
+## Stage 5: art styles
+
+Pictures in `art/`, all of the same room: cartoon (now), comic, stylised, miniature, pixel, gritty, realistic.
