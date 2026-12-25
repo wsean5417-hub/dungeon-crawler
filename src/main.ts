@@ -1,9 +1,9 @@
 import { GRID_H, GRID_W, PLAYER, WEAPONS } from './engine/balance';
 import { threatened } from './engine/ai';
 import { applyAction, moveField, pathToExit, previewAttack } from './engine/fight';
-import { cratesOnly, distance, distanceField, tileIndex, touching, UNREACHED } from './engine/grid';
+import { cone, cratesOnly, distance, distanceField, FACING, tileIndex, touching, UNREACHED } from './engine/grid';
 import { createFight } from './engine/scenarios';
-import type { Action, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
+import type { Action, Dir, Enemy, FightState, Hit, ScenarioId, Vec } from './engine/types';
 import { playEvents } from './render/playback';
 import { View } from './render/view';
 
@@ -16,7 +16,7 @@ const STEPS: Record<string, [number, number]> = {
   arrowup: [0, -1], w: [0, -1],
   arrowdown: [0, 1], s: [0, 1],
 };
-const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun' };
+const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', q: 'aim', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun' };
 
 let view: View;
 let state: FightState | null = null;
@@ -27,6 +27,11 @@ const DOOR = GRID_W * GRID_H;
 /** Tile chosen with the arrow keys, or -1 while the pointer is in use. */
 let cursor = -1;
 let busy = false;
+/** True while choosing where to be ready to fire, and the direction pointed at so far. */
+let aiming = false;
+let aimDir: Dir | null = null;
+/** True while the player still has the action a kill gave back. */
+let bonus = false;
 /** Enemy whose name is showing above it. */
 let named = '';
 /** When the room was cleared. For a moment afterwards, pressing End turn out of habit must not leave the room. */
@@ -37,6 +42,14 @@ function init() {
   const canvas = $('view');
   const point = (e: PointerEvent) => {
     if (busy || !state || over(state)) return;
+    if (aiming) {
+      const dir = dirTo(view.pick(e.clientX, e.clientY, []).tile);
+      canvas.style.cursor = dir ? 'pointer' : '';
+      if (dir === aimDir) return;
+      aimDir = dir;
+      paint();
+      return;
+    }
     const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
     const at = enemy ?? tile;
     const next = at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : !at && atDoor(e) ? DOOR : -1;
@@ -61,6 +74,13 @@ function init() {
     if (e.pointerId !== pressed) return;
     pressed = -1;
     if (busy || !state || over(state)) return;
+    if (aiming) {
+      const dir = dirTo(view.pick(e.clientX, e.clientY, []).tile);
+      // Pressing yourself, or outside the grid, calls it off.
+      if (dir) void act({ type: 'aim', dir });
+      else setAiming(false);
+      return;
+    }
     const { tile, enemy } = view.pick(e.clientX, e.clientY, state.enemies);
     cursor = -1;
     if (e.pointerType === 'touch') hover = -1;
@@ -75,13 +95,17 @@ function init() {
   canvas.addEventListener('pointerleave', (e) => {
     // Letting go outside the grid sends a mouse's release elsewhere, so the press must not linger.
     if (e.pointerId === pressed) pressed = -1;
+    if (aimDir) {
+      aimDir = null;
+      paint();
+    }
     if (hover < 0) return;
     hover = -1;
     paint();
   });
   // Reaching the grid with Tab lights up the player's tile, so keyboard users can see where they are.
   canvas.addEventListener('focus', () => {
-    if (busy || !state || cursor >= 0 || !canvas.matches(':focus-visible')) return;
+    if (busy || !state || aiming || cursor >= 0 || !canvas.matches(':focus-visible')) return;
     cursor = tileIndex(me(state).x, me(state).y);
     paint();
   });
@@ -89,6 +113,10 @@ function init() {
   button('undo').onclick = () => void act({ type: 'undo' });
   button('reload').onclick = () => void act({ type: 'reload' });
   button('defend').onclick = () => void act({ type: 'defend' });
+  button('aim').onclick = () => {
+    setAiming(!aiming);
+    canvas.focus({ preventScroll: true });
+  };
   button('end').onclick = () => {
     if (state?.status !== 'exploring') void act({ type: 'end' });
     else if (performance.now() - clearedAt > 1000) leave();
@@ -101,10 +129,11 @@ function init() {
   button('quit').onclick = () => {
     if (!busy) showPanel('Clear the room', 'Pick a fight. Each one starts fresh with full health.', true);
   };
+  $('banner').addEventListener('animationend', () => ($('banner').hidden = true));
   // Pointing at the turn order lights up that enemy in the room.
   $('order').addEventListener('pointerover', (e) => {
     const enemy = state?.enemies.find((u) => e.target instanceof HTMLElement && u.id === e.target.dataset.id);
-    if (busy || !enemy) return;
+    if (busy || aiming || !enemy) return;
     hover = tileIndex(enemy.x, enemy.y);
     cursor = -1;
     paint();
@@ -121,11 +150,15 @@ function init() {
     const step = STEPS[e.key.toLowerCase()];
     if (step) {
       e.preventDefault();
-      moveCursor(...step);
+      if (aiming) {
+        aimDir = (Object.keys(FACING) as Dir[]).find((d) => FACING[d][0] === step[0] && FACING[d][1] === step[1])!;
+        paint();
+      } else moveCursor(...step);
       return;
     }
     if (e.repeat) return;
     if (e.key === 'Escape') {
+      setAiming(false);
       select(null);
       canvas.focus({ preventScroll: true });
       return;
@@ -133,7 +166,8 @@ function init() {
     // On a focused button, Enter and Space keep their usual meaning.
     if ((e.key === 'Enter' || e.key === ' ') && !(document.activeElement instanceof HTMLButtonElement)) {
       e.preventDefault();
-      if (cursor < 0 || !state) return;
+      if (aiming && aimDir) void act({ type: 'aim', dir: aimDir });
+      if (aiming || cursor < 0 || !state) return;
       const tile = { x: cursor % GRID_W, y: Math.floor(cursor / GRID_W) };
       choose(tile, state.enemies.find((u) => u.x === tile.x && u.y === tile.y) ?? null);
       if (selected) document.querySelector<HTMLElement>('#target button:enabled')?.focus({ preventScroll: true });
@@ -162,6 +196,8 @@ function start(scenario: ScenarioId) {
   state = newFight(scenario);
   selected = null;
   hover = cursor = -1;
+  aiming = bonus = false;
+  aimDir = null;
   named = '';
   view.load(state);
   $('overlay').hidden = true;
@@ -177,6 +213,24 @@ const canReach = (t: Vec) => {
   const steps = reach?.[tileIndex(t.x, t.y)] ?? UNREACHED;
   return steps > 0 && steps !== UNREACHED;
 };
+
+/** The direction from the player to a tile, whichever way it lies furthest. */
+function dirTo(tile: Vec | null): Dir | null {
+  if (!tile || !state) return null;
+  const dx = tile.x - me(state).x;
+  const dy = tile.y - me(state).y;
+  if (!dx && !dy) return null;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
+}
+
+function setAiming(on: boolean) {
+  aiming = on;
+  aimDir = null;
+  hover = cursor = -1;
+  button('aim').setAttribute('aria-pressed', String(on));
+  select(null);
+}
 
 /** Acts on a tile or enemy, whether it was tapped, clicked or picked with the keyboard. */
 function choose(tile: Vec | null, enemy: Enemy | null) {
@@ -209,25 +263,51 @@ async function act(action: Action) {
     return;
   }
   busy = true;
+  aiming = false;
+  aimDir = null;
+  button('aim').setAttribute('aria-pressed', 'false');
   hover = -1;
   selected = null;
   state = result.state;
+  const after = state;
   // Some browsers send no key presses while a disabled or hidden button has focus.
   if (document.activeElement instanceof HTMLButtonElement) $('view').focus({ preventScroll: true });
   $('target').hidden = true;
   reach = null;
-  for (const id of ['undo', 'reload', 'defend', 'end', 'restart', 'quit']) button(id).disabled = true;
+  for (const id of ['undo', 'reload', 'defend', 'aim', 'end', 'restart', 'quit']) button(id).disabled = true;
   if (action.type === 'end') {
+    bonus = false;
     $('turn').textContent = 'Enemy turn';
     hint('');
+  }
+  // Show the action being spent now, so that a kill visibly gives it back a moment later.
+  const earned = result.events.some((e) => e.type === 'momentum');
+  if (action.type !== 'end' && action.type !== 'undo') {
+    const left = me(state).ap - (earned ? 1 : 0);
+    if (left < me(before).ap) bonus = false;
+    if (state.status === 'fighting') showMoves(left);
   }
   paint(before);
   const maxHp = new Map([...before.players, ...before.enemies].map((u) => [u.id, u.maxHp]));
   try {
-    await playEvents(view, result.events, before.pickups, maxHp, (h: Hit) => {
-      if (h.target === ME) showHealth(h.hp);
-      else if (h.hp <= 0) orderChip(h.target)?.classList.add('gone');
-    }, showActing);
+    await playEvents(view, result.events, before.pickups, maxHp, {
+      hit: (h: Hit) => {
+        if (h.target === ME) showHealth(h.hp);
+        else if (h.hp <= 0) orderChip(h.target)?.classList.add('gone');
+      },
+      turn: showActing,
+      bonus: () => {
+        bonus = true;
+        showMoves(me(after).ap);
+        const banner = $('banner');
+        banner.hidden = false;
+        banner.getAnimations({ subtree: true }).forEach((a) => (a.currentTime = 0));
+      },
+      snap: () => {
+        pips('ammo', me(after).ammo, WEAPONS.gun.clip);
+        paint({ ...before, players: before.players.map((p) => ({ ...p, aiming: null })) });
+      },
+    });
   } finally {
     // The rules have already moved on, so never leave the controls locked.
     busy = false;
@@ -279,7 +359,20 @@ function placeTarget(enemy: Enemy | undefined = state?.enemies.find((e) => e.id 
 const describeReach = (e: Enemy) =>
   e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : `${e.name} can hit purple tiles`;
 
-const restingHint = () => (state && !me(state).ap ? 'No actions left' : '');
+const restingHint = () => {
+  if (aiming) return 'Pick a direction. The first enemy to move there gets shot.';
+  return state && !me(state).ap ? 'End your turn when you are ready' : '';
+};
+
+/** How many actions are left, in words as well as dots. */
+function showMoves(left: number) {
+  pips('ap', left, PLAYER.ap);
+  $('moves').classList.toggle('bonus', bonus);
+  $('moves').classList.toggle('none', left === 0);
+  const count = left === 0 ? 'No actions left' : left === 1 ? '1 action left' : `${left} actions left`;
+  const text = !bonus ? count : left === 1 ? '1 bonus action left' : `${left} actions left (1 bonus)`;
+  if ($('moves-text').textContent !== text) $('moves-text').textContent = text;
+}
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
 
@@ -324,6 +417,10 @@ function paint(s = state) {
   // here, and pointing at an enemy shows what it could hit.
   const pointed = target ? undefined : s.enemies.find((e) => tileIndex(e.x, e.y) === lit);
   const zone = pointed && threatened(s, pointed);
+  // Where the player is ready to fire. While choosing, all four options show until one is pointed at.
+  const facing = aiming ? aimDir : me(s).aiming;
+  const watched = new Set((facing ? cone(me(s), facing) : []).map((t) => tileIndex(t.x, t.y)));
+  const choices = new Set((aiming && !aimDir ? (Object.keys(FACING) as Dir[]).flatMap((d) => cone(me(s), d)) : []).map((t) => tileIndex(t.x, t.y)));
   const shown = target?.id ?? (pointed && !busy ? pointed.id : '');
   if (shown !== named) {
     view.setStatus(named, '');
@@ -333,9 +430,11 @@ function paint(s = state) {
   const from = target ? me(s) : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
   if (!busy && s.status === 'fighting') hint(pointed ? describeReach(pointed) : restingHint());
   view.paint(
-    (i) => !target && !pointed && canReach(at(i)),
+    (i) => !target && !pointed && !aiming && canReach(at(i)),
     (i) =>
       zone ? (zone[i] ? 'threat' : null)
+      : watched.has(i) && !from ? 'aim'
+      : choices.has(i) ? 'gun'
       : !from ? null
       : touching(from, at(i)) ? 'sword'
       : distance(from, at(i)) <= WEAPONS.gun.range ? 'gun'
@@ -358,22 +457,25 @@ function refresh() {
   showHealth(p.hp);
   view.setMedCells(state.pickups);
   view.setHealth(ME, p.hp / p.maxHp);
-  pips('ap', p.ap, PLAYER.ap);
+  showMoves(p.ap);
   pips('ammo', p.ammo, WEAPONS.gun.clip);
   $('turn').textContent = live ? `Round ${state.round}, your turn` : exploring ? 'Room clear' : '';
   button('undo').disabled = !live || !state.undo.length;
   button('reload').disabled = !live || p.ap < 1 || p.ammo >= WEAPONS.gun.clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
+  button('aim').disabled = !live || p.ammo < 1 || (p.ap < 1 && !p.aiming);
   const near = exploring && pathToExit(state, p, state.exits[0]!) !== null;
   button('end').disabled = !live && !near;
   $('end-label').textContent = exploring ? 'Leave room' : 'End turn';
   // Actions mean nothing once the room is clear.
-  $('ap').parentElement!.classList.toggle('idle', exploring);
+  $('moves').classList.toggle('idle', !live);
+  // End turn stands out only when it is the thing to do.
+  button('end').classList.toggle('primary', exploring || p.ap < 1);
   button('restart').disabled = button('quit').disabled = false;
 
   showOrder(state);
   hint(live ? restingHint() : exploring ? (near ? 'Look around, or leave by the door' : 'Look around, then head for the door') : '');
-  view.setStatus(ME, p.defending ? 'Defending' : '');
+  view.setStatus(ME, [p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
   paint();
 }
 

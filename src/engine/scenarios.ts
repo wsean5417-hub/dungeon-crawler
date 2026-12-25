@@ -92,6 +92,7 @@ export function createFight(scenario: ScenarioId, players: { id: string; name: s
         ap: PLAYER.ap,
         ammo: WEAPONS.gun.clip,
         defending: false,
+        aiming: null,
         ended: false,
         leaving: null,
       }),

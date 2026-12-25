@@ -23,11 +23,15 @@ export const PLAYER = {
   swordDamage: 6,
 } as const;
 
+/** Every enemy is slower than the player, so keeping your distance and picking your ground pays off. */
 export const ENEMY: Record<EnemyKind, { hp: number; move: number; damage: number; weapon: keyof typeof WEAPONS }> = {
-  crawler: { hp: 8, move: 4, damage: 4, weapon: 'claws' },
-  trooper: { hp: 12, move: 3, damage: WEAPONS.gun.damage, weapon: 'gun' },
-  brute: { hp: 24, move: 3, damage: 7, weapon: 'fists' },
+  crawler: { hp: 8, move: 3, damage: 4, weapon: 'claws' },
+  trooper: { hp: 12, move: 2, damage: WEAPONS.gun.damage, weapon: 'gun' },
+  brute: { hp: 24, move: 2, damage: 7, weapon: 'fists' },
 };
+
+/** Damage of a shot fired when ready. More than a normal shot, as the reward for guessing right: it kills a healthy crawler. */
+export const READY = { damage: 8 };
 
 /** Health a med cell restores. */
 export const MED_CELL = 3;

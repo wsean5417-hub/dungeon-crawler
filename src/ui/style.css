@@ -355,6 +355,79 @@ kbd {
   color: var(--dim);
 }
 
+/* How many actions are left, where the eye already is when choosing one. */
+#moves {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Room for the longest message, so nothing moves when it changes. */
+  min-width: 280px;
+  font-size: 20px;
+}
+#moves .pips,
+#moves .pips i {
+  flex: none;
+}
+#moves .pips i {
+  width: 22px;
+  height: 22px;
+  border-width: 3px;
+}
+#moves.none {
+  color: var(--dim);
+}
+#moves.bonus {
+  color: #ffd166;
+}
+#moves.bonus .pips i.on:nth-last-child(1 of .on) {
+  background: #ffd166;
+  border-color: #ffd166;
+  animation: pop 0.5s ease-out;
+}
+@keyframes pop {
+  40% {
+    transform: scale(1.7);
+  }
+}
+#banner {
+  position: absolute;
+  top: 1%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+  font: 700 38px/1 'Chakra Petch', system-ui, sans-serif;
+  color: #ffd166;
+  text-shadow: 0 3px 0 #0b181b, 0 0 12px #0b181b;
+  animation: banner 1.3s ease-out forwards;
+}
+#banner b {
+  color: var(--ink);
+}
+@keyframes banner {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  25%,
+  75% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+#aim[aria-pressed='true'] {
+  border-color: #ffd166;
+  color: #ffd166;
+}
+
 #overlay {
   position: fixed;
   inset: 0;
@@ -430,7 +503,15 @@ kbd {
     padding: 0 4px;
   }
   #actions button {
-    flex: 1 1 40%;
+    flex: 1 1 28%;
+    padding: 0 8px;
+  }
+  #moves {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  #banner {
+    font-size: 32px;
   }
 }
 
@@ -493,6 +574,21 @@ kbd {
     overflow: hidden;
     text-align: left;
     font-size: 14px;
+  }
+  #moves {
+    min-width: 0;
+    /* Two lines, for the longest message. */
+    min-height: 40px;
+    gap: 6px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  #moves .pips i {
+    width: 15px;
+    height: 15px;
+  }
+  #banner {
+    font-size: 24px;
   }
   #actions button {
     flex: 0 0 auto;

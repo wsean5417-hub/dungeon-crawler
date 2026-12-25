@@ -48,7 +48,10 @@ npm run dev
 - **Enemies are numbered in turn order.** The number is fixed for the fight and shown on the board and in the turn order. Pointing at an enemy shows everywhere it could reach, never what it plans to do.
 - **One second chance per run (stage 2).** The first time a player goes down, they restart that room. The second time ends the run. XP is kept either way.
 - **Planned: parry.** Being hit while defending triggers a counter. Probably an upgrade players buy, so stage 3.
-- **Planned: ready to fire (overwatch).** Spend your turn aiming a cone; the first enemy to move into it gets shot. The stage it lands in is still to be agreed.
+- **Ready to fire.** Aim one of four ways for one action. The first enemy to move inside the gold tiles is shot for 8 (a healthy crawler dies) and its turn ends, though a brute keeps coming. It uses a bullet, follows you if you walk, and lasts until your next turn. Flankers and hunters go round the gold tiles when they can.
+- **Every enemy is slower than the player,** so keeping your distance and picking your ground pays off.
+- **Looks tell enemies apart.** Each `Nature` has its own model, so players can learn who does what. The game never explains it or says what comes next.
+- **Actions must be impossible to miss.** The count is in words beside the buttons, a kill announces its bonus action, and End turn only lights up when no actions are left.
 - **Restart button (T)** is for testing only. Remove it before release.
 - **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
 - **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.
@@ -72,13 +75,13 @@ npm run dev
 ## Notes for stage 4 (server)
 
 - The server picks player ids and the fight's seed.
-- Leave each enemy's `nature` out of the state sent to browsers, or players could read how it thinks.
+- An enemy's `nature` can be sent to browsers, because its looks already show it.
 - Send `frame-ancestors` as a real header, and add the multiplayer host to `connect-src`.
 
 ## To settle in stage 2
 
-- Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder, so tune it together with ready to fire.
+- Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder.
 - A player can stand on a downed teammate after a fight, so revive (stage 4) must handle two players on one tile.
 - Leaving always walks to the right. A secret door on another wall needs its own direction.
-- **Pace.** The user feels rushed instead of thinking several moves ahead. Simulated fights already last 9 rounds (easier) and 15 (harder), so length is not the cause: crawlers cover as much ground as the player, and there are few ways to set up a counter. Enemy turns now play slower. Proposed: ready to fire, enemies one tile slower, and visible differences between personalities.
-- Using only the handgun wins about 10% of harder fights. Ready to fire should raise that.
+- **Pace.** The user felt rushed instead of thinking several moves ahead. Ready to fire, slower enemies and distinct looks were built to fix that: check with them whether it worked before adding rooms.
+- Using only the handgun wins about 15% of harder fights for players who make a lot of mistakes. The other mixed styles win 65% to 78%.

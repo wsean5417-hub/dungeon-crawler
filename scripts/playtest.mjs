@@ -157,6 +157,25 @@ async function playOn([name, options]) {
   await page.keyboard.press('ArrowLeft');
   if (await page.isVisible('#target')) errors.push('Arrow keys left the attack box open');
 
+  // Being ready to fire: choose Aim, press a tile that way, and the gold tiles stay lit.
+  await press('#aim');
+  await shot('aim');
+  await mark();
+  await point(3, 3, 0);
+  await landed();
+  const ready = (await game()).s.players[0];
+  if (ready.aiming !== 'right' || ready.x !== 0) errors.push('Aiming did not work');
+  await shot('ready');
+  await press('#restart');
+  await page.keyboard.press('q');
+  await page.keyboard.press('w');
+  await mark();
+  await page.keyboard.press('Enter');
+  await landed();
+  if ((await game()).s.players[0].aiming !== 'up') errors.push('Aiming by keyboard did not work');
+  if (!(await page.textContent('#moves-text')).startsWith('1 action left')) errors.push('The action count is wrong');
+  await press('#restart');
+
   // Restart puts the fight back to the beginning.
   await page.keyboard.press('f');
   await settle();
@@ -167,6 +186,7 @@ async function playOn([name, options]) {
   // Win by carrying out the test bot's plan with real presses. Lose by doing nothing.
   const outcome = async (fight) => {
     let shown = false;
+    let cheered = false;
     for (let round = 0; round < 30; round++) {
       await settle();
       if ((await game()).s.status !== 'fighting') break;
@@ -179,6 +199,12 @@ async function playOn([name, options]) {
           if (!shown) await shot('attack');
           shown = true;
           await press(a.weapon === 'sword' ? '#use-sword' : '#use-gun');
+          if (!cheered && e.hp <= (a.weapon === 'sword' ? 6 : 4)) {
+            const seen = await page.waitForSelector('#banner:not([hidden])', { timeout: 2000 }).catch(() => null);
+            cheered = seen !== null;
+            await page.waitForTimeout(250);
+            if (seen) await shot('kill');
+          }
         } else await press(`#${a.type}`);
         await landed();
       }
@@ -187,6 +213,7 @@ async function playOn([name, options]) {
       await press('#end');
       await landed();
     }
+    if (fight && !cheered) errors.push('A kill did not announce the bonus action');
     return (await game()).s.status;
   };
   let won = await outcome(true);

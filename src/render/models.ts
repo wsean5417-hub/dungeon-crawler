@@ -9,7 +9,7 @@ import {
   SphereGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { UnitKind } from '../engine/types';
+import type { Nature, UnitKind } from '../engine/types';
 
 type Part = [geometry: BufferGeometry, color: number, x: number, y: number, z: number, scale?: [number, number, number]];
 
@@ -38,7 +38,7 @@ const pill = (r: number, h: number) => new CapsuleGeometry(r, h, 4, 12);
 const tube = (r: number, h: number) => new CylinderGeometry(r, r, h, 10);
 
 /** Models face +x and stand on y = 0. */
-const BUILDERS: Record<UnitKind, () => BufferGeometry> = {
+const BUILDERS: Record<'player' | Nature, () => BufferGeometry> = {
   player: () =>
     build([
       [pill(0.1, 0.16), 0xb8481a, 0, 0.18, -0.12],
@@ -52,10 +52,28 @@ const BUILDERS: Record<UnitKind, () => BufferGeometry> = {
       [box(0.62, 0.09, 0.03), 0x9ff3ff, 0.4, 0.62, -0.3],
       [box(0.06, 0.2, 0.09), 0x33424a, 0.1, 0.62, -0.3],
     ]),
-  crawler: () =>
+  // Each nature has its own look, so players can learn who does what by watching.
+  // Slim, blue-green and striped, with a long tail and its body held low.
+  flanker: () =>
+    build([
+      [ball(0.26), 0x2fa58f, -0.05, 0.27, 0, [1.45, 0.65, 0.8]],
+      [ball(0.17), 0x7fe6cf, 0.36, 0.3, 0],
+      [ball(0.065), 0x1b1030, 0.48, 0.37, 0.09],
+      [ball(0.065), 0x1b1030, 0.48, 0.37, -0.09],
+      ...[-0.25, 0, 0.25].flatMap((x): Part[] => [
+        [box(0.06, 0.24, 0.06), 0x1c6d62, x, 0.12, 0.34],
+        [box(0.06, 0.24, 0.06), 0x1c6d62, x, 0.12, -0.34],
+      ]),
+      ...[-0.24, -0.04, 0.14].map((x): Part => [box(0.07, 0.06, 0.34), 0x124a46, x, 0.42, 0]),
+      [new ConeGeometry(0.1, 0.5, 8).rotateZ(Math.PI / 2), 0x2fa58f, -0.58, 0.32, 0],
+    ]),
+  // Stocky, bright green and spiked, with horns pointing at whatever it is about to run into.
+  charger: () =>
     build([
       [ball(0.3), 0x8bd448, -0.05, 0.3, 0, [1.25, 0.8, 1]],
       [ball(0.2), 0xb4ef6a, 0.32, 0.34, 0],
+      [new ConeGeometry(0.06, 0.26, 6).rotateZ(-Math.PI / 2.4), 0xe8ffd0, 0.52, 0.5, 0.13],
+      [new ConeGeometry(0.06, 0.26, 6).rotateZ(-Math.PI / 2.4), 0xe8ffd0, 0.52, 0.5, -0.13],
       [ball(0.07), 0x1b1030, 0.46, 0.42, 0.1],
       [ball(0.07), 0x1b1030, 0.46, 0.42, -0.1],
       ...[-0.25, 0, 0.25].flatMap((x): Part[] => [
@@ -65,7 +83,8 @@ const BUILDERS: Record<UnitKind, () => BufferGeometry> = {
       [new ConeGeometry(0.07, 0.22, 6), 0xe8ffd0, -0.2, 0.6, 0],
       [new ConeGeometry(0.07, 0.22, 6), 0xe8ffd0, 0.02, 0.6, 0],
     ]),
-  trooper: () =>
+  // Upright, with a long scoped rifle.
+  marksman: () =>
     build([
       [pill(0.1, 0.18), 0x3b4a63, 0, 0.2, -0.12],
       [pill(0.1, 0.18), 0x3b4a63, 0, 0.2, 0.12],
@@ -73,10 +92,23 @@ const BUILDERS: Record<UnitKind, () => BufferGeometry> = {
       [box(0.26, 0.16, 0.64), 0x4d6188, 0, 0.8, 0],
       [box(0.32, 0.3, 0.32), 0x6d86b3, 0, 1.04, 0],
       [box(0.06, 0.08, 0.26), 0xff4d5a, 0.16, 1.05, 0],
-      [box(0.7, 0.1, 0.09), 0x222c3c, 0.36, 0.62, 0.24],
+      [box(1, 0.08, 0.08), 0x222c3c, 0.46, 0.7, 0.24],
+      [box(0.2, 0.09, 0.07), 0xff4d5a, 0.3, 0.8, 0.24],
       [tube(0.09, 0.4), 0x4d6188, -0.24, 0.7, 0],
     ]),
-  brute: () =>
+  // Leaning forward, in dark armour with orange shoulders, a round helmet and a short gun held low.
+  hunter: () =>
+    build([
+      [pill(0.1, 0.18), 0x2e3440, -0.08, 0.2, -0.14],
+      [pill(0.1, 0.18), 0x2e3440, 0.08, 0.2, 0.14],
+      [box(0.36, 0.44, 0.44), 0x5a6479, 0.06, 0.6, 0],
+      [ball(0.15), 0xf08a3c, 0.08, 0.82, 0.29],
+      [ball(0.15), 0xf08a3c, 0.08, 0.82, -0.29],
+      [ball(0.2), 0x5a6479, 0.18, 0.98, 0],
+      [box(0.06, 0.1, 0.24), 0xffc14d, 0.36, 0.99, 0],
+      [box(0.42, 0.14, 0.12), 0x222c3c, 0.4, 0.5, 0.24],
+    ]),
+  smasher: () =>
     build([
       [pill(0.15, 0.12), 0x7c2a55, 0, 0.22, -0.2],
       [pill(0.15, 0.12), 0x7c2a55, 0, 0.22, 0.2],
@@ -93,10 +125,10 @@ const BUILDERS: Record<UnitKind, () => BufferGeometry> = {
 
 export const HEIGHT: Record<UnitKind, number> = { player: 1.3, crawler: 0.85, trooper: 1.3, brute: 1.6 };
 
-const cache = new Map<UnitKind, BufferGeometry>();
-export function unitGeometry(kind: UnitKind): BufferGeometry {
-  let g = cache.get(kind);
-  if (!g) cache.set(kind, (g = BUILDERS[kind]()));
+const cache = new Map<string, BufferGeometry>();
+export function unitGeometry(look: 'player' | Nature): BufferGeometry {
+  let g = cache.get(look);
+  if (!g) cache.set(look, (g = BUILDERS[look]()));
   return g;
 }
 

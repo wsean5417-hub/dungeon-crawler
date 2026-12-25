@@ -1,5 +1,5 @@
-import { CHARGE, ENEMY, GRID_H, GRID_W, WEAPONS } from './balance';
-import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
+import { CHARGE, ENEMY, GRID_H, GRID_W, READY, WEAPONS } from './balance';
+import { blockedTiles, cone, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
 import { clearFallen, hurt } from './damage';
 import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
 
@@ -16,6 +16,7 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
     if (enemy.hp <= 0) continue;
     if (enemy.windup) release(state, enemy, events);
     if (standing(state).length === 0) return;
+    if (enemy.hp <= 0) continue;
     act(state, enemy, crates, events);
   }
 }
@@ -37,13 +38,19 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
     }
   }
 
-  const reach = distanceField(enemy, blockedTiles(state, enemy), stats.move);
-  const step = (score: (tile: Vec, walk: number) => number) => {
+  const blocked = blockedTiles(state, enemy);
+  let reach = distanceField(enemy, blocked, stats.move);
+  if (enemy.nature === 'flanker' || enemy.nature === 'hunter') {
+    // The clever ones go round anywhere a player is aiming, unless that would keep them out of the fight for good.
+    for (const p of targets) if (p.aiming) for (const t of cone(p, p.aiming)) blocked[tileIndex(t.x, t.y)] = 1;
+    const safe = distanceField(enemy, blocked, stats.move);
+    const canAttack = (t: Vec) => (stats.weapon === 'gun' ? distance(t, target) <= range : touching(t, target));
+    if (state.round <= PATIENCE || someTile(safe, canAttack)) reach = safe;
+  }
+  /** Returns false if someone's shot stopped it, which ends its turn. */
+  const step = (score: (tile: Vec, walk: number) => number): boolean => {
     const best = bestTile(reach, field, score);
-    if (best.x === enemy.x && best.y === enemy.y) return;
-    events.push({ type: 'move', id: enemy.id, path: pathTo(reach, best) });
-    enemy.x = best.x;
-    enemy.y = best.y;
+    return (best.x === enemy.x && best.y === enemy.y) || travel(state, enemy, pathTo(reach, best), events);
   };
 
   if (stats.weapon === 'gun') {
@@ -64,7 +71,7 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
       if (goal >= 0) {
         const toGoal = distanceField(tileAt(goal), crates);
         const from = { x: enemy.x, y: enemy.y };
-        step((tile) => -toGoal[tileIndex(tile.x, tile.y)]! * 10);
+        if (!step((tile) => -toGoal[tileIndex(tile.x, tile.y)]! * 10)) return;
         if (enemy.x !== from.x || enemy.y !== from.y) return;
       }
     }
@@ -87,9 +94,11 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   // Circling is free for the first few rounds. After that every step must also close in, or a flanker could stay away for good.
   const closerThan = state.round > PATIENCE ? field[tileIndex(enemy.x, enemy.y)]! : Infinity;
   // With nobody else to keep the player busy, circling only wastes time.
-  if (enemy.nature === 'flanker' && allies.length) step(flank(enemy, target, closerThan, allies, crates, someTile(reach, (t) => touching(t, target))));
-  else if (enemy.kind === 'brute') step((tile, walk) => -walk * 10 + (touching(tile, target) ? 30 : lane(tile, target, crates) ? 25 : 0));
-  else step((tile, walk) => (touching(tile, target) ? 0 : -walk * 10));
+  let going: boolean;
+  if (enemy.nature === 'flanker' && allies.length) going = step(flank(enemy, target, closerThan, allies, crates, someTile(reach, (t) => touching(t, target))));
+  else if (enemy.kind === 'brute') going = step((tile, walk) => -walk * 10 + (touching(tile, target) ? 30 : lane(tile, target, crates) ? 25 : 0));
+  else going = step((tile, walk) => (touching(tile, target) ? 0 : -walk * 10));
+  if (!going) return;
 
   // The intended target first, then whoever else is close enough.
   const victim = [target, ...targets].find((p) => touching(enemy, p));
@@ -101,6 +110,36 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
     return;
   }
   if (victim) events.push({ type: 'attack', id: enemy.id, style: 'bite', hit: hurt(victim, stats.damage, false) });
+}
+
+/** Walks a path one tile at a time, past anyone who is ready to fire. Returns false if a shot ended the enemy's turn. */
+function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[]): boolean {
+  let from = 0;
+  for (let i = 0; i < path.length; i++) {
+    enemy.x = path[i]!.x;
+    enemy.y = path[i]!.y;
+    const shooter = watcher(state, enemy);
+    if (!shooter) continue;
+    events.push({ type: 'move', id: enemy.id, path: path.slice(from, i + 1) });
+    from = i + 1;
+    snap(state, shooter, enemy, events);
+    clearFallen(state, events);
+    // A brute shrugs it off and keeps coming.
+    if (enemy.hp <= 0 || enemy.kind !== 'brute') return false;
+  }
+  if (from < path.length) events.push({ type: 'move', id: enemy.id, path: path.slice(from) });
+  return true;
+}
+
+/** The first player ready to fire at this tile. */
+const watcher = (state: FightState, tile: Vec) =>
+  standing(state).find((p) => p.aiming && p.ammo > 0 && cone(p, p.aiming).some((t) => t.x === tile.x && t.y === tile.y));
+
+/** One shot. Cover counts, as it does for any handgun. */
+function snap(state: FightState, shooter: Player, enemy: Enemy, events: GameEvent[]): void {
+  shooter.ammo--;
+  shooter.aiming = null;
+  events.push({ type: 'snap', id: shooter.id, hit: hurt(enemy, READY.damage, inCover(cratesOnly(state), shooter, enemy)) });
 }
 
 /** Scores tiles by how far round the target they are from the rest of the pack. */
@@ -171,6 +210,14 @@ function lane(from: Vec, target: Vec, crates: Uint8Array): Vec[] | null {
 function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
   const tiles = brute.windup!;
   brute.windup = null;
+  if (brute.charging) {
+    // A charge through someone's line of fire is shot at as it sets off, which only stops it if it kills.
+    for (const t of tiles) {
+      const shooter = watcher(state, t);
+      if (shooter) snap(state, shooter, brute, events);
+      if (brute.hp <= 0) return clearFallen(state, events);
+    }
+  }
   const on = (u: Vec) => tiles.some((t) => t.x === u.x && t.y === u.y);
   const hits = [...standing(state), ...state.enemies.filter((e) => e !== brute && e.hp > 0)]
     .filter(on)

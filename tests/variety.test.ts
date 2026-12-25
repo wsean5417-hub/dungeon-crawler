@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { ENEMY, GRID_W, WEAPONS } from '../src/engine/balance';
 import { finalDamage } from '../src/engine/damage';
 import { applyAction, moveField } from '../src/engine/fight';
-import { cratesOnly, distance, inCover, UNREACHED } from '../src/engine/grid';
+import { cone, cratesOnly, distance, inCover, touching, UNREACHED } from '../src/engine/grid';
 import { createFight, SCENARIOS } from '../src/engine/scenarios';
 import type { Action, EnemyKind, FightState, ScenarioId } from '../src/engine/types';
 
@@ -16,6 +16,8 @@ interface Style {
   defend?: false;
   /** How much they mind taking damage. */
   care?: number;
+  /** How keen they are on being ready to fire. */
+  ambush?: number;
   /** The enemy they always go for first. */
   focus?: EnemyKind;
   /** Lowest acceptable share of fights won. */
@@ -29,6 +31,7 @@ const STYLES: Record<string, Style> = {
   'crawlers first': { focus: 'crawler', atLeast: 0.5 },
   'trooper first': { focus: 'trooper', atLeast: 0.5 },
   'brute first': { focus: 'brute', atLeast: 0.5 },
+  ambusher: { ambush: 2, atLeast: 0.5 },
   // Ignoring half your kit should be hard, but possible.
   'handgun only': { sword: false, atLeast: 0.03 },
   'sword only': { gun: false, atLeast: 0.15 },
@@ -46,6 +49,7 @@ function random(seed: number) {
 
 function options(s: FightState, style: Style): Action[] {
   const list: Action[] = [{ type: 'reload' }];
+  if (style.gun !== false) for (const dir of ['up', 'down', 'left', 'right'] as const) list.push({ type: 'aim', dir });
   if (style.defend !== false) list.push({ type: 'defend' });
   for (const { id: target } of s.enemies) {
     if (style.sword !== false) list.push({ type: 'attack', weapon: 'sword', target });
@@ -84,7 +88,11 @@ function appeal(s: FightState, style: Style): number {
     nearest = Math.min(nearest, distance(e, me) / weight);
   }
   const gun = style.gun !== false;
-  return me.hp * 0.8 - left * 1.2 - damage * (style.care ?? 1.5) - (damage >= me.hp ? 1000 : 0) + (gun ? me.ammo * 0.5 : 0) - nearest * (gun ? 0.05 : 0.4);
+  // Aiming is worth it when something that has to come closer could walk into it.
+  const tiles = me.aiming ? cone(me, me.aiming) : [];
+  const catches = s.enemies.some((e) => e.kind !== 'trooper' && !touching(e, me) && distance(e, me) <= ENEMY[e.kind].move + 6 && tiles.some((t) => distance(t, e) <= 1));
+  const ready = catches ? 6 * (style.ambush ?? 1) : 0;
+  return me.hp * 0.8 - left * 1.2 - damage * (style.care ?? 1.5) - (damage >= me.hp ? 1000 : 0) + (gun ? me.ammo * 0.5 : 0) + ready - nearest * (gun ? 0.05 : 0.4);
 }
 
 function wins(scenario: ScenarioId, style: Style, seed: number, mistakes: number): boolean {
@@ -95,7 +103,7 @@ function wins(scenario: ScenarioId, style: Style, seed: number, mistakes: number
     const seen = new Map<string, FightState>();
     const add = (state: FightState) => {
       const p = state.players[0]!;
-      const key = [p.x, p.y, p.ammo, p.defending, p.ap, p.hp, ...state.enemies.map((e) => e.id + e.hp)].join();
+      const key = [p.x, p.y, p.ammo, p.defending, p.aiming, p.ap, p.hp, ...state.enemies.map((e) => e.id + e.hp)].join();
       if (!seen.has(key)) seen.set(key, state);
     };
     add(s);

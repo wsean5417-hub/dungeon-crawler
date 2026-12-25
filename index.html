@@ -18,7 +18,6 @@
           <span class="bar"><i id="hp-fill"></i></span>
           <b id="hp-text"></b>
         </div>
-        <div class="stat"><span class="label">Actions</span><span class="pips" id="ap"></span></div>
         <div class="stat"><span class="label">Ammo</span><span class="pips ammo" id="ammo"></span></div>
         <ol id="order" aria-label="Turn order"></ol>
         <div id="turn" role="status"></div>
@@ -29,6 +28,8 @@
       <main id="stage">
         <canvas id="view" tabindex="0" aria-label="Battle grid. WASD or arrow keys choose a tile, Enter moves or attacks."></canvas>
         <div id="labels" aria-hidden="true"></div>
+        <!-- Hides itself again when its animation ends. -->
+        <p id="banner" aria-hidden="true" hidden><b>Kill!</b> +1 action</p>
         <div id="target" hidden>
           <p id="target-name"></p>
           <button id="use-sword" type="button"></button>
@@ -37,22 +38,25 @@
       </main>
       <footer id="actions">
         <p id="hint" role="status"></p>
+        <div id="moves"><span class="pips" id="ap"></span><b id="moves-text" role="status"></b></div>
         <button id="undo" type="button">Undo move<kbd>Z</kbd></button>
         <button id="reload" type="button">Reload<kbd>R</kbd></button>
         <button id="defend" type="button">Defend<kbd>F</kbd></button>
+        <button id="aim" type="button" aria-pressed="false">Aim<kbd>Q</kbd></button>
         <button id="end" class="primary" type="button"><span id="end-label">End turn</span><kbd>E</kbd></button>
       </footer>
     </div>
     <div id="overlay">
       <div id="panel">
         <h1 id="panel-title">Clear the room</h1>
-        <p id="panel-text">The door stays locked until every enemy is down. After that, look around as long as you like and leave when you are ready. You get two actions a turn. No two enemies think alike, so watch how each one moves.</p>
+        <p id="panel-text">The door stays locked until every enemy is down. After that, look around as long as you like and leave when you are ready. You get two actions a turn. Enemies that look different think differently, so watch how each one moves.</p>
         <ul id="howto">
           <li><b>Tap a lit tile</b> to move up to 4 tiles. <span class="touch">Hold first</span><span class="mouse">Hover first</span> to see your reach from there.</li>
           <li><b>Tap an enemy</b> to attack it. Orange tiles are in reach of your sword, gold of your handgun.</li>
           <li><b><span class="touch">Hold</span><span class="mouse">Hover over</span> an enemy</b> to see its reach in purple. Numbers show turn order.</li>
+          <li><b>Aim</b> to be ready to fire. The first enemy to move into the gold tiles is shot for 8 and stopped, though a brute keeps coming.</li>
           <li><b>Crates</b> halve handgun damage from the far side, for you and for them.</li>
-          <li><b>Finish an enemy</b> to get that action back. Fallen aliens drop med cells that heal 3.</li>
+          <li><b>Finish an enemy</b> for a bonus action. Fallen aliens drop med cells that heal 3.</li>
           <li><b>Red tiles</b> are about to be hit by the brute. It hurts aliens too, so lure them in.</li>
           <li class="keys"><b>On a keyboard,</b> WASD or arrow keys choose a tile and Enter uses it.</li>
         </ul>

@@ -1,5 +1,5 @@
-import { GRID_H, GRID_W } from './balance';
-import type { FightState, Unit, Vec } from './types';
+import { GRID_H, GRID_W, WEAPONS } from './balance';
+import type { Dir, FightState, Unit, Vec } from './types';
 
 const SIZE = GRID_W * GRID_H;
 export const UNREACHED = 255;
@@ -72,6 +72,22 @@ export function pathTo(dist: Uint8Array, to: Vec): Vec[] {
     }
   }
   return path.reverse();
+}
+
+export const FACING: Record<Dir, readonly [dx: number, dy: number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+/** The tiles covered by someone ready to fire: one tile wide in front of them, then widening, as far as the handgun reaches. */
+export function cone(from: Vec, dir: Dir): Vec[] {
+  const [dx, dy] = FACING[dir];
+  const tiles: Vec[] = [];
+  for (let ahead = 1; ahead <= WEAPONS.gun.range; ahead++) {
+    const wide = Math.min(ahead - 1, WEAPONS.gun.range - ahead);
+    for (let side = -wide; side <= wide; side++) {
+      const t = { x: from.x + dx * ahead + dy * side, y: from.y + dy * ahead + dx * side };
+      if (inBounds(t.x, t.y)) tiles.push(t);
+    }
+  }
+  return tiles;
 }
 
 /** True when a crate touching the target stands between it and the shooter. */

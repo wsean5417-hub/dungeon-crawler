@@ -236,7 +236,7 @@ export class View {
   }
 
   private add(u: Player | Enemy): void {
-    const geometry: BufferGeometry = unitGeometry(u.kind);
+    const geometry: BufferGeometry = unitGeometry(u.kind === 'player' ? 'player' : u.nature);
     const material = this.toonMaterial();
     const body = new Object3D();
     body.add(new Mesh(geometry, material), new Mesh(geometry, this.outline));
@@ -314,13 +314,14 @@ export class View {
   }
 
   /** Colours the floor. Tiles can be reachable, in range of a weapon, about to be smashed, and hovered at once. */
-  paint(reachable: (i: number) => boolean, inRange: (i: number) => Weapon | 'threat' | null, danger: Vec[], hover: number): void {
+  paint(reachable: (i: number) => boolean, inRange: (i: number) => Weapon | 'threat' | 'aim' | null, danger: Vec[], hover: number): void {
     const color = new Color();
     for (let i = 0; i < TILES; i++) {
       color.copy(FLOOR[(i + Math.floor(i / GRID_W)) % 2]!);
       if (reachable(i)) color.lerp(MOVE, 0.65);
       const weapon = inRange(i);
       if (weapon === 'threat') color.lerp(THREAT, 0.55);
+      else if (weapon === 'aim') color.lerp(RANGE.gun, 0.65);
       else if (weapon) color.lerp(RANGE[weapon], weapon === 'sword' ? 0.7 : 0.4);
       if (danger.some((d) => d.y * GRID_W + d.x === i)) color.lerp(DANGER, 0.8);
       if (i === hover) color.lerp(HOVER, 0.55);

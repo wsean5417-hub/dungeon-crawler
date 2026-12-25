@@ -23,6 +23,7 @@ export type Nature =
   | 'hunter'
   | 'smasher';
 export type Weapon = 'sword' | 'gun';
+export type Dir = 'up' | 'down' | 'left' | 'right';
 
 export interface Unit {
   id: string;
@@ -39,6 +40,8 @@ export interface Player extends Unit {
   ap: number;
   ammo: number;
   defending: boolean;
+  /** Ready to fire this way until the next turn, or null. */
+  aiming: Dir | null;
   /** True once this player has finished their part of the current round. */
   ended: boolean;
   /** The exit this player is waiting at, or null. The team leaves once everyone standing has picked the same one. */
@@ -81,6 +84,7 @@ export type Action =
   | { type: 'attack'; weapon: Weapon; target: string }
   | { type: 'reload' }
   | { type: 'defend' }
+  | { type: 'aim'; dir: Dir }
   | { type: 'undo' }
   | { type: 'end' }
   | { type: 'exit'; exit: string }
@@ -102,6 +106,9 @@ export type GameEvent =
   | { type: 'attack'; id: string; style: 'sword' | 'gun' | 'bite'; hit: Hit }
   | { type: 'reload'; id: string }
   | { type: 'defend'; id: string }
+  | { type: 'aim'; id: string; dir: Dir }
+  /** A player who was ready to fire shot an enemy that moved. */
+  | { type: 'snap'; id: string; hit: Hit }
   | { type: 'windup'; id: string; tiles: Vec[] }
   | { type: 'smash'; id: string; tiles: Vec[]; hits: Hit[] }
   | { type: 'charge'; id: string; path: Vec[]; hits: Hit[] }

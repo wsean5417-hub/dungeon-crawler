@@ -1,8 +1,8 @@
 import { runEnemies } from './ai';
 import { MED_CELL, PLAYER, WEAPONS } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
-import { blockedTiles, cratesOnly, distance, distanceField, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
-import type { Enemy, Exit, FightState, GameEvent, Player, Result, Vec, Weapon } from './types';
+import { blockedTiles, cratesOnly, distance, distanceField, FACING, inBounds, inCover, pathTo, tileIndex, touching, UNREACHED } from './grid';
+import type { Dir, Enemy, Exit, FightState, GameEvent, Player, Result, Vec, Weapon } from './types';
 
 const fail = (reason: string): Result => ({ ok: false, reason });
 
@@ -77,7 +77,8 @@ export function applyAction(state: FightState, playerId: string, action: unknown
     return { ok: true, state: next, events };
   }
 
-  if (player.ap < 1) return fail('No actions left');
+  // Changing your mind about where to aim is free.
+  if (player.ap < 1 && !(a.type === 'aim' && player.aiming)) return fail('No actions left');
 
   switch (a.type) {
     case 'move': {
@@ -95,7 +96,7 @@ export function applyAction(state: FightState, playerId: string, action: unknown
       if (!enemy) return fail('Unknown target');
       const preview = previewAttack(next, player, enemy, a.weapon);
       if (!preview.ok) return preview;
-      if (a.weapon === 'gun') player.ammo--;
+      if (a.weapon === 'gun' && --player.ammo === 0) player.aiming = null;
       const hit = hurt(enemy, a.weapon === 'sword' ? PLAYER.swordDamage : WEAPONS.gun.damage, preview.cover);
       events.push({ type: 'attack', id: player.id, style: a.weapon, hit });
       if (enemy.hp <= 0) {
@@ -121,23 +122,35 @@ export function applyAction(state: FightState, playerId: string, action: unknown
       events.push({ type: 'defend', id: player.id });
       next.undo = [];
       break;
+    case 'aim':
+      if (typeof a.dir !== 'string' || !Object.hasOwn(FACING, a.dir)) return fail('Unknown direction');
+      if (player.ammo < 1) return fail('Reload first');
+      if (player.aiming === a.dir) return fail('Already aiming there');
+      if (player.aiming) player.ap++;
+      player.aiming = a.dir as Dir;
+      events.push({ type: 'aim', id: player.id, dir: player.aiming });
+      next.undo = [];
+      break;
     default:
       return fail('Unknown action');
   }
 
   player.ap--;
-  if (next.enemies.length === 0) {
-    next.status = 'exploring';
-    next.undo = [];
-    events.push({ type: 'cleared' });
-    for (const p of next.players) {
-      p.defending = false;
-      p.ended = false;
-      p.ammo = WEAPONS.gun.clip;
-      if (p.hp > 0) collect(next, p, [p], events);
-    }
-  }
+  if (next.enemies.length === 0) clearRoom(next, events);
   return { ok: true, state: next, events };
+}
+
+function clearRoom(state: FightState, events: GameEvent[]): void {
+  state.status = 'exploring';
+  state.undo = [];
+  events.push({ type: 'cleared' });
+  for (const p of state.players) {
+    p.defending = false;
+    p.aiming = null;
+    p.ended = false;
+    p.ammo = WEAPONS.gun.clip;
+    if (p.hp > 0) collect(state, p, [p], events);
+  }
 }
 
 /** Moves a player up to 4 tiles. Returns why not, if they cannot. */
@@ -220,10 +233,13 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
     events.push({ type: 'lost' });
     return;
   }
+  // The last enemy can walk into someone's line of fire.
+  if (state.enemies.length === 0) return clearRoom(state, events);
   state.round++;
   for (const p of state.players) {
     p.ap = PLAYER.ap;
     p.defending = false;
+    p.aiming = null;
     p.ended = false;
   }
   events.push({ type: 'round', round: state.round });

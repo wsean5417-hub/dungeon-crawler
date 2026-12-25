@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMY, GRID_H, GRID_W, PLAYER, WEAPONS } from '../src/engine/balance';
+import { ENEMY, GRID_H, GRID_W, PLAYER, READY, WEAPONS } from '../src/engine/balance';
 import { threatened } from '../src/engine/ai';
 import { applyAction, previewAttack } from '../src/engine/fight';
 import { cratesOnly, distanceField, inCover, tileIndex, touching, UNREACHED } from '../src/engine/grid';
@@ -134,6 +134,60 @@ describe('player actions', () => {
   });
 });
 
+describe('ready to fire', () => {
+  const aim = (dir: string) => ({ type: 'aim', dir });
+
+  it('shoots and stops the first enemy to move into the cone, and only that one', () => {
+    const s = ok(arena([0, 4], [['crawler', 7, 4], ['crawler', 7, 5]]), aim('right')).state;
+    s.enemies[0]!.hp = s.enemies[0]!.maxHp = 20;
+    const r = ok(s, { type: 'end' });
+    // Stopped on the edge of the cone instead of walking its full 3 tiles.
+    expect(r.state.enemies[0]).toMatchObject({ x: 6, y: 4, hp: 20 - READY.damage });
+    expect(r.state.enemies[1]).toMatchObject({ hp: 8 });
+    expect(r.state.enemies[1]!.x).toBeLessThan(6);
+    expect(r.events.filter((e) => e.type === 'snap')).toHaveLength(1);
+    expect(r.state.players[0]).toMatchObject({ ammo: 2, aiming: null, ap: 2 });
+  });
+
+  it('does nothing about enemies outside it, or inside it but standing still', () => {
+    const behind = ok(ok(arena([5, 4], [['crawler', 1, 4]]), aim('right')).state, { type: 'end' });
+    expect(behind.state.players[0]!.hp).toBe(16);
+    const still = ok(ok(arena([0, 4], [['trooper', 5, 4]]), aim('right')).state, { type: 'end' });
+    expect(still.state.players[0]).toMatchObject({ hp: 16, ammo: 3, aiming: null });
+  });
+
+  it('a brute takes the hit and keeps coming, even mid-charge, unless it dies', () => {
+    const s = arena([0, 4], [['brute', 5, 4]]);
+    Object.assign(s.enemies[0]!, { windup: [4, 3, 2, 1, 0].map((x) => ({ x, y: 4 })), charging: true });
+    const hit = ok(ok(s, aim('right')).state, { type: 'end' }).state;
+    expect(hit.enemies[0]!.hp).toBe(24 - READY.damage);
+    expect(hit.players[0]!.hp).toBe(13);
+    s.enemies[0]!.hp = READY.damage;
+    const dead = ok(ok(s, aim('right')).state, { type: 'end' }).state;
+    expect(dead).toMatchObject({ status: 'exploring', enemies: [], players: [{ hp: 20 }] });
+  });
+
+  it('follows you when you move, turning is free, and it needs a bullet', () => {
+    let s = ok(arena([0, 4], [['crawler', 9, 0]]), aim('right')).state;
+    expect(s.players[0]!.ap).toBe(1);
+    s = ok(s, { type: 'move', x: 0, y: 3 }).state;
+    expect(s.players[0]).toMatchObject({ aiming: 'right', ap: 0 });
+    s = ok(s, aim('up')).state;
+    expect(s.players[0]).toMatchObject({ aiming: 'up', ap: 0 });
+    expect(reason(s, aim('up'))).toBe('Already aiming there');
+    s.players[0]!.aiming = null;
+    expect(reason(s, aim('up'))).toBe('No actions left');
+    Object.assign(s.players[0]!, { ap: 1, ammo: 0 });
+    expect(reason(s, aim('up'))).toBe('Reload first');
+  });
+
+  it('a charger runs straight into it, a flanker goes round', () => {
+    const turn = (nature: Nature) => ok(ok(arena([0, 4], [['crawler', 7, 4, nature], ['trooper', 9, 0]]), aim('right')).state, { type: 'end' }).events;
+    expect(turn('charger').some((e) => e.type === 'snap')).toBe(true);
+    expect(turn('flanker').some((e) => e.type === 'snap')).toBe(false);
+  });
+});
+
 describe('exploring a cleared room', () => {
   const cleared = (x: number, y: number, hp = 10) => {
     const s = arena([x, y], [['crawler', x + 1, y]]);
@@ -231,7 +285,7 @@ describe('cover', () => {
 
 describe('enemies', () => {
   it('crawlers rush in and bite', () => {
-    const s = ok(arena([0, 0], [['crawler', 5, 0]]), { type: 'end' }).state;
+    const s = ok(arena([0, 0], [['crawler', 4, 0]]), { type: 'end' }).state;
     expect(s.enemies[0]).toMatchObject({ x: 1, y: 0 });
     expect(s.players[0]!.hp).toBe(16);
   });
@@ -276,14 +330,15 @@ describe('enemies', () => {
   it('a hunter moves round your cover, a marksman shoots into it', () => {
     const turn = (nature: Nature) => ok(arena([1, 4], [['trooper', 3, 4, nature]], [[2, 4]]), { type: 'end' }).state;
     expect(turn('marksman').players[0]!.hp).toBe(18);
-    const s = turn('hunter');
+    let s = turn('hunter');
     expect(s.players[0]!.hp).toBe(20);
-    expect(ok(s, { type: 'end' }).state.players[0]!.hp).toBe(16);
+    for (let i = 0; i < 2 && s.players[0]!.hp === 20; i++) s = ok(s, { type: 'end' }).state;
+    expect(s.players[0]!.hp).toBe(16);
   });
 
   it('a hunter keeps working round cover from long range until it has a clear shot', () => {
     let s = arena([1, 4], [['trooper', 7, 4, 'hunter']], [[2, 4]]);
-    for (let i = 0; i < 4 && s.players[0]!.hp === 20; i++) s = ok(s, { type: 'end' }).state;
+    for (let i = 0; i < 6 && s.players[0]!.hp === 20; i++) s = ok(s, { type: 'end' }).state;
     expect(s.players[0]!.hp).toBe(16);
   });
 
@@ -306,10 +361,10 @@ describe('enemies', () => {
   it('still shows the full reach when an enemy ahead of it moves out of the way', () => {
     // The first crawler plugs the only gap in the wall, then goes through it and lets the second one follow.
     const wall = [0, 1, 2, 3, 5, 6, 7].map((y): [number, number] => [5, y]);
-    const s = arena([2, 4], [['crawler', 5, 4], ['crawler', 6, 4]], wall);
+    const s = arena([3, 4], [['crawler', 5, 4, 'flanker'], ['crawler', 6, 4]], wall);
     const r = ok(s, { type: 'end' });
     expect(r.events.filter((e) => e.type === 'attack').map((e) => e.id)).toEqual(['e0', 'e1']);
-    for (const enemy of s.enemies) expect(threatened(s, enemy)[tileIndex(2, 4)]).toBe(1);
+    for (const enemy of s.enemies) expect(threatened(s, enemy)[tileIndex(3, 4)]).toBe(1);
   });
 
   it('a trooper reaches 6 tiles, a crawler its move plus the squares around', () => {
@@ -318,7 +373,7 @@ describe('enemies', () => {
       return [...threatened(s, s.enemies[0]!)].flatMap((on, i) => (on && i < 10 ? [i] : []));
     };
     expect(Math.max(...zone('trooper'))).toBe(6);
-    expect(Math.max(...zone('crawler'))).toBe(5);
+    expect(Math.max(...zone('crawler'))).toBe(4);
   });
 
   it('names are all different within a fight, vary between fights and do not give away a nature', () => {
@@ -399,6 +454,7 @@ describe('untrusted input', () => {
     { type: 'move', x: -1, y: 0 }, { type: 'move', x: 10, y: 3 }, { type: 'move', x: NaN, y: 0 }, { type: 'move', x: '1', y: 3 },
     { type: 'move', x: 0, y: 3 }, { type: 'attack' }, { type: 'attack', weapon: 'nuke', target: 'enemy:0' },
     { type: 'attack', weapon: 'gun', target: 'p0' }, { type: 'attack', weapon: 'gun', target: { id: 1 } }, { type: '__proto__' },
+    { type: 'aim' }, { type: 'aim', dir: 'toString' }, { type: 'aim', dir: ['up'] },
   ])('rejects %j', (action) => expect(applyAction(s, 'p0', action).ok).toBe(false));
   it('rejects unknown players and scenario names', () => {
     expect(reason(s, { type: 'end' }, 'nobody')).toBe('Unknown player');
@@ -449,8 +505,11 @@ describe('random play', () => {
   it('never overlaps units, breaks a limit, contradicts the forecast or gets stuck', () => {
     let seed = 7;
     const pick = (n: number) => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      return (seed >> 8) % n;
+      // Mulberry32. Simpler ones fall into short loops that never pick some actions.
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) % n;
     };
     for (let game = 0; game < 60; game++) {
       const n = (game % 4) + 1;
@@ -463,6 +522,7 @@ describe('random play', () => {
           { type: 'attack', weapon: 'gun', target },
           { type: 'reload' },
           { type: 'defend' },
+          { type: 'aim', dir: ['up', 'down', 'left', 'right'][pick(4)] },
           { type: 'undo' },
           { type: 'end' },
         ];

@@ -1,14 +1,25 @@
+import { FACING } from '../engine/grid';
 import type { GameEvent, Hit, Vec } from '../engine/types';
 import type { UnitView, View } from './view';
 
 const ease = (t: number) => t * (2 - t);
 
+export interface Listeners {
+  hit: (h: Hit) => void;
+  turn: (id: string) => void;
+  /** Finishing an enemy gave an action back. */
+  bonus: () => void;
+  /** A player who was ready has fired, so they no longer are. */
+  snap: (id: string) => void;
+}
+
 /** Plays a list of events in order. Resolves once the last one has finished. */
-export async function playEvents(view: View, events: GameEvent[], cells: Vec[], maxHp: Map<string, number>, onHit: (h: Hit) => void, onTurn: (id: string) => void) {
+export async function playEvents(view: View, events: GameEvent[], cells: Vec[], maxHp: Map<string, number>, on: Listeners) {
+  const onHit = on.hit;
   let acting = '';
   for (const e of events) {
     if ('id' in e) {
-      onTurn(e.id);
+      on.turn(e.id);
       // A beat before each enemy, so it is clear who is acting and you can read the board as it changes.
       if (e.id !== acting && isEnemy(view, e.id)) await view.wait(280);
       acting = e.id;
@@ -67,9 +78,21 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         view.setHealth(e.id, e.hp / (maxHp.get(e.id) ?? e.hp));
         break;
       case 'momentum':
-        view.floatText(e.id, '+1 action', '#ff9a5c');
-        await view.wait(200);
+        on.bonus();
+        await view.wait(450);
         break;
+      case 'snap':
+        on.snap(e.id);
+        view.floatText(e.id, 'Got you!', '#ffd166');
+        await attack(view, e.id, 'gun', e.hit, maxHp, onHit);
+        if (e.hit.hp > 0 && view.units.get(e.hit.target)?.kind !== 'brute') view.floatText(e.hit.target, 'Stopped', '#ffd166');
+        break;
+      case 'aim': {
+        const u = view.units.get(e.id);
+        const [dx, dy] = FACING[e.dir];
+        if (u) face(u, u.body.position.x + dx, u.body.position.z + dy);
+        break;
+      }
       case 'reload':
         view.floatText(e.id, 'Reload', '#ffd166');
         break;
