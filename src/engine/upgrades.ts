@@ -71,7 +71,7 @@ const list = {
   move: { name: 'Light feet', about: 'Move 1 tile further', max: 2, apply: (s, n) => (s.move += n) },
   range: { name: 'Long barrel', about: 'Your gun reaches 1 tile further', max: 2, apply: (s, n) => (s.range += n) },
   clip: { name: 'Bigger clip', about: '+1 shot before reloading', max: 2, apply: (s, n) => (s.clip += n) },
-  parry: { name: 'Parry', about: 'While you defend, the first close attack does nothing. The attacker is stunned, and you strike back', max: 1, apply: (s) => (s.parry = true) },
+  parry: { name: 'Parry', about: 'While you defend, the first close attack does nothing, and you strike back with full force', max: 1, apply: (s) => (s.parry = true) },
   vault: { name: 'Vault', about: 'Climb over low crates as if they were not there', max: 1, apply: (s) => (s.vault = true) },
   hazard: { name: 'Hazard suit', about: 'Fire, acid and ice on the floor do nothing to you, and blasts hurt half as much', max: 1, apply: (s) => (s.hazard = true) },
   shove: { name: 'Strong arm', about: 'Shoves send enemies 1 tile further and hurt 2 more', max: 2, apply: (s, n) => ((s.throws += n), (s.shove += 2 * n)) },

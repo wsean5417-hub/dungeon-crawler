@@ -4,28 +4,28 @@ import { XP } from '../src/engine/balance';
 import { buy, buyItem, cannotBuy, carry, checkProfile, CODE_ORDER, fromCode, itemPrice, ITEMS, kitOf, newProfile, type Profile, spent, toCode, upgradePrice, xpOf } from '../src/engine/profile';
 import { dice } from '../src/engine/random';
 import { makeRoom, ROOMS } from '../src/engine/rooms';
-import { enterRoom, nextRoom, nextWorld, startCampaign, type Run, xpFor } from '../src/engine/run';
+import { enterRoom, isHarder, nextRoom, nextWorld, startCampaign, type Run, xpFor } from '../src/engine/run';
 import { UPGRADE_IDS, UPGRADES } from '../src/engine/upgrades';
 import type { FightState } from '../src/engine/types';
 
 const rich = (best = 9): Profile => ({ ...newProfile(), earned: 5000, best });
 
 describe('buying', () => {
-  it('takes the price off, and each level costs more', () => {
+  it('takes the price off, and each one makes the next dearer', () => {
     let p = buy(rich(), 'health');
-    expect(xpOf(p)).toBe(5000 - upgradePrice(0));
+    expect(xpOf(p)).toBe(5000 - upgradePrice({}));
     p = buy(buy(p, 'health'), 'health');
     expect(p.upgrades.health).toBe(3);
-    expect(spent(p)).toBe(upgradePrice(0) + upgradePrice(1) + upgradePrice(2));
+    expect(spent(p)).toBe(upgradePrice({}) + upgradePrice({ health: 1 }) + upgradePrice({ health: 2 }));
     expect(cannotBuy(p, 'health')).toBe('All yours');
     expect(buy(p, 'health')).toBe(p);
   });
   it('refuses what cannot be paid for', () => {
-    const poor = { ...newProfile(), earned: upgradePrice(0) - 1 };
+    const poor = { ...newProfile(), earned: upgradePrice({}) - 1 };
     expect(cannotBuy(poor, 'health')).toBe('Not enough XP');
     expect(buy(poor, 'health')).toBe(poor);
     expect(buyItem(poor, 'axe')).toBe(poor);
-    expect(xpOf(buy({ ...poor, earned: upgradePrice(0) }, 'health'))).toBe(0);
+    expect(xpOf(buy({ ...poor, earned: upgradePrice({}) }, 'health'))).toBe(0);
   });
   it('sells one level of weapon damage for each world beaten', () => {
     expect(cannotBuy(rich(0), 'sword')).toBe('Beat world 1');
@@ -53,7 +53,7 @@ describe('recovery codes', () => {
   /** Anything a player could have. */
   const anybody = (seed: number): Profile => {
     const roll = dice(seed);
-    let p: Profile = { ...rich(roll(6)), earned: 1500 + roll(4000) };
+    let p: Profile = { ...rich(roll(6)), earned: 9000 + roll(4000) };
     for (const item of ITEMS) if (roll(2)) p = buyItem(p, item);
     if (roll(2)) p = carry(p, 'sword');
     for (let i = 0; i < 40; i++) p = buy(p, UPGRADE_IDS[roll(UPGRADE_IDS.length)]!);
@@ -113,7 +113,7 @@ describe('a campaign', () => {
   it('pays for every room left, goals on top, and more in later worlds', () => {
     const first = clear(startCampaign(5, me));
     expect(first).toMatchObject({ status: 'cleared', earned: ROOMS * XP.room + XP.boss });
-    expect(clear(startCampaign(5, me), true).earned).toBeGreaterThan(first.earned!);
+    expect(Array.from({ length: 5 }, (_, i) => clear(startCampaign(i, me), true).earned!).some((n) => n > first.earned!)).toBe(true);
     const second = nextWorld(first, me);
     expect(xpFor(second, enterRoom(second))).toBe(Math.round(XP.room * (1 + XP.more)));
     expect(second.earned).toBe(first.earned);
@@ -182,5 +182,24 @@ describe('puzzle hints', () => {
     s.crates = [...loose.map((c, i) => ({ ...c, ...corners[i]! }))];
     expect(applyAction(s, 'p', { type: 'hint' })).toMatchObject({ ok: false, reason: expect.stringContaining('Reset') });
     expect(s.players[0]!.hints).toBe(2);
+  });
+});
+
+describe('bonus goals in a run', () => {
+  it('are rare: behind the harder doors, and in at most one other room', () => {
+    let goals = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      let run = startCampaign(seed, [{ id: 'p', name: '' }]);
+      let plain = 0;
+      while (run.status === 'playing') {
+        const fight = enterRoom(run);
+        if (isHarder(run.path[run.room]!)) expect(fight.goal).not.toBeNull();
+        else if (fight.goal) plain++;
+        run = nextRoom(run, { ...fight, status: 'left', players: [{ ...fight.players[0]!, leaving: fight.exits[seed % fight.exits.length]!.id }] });
+      }
+      expect(plain).toBeLessThan(2);
+      goals += plain;
+    }
+    expect(goals).toBeGreaterThan(30);
   });
 });

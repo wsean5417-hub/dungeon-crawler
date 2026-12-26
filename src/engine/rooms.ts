@@ -153,8 +153,8 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
 
     const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, entry, quiet, ...(world && { world }) }, players, seed, scale);
     if (!isFair(state)) continue;
-    // The first room has a goal too, so that an easy start still gives something to think about. So have some plain ones.
-    if (hard || room === 0 || (kind === 'plain' && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
+    // Most runs drop the goal of a plain room again, see `enterRoom`.
+    if (hard || kind === 'plain') state.goal = pickGoal(state, room, seed);
     return state;
   }
 }

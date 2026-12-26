@@ -5,7 +5,7 @@ import { blockedTiles, cratesOnly, distance, distanceField, ground, inRoom, path
 import { explode, flushOut, harmful, smash, touchFloor } from './hazards';
 import { dice, mix } from './random';
 import type { Enemy, EnemyKind, FightState, FloorKind, GameEvent, Hit, Player, Stance, Trick, Unit, Vec } from './types';
-import { isHeavy } from './worlds';
+import { isBoss, isHeavy } from './worlds';
 
 /** What the newer enemies and the bosses have in common. */
 
@@ -54,9 +54,14 @@ export interface Turn {
 /** One enemy hurts a player. Later worlds and drones add to it, and the player's upgrades take off again. */
 export const wound = (me: Enemy, p: Player, damage: number, cover = false, harm: Harm = 'close'): Hit => hurt(p, damage + (me.might ?? 0) + (p.marked ? MARKED : 0), cover, harm);
 
-/** The same up close, unless the player is defending and knows how to parry the first one. */
+/** The same up close. A defending player hits back, and one who knows how to parry is not hurt by the first one at all. */
 export function closeHit(me: Enemy, p: Player, damage: number): Hit {
-  if (!p.defending || !p.stats.parry || p.parried) return wound(me, p, damage);
+  if (!p.defending) return wound(me, p, damage);
+  // Bosses shrug off all but a parry, or defending on the spot would beat them.
+  if (!isBoss(me.kind)) me.answered = p.id;
+  if (!isHeavy(me.kind)) me.stunned = true;
+  if (!p.stats.parry || p.parried) return wound(me, p, damage);
+  me.answered = p.id;
   p.parried = me.id;
   me.stunned = true;
   return { target: p.id, damage: 0, hp: p.hp, cover: false, defended: true, parried: true };

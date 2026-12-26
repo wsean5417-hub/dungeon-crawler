@@ -1,4 +1,4 @@
-import { ACID, blastOf, ENEMY, GRID_W, MARKED, WEAPONS } from '../src/engine/balance';
+import { ACID, blastOf, ENEMY, GRID_W, GUARD, MARKED, WEAPONS } from '../src/engine/balance';
 import { directDamage } from '../src/engine/foes';
 import { dodging } from '../src/engine/damage';
 import { applyAction, cannotShove, cannotThrow, carefulField, inBang, moveField, previewAttack } from '../src/engine/fight';
@@ -19,6 +19,8 @@ export interface Skill {
   never?: 'sword' | 'gun';
   /** Would rather stay out of reach. */
   kite?: boolean;
+  /** A move it never makes, to see what that move is worth. */
+  without?: string;
   /** Goes for the room's bonus goal. */
   keen?: boolean;
 }
@@ -37,7 +39,7 @@ export function luck(seed: number) {
   for (let i = 0; i < 4; i++) next();
   return next;
 }
-const gauss = (next: () => number) => () => Math.sqrt(-2 * Math.log(next() + 1e-9)) * Math.cos(2 * Math.PI * next());
+export const gauss = (next: () => number) => () => Math.sqrt(-2 * Math.log(next() + 1e-9)) * Math.cos(2 * Math.PI * next());
 
 const AIMS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
 const NEXT = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -141,7 +143,7 @@ function threat(s: FightState, crates: Uint8Array, unseen: Set<string>): number 
     } else if (e.asleep || shows(e)) continue;
     else if (shoots(e)) {
       if (!e.stunned && gap <= rangeOf(e) && sees(s, e, me)) hit(might, inCover(crates, e, me), true);
-    } else if (e.stunned ? touching(e, me) : gap <= move + 2) hit(might, false, false);
+    } else if (e.stunned ? isHeavy(e) && touching(e, me) : gap <= move + 2) hit(might, false, false);
   }
   return Math.max(0, total - me.plates) * (s.alertedAt === null ? 0.2 : 1);
 }
@@ -180,40 +182,44 @@ export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): num
     const back = me.stats.damage[me.melee];
     if (near.length) ready += 3 + 1.2 * Math.min(...near.map((e) => Math.min(back, e.hp) + (back >= e.hp ? 6 : 0)));
   }
+  if (me.defending && !me.stats.parry) for (const e of s.enemies) if (!shoots(e) && !shows(e) && !e.stunned && distance(e, me) <= ENEMY[e.kind].move + 2) ready += 2 + 1.2 * (Math.min(GUARD.damage, e.hp) + (GUARD.damage >= e.hp ? 6 : 0));
   const deadly = damage >= me.hp ? (me.stats.secondWind && !me.saved ? 12 : 1000) : 0;
   return goal + me.hp * 0.8 - left * 1.2 - damage * k.care - deadly + (gun ? me.ammo * 0.5 : 0) + me.grenades * 5 + ready - nearest * (k.kite ? -0.3 : gun ? 0.05 : 0.4);
 }
 
 /** Everywhere a turn can end up, chains of bonus actions included. */
-function outcomes(start: FightState, k: Skill): FightState[] {
+function outcomes(start: FightState, k: Skill, came?: Map<FightState, [FightState, string]>): FightState[] {
   const id = start.players[0]!.id;
   const seen = new Set<string>();
   const all: FightState[] = [];
-  const add = (s: FightState) => {
+  const add = (s: FightState, from?: FightState, by = 'move') => {
     const p = s.players[0]!;
     let key = `${p.x},${p.y},${p.ammo},${p.defending},${p.aiming?.x},${p.aiming?.y},${p.ap},${p.hp},${p.burning},${p.struck},${s.barrels.length},${s.alertedAt}`;
     for (const e of s.enemies) key += `|${e.number},${e.hp},${e.x},${e.y},${e.stunned},${e.burning}`;
     for (const g of s.grenades) key += `/${g.x},${g.y}`;
     if (seen.has(key)) return;
     seen.add(key);
+    if (from) came?.set(s, [from, by]);
     all.push(s);
   };
   add(start);
   // The list grows as it is walked.
   for (const s of all) {
     if (s.status !== 'fighting') continue;
-    for (const w of walks(s)) add(w);
+    for (const w of walks(s)) add(w, s);
     for (const a of options(s, k)) {
+      if (a.type === k.without) continue;
       const r = applyAction(s, id, a);
-      if (r.ok) add(r.state);
+      if (r.ok) add(r.state, s, a.type === 'attack' ? a.weapon : a.type);
     }
   }
   return all;
 }
 
 /** Plays one turn, up to but not including ending it. */
-export function turn(s: FightState, k: Skill, noise: () => number, chance: () => number): FightState {
-  const all = outcomes(s, k);
+export function turn(s: FightState, k: Skill, noise: () => number, chance: () => number, did?: string[]): FightState {
+  const came = did && new Map<FightState, [FightState, string]>();
+  const all = outcomes(s, k, came);
   // More to choose from should not mean more mistakes, so the more there is, the smaller each one.
   const size = k.mistakes * Math.min(1, 3 / Math.sqrt(2 * Math.log(all.length + 1)));
   const unseen = new Set(s.enemies.filter(() => k.blind && chance() < k.blind).map((e) => e.id));
@@ -227,7 +233,10 @@ export function turn(s: FightState, k: Skill, noise: () => number, chance: () =>
       if (r.ok) o.value = appeal(r.state, k) + r.state.players[0]!.hp * 1.5;
     }
   }
-  return scored.reduce((a, b) => (b.value > a.value ? b : a)).state;
+  const best = scored.reduce((a, b) => (b.value > a.value ? b : a)).state;
+  // Back along the way that led there.
+  for (let at = came?.get(best); at; at = came!.get(at[0])) did!.unshift(at[1]);
+  return best;
 }
 
 export const TOO_LONG = 40;

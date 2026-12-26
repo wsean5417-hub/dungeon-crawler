@@ -94,8 +94,11 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
 /** Damage of a shot fired when ready. More than a normal shot, as the reward for guessing right: it kills a healthy crawler. */
 export const READY = { damage: 8 };
 
-/** Damage from being shoved into something solid. */
-export const SHOVE = { damage: 2 };
+/** Damage from being shoved into something solid, or into someone else, who takes as much. Both lose their next turn. */
+export const SHOVE = { damage: 4 };
+
+/** Damage to whoever hits a defending player up close, who also loses their next turn. */
+export const GUARD = { damage: 3 };
 
 /** Hurts everyone within one tile of the barrel. Fuel explodes; the rest only burst. */
 export const BARREL = { damage: 6, burst: 2 };

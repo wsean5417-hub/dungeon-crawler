@@ -264,7 +264,7 @@ describe('the gap between two crates that touch at a corner', () => {
     s.barrels = [{ id: 'b', x: 3, y: 4, leaves: 'ice' }];
     expect(reason(s, { type: 'attack', weapon: 'sword', target: 'e0' })).toBe('Crates in the way');
     const pushed = ok(arena([3, 3], [['crawler', 4, 4]], [[5, 4], [4, 5]]), { type: 'shove', target: 'e0' }).state;
-    expect(pushed.enemies[0]).toMatchObject({ x: 4, y: 4, hp: 6, stunned: true });
+    expect(pushed.enemies[0]).toMatchObject({ x: 4, y: 4, hp: 4, stunned: true });
   });
 
   it('stops shots when both crates are tall', () => {
@@ -339,23 +339,34 @@ describe('shove', () => {
     expect(reason(arena([4, 4], [['brute', 5, 4]]), shove)).toBe('Too heavy');
   });
 
-  it('into a crate or wall it hurts and stuns, into another enemy it hurts both', () => {
-    expect(ok(arena([4, 4], [['crawler', 5, 4]], [[6, 4]]), shove).state.enemies[0]).toMatchObject({ x: 5, hp: 6, stunned: true });
-    expect(ok(arena([8, 4], [['crawler', 9, 4]]), shove).state.enemies[0]).toMatchObject({ x: 9, hp: 6, stunned: true });
+  it('into a crate or wall it hurts and stuns, into another enemy it does so to both', () => {
+    expect(ok(arena([4, 4], [['crawler', 5, 4]], [[6, 4]]), shove).state.enemies[0]).toMatchObject({ x: 5, hp: 4, stunned: true });
+    expect(ok(arena([8, 4], [['crawler', 9, 4]]), shove).state.enemies[0]).toMatchObject({ x: 9, hp: 4, stunned: true });
     const both = ok(arena([4, 4], [['crawler', 5, 4], ['trooper', 6, 4]]), shove).state.enemies;
-    expect(both).toMatchObject([{ hp: 6, stunned: false }, { hp: 10, stunned: false }]);
+    expect(both).toMatchObject([{ hp: 4, stunned: true }, { hp: 8, stunned: true }]);
+    const heavy = ok(arena([4, 4], [['crawler', 5, 4], ['brute', 6, 4]]), shove).state.enemies;
+    expect(heavy).toMatchObject([{ hp: 4, stunned: true }, { hp: 20, stunned: false }]);
   });
 
-  it('a stunned enemy has one action less: bite or move, and a trooper loses its turn', () => {
+  it('a stunned enemy loses its next turn', () => {
     const turn = (s: FightState) => ok(s, { type: 'end' }).state;
     const next = turn(ok(arena([4, 4], [['trooper', 5, 4]], [[6, 4]]), shove).state);
     expect(next).toMatchObject({ players: [{ hp: 20 }], enemies: [{ stunned: false }] });
     expect(turn(next).players[0]!.hp).toBe(16);
     const hit = ok(arena([4, 4], [['crawler', 5, 4]], [[6, 4]]), shove).state;
-    expect(turn(hit).players[0]!.hp).toBe(16);
+    expect(turn(hit).players[0]!.hp).toBe(20);
+    expect(turn(turn(hit)).players[0]!.hp).toBe(16);
     const away = turn(ok(hit, { type: 'move', x: 2, y: 4 }).state);
-    expect(touching(away.enemies[0]!, away.players[0]!)).toBe(true);
+    expect(away.enemies[0]).toMatchObject({ x: 5, y: 4 });
     expect(away.players[0]!.hp).toBe(20);
+  });
+
+  it('whoever hits a defending player up close is hit back and loses a turn, but nobody from afar is', () => {
+    const after = (s: FightState) => ok(ok(s, { type: 'defend' }).state, { type: 'end' }).state;
+    const s = after(arena([4, 4], [['crawler', 5, 4], ['crawler', 3, 4], ['trooper', 8, 4]]));
+    expect(s.players[0]!.hp).toBe(20 - 2 - 2 - 2);
+    expect(s.enemies.map((e) => [e.hp, e.stunned, 'answered' in e])).toEqual([[5, true, false], [5, true, false], [12, false, false]]);
+    expect(ok(arena([4, 4], [['crawler', 5, 4]]), { type: 'end' }).state.enemies[0]).toMatchObject({ hp: 8, stunned: false });
   });
 
   it('can finish an enemy, which gives the action back once', () => {
@@ -726,8 +737,8 @@ describe('random rooms', () => {
       if (kind === 'store') expect(s.barrels).toHaveLength(3);
       expect(s.pickups).toHaveLength(kind === 'medbay' ? 2 : 0);
       expect(s.alertedAt === null).toBe(kind === 'quiet');
-      if (seed % ROOMS === 0 || ['nest', 'guards', 'lair'].includes(kind)) expect(s.goal).not.toBeNull();
-      else if (kind !== 'plain') expect(s.goal).toBeNull();
+      if (['plain', 'nest', 'guards', 'lair'].includes(kind)) expect(s.goal).not.toBeNull();
+      else expect(s.goal).toBeNull();
       for (const e of [...s.players, ...s.enemies, ...s.exits.flatMap((e) => e.tiles)]) {
         expect(e.x >= 0 && e.y >= 0 && e.x < s.w && e.y < s.h).toBe(true);
         expect(walks[tileIndex(e.x, e.y)]).toBeLessThan(UNREACHED);

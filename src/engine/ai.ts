@@ -1,4 +1,4 @@
-import { CHARGE, ENEMY, GRID_H, GRID_W, WEAPONS } from './balance';
+import { CHARGE, ENEMY, GUARD, GRID_H, GRID_W, WEAPONS } from './balance';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, patrolSteps, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { dice, mix } from './random';
 import { burn, caught, explode, harmful, soak, touchFloor } from './hazards';
@@ -87,6 +87,8 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   const stunned = enemy.stunned;
   enemy.stunned = false;
   if (stunned) events.push({ type: 'stunned', id: enemy.id });
+  // Only a brute, which cannot be shoved, gets up in time to do half of what it wanted.
+  if (stunned && !stats.heavy) return;
 
   // Walking distance to each player, ignoring other units so a queue of enemies still advances.
   const open = ground(state);
@@ -258,11 +260,12 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
 /** Damage an enemy does. More in later worlds. */
 export const mightOf = (enemy: Enemy) => ENEMY[enemy.kind].damage + (enemy.might ?? 0);
 
-/** Whoever parries strikes back, if the attacker is still beside them. */
+/** Whoever defends strikes back, if the attacker is still beside them, and with everything they have after a parry. */
 function strikeBack(state: FightState, enemy: Enemy, events: GameEvent[]): void {
-  const p = standing(state).find((q) => q.parried === enemy.id);
+  const p = standing(state).find((q) => q.id === enemy.answered);
+  delete enemy.answered;
   if (!p || enemy.hp <= 0 || enemy.burrowed || enemy.inside || !strikes(ground(state), p, enemy)) return;
-  events.push({ type: 'attack', id: p.id, style: 'sword', hit: hurt(enemy, soften(enemy, p, p.stats.damage[p.melee]), false) });
+  events.push({ type: 'attack', id: p.id, style: 'sword', hit: hurt(enemy, soften(enemy, p, p.parried === enemy.id ? p.stats.damage[p.melee] : GUARD.damage), false) });
   if (enemy.hp <= 0) topUp(p);
   clearFallen(state, events);
 }

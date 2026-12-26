@@ -331,7 +331,7 @@ function free(state: FightState, enemy: Enemy, by: Vec): boolean {
   return inRoom(state, to.x, to.y) && blockedTiles(state, enemy)[tileIndex(to.x, to.y)] !== 1 && !pinched(ground(state), enemy, to);
 }
 
-/** Pushes an enemy one tile. Anything in the way hurts it, and a crate or wall stuns it too. */
+/** Pushes an enemy one tile. Anything in the way hurts and stuns it, and so it does whoever stood there. */
 function knock(state: FightState, player: Player, enemy: Enemy, by: Vec, events: GameEvent[], shot = false): void {
   if (enemy.kind === 'warden') return jolt(state, enemy, events);
   // A strong arm sends them further, as long as the way is free.
@@ -344,13 +344,15 @@ function knock(state: FightState, player: Player, enemy: Enemy, by: Vec, events:
   const solid = !inRoom(state, to.x, to.y) || cratesOnly(state)[tileIndex(to.x, to.y)] === 1 || pinched(ground(state), enemy, to);
   // A downed player is still in the way, but an enemy the same blast has just finished is not.
   const other = [...state.players, ...state.enemies.filter((e) => e.hp > 0)].find((u) => u.x === to.x && u.y === to.y);
+  const crash = other !== undefined && other.kind !== 'player';
   const hits: Hit[] = [];
   const barrel = state.barrels.find((b) => b.x === to.x && b.y === to.y);
   if (solid || other || barrel) hits.push(hurt(enemy, player.stats.shove, false));
   else Object.assign(enemy, to);
-  if (other && other.kind !== 'player') hits.push(hurt(other, player.stats.shove, false));
-  if (solid) enemy.stunned = true;
-  events.push({ type: 'shove', id: player.id, target: enemy.id, to: { x: enemy.x, y: enemy.y }, hits, solid, stunned: solid && enemy.hp > 0, ...(shot && { shot }) });
+  if (crash) hits.push(hurt(other, player.stats.shove, false));
+  if (solid || crash) enemy.stunned = true;
+  if (crash && !isHeavy(other.kind)) (other as Enemy).stunned = true;
+  events.push({ type: 'shove', id: player.id, target: enemy.id, to: { x: enemy.x, y: enemy.y }, hits, solid, stunned: (solid || crash) && enemy.hp > 0, ...(shot && { shot }) });
   if (slid.length) touchFloor(state, enemy, slid, events);
   if (barrel) explode(state, barrel, events);
   else if (!hits.length) touchFloor(state, enemy, [enemy], events);

@@ -122,9 +122,13 @@ export function behind(seed: number, room: number): RoomKind[] {
   return special === null ? [usual] : first ? [special, usual] : [usual, special];
 }
 
+/** Bonus goals are rare: every harder room has one, as its reward, and besides those only this room, unless it is a safer one. */
+export const goalRoom = (seed: number): number => dice(mix(seed, 106))(ROOMS);
+
 /** Sets up the room the run has reached. Trying a room again gives the same layout. */
 export function enterRoom(run: Run): FightState {
   const state = run.path[run.room] === 'boss' ? makeTest('plain', [], mix(run.seed, run.room), run.players, { boss: bossOf(run), level: run.threat ?? run.level, world: run.world }) : ordinary(run);
+  if (!isHarder(run.path[run.room]!) && run.room !== goalRoom(run.seed)) state.goal = null;
   state.players.forEach((p, i) => {
     p.hp = run.players[i]!.hp;
     p.maxHp = Math.max(p.maxHp, p.hp);

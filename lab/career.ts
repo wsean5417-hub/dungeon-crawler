@@ -7,12 +7,16 @@ import { ROOMS } from '../src/engine/rooms';
 import { behind, enterRoom, isHarder, loseLife, nextRoom, nextWorld, offer, startCampaign } from '../src/engine/run';
 import { buy, buyItem, cannotBuy, ITEMS, kitOf, newProfile, type Profile } from '../src/engine/profile';
 import type { RoomKind } from '../src/engine/types';
+import { LEVELS } from '../src/engine/scaling';
 import { UPGRADE_IDS } from '../src/engine/upgrades';
 import { value } from './builds';
 import { fight, SKILLS, type SkillName, TOO_LONG } from './player';
 
 const [secs, skill, first, runs, pick = 'best'] = process.argv.slice(2) as [string, SkillName, string, string, string?];
-const MOST_WORLDS = 6;
+const MOST_WORLDS = 7;
+/** GROW=0.35,1.2 tries another growth of health and damage for each world. */
+const grow = process.env.GROW?.split(',').map(Number);
+if (grow) LEVELS.forEach((l, i) => Object.assign(l, { hp: 1 + grow[0]! * i, might: Math.round(grow[1]! * i) }));
 
 /** Buys something as long as there is anything to pay for. */
 function shop(p: Profile, seed: number): Profile {

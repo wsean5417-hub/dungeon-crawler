@@ -3,7 +3,7 @@ import { isHeavy } from './worlds';
 import type { FightState, GameEvent, Goal, GoalKind, Hit } from './types';
 
 /** What each goal needs, and how many times. */
-const NEEDED: Record<Exclude<GoalKind, 'pushes' | 'turns'>, number> = { unhurt: 1, barrel: 1, turncoat: 1, stun: 2, sword: 2, ready: 1 };
+const NEEDED: Record<Exclude<GoalKind, 'pushes' | 'turns'>, number> = { unhurt: 1, barrel: 1, turncoat: 1, stun: 1, sword: 2, ready: 1 };
 
 /** Whether a room has what a goal takes. */
 function possible(kind: GoalKind, state: FightState): boolean {

@@ -99,12 +99,14 @@ describe('tricks', () => {
     const two: Spot[] = [['crawler', 5, 4], ['crawler', 3, 4]];
     const r = ok(room({ parry: 1 }, two), defend, end);
     expect(me(r.state).hp).toBe(18);
-    expect(r.state.enemies.map((e) => [e.hp, e.stunned])).toEqual([[2, true], [8, false]]);
+    expect(r.state.enemies.map((e) => [e.hp, e.stunned])).toEqual([[2, true], [5, true]]);
     // The blow struck back can finish the attacker.
     expect(ok(room({ parry: 1, sword: 1 }, two), defend, end).state.enemies.map((e) => e.id)).toEqual(['enemy:1']);
     expect(me(ok(room({ parry: 1 }, two), end).state).hp).toBe(12);
     // And again the next round.
-    expect(me(ok(r.state, defend, end).state).hp).toBe(16);
+    const again = ok(r.state, end);
+    expect(me(again.state).hp).toBe(18);
+    expect(me(ok(again.state, defend, end).state).hp).toBe(16);
   });
 
   it('vault crosses low crates, but not tall ones, and never stops on one', () => {
@@ -128,7 +130,7 @@ describe('tricks', () => {
   it('a strong arm sends enemies further, up to whatever is in the way', () => {
     const far = (shoveLevel: number, crates: Crate[] = [], floor: [number, number, FloorKind][] = []) => enemy(ok(room({ shove: shoveLevel }, [['trooper', 5, 4], ['brute', 9, 0]], { crates, floor }), shove()).state)!;
     expect([far(0).x, far(1).x, far(2).x]).toEqual([6, 7, 8]);
-    expect(far(2, [{ x: 7, y: 4 }])).toMatchObject({ x: 6, hp: 12 - 6, stunned: true });
+    expect(far(2, [{ x: 7, y: 4 }])).toMatchObject({ x: 6, hp: 12 - 8, stunned: true });
     expect(far(1, [], [[6, 4, 'fire']])).toMatchObject({ x: 7, burning: 2 });
   });
 

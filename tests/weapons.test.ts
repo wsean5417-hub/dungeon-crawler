@@ -89,7 +89,7 @@ describe('the shotgun', () => {
 
   it('slams someone into a crate', () => {
     const r = ok(room({ gun: 'shotgun' }, [['trooper', 5, 4], ['trooper', 9, 0]], { crates: [{ x: 6, y: 4 }] }), fire(0));
-    expect(r.state.enemies[0]).toMatchObject({ hp: 4, stunned: true, x: 5 });
+    expect(r.state.enemies[0]).toMatchObject({ hp: 2, stunned: true, x: 5 });
   });
 
   it('never throws anyone onto a downed teammate', () => {

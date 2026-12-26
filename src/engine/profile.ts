@@ -23,17 +23,17 @@ export type Kit = Omit<Recruit, 'id' | 'name'>;
 
 export const newProfile = (): Profile => ({ earned: 0, owned: [], melee: 'sword', gun: 'handgun', grenades: false, upgrades: {}, best: 0 });
 
-/** Deeper is dearer, so spreading out is a little cheaper than putting everything in one place. */
-const STEPS = [20, 30, 40];
+/** Every upgrade makes the next one dearer, whichever it is. Otherwise players would outgrow the worlds and own everything within a few runs. */
+const PRICE = { first: 25, more: 5 };
 const ITEM_PRICES: Record<Item, number> = { dagger: 40, axe: 60, shotgun: 60, grenades: 60 };
 export const itemPrice = (item: Item) => ITEM_PRICES[item];
-/** What the next level costs for someone who has this many. */
-export const upgradePrice = (has: number) => STEPS[has]!;
+const count = (levels: Levels) => Object.values(levels).reduce((a, b) => a + b, 0);
+/** What one more upgrade costs for someone with these. */
+export const upgradePrice = (levels: Levels) => PRICE.first + PRICE.more * count(levels);
 
 export function spent({ owned, upgrades }: Profile): number {
-  let sum = owned.reduce((n, i) => n + itemPrice(i), 0);
-  for (const n of Object.values(upgrades)) for (let i = 0; i < n; i++) sum += upgradePrice(i);
-  return sum;
+  const n = count(upgrades);
+  return owned.reduce((sum, i) => sum + itemPrice(i), 0) + PRICE.first * n + (PRICE.more * n * (n - 1)) / 2;
 }
 export const xpOf = (p: Profile) => Math.max(0, p.earned - spent(p));
 
@@ -45,7 +45,7 @@ export function cannotBuy(p: Profile, id: UpgradeId): string | null {
   const has = p.upgrades[id] ?? 0;
   if (has >= UPGRADES[id].max) return 'All yours';
   if (!open(kitOf(p), p.best + 1).includes(id)) return UPGRADES[id].perWorld && has >= p.best ? `Beat world ${has + 1}` : 'Not for what you carry';
-  return xpOf(p) < upgradePrice(has) ? 'Not enough XP' : null;
+  return xpOf(p) < upgradePrice(p.upgrades) ? 'Not enough XP' : null;
 }
 export function buy(p: Profile, id: UpgradeId): Profile {
   return cannotBuy(p, id) ? p : { ...p, upgrades: { ...p.upgrades, [id]: (p.upgrades[id] ?? 0) + 1 } };

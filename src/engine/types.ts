@@ -249,6 +249,8 @@ export interface Enemy extends Unit {
   felt?: number;
   /** Turns left to get round the cover of whoever shot it in the open. Marksmen only. */
   pushing?: number;
+  /** The defending player who will strike back at it once it has finished hitting them. */
+  answered?: string;
   /** Added to all its damage. Only in later worlds. */
   might?: number;
   /** Everything below is only ever set for the kinds that use it. */
