@@ -53,7 +53,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   bouncer: 'Throws you straight across the room. Mind what is behind you.',
   queen: 'Dives at you, spits acid, and lays eggs. Stand on an egg to squash it before it hatches.',
   commander: 'Calls in troops and guns, and shouts orders to whoever is left. Without troops he has to fight you himself.',
-  warden: 'His shield stops everything from the front, and turns slowly. Get round him or shove it aside. Later he throws it.',
+  warden: 'His shield stops everything from the front, and turns slowly. Get round him or shove it aside. Later he throws it: it bounces off walls and crates and comes back, but while he aims you can hit him from anywhere.',
   twin: 'One throws the other at you if they stand close together. When one falls, the other gets very angry.',
   foreman: 'Throws barrels with burning fuses. Set them off early, while he stands beside them.',
 };

@@ -391,6 +391,13 @@ export class Effects {
     for (let i = 0; i < 9; i++) this.speck('spark', x + dx * 0.6, up, z + dz * 0.6, dx * 4 + some(1.2), some(1), dz * 4 + some(1.2), 0.25);
   }
 
+  /** Metal hits something hard and bounces off. */
+  clang(x: number, up: number, z: number): void {
+    if (this.still) return;
+    this.air.stir(x, up, z, 0.5, 0, 0.3, 0);
+    for (let i = 0; i < 14; i++) this.speck('spark', x, up, z, some(3), 0.6 + some(1.4), some(3), 0.3);
+  }
+
   /** Something small and fast went past. */
   whoosh(x: number, up: number, z: number, dx: number, dz: number): void {
     this.air.stir(x, up, z, 0.5, dx, 0, dz);

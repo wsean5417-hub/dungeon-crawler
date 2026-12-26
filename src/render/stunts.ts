@@ -1,5 +1,5 @@
 /** How the newer enemies' attacks look: what they throw, where they land, and what that stirs up. */
-import type { GameEvent, Vec } from '../engine/types';
+import type { GameEvent, Hit, Vec } from '../engine/types';
 import type { Missile, UnitView, View } from './view';
 
 type Strike = Extract<GameEvent, { type: 'strike' }>;
@@ -63,8 +63,8 @@ export async function enrage(view: View, u: UnitView): Promise<void> {
   u.material.emissive.setScalar(0);
 }
 
-/** Everything up to the moment it hits. Whoever is hurt is shown afterwards. */
-export async function strike(view: View, e: Strike): Promise<void> {
+/** Everything up to the moment it hits. Whoever is hurt is shown afterwards, unless this returns true: then `struck` has already shown it. */
+export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<unknown>): Promise<boolean | void> {
   const u = view.units.get(e.id);
   if (!u || !e.tiles.length) return;
   const { effects } = view;
@@ -179,15 +179,29 @@ export async function strike(view: View, e: Strike): Promise<void> {
       await Promise.all(e.tiles.slice(0, 3).map((t) => view.lob(u, t, 'egg', 0.8)));
       e.tiles.forEach((t) => effects.splash(t.x, t.y, 'acid'));
       return;
-    case 'shield':
-    case 'return': {
-      const [a, b] = e.trick === 'shield' ? [middle, e.tiles.at(-1)!] : [e.tiles.at(-1)!, middle];
-      turnTo(u, e.trick === 'shield' ? b : e.tiles.at(-1)!);
-      // It leaves his arm, or the floor, as it sets off.
-      if (e.trick === 'shield') view.stance(u.id, 'dropped');
-      else view.setDropped([]);
-      await view.glide(e.trick === 'shield' ? here(u) : a, e.trick === 'shield' ? b : here(u), 'shield');
-      return;
+    case 'shield': {
+      const { y } = u.body.rotation;
+      const bounces = e.bounces ?? [e.tiles.at(-1)!];
+      turnTo(u, bounces[0]!);
+      await lean(view, u, bounces[0]!, 0.3);
+      // It is off his arm for as long as it flies.
+      view.stance(u.id, 'dropped');
+      const shown: Promise<unknown>[] = [];
+      const waiting = new Set(e.hits);
+      await view.ricochet(here(u), bounces, (at) => {
+        for (const h of waiting) {
+          const hurt = view.units.get(h.target);
+          if (hurt && Math.hypot(hurt.body.position.x - at.x, hurt.body.position.z - at.z) > 0.6) continue;
+          waiting.delete(h);
+          shown.push(struck(h));
+        }
+      });
+      for (const h of waiting) shown.push(struck(h));
+      view.stance(u.id, 'fetched');
+      // The catch pushes him back a little.
+      await Promise.all([...shown, lean(view, u, bounces.at(-1)!, -0.18), view.shake(0.4)]);
+      u.body.rotation.y = y;
+      return e.hits.length > 0;
     }
   }
 }

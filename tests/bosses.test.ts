@@ -3,6 +3,7 @@ import { threatened } from '../src/engine/ai';
 import { ENEMY, GRID_W } from '../src/engine/balance';
 import { BOSS } from '../src/engine/bosses';
 import { cratesOnly, distance, distanceField, ground, inCover, tileIndex } from '../src/engine/grid';
+import { ricochet } from '../src/engine/ricochet';
 import { makeTest } from '../src/engine/rooms';
 import { area, rings } from '../src/engine/tricks';
 import type { BossKind, FightState, Vec } from '../src/engine/types';
@@ -175,17 +176,35 @@ describe('the Warden', () => {
     expect(foe(missed).exposed).toBe(true);
     expect(foe(ok(stand(missed, foe(missed).x - 2, foe(missed).y), fire()).state).hp).toBe(ENEMY.warden.hp - 4);
   });
-  it('throws his shield in the second half, and has nothing to hide behind until it is back', () => {
-    const start = put(room([['warden', 8, 4]]), 0, { ...half('warden'), clock: 5 });
-    const s = until(start, (t) => foe(t).trick === 'shield');
-    const flown = end(s).state;
-    expect(foe(flown)).toMatchObject({ armed: false, trick: 'return' });
-    expect(foe(flown).dropped).toBeDefined();
-    const { x, y } = foe(flown);
-    expect(foe(ok(stand(structuredClone(flown), Math.max(0, x - 1), y), slash()).state).hp).toBeLessThan(foe(flown).hp);
-    const back = end({ ...flown, players: flown.players.map((p) => ({ ...p, hp: 20 })) }).state;
-    expect(foe(back).armed).toBe(true);
-    expect(foe(back).dropped).toBeUndefined();
+  const throwing = (extra = {}) => until(put(room([['warden', 8, 4]], extra), 0, { ...half('warden'), clock: 5 }), (t) => foe(t).trick === 'shield');
+  it('throws his shield in the second half, and has it back the same turn', () => {
+    const s = throwing();
+    const r = end(s);
+    const thrown = of(r.events, 'strike').find((e) => e.trick === 'shield')!;
+    expect(thrown.hits.map((h) => h.target)).toContain(s.players[0]!.id);
+    expect(thrown.bounces!.length).toBeGreaterThan(0);
+    expect(foe(r.state).armed).toBe(true);
+    expect(foe(r.state).bounces).toBeUndefined();
+  });
+  it('can be hurt from the front while he aims, and only until he has thrown', () => {
+    const s = throwing();
+    const { x, y, hp: before } = foe(s);
+    expect(foe(ok(stand(structuredClone(s), Math.max(0, x - 1), y), slash()).state).hp).toBeLessThan(before);
+    expect(foe(end(stand(structuredClone(s), 0, 0)).state).exposed).toBeUndefined();
+  });
+  it('misses whoever leaves the flight it showed', () => {
+    const s = throwing();
+    const free = Array.from({ length: s.w * s.h }, (_, i) => ({ x: i % s.w, y: Math.floor(i / s.w) })).find((t) => !shown(s).includes(`${t.x},${t.y}`) && rings(t, foe(s)) > 3)!;
+    const r = end(stand(s, free.x, free.y));
+    expect(of(r.events, 'strike').find((e) => e.trick === 'shield')!.hits).toEqual([]);
+  });
+  it('bounces the shield round a crate that is in the way', () => {
+    const s = room([['warden', 8, 4]]);
+    s.crates = [3, 4, 5].map((y) => ({ x: 6, y, tall: true }));
+    const flight = ricochet(s, foe(s), s.players[0]!)!;
+    expect(flight.tiles).toContainEqual({ x: 4, y: 4 });
+    expect(flight.tiles.some((t) => s.crates.some((c) => c.x === t.x && c.y === t.y))).toBe(false);
+    expect(flight.tiles).not.toContainEqual({ x: 8, y: 4 });
   });
 });
 

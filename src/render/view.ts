@@ -773,15 +773,14 @@ void main() {
     this.invalidate();
   }
 
-  /** What enemies have thrown and not fetched yet lies on the floor. */
+  /** Pickaxes that miners have thrown and not fetched yet lie on the floor. */
   setDropped(enemies: Enemy[]): void {
     this.dropped.clear();
-    for (const { kind, dropped } of enemies) {
+    for (const { dropped } of enemies) {
       if (!dropped) continue;
-      const what = kind === 'miner' ? 'pickaxe' : 'shield';
-      const m = new Mesh(missileShape(what), what === 'shield' ? this.set.solid : droppedMaterial);
-      m.position.set(dropped.x + 0.5, what === 'shield' ? 0.12 : 0.05, dropped.y + 0.5);
-      if (what === 'pickaxe') m.rotation.set(Math.PI / 2, 0, 0.6);
+      const m = new Mesh(missileShape('pickaxe'), droppedMaterial);
+      m.position.set(dropped.x + 0.5, 0.05, dropped.y + 0.5);
+      m.rotation.set(Math.PI / 2, 0, 0.6);
       m.castShadow = true;
       this.dropped.add(m);
     }
@@ -1171,15 +1170,14 @@ void main() {
     const { x, z } = from.body.position;
     const { missile } = this;
     missile.geometry = missileShape(what);
-    missile.material = what === 'shield' ? this.set.solid : this.plainMissile;
+    missile.material = this.plainMissile;
     this.plainMissile.color.set(MISSILES[what]);
     missile.visible = true;
     const far = Math.hypot(to.x + 0.5 - x, to.y + 0.5 - z);
     const up = from.height * 0.7;
     await this.tween(220 + far * 45, (t) => {
       missile.position.set(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * high + (0.2 - up) * t, z + (to.y + 0.5 - z) * t);
-      if (what === 'shield') missile.rotation.set(0, t * 14, 0);
-      else missile.rotation.set(0, -Math.atan2(to.y + 0.5 - z, to.x + 0.5 - x), -t * far * 2.2);
+      missile.rotation.set(0, -Math.atan2(to.y + 0.5 - z, to.x + 0.5 - x), -t * far * 2.2);
     });
     missile.visible = false;
   }
@@ -1198,18 +1196,39 @@ void main() {
     missile.visible = false;
   }
 
-  /** Something that flies flat, spinning, from tile to tile. */
-  async glide(from: Vec, to: Vec, what: Missile): Promise<void> {
+  /** The shield spins flat through the room, off everything in `bounces`, and curves home. `pass` hears where it is all the way. */
+  async ricochet(from: Vec, bounces: Vec[], pass: (at: Vector3) => void): Promise<void> {
     const { missile } = this;
-    missile.geometry = missileShape(what);
-    missile.material = what === 'shield' ? this.set.solid : this.plainMissile;
-    this.plainMissile.color.set(MISSILES[what]);
+    missile.geometry = missileShape('shield');
+    missile.material = this.set.solid;
     missile.visible = true;
-    await this.tween(140 + Math.hypot(to.x - from.x, to.y - from.y) * 60, (t) => {
-      missile.position.set(from.x + 0.5 + (to.x - from.x) * t, 0.6, from.y + 0.5 + (to.y - from.y) * t);
-      missile.rotation.set(0, t * 18, 0);
-      this.effects.whoosh(missile.position.x, 0.6, missile.position.z, Math.sign(to.x - from.x), Math.sign(to.y - from.y));
-    });
+    const stops = [from, ...bounces, from].map((t) => new Vector3(t.x + 0.5, 0.75, t.y + 0.5));
+    // Its rim touches the wall, not its middle.
+    for (let i = 1; i < stops.length - 1; i++) {
+      const way = stops[i]!.clone().sub(stops[i - 1]!);
+      stops[i]!.addScaledVector(way.normalize(), -Math.min(0.4, way.length() / 2));
+    }
+    let spin = 0;
+    for (let i = 1; i < stops.length; i++) {
+      const [a, b] = [stops[i - 1]!, stops[i]!];
+      const long = a.distanceTo(b);
+      const back = i === stops.length - 1;
+      // Sideways, for the curve on the way home.
+      const [sx, sz] = [-(b.z - a.z) / (long || 1), (b.x - a.x) / (long || 1)];
+      const before = spin;
+      await this.tween(60 + long * 52, (t) => {
+        const bend = back ? Math.sin(t * Math.PI) * Math.min(0.7, long * 0.12) : 0;
+        missile.position.lerpVectors(a, b, t).add({ x: sx * bend, y: back ? Math.sin(t * Math.PI) * 0.35 : 0, z: sz * bend });
+        spin = before + t * long * 3.2;
+        // Tilts into the curve.
+        missile.rotation.set(back ? Math.sin(t * Math.PI) * 0.4 : 0, spin, 0);
+        this.effects.whoosh(missile.position.x, missile.position.y, missile.position.z, (b.x - a.x) / (long || 1), (b.z - a.z) / (long || 1));
+        pass(missile.position);
+      });
+      if (back) break;
+      this.effects.clang(b.x, b.y, b.z);
+      void this.shake(0.5);
+    }
     missile.visible = false;
   }
 

@@ -46,7 +46,7 @@ function options(s: FightState, p: Player, h: Habits): Action[] {
 }
 
 /** What a wind-up does to someone standing in it. */
-const LANDS: Partial<Record<Trick, number>> = { outer: FOE.hammerer.outer, dynamite: FOE.miner.dynamite, eggs: 0, dive: BOSS.queen.dive, barrage: BOSS.commander.barrage, lunge: BOSS.commander.lunge, quake: BOSS.warden.quake, shield: BOSS.warden.thrown, return: BOSS.warden.thrown, fastball: BOSS.twin.fastball };
+const LANDS: Partial<Record<Trick, number>> = { outer: FOE.hammerer.outer, dynamite: FOE.miner.dynamite, eggs: 0, dive: BOSS.queen.dive, barrage: BOSS.commander.barrage, lunge: BOSS.commander.lunge, quake: BOSS.warden.quake, shield: BOSS.warden.thrown, fastball: BOSS.twin.fastball };
 const heavy = (e: Enemy) => (e.kind === 'twin' ? BOSS.twin.fastball : LANDS[e.trick!] ?? ENEMY[e.kind].damage) + (e.might ?? 0);
 /** Kinds that only ever hit tiles they have shown first. */
 const SHOWS = new Set(['brute', 'cannoneer', 'armour', 'beetle', 'stoker', 'hammerer', 'cinder', 'burrower']);

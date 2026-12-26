@@ -125,8 +125,9 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'strike': {
         const u = view.units.get(e.id);
         if (!u) break;
-        await strike(view, e);
+        const shown = await strike(view, e, (h) => impact(view, h, maxHp, onHit));
         view.setFloor(e.floor);
+        if (shown) break;
         if (e.hits.length) await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
         else {
           view.floatText(e.id, 'Miss', '#f3efe2');
