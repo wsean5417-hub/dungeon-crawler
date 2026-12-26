@@ -65,31 +65,31 @@ describe('upgrades from outside', () => {
 describe('plain upgrades', () => {
   it('add damage, health, movement, range and shots', () => {
     const s = room({ sword: 1, handgun: 1, health: 2, move: 1, range: 1, clip: 1 }, [['brute', 5, 4], ['brute', 9, 6]]);
-    expect(me(s)).toMatchObject({ hp: 28, maxHp: 28, ammo: 4 });
+    expect(me(s)).toMatchObject({ hp: 32, maxHp: 32, ammo: 4 });
     expect(enemy(ok(s, use('sword')).state)!.hp).toBe(16);
     expect(enemy(ok(s, use('gun')).state)!.hp).toBe(19);
     expect(previewAttack(s, me(s), enemy(s, 1)!, 'gun')).toMatchObject({ ok: true, damage: 5 });
     expect([steps(s, 0, 3), steps(room({}, [['brute', 9, 6]]), 0, 3)]).toEqual([5, UNREACHED]);
-    expect(gunOf(me(s))).toEqual({ range: 7, clip: 4, damage: 5, ready: 10 });
+    expect(gunOf(me(s))).toEqual({ range: 7, clip: 4, damage: 5, ready: 9 });
   });
 
   it('come along in a run, along with the health they give', () => {
     let run = startRun(9, [{ id: 'p', name: '', upgrades: { health: 1, rest: 1 } }]);
     const fight = enterRoom(run);
-    expect(fight.players[0]).toMatchObject({ hp: 24, maxHp: 24 });
+    expect(fight.players[0]).toMatchObject({ hp: 26, maxHp: 26 });
     fight.status = 'left';
     Object.assign(fight.players[0]!, { hp: 4, leaving: fight.exits[0]!.id });
     run = nextRoom(run, fight);
-    expect(run.players[0]!.hp).toBe(14);
+    expect(run.players[0]!.hp).toBe(19);
     run.players[0]!.hp = 1;
-    expect(loseLife(run).players[0]!.hp).toBe(12);
+    expect(loseLife(run).players[0]!.hp).toBe(13);
   });
 });
 
 describe('armour', () => {
   it('soaks up the first damage of a room, but not burning, and is not repaired until the next', () => {
     const after = (armour: number, floor: [number, number, FloorKind][] = []) => me(ok(room({ armour }, [['trooper', 9, 4], ['crawler', 5, 4]], { floor }), end).state);
-    expect([after(0), after(1), after(2), after(3)].map((p) => [p.hp, p.plates])).toEqual([[12, 0], [16, 0], [20, 0], [20, 4]]);
+    expect([after(0), after(1), after(2), after(3)].map((p) => [p.hp, p.plates])).toEqual([[12, 0], [18, 0], [20, 4], [20, 10]]);
     expect(after(3, [[4, 4, 'fire']]).hp).toBe(18);
   });
 });

@@ -407,7 +407,7 @@ describe('bouncer', () => {
 describe('upgrades and later worlds', () => {
   it('armour and parry work against the new attacks', () => {
     const s = put(room([['pirate', 5, 4]], { kit: { upgrades: { armour: 1, parry: 1 } } }), 0, { armed: false });
-    expect(hp(end(s).state)).toBe(20 - Math.max(0, FOE.cutlass.damage - 4));
+    expect(hp(end(s).state)).toBe(20 - Math.max(0, FOE.cutlass.damage - 6));
     const parried = end(ok(s, { type: 'defend' }).state);
     expect(hp(parried.state)).toBe(20);
     expect(of(parried.events, 'attack')[0]!.hit.parried).toBe(true);

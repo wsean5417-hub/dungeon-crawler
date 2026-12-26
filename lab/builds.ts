@@ -1,3 +1,4 @@
+import { LEVELS } from '../src/engine/scaling';
 import { dice, mix } from '../src/engine/random';
 import type { Recruit } from '../src/engine/types';
 import { type Levels, open, UPGRADE_IDS, UPGRADES, type Upgrade, type UpgradeId } from '../src/engine/upgrades';
@@ -17,16 +18,32 @@ export const value = (id: UpgradeId) => WORTH[id] ?? 1;
 /** Other ways an upgrade could work, only to compare them. */
 const IDEAS: Record<string, Omit<Upgrade, 'name' | 'about'>> = {
   plates: { max: 20, apply: (s, n) => (s.armour += n) },
-  health5: { max: 3, apply: (s, n) => (s.hp += 5 * n) },
-  health6: { max: 3, apply: (s, n) => (s.hp += 6 * n) },
-  armour5: { max: 3, apply: (s, n) => (s.armour += 5 * n) },
-  armour6: { max: 3, apply: (s, n) => (s.armour += 6 * n) },
   sword1: { max: 9, apply: (s, n) => (s.damage.sword += n) },
 };
 const REAL = UPGRADE_IDS.slice();
 for (const [id, idea] of Object.entries(IDEAS)) {
   (UPGRADES as Record<string, Upgrade>)[id] = { name: id, about: '', ...idea };
   UPGRADE_IDS.push(id as UpgradeId);
+}
+
+/** Other numbers for the real ones, for TWEAK=health6,ready1 and so on. */
+/** Lets a player improve only one weapon a world, rather than each of them once. */
+let shared = false;
+const onOffer = (kit: Kit, level: number) => {
+  const has = UPGRADE_IDS.reduce((n, id) => n + (UPGRADES[id].perWorld ? kit.upgrades?.[id] ?? 0 : 0), 0);
+  return open(kit, level).filter((id) => !shared || !UPGRADES[id].perWorld || has < level - 1);
+};
+const TWEAKS: Record<string, (n: number) => void> = {
+  health: (k) => (UPGRADES.health.apply = (s, n) => (s.hp += k * n)),
+  armour: (k) => (UPGRADES.armour.apply = (s, n) => (s.armour += k * n)),
+  most: (n) => (UPGRADES.health.max = UPGRADES.armour.max = n),
+  extra: (n) => LEVELS.forEach((l) => (l.extra += n)),
+  shared: () => (shared = true),
+  ready: (k) => (UPGRADES.handgun.apply = (s, n) => ((s.damage.handgun += n), (s.ready.handgun += k * n))),
+};
+for (const t of process.env.TWEAK?.split(',') ?? []) {
+  const [, name, n] = /^([a-z]+)(\d+)$/.exec(t)!;
+  TWEAKS[name!]!(+n!);
 }
 
 export type Kit = Omit<Recruit, 'id' | 'name'>;
@@ -44,7 +61,7 @@ export function parse(build: string, seed: number, level = 9): Kit {
     else if (count && PLANS[plan]) {
       // Skips what is not on offer yet, and comes back to it.
       for (let i = 0; i < +count; i++) {
-        const now = open({ ...kit, upgrades: levels }, level);
+        const now = onOffer({ ...kit, upgrades: levels }, level);
         const wanted = PLANS[plan].slice();
         for (const [u, n] of Object.entries(levels)) for (let j = 0; j < n; j++) wanted.splice(wanted.indexOf(u as UpgradeId), 1);
         const next = wanted.find((u) => now.includes(u));
@@ -53,7 +70,7 @@ export function parse(build: string, seed: number, level = 9): Kit {
     }
     else if (count) {
       for (let i = 0; i < +count; i++) {
-        const left = open({ ...kit, upgrades: levels }, level).filter((u) => REAL.includes(u));
+        const left = onOffer({ ...kit, upgrades: levels }, level).filter((u) => REAL.includes(u));
         const offer = Array.from({ length: plan === 'pick' ? 3 : 1 }, () => left.splice(roll(left.length), 1)[0]!);
         add(offer.reduce((a, b) => (value(b) > value(a) ? b : a)));
       }

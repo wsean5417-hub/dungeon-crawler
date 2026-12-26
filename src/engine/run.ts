@@ -106,7 +106,7 @@ export function nextRoom(run: Run, fight: FightState): Run {
     const hp = fight.players.find((q) => q.id === p.id)?.hp ?? p.hp;
     // Extra health lasts for one room.
     const full = statsFor(p.upgrades);
-    const rested = Math.min(full.hp, hp + Math.ceil(Math.max(0, full.hp - hp) / (full.rest ? 2 : 3)));
+    const rested = Math.min(full.hp, hp + Math.ceil(Math.max(0, full.hp - hp) / (full.rest ? 1.5 : 3)));
     return { ...p, hp: rested + bonus };
   });
   if (run.room === ROOMS - 1) return { ...run, players, status: 'cleared' };

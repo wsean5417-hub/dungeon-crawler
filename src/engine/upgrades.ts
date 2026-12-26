@@ -61,11 +61,11 @@ const list = {
   sword: { name: 'Sharper sword', about: '+2 sword damage', max: 3, perWorld: true, needs: ['sword'], apply: (s, n) => (s.damage.sword += 2 * n) },
   dagger: { name: 'Sharper dagger', about: '+1 dagger damage', max: 3, perWorld: true, needs: ['dagger'], apply: (s, n) => (s.damage.dagger += n) },
   axe: { name: 'Heavier axe', about: '+2 axe damage', max: 3, perWorld: true, needs: ['axe'], apply: (s, n) => (s.damage.axe += 2 * n) },
-  handgun: { name: 'Better bullets', about: '+1 handgun damage, and +2 when ready to fire', max: 3, perWorld: true, needs: ['handgun'], apply: (s, n) => ((s.damage.handgun += n), (s.ready.handgun += 2 * n)) },
+  handgun: { name: 'Better bullets', about: '+1 handgun damage', max: 3, perWorld: true, needs: ['handgun'], apply: (s, n) => ((s.damage.handgun += n), (s.ready.handgun += n)) },
   shotgun: { name: 'Bigger shells', about: '+2 shotgun damage', max: 3, perWorld: true, needs: ['shotgun'], apply: (s, n) => ((s.damage.shotgun += 2 * n), (s.ready.shotgun += 2 * n)) },
   grenade: { name: 'Bigger bang', about: '+3 grenade damage', max: 3, perWorld: true, needs: 'grenades', apply: (s, n) => (s.damage.grenade += 3 * n) },
-  health: { name: 'Tougher', about: '+4 health', max: 3, apply: (s, n) => (s.hp += 4 * n) },
-  armour: { name: 'Armour', about: 'Soaks up the first 4 damage in every room', max: 3, apply: (s, n) => (s.armour += 4 * n) },
+  health: { name: 'Tougher', about: '+6 health', max: 3, apply: (s, n) => (s.hp += 6 * n) },
+  armour: { name: 'Armour', about: 'Soaks up the first 6 damage in every room', max: 3, apply: (s, n) => (s.armour += 6 * n) },
   move: { name: 'Light feet', about: 'Move 1 tile further', max: 2, apply: (s, n) => (s.move += n) },
   range: { name: 'Long barrel', about: 'Your gun reaches 1 tile further', max: 2, apply: (s, n) => (s.range += n) },
   clip: { name: 'Bigger clip', about: '+1 shot before reloading', max: 2, apply: (s, n) => (s.clip += n) },
@@ -84,7 +84,7 @@ const list = {
   napalm: { name: 'Fire grenades', about: 'Your grenades leave fire where they land', max: 1, needs: 'grenades', apply: (s) => (s.napalm = true) },
   pierce: { name: 'Piercing rounds', about: 'Low crates do not protect enemies from your gun', max: 1, apply: (s) => (s.pierce = true) },
   lunge: { name: 'Lunge', about: 'Your sword or dagger reaches 2 tiles in a straight line', max: 1, needs: ['sword', 'dagger'], apply: (s) => (s.lunge = true) },
-  rest: { name: 'Good sleeper', about: 'Heal half of your missing health between rooms instead of a third', max: 1, apply: (s) => (s.rest = true) },
+  rest: { name: 'Good sleeper', about: 'Heal two thirds of your missing health between rooms instead of one third', max: 1, apply: (s) => (s.rest = true) },
   dodge: { name: 'Moving target', about: 'End your turn 4 or more tiles from where it started, and shots do half damage', max: 1, apply: (s) => (s.dodge = true) },
 } satisfies Record<string, Upgrade>;
 
