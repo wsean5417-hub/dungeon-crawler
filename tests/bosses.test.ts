@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { threatened } from '../src/engine/ai';
+import { ENEMY } from '../src/engine/balance';
+import { BOSS } from '../src/engine/bosses';
+import { tileIndex } from '../src/engine/grid';
+import { makeTest } from '../src/engine/rooms';
+import { rings } from '../src/engine/tricks';
+import type { BossKind, FightState } from '../src/engine/types';
+import { BOSSES } from '../src/engine/worlds';
+import { end, fire, foe, hp, of, ok, put, room, shove, shown, slash, stand } from './arena';
+import { tally } from './steady';
+
+const half = (kind: BossKind) => ({ hp: ENEMY[kind].hp / 2 - 1 });
+/** Plays on with a player nothing can kill, who does nothing, until something happens. */
+function until(s: FightState, test: (s: FightState) => boolean, most = 12): FightState {
+  for (let i = 0; i < most && !test(s); i++) s = end(Object.assign(structuredClone(s), { players: s.players.map((p) => ({ ...p, hp: 20 })) })).state;
+  expect(test(s)).toBe(true);
+  return s;
+}
+
+describe('the Hive Queen', () => {
+  const eggs = () => until(room([['queen', 9, 4]]), (s) => foe(s).trick === 'eggs');
+  it('lays eggs that hatch into what lives in this world', () => {
+    const s = eggs();
+    expect(shown(s)).toHaveLength(2);
+    const r = end(stand(s, 0, 0));
+    expect(of(r.events, 'summon')[0]!.enemies.map((e) => e.kind)).toEqual(['crawler', 'crawler']);
+    expect(new Set(r.state.enemies.map((e) => e.id)).size).toBe(r.state.enemies.length);
+    const wood = until(room([['queen', 9, 4]], { world: 'jungle' }), (t) => t.enemies.length > 1);
+    expect(foe(wood, 1).kind).toBe('beetle');
+  });
+  it('loses the egg somebody stands on', () => {
+    const s = eggs();
+    const { x, y } = foe(s).windup![0]!;
+    expect(end(stand(s, x, y)).state.enemies).toHaveLength(2);
+  });
+  it('only has so many eggs', () => {
+    let s = room([['queen', 9, 4]]);
+    let hatched = 0;
+    for (let i = 0; i < 40; i++) {
+      s = { ...s, players: s.players.map((p) => ({ ...p, hp: 20 })), enemies: s.enemies.filter((e) => e.kind === 'queen') };
+      const r = end(s);
+      hatched += of(r.events, 'summon').flatMap((e) => e.enemies).length;
+      s = r.state;
+    }
+    expect(hatched).toBe(BOSS.brood.solo);
+  });
+  const diving = (more = {}) => put(room([['queen', 8, 4]]), 0, { trick: 'dive', windup: [{ x: 4, y: 4 }, { x: 5, y: 4 }], ...more });
+  it('is stuck for a turn when a dive misses, but no longer once she is angry', () => {
+    expect(hp(end(diving()).state)).toBe(20 - BOSS.queen.dive);
+    const missed = end(stand(diving(), 0, 0)).state;
+    expect(foe(missed)).toMatchObject({ stunned: true, x: 4, y: 4 });
+    const angry = end(stand(diving(half('queen')), 0, 0)).state;
+    expect(foe(angry)).toMatchObject({ angry: true, stunned: false });
+    expect(angry.floor.some((f) => f.kind === 'acid')).toBe(true);
+  });
+});
+
+describe('the Commander', () => {
+  it('calls troops at once, and only so many', () => {
+    const r = end(room([['commander', 10, 4]]));
+    expect(of(r.events, 'order')[0]!.order).toBe('help');
+    expect(r.state.enemies.map((e) => e.kind)).toEqual(['commander', 'crawler', 'trooper']);
+    let s = r.state;
+    for (let i = 0; i < 25; i++) s = end({ ...s, players: s.players.map((p) => ({ ...p, hp: 20 })), enemies: s.enemies.filter((e) => e.kind === 'commander') }).state;
+    expect(s.called).toBe(1 + BOSS.troops.solo);
+  });
+  it('sends one of them an extra time', () => {
+    const s = put(end(room([['commander', 11, 0], ['armour', 11, 7]])).state, 0, { clock: 2, calls: 0 });
+    const r = end(s);
+    expect(of(r.events, 'order')[0]!.order).toBe('advance');
+  });
+  it('has the guns fire at where you stood', () => {
+    const s = end(put(room([['commander', 10, 4], ['armour', 11, 7]]), 0, { calls: 0, clock: 3 })).state;
+    expect(foe(s).trick).toBe('barrage');
+    expect(shown(s)).toContain('4,4');
+    expect(hp(end(s).state)).toBeLessThanOrEqual(20 - BOSS.commander.barrage);
+  });
+  it('draws his sabre once he is alone, or badly hurt', () => {
+    const alone = put(room([['commander', 7, 4]]), 0, { calls: 0, clock: 5 });
+    const s = end(alone).state;
+    expect(foe(s).angry).toBe(true);
+    expect(foe(s).trick).toBe('lunge');
+    expect(foe(end(put(room([['commander', 7, 4], ['armour', 11, 7]]), 0, { ...half('commander'), clock: 5 })).state).angry).toBe(true);
+  });
+});
+
+describe('the Warden', () => {
+  it('cannot be hurt from the front, unless his shield is shoved aside', () => {
+    const s = room([['warden', 5, 4]]);
+    expect(foe(ok(s, slash()).state).hp).toBe(ENEMY.warden.hp);
+    expect(foe(ok(stand(structuredClone(s), 6, 4), slash()).state).hp).toBe(ENEMY.warden.hp - 6);
+    expect(foe(ok(ok(s, shove()).state, slash()).state).hp).toBe(ENEMY.warden.hp - 6);
+  });
+  it('turns only an eighth at a time, and stamps when somebody is behind him', () => {
+    const s = end(room([['warden', 3, 4]])).state;
+    expect(foe(s).facing).not.toEqual({ x: 1, y: 0 });
+    expect(foe(s).trick).toBe('quake');
+    expect(shown(s)).toContain('4,4');
+  });
+  it('opens himself up with a thrust at nobody', () => {
+    const s = put(room([['warden', 5, 4]]), 0, { trick: 'thrust', windup: [{ x: 4, y: 4 }] });
+    expect(foe(end(s).state).exposed).toBeUndefined();
+    const missed = end(stand(s, 0, 0)).state;
+    expect(foe(missed).exposed).toBe(true);
+    expect(foe(ok(stand(missed, foe(missed).x - 2, foe(missed).y), fire()).state).hp).toBe(ENEMY.warden.hp - 4);
+  });
+  it('throws his shield in the second half, and has nothing to hide behind until it is back', () => {
+    const start = put(room([['warden', 8, 4]]), 0, { ...half('warden'), clock: 5 });
+    const s = until(start, (t) => foe(t).trick === 'shield');
+    const flown = end(s).state;
+    expect(foe(flown)).toMatchObject({ armed: false, trick: 'return' });
+    expect(foe(flown).dropped).toBeDefined();
+    const { x, y } = foe(flown);
+    expect(foe(ok(stand(structuredClone(flown), Math.max(0, x - 1), y), slash()).state).hp).toBeLessThan(foe(flown).hp);
+    const back = end({ ...flown, players: flown.players.map((p) => ({ ...p, hp: 20 })) }).state;
+    expect(foe(back).armed).toBe(true);
+    expect(foe(back).dropped).toBeUndefined();
+  });
+});
+
+describe('the Twins', () => {
+  const pair = () => put(room([['twin', 9, 4], ['twin', 9, 5]]), 0, { clock: 5 });
+  it('one throws the other, a turn after pointing', () => {
+    const s = end(pair()).state;
+    expect(foe(s).trick).toBe('fastball');
+    const r = end(s);
+    expect(of(r.events, 'fling')[0]).toMatchObject({ id: 'enemy:0', target: 'enemy:1' });
+    expect(hp(r.state)).toBeLessThanOrEqual(20 - BOSS.twin.fastball);
+    expect(rings(foe(r.state, 1), { x: 4, y: 4 })).toBeLessThanOrEqual(1);
+  });
+  it('cannot throw what is not there', () => {
+    const s = put(end(pair()).state, 1, { x: 0, y: 0 });
+    expect(of(end(s).events, 'fling')).toEqual([]);
+  });
+  it('hit harder with both beside you', () => {
+    const one = hp(end(put(room([['twin', 5, 4], ['twin', 11, 7]]), 0, {})).state);
+    const two = hp(end(room([['twin', 5, 4], ['twin', 3, 4]])).state);
+    expect(20 - two).toBeGreaterThan(2 * (20 - one));
+  });
+  it('whoever is left gets angry, and leaps', () => {
+    const s = ok(put(room([['twin', 5, 4], ['twin', 9, 4]]), 0, { hp: 3 }), slash()).state;
+    expect(foe(s, 1).angry).toBe(true);
+    expect(until(s, (t) => foe(t, 1).trick === 'leap', 4)).toBeTruthy();
+  });
+});
+
+describe('the Foreman', () => {
+  it('throws barrels that go off by themselves a turn later', () => {
+    const s = end(room([['foreman', 9, 4]])).state;
+    expect(s.barrels).toHaveLength(2);
+    expect(s.barrels.every((b) => b.fuse === 1 && rings(b, { x: 4, y: 4 }) === 1)).toBe(true);
+    const stayed = end(s).state;
+    expect(hp(stayed)).toBeLessThan(20);
+    expect(stayed.barrels.some((b) => s.barrels.some((o) => o.id === b.id))).toBe(false);
+  });
+  it('throws three in the second half', () => {
+    expect(end(put(room([['foreman', 9, 4]]), 0, half('foreman'))).state.barrels).toHaveLength(3);
+  });
+  it('is hurt twice as much by a barrel, so set it off while he is beside it', () => {
+    const s = end(room([['foreman', 9, 4]])).state;
+    const [barrel] = s.barrels;
+    s.barrels = [barrel!];
+    put(s, 0, { x: barrel!.x + 1, y: barrel!.y, windup: null });
+    delete foe(s).trick;
+    const r = ok(stand(s, Math.max(0, barrel!.x - 3), barrel!.y), { type: 'attack', weapon: 'gun', target: barrel!.id }).state;
+    expect(foe(r).hp).toBeLessThanOrEqual(ENEMY.foreman.hp - 12);
+    expect(hp(r)).toBe(20);
+  });
+});
+
+it('a boss is never out of reach where the game says you are safe', () => {
+  for (const { kind } of BOSSES) {
+    for (let x = 0; x < 12; x++) {
+      const s = kind === 'twin' ? room([[kind, x, 2], [kind, 11, 7]]) : room([[kind, x, 2]]);
+      const zone = threatened(s, foe(s));
+      if (hp(end(s).state) < 20) expect([kind, x, zone[tileIndex(4, 4)]]).toEqual([kind, x, 1]);
+    }
+  }
+});
+
+it('every boss can be beaten by someone sensible, and beats someone who stands still', () => {
+  for (const { kind } of BOSSES) {
+    const start = (seed: number) => makeTest('plain', [], seed, { id: 'p0', name: '' }, { boss: kind });
+    expect(tally(start, 6).won).toBeGreaterThan(0.3);
+    expect(tally(start, 6, { move: false }).won).toBeLessThan(0.7);
+  }
+}, 60_000);
