@@ -133,6 +133,9 @@ export class Stage {
       view.refit();
       return;
     }
+    // Bosses are taller than you.
+    const tall = Math.max(0, ...[...view.units.values()].map((u) => u.height - 1.65));
+    const y = 0.75 + tall * 0.45;
     if (this.on) {
       const t = scene[this.on];
       view.aimCamera({ yaw: this.yaw, pitch: this.pitch, far: 4.4 * this.far, x: t.x + 0.5, y: 0.75, z: t.y + 0.5 });
@@ -141,7 +144,7 @@ export class Stage {
     const [x, z] = [(scene.from.x + scene.to.x) / 2 + 0.5, (scene.from.y + scene.to.y) / 2 + 0.5];
     const apart = Math.hypot(scene.from.x - scene.to.x, scene.from.y - scene.to.y);
     const { clientWidth: wide, clientHeight: high } = this.box;
-    view.aimCamera({ yaw: this.yaw, pitch: this.pitch, far: Math.max(4.2, (apart + 1.9) / (0.5 * Math.max(1, wide / high))) * this.far, x, y: 0.75, z });
+    view.aimCamera({ yaw: this.yaw, pitch: this.pitch, far: Math.max(4.2, (apart + 1.9) / (0.5 * Math.max(1, wide / high))) * (1 + tall * 0.45) * this.far, x, y, z });
   }
 }
 export { ENTRIES };

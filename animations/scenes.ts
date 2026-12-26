@@ -49,8 +49,8 @@ const apart = (gun: GunKind, events: (target: string) => GameEvent[]): Scene =>
   make({ me: { x: 4, y: 4 }, gun, foes: [{ kind: 'trooper', nature: 'hunter', x: 7, y: 4 }] }, { x: 7, y: 4 }, events(E()));
 
 /** One shot from close by, and what it does. */
-const struck = (kind: EnemyKind, nature: Nature, who: 'you' | 'them' = 'them', left = 4, world: WorldId = 'station'): Scene =>
-  make({ world, me: { x: 4, y: 4 }, foes: [{ kind, nature, x: 6, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'attack', id: who === 'you' ? E() : 'me', style: 'gun', hit: hit(who === 'you' ? 'me' : E(), 5, left) }]);
+const struck = (kind: EnemyKind, nature: Nature | undefined, who: 'you' | 'them' = 'them', left = 4, world: WorldId = 'station'): Scene =>
+  make({ world, me: { x: 4, y: 4 }, foes: [{ kind, ...(nature && { nature }), x: 6, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'attack', id: who === 'you' ? E() : 'me', style: 'gun', hit: hit(who === 'you' ? 'me' : E(), 5, left) }]);
 type Strike = Extract<GameEvent, { type: 'strike' }>;
 type Trick = Strike['trick'];
 /** The tiles round one, itself last. */
@@ -142,4 +142,33 @@ export const SCENES: Record<string, () => Scene> = {
   bottle: () => versus('neon', 'thug', 'bottler', 7, attack('throw')),
   drone: () => versus('neon', 'drone', undefined, 7, attack('gun')),
   bouncer: () => make({ world: 'neon', me: { x: 5, y: 4 }, foes: [{ kind: 'bouncer', nature: 'bruiser', x: 6, y: 4 }] }, { x: 5, y: 4 }, fling('throw', 2), { from: { x: 3, y: 4 }, to: { x: 6, y: 4 } }),
+
+  'queen-spit': () => versus('station', 'queen', undefined, 7, attack('throw')),
+  'queen-dive': () => versus('station', 'queen', undefined, 8, trick('dive', [{ x: 5, y: 4 }, ...round(5, 4)], { to: { x: 5, y: 4 } })),
+  'queen-eggs': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'queen', x: 7, y: 4 }] }, { x: 7, y: 4 }, trick('eggs', [{ x: 6, y: 5 }, { x: 8, y: 5 }, { x: 6, y: 3 }], { ready: false, hits: [] }), { from: { x: 6, y: 4 } }),
+  'queen-die': () => struck('queen', undefined, 'them', 0),
+
+  'commander-gun': () => versus('station', 'commander', undefined, 7, attack('gun')),
+  'commander-sword': () => versus('station', 'commander', undefined, 5, attack('sword')),
+  'commander-barrage': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'commander', x: 7, y: 4 }] }, { x: 7, y: 4 }, trick('barrage', [{ x: 3, y: 4 }, ...round(3, 4), ...round(3, 4, 2).filter((t) => t.x === 3 || t.y === 4)])),
+  'commander-lunge': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'commander', x: 8, y: 4 }] }, { x: 8, y: 4 }, trick('lunge', line(7, 3), { to: { x: 4, y: 4 } })),
+  'commander-order': () => make({ me: { x: 2, y: 4 }, foes: [{ kind: 'commander', x: 5, y: 4 }, { kind: 'trooper', nature: 'hunter', x: 6, y: 3 }] }, { x: 5, y: 4 }, [{ type: 'order', id: E(), order: 'fire' }], { from: { x: 4, y: 4 } }),
+  'commander-die': () => struck('commander', undefined, 'them', 0),
+
+  'warden-thrust': () => versus('castle', 'warden', undefined, 5, trick('thrust', [{ x: 4, y: 4 }, { x: 3, y: 4 }])),
+  'warden-quake': () => versus('castle', 'warden', undefined, 6, trick('quake', [...round(6, 4), ...round(6, 4, 2)])),
+  'warden-lunge': () => make({ world: 'castle', me: { x: 3, y: 4 }, foes: [{ kind: 'warden', x: 8, y: 4 }] }, { x: 8, y: 4 }, trick('lunge', line(7, 3), { to: { x: 4, y: 4 } })),
+  'warden-shield': () => make({ world: 'castle', me: { x: 3, y: 4 }, foes: [{ kind: 'warden', x: 7, y: 4, armed: true }] }, { x: 7, y: 4 }, trick('shield', line(6, 2))),
+  'warden-return': () => make({ world: 'castle', me: { x: 4, y: 4 }, foes: [{ kind: 'warden', x: 7, y: 4, armed: false, dropped: { x: 2, y: 4 } }] }, { x: 7, y: 4 }, [...trick('return', line(3, 7), { ready: false }), { type: 'stance', id: E(), now: 'fetched' }]),
+
+  'twin-leap': () => versus('neon', 'twin', 'heads', 8, trick('leap', [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 6, y: 4 }, { x: 5, y: 3 }, { x: 5, y: 5 }], { to: { x: 5, y: 4 } })),
+  'twin-throw': () => make({ world: 'neon', me: { x: 3, y: 4 }, foes: [{ kind: 'twin', nature: 'heads', x: 8, y: 4 }, { kind: 'twin', nature: 'tails', x: 8, y: 5 }] }, { x: 8, y: 4 }, [
+    { type: 'windup', id: E(), tiles: [{ x: 3, y: 4 }], trick: 'fastball' }, { type: 'aim', id: 'me', dir: { x: 1, y: 0 } },
+    { type: 'fling', id: E(), target: E(1), how: 'throw', to: { x: 4, y: 4 }, hits: [] },
+    { type: 'strike', id: E(), trick: 'fastball', tiles: [{ x: 3, y: 4 }, ...round(3, 4)], hits: [hit('me', 6, 4)], to: { x: 8, y: 4 }, floor: [] },
+  ]),
+
+  'foreman-smash': () => versus('volcano', 'foreman', undefined, 5, trick('smash', round(5, 4))),
+  'foreman-keg': () => make({ world: 'volcano', me: { x: 3, y: 4 }, foes: [{ kind: 'foreman', x: 7, y: 4 }] }, { x: 7, y: 4 }, [{ type: 'lob', id: E(), x: 4, y: 4, barrels: [] }]),
+  'foreman-knock': () => versus('volcano', 'foreman', undefined, 5, fling('knock', 3)),
 };

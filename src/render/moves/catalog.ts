@@ -1,4 +1,5 @@
 /** Every attack with its versions. The first of each is how it is now. Only for the page in `animations/`: the game itself uses `chosen.ts`. */
+import { bosses } from './bosses';
 import { foes } from './foes';
 import { hurt } from './hurt';
 import { drafts, player } from './player';
@@ -126,7 +127,7 @@ export const GROUPS: Group[] = [
       entry('cannoneer', 'Cannoneer fires', 'He marks where it will land, and fires on his next turn.', ['cannoneer/windup cannonball', 'cannoneer/cannonball'],
         ['Shoved back', 'Feet wide, and the shot pushes him along the floor', foes.braced],
         ['On one knee', 'Kneels and points it at the sky', foes.fromTheKnee]),
-      entry('knock', 'A big one knocks you back', 'Cannoneers and yetis, when you stand too close.', all('knock', 'cannoneer', 'yeti'),
+      entry('knock', 'A big one knocks you back', 'Cannoneers, yetis and the Warden, when you stand too close.', all('knock', 'cannoneer', 'yeti', 'warden'),
         ['Shoulder', 'Drops low and rams you', foes.barge],
         ['Boot', 'Knee up, then a straight kick', foes.kick]),
     ],
@@ -208,6 +209,82 @@ export const GROUPS: Group[] = [
       entry('bouncer', 'Bouncer throws you', 'You are next to him.', 'bouncer/throw',
         ['By the collar', 'Swings you back, then out', foes.overTheRope],
         ['Both palms', 'One hard shove', foes.showsYouOut]),
+    ],
+  },
+  {
+    id: 'queen', name: 'The Hive Queen', entries: [
+      entry('queen-spit', 'She spits', 'She can see you.', 'queen/throw',
+        ['Rears up', 'On her back legs, scythes wide', bosses.royalSpit],
+        ['Pumps it up', 'You can see it come all the way from the back', bosses.pumpedSpit]),
+      entry('queen-dive', 'She dives', 'She marks the spot on one turn and lands on the next.', ['queen/windup dive', 'queen/dive'],
+        ['Scythes first', 'Both blades into the floor', bosses.diveScythes],
+        ['Sting first', 'Curled under, and down onto it', bosses.diveSting]),
+      entry('queen-eggs', 'She lays eggs', 'She brings more crawlers.', 'queen/eggs',
+        ['One at a time', 'Strains for each of them', bosses.layOne],
+        ['In a hurry', 'Three in a row', bosses.layQuick]),
+      entry('queen-die', 'She dies', 'Her health is gone.', 'queen/die',
+        ['The legs give', 'One side, then the other, then all of her', bosses.legsGive]),
+    ],
+  },
+  {
+    id: 'commander', name: 'The Commander', entries: [
+      entry('commander-gun', 'He shoots', 'He can see you.', 'commander/gun',
+        ['By your command', 'He points, and the machine does the rest', bosses.takeAim],
+        ['With the whole side', 'The machine turns into it and he holds on to his hat', bosses.wholeSide]),
+      entry('commander-sword', 'He cuts at you', 'You are next to him.', 'commander/sword',
+        ['From up there', 'Leans right over the edge', bosses.fromTheSaddle],
+        ['The machine kneels', 'It brings him down to you, and he stabs', bosses.kneels]),
+      entry('commander-barrage', 'He calls the guns', 'He marks the floor on one turn, and it rains on the next.', ['commander/windup barrage', 'commander/barrage'],
+        ['Conducts it', 'Waves the shells in like an orchestra', bosses.conducts],
+        ['Stamps', 'The machine stamps and he points', bosses.stamps]),
+      entry('commander-lunge', 'He charges', 'In his second half, in a straight line.', ['commander/windup lunge', 'commander/lunge'],
+        ['Low', 'The machine crouches and runs like that', bosses.lungeLow],
+        ['Tall', 'Upright, blade in the air', bosses.lungeHigh]),
+      entry('commander-order', 'He gives an order', 'Fire, advance, or fall in.', 'commander/order',
+        ['Points', 'Up, and out at you', bosses.points],
+        ['Tantrum', 'Beats the air three times', bosses.tantrum]),
+      entry('commander-die', 'He goes down', 'His health is gone.', 'commander/die',
+        ['The machine topples', 'Sparks, a wobble, and over it goes with him on top', bosses.machineTopples]),
+    ],
+  },
+  {
+    id: 'warden', name: 'The Warden', entries: [
+      entry('warden-thrust', 'It hits a line', 'You are in front of it.', ['warden/windup thrust', 'warden/thrust'],
+        ['Straight punch', 'Wound up like a spring', bosses.punch],
+        ['Both fists', 'Reared up, then down along the line', bosses.poundLine]),
+      entry('warden-quake', 'It shakes the floor', 'You got behind it.', ['warden/windup quake', 'warden/quake'],
+        ['Jumps', 'Comes down on both fists', bosses.quakeJump],
+        ['Left, right, both', 'Two quick ones, then the big one', bosses.drumroll]),
+      entry('warden-lunge', 'It charges', 'You are in a straight line.', ['warden/windup lunge', 'warden/lunge'],
+        ['Rams', 'Gallops on its fists and turns the shoulder in', bosses.ram],
+        ['Bites', 'Gallops, then shakes you like a dog', bosses.savage]),
+      entry('warden-shield', 'It throws the shield', 'In its second half.', ['warden/windup shield', 'warden/shield'],
+        ['Round the side', 'Like a discus', bosses.discusSide],
+        ['Over the top', 'From above the head', bosses.discusOver]),
+      entry('warden-return', 'The shield comes back', 'It calls it, and it flies through you.', 'warden/return',
+        ['Catches it', 'An open hand, and it is pushed back a little', { return: bosses.discusSide.return }]),
+    ],
+  },
+  {
+    id: 'twins', name: 'The Twins', entries: [
+      entry('twin-leap', 'One of them jumps on you', 'When only one is left.', ['twin/windup leap', 'twin/leap'],
+        ['Belly first', 'Flat on the front, and it bounces', bosses.bellyFlop],
+        ['Somersault', 'Over once, and lands on its feet', bosses.somersault]),
+      entry('twin-throw', 'One throws the other', 'They stand close together.', ['twin/windup fastball', 'twin/throw', 'twin/fastball'],
+        ['Heaves', 'Up over the head, and away', bosses.heaves]),
+    ],
+  },
+  {
+    id: 'foreman', name: 'The Foreman', entries: [
+      entry('foreman-smash', 'He brings the hammer down', 'He raises it on one turn and hits on the next.', ['foreman/windup smash', 'foreman/smash'],
+        ['Over the head', 'Held up high, then all of it into the floor', bosses.overhead],
+        ['Round and over', 'From down behind him, like driving a stake', bosses.roundhouse]),
+      entry('foreman-keg', 'He throws a keg', 'It goes off later.', 'foreman/keg',
+        ['Off the shoulder', 'Leans back and rolls it off', bosses.kegOver],
+        ['Punches it', 'Up off the shoulder, and the fist does the rest', bosses.kegPunched]),
+      entry('foreman-knock', 'He shoulders you off', 'You are next to him.', 'foreman/knock',
+        ['Shoulder', 'All of him, sideways', bosses.elbow],
+        ['Boot', 'Knee up, then a straight kick', foes.kick]),
     ],
   },
   {
