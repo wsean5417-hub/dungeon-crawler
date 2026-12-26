@@ -1,7 +1,7 @@
 import { mix } from '../src/engine/random';
-import { ROOMS } from '../src/engine/rooms';
+import { makeTest, ROOMS } from '../src/engine/rooms';
 import { behind, enterRoom, isHarder, loseLife, nextRoom, offer, startRun } from '../src/engine/run';
-import type { Recruit, RoomKind, WorldId } from '../src/engine/types';
+import type { BossKind, Recruit, RoomKind, WorldId } from '../src/engine/types';
 import { statsFor } from '../src/engine/upgrades';
 import { fight, type Skill, TOO_LONG } from './player';
 
@@ -18,6 +18,14 @@ export interface WorldResult {
   stuck: number;
   /** Health at the end, as a share. */
   hp: number;
+}
+
+/** One try at a boss, at full health and with nobody else there at first. */
+export function playBoss(seed: number, me: Omit<Recruit, 'id' | 'name'>, skill: Skill, level: number, boss: BossKind): WorldResult {
+  const s = fight(makeTest('plain', [], mix(seed, 3), { id: 'p', name: '', ...me }, { boss, level }), skill, mix(seed, 500));
+  const { hp, maxHp } = s.players[0]!;
+  const won = s.status === 'exploring';
+  return { won, lost: won ? 0 : 1, clean: won, fights: 1, rounds: s.round, hurt: 1 - hp / maxHp, stuck: +(s.round > TOO_LONG), hp: hp / maxHp };
 }
 
 const chance = (seed: number, n: number) => mix(seed, n) / 2 ** 32;

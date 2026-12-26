@@ -1,4 +1,4 @@
-import { ACID, ENEMY, GRID_W, MARKED, WEAPONS } from '../src/engine/balance';
+import { ACID, BARREL, ENEMY, GRID_W, MARKED, WEAPONS } from '../src/engine/balance';
 import { directDamage } from '../src/engine/foes';
 import { dodging } from '../src/engine/damage';
 import { applyAction, cannotShove, cannotThrow, carefulField, inBang, moveField, previewAttack } from '../src/engine/fight';
@@ -41,10 +41,10 @@ const AIMS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 
 const NEXT = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const isHeavy = (e: Enemy) => ENEMY[e.kind].heavy === true;
 /** Those who show a turn ahead where they will hit, and do little otherwise. */
-const SLOW = new Set<EnemyKind>(['brute', 'cannoneer', 'yeti', 'armour', 'beetle', 'stoker', 'hammerer', 'burrower']);
+const SLOW = new Set<EnemyKind>(['brute', 'cannoneer', 'yeti', 'armour', 'beetle', 'stoker', 'hammerer', 'burrower', 'warden', 'foreman']);
 const shows = (e: Enemy) => SLOW.has(e.kind) || (e.kind === 'miner' && e.nature === 'blaster') || (e.kind === 'cinder' && e.nature === 'sparker');
 /** Those who hit from afar without warning. */
-const shoots = (e: Enemy) => ['trooper', 'commander', 'spitter', 'drone'].includes(e.kind) || ((e.kind === 'pirate' || e.kind === 'miner') && e.armed === true) || (e.kind === 'thug' && e.nature === 'bottler');
+const shoots = (e: Enemy) => ['trooper', 'spitter', 'drone'].includes(e.kind) || (e.kind === 'commander' && !e.angry) || ((e.kind === 'pirate' || e.kind === 'miner') && e.armed === true) || (e.kind === 'thug' && e.nature === 'bottler');
 const rangeOf = (e: Enemy) => ENEMY[e.kind].range ?? WEAPONS.gun.range;
 
 /** Whether being ready to fire that way could catch this enemy as it comes closer. */
@@ -134,7 +134,7 @@ function threat(s: FightState, crates: Uint8Array, unseen: Set<string>): number 
     const { move } = ENEMY[e.kind];
     const gap = distance(e, me);
     const might = directDamage(e) + (e.might ?? 0) + (me.marked ? MARKED : 0);
-    if (e.windup) {
+    if (e.windup && e.trick !== 'eggs') {
       if (e.windup.some((t) => t.x === me.x && t.y === me.y)) hit(might, false, true);
     } else if (e.asleep || shows(e)) continue;
     else if (shoots(e)) {
@@ -159,6 +159,10 @@ export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): num
   for (const g of s.grenades) {
     if (inBang(g, me)) damage += g.damage / (me.stats.hazard ? 2 : 1);
     for (const e of s.enemies) if (inBang(g, guess(e, me))) left -= 0.6 * (Math.min(g.damage, e.hp) + (g.damage >= e.hp ? 6 : 0) + (g.flash ? 3 : 0) + (g.napalm ? 2 : 0));
+  }
+  for (const b of s.barrels) if (b.fuse !== undefined) {
+    if (inBang(b, me)) damage += BARREL.damage;
+    for (const e of s.enemies) if (inBang(b, e)) left -= 0.5 * BARREL.damage;
   }
   const gun = k.never !== 'gun';
   let ready = 0;

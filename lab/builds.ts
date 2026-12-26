@@ -26,9 +26,16 @@ for (const [id, idea] of Object.entries(IDEAS)) {
 }
 
 /** Other numbers for the real ones, for TWEAK=health6,ready1 and so on. */
+/** Lets a player improve only one weapon a world, rather than each of them once. */
+let shared = false;
+const onOffer = (kit: Kit, level: number) => {
+  const has = UPGRADE_IDS.reduce((n, id) => n + (UPGRADES[id].perWorld ? kit.upgrades?.[id] ?? 0 : 0), 0);
+  return open(kit, level).filter((id) => !shared || !UPGRADES[id].perWorld || has < level - 1);
+};
 const TWEAKS: Record<string, (n: number) => void> = {
   health: (k) => (UPGRADES.health.apply = (s, n) => (s.hp += k * n)),
   armour: (k) => (UPGRADES.armour.apply = (s, n) => (s.armour += k * n)),
+  shared: () => (shared = true),
   ready: (k) => (UPGRADES.handgun.apply = (s, n) => ((s.damage.handgun += n), (s.ready.handgun += k * n))),
 };
 for (const t of process.env.TWEAK?.split(',') ?? []) {
@@ -51,7 +58,7 @@ export function parse(build: string, seed: number, level = 9): Kit {
     else if (count && PLANS[plan]) {
       // Skips what is not on offer yet, and comes back to it.
       for (let i = 0; i < +count; i++) {
-        const now = open({ ...kit, upgrades: levels }, level);
+        const now = onOffer({ ...kit, upgrades: levels }, level);
         const wanted = PLANS[plan].slice();
         for (const [u, n] of Object.entries(levels)) for (let j = 0; j < n; j++) wanted.splice(wanted.indexOf(u as UpgradeId), 1);
         const next = wanted.find((u) => now.includes(u));
@@ -60,7 +67,7 @@ export function parse(build: string, seed: number, level = 9): Kit {
     }
     else if (count) {
       for (let i = 0; i < +count; i++) {
-        const left = open({ ...kit, upgrades: levels }, level).filter((u) => REAL.includes(u));
+        const left = onOffer({ ...kit, upgrades: levels }, level).filter((u) => REAL.includes(u));
         const offer = Array.from({ length: plan === 'pick' ? 3 : 1 }, () => left.splice(roll(left.length), 1)[0]!);
         add(offer.reduce((a, b) => (value(b) > value(a) ? b : a)));
       }

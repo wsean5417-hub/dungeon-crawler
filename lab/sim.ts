@@ -1,17 +1,18 @@
 /**
  * Whole worlds, many times over, kept in a file so that it can be stopped and carried on.
- * Usage: lab/run.sh sim <seconds> <file> <skill> <level>[,world] <build...>   plays the next seeds, for the builds that have the fewest first
+ * Usage: lab/run.sh sim <seconds> <file> <skill> <level>[,world or boss] <build...>   plays the next seeds, for the builds that have the fewest first
  *        MOST=300 stops at that many each, with exit code 9 once there is nothing left to do.
  *        lab/run.sh sim report <file> [compare]                      shows what is there. `compare` sorts by difference to `none`
  * A build is a list such as sword:2+health:1, with kit words first if wanted: axe+shotgun+grenades+armour:1. `none` has nothing.
  * Every build plays the same seeds, so that luck of the rooms is shared. ± is one standard error: twice that is noise.
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import type { WorldId } from '../src/engine/types';
+import type { BossKind, WorldId } from '../src/engine/types';
+import { BOSSES } from '../src/engine/worlds';
 import { SCALES } from './scales';
 import { parse } from './builds';
 import { SKILLS, type SkillName } from './player';
-import { playWorld, type WorldResult } from './world';
+import { playBoss, playWorld, type WorldResult } from './world';
 
 type Row = WorldResult & { key: string; seed: number };
 const FIELDS = ['won', 'clean', 'lost', 'fights', 'rounds', 'hurt', 'stuck', 'hp'] as const;
@@ -56,7 +57,7 @@ const [secs, file, ...rest] = process.argv.slice(2) as [string, string, ...strin
 if (secs === 'report') report(file, rest[0] === 'compare');
 else {
   let [skill, where, ...builds] = rest as [SkillName, string, ...string[]];
-  const [level, world] = where.split(',') as [string, WorldId?];
+  const [level, world] = where.split(',') as [string, (WorldId | BossKind)?];
   const name = (b: string) => `${skill} w${where}${process.env.SCALE ? `/${process.env.SCALE}` : ''} ${b}`;
   if (process.env.SCALE) SCALES[process.env.SCALE]!();
   if (process.env.TWEAK) where += `/${process.env.TWEAK}`;
@@ -68,7 +69,8 @@ else {
     const b = builds.reduce((x, y) => (at.get(y)! < at.get(x)! ? y : x));
     const n = at.get(b)! + 1;
     if (n > most) process.exit(9);
-    const r = playWorld(n * 7919, parse(b, n * 7919, +level), SKILLS[skill], +level, world);
+    const kit = parse(b, n * 7919, +level);
+    const r = BOSSES.some((o) => o.kind === world) ? playBoss(n * 7919, kit, SKILLS[skill], +level, world as BossKind) : playWorld(n * 7919, kit, SKILLS[skill], +level, world as WorldId | undefined);
     appendFileSync(file, JSON.stringify([name(b), n, ...FIELDS.map((f) => +(+r[f]).toFixed(3))]) + '\n');
     at.set(b, n);
   }
