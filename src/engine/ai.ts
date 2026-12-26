@@ -27,7 +27,6 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
     clearFallen(state, events);
     if (enemy.hp <= 0) continue;
     takeTurn(state, enemy, events);
-    strikeBack(state, enemy, events);
     if (standing(state).length === 0) return;
   }
 }

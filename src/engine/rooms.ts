@@ -82,7 +82,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
   const scale = scaleFor(level);
   const like = Math.min(room + scale.ahead, ROOMS - 1);
   const usual = hard && like > 0 ? HARD[kind][like - 1]! : LINEUPS[like]![roll(LINEUPS[like]!.length)]!;
-  const count = lineup?.length ?? Math.round((usual.length + scale.extra) * ENEMY_COUNT[players.length - 1]!);
+  const count = lineup?.length ?? Math.round((usual.length + scale.extra + (WORLDS[world ?? 'station'].extra ?? 0)) * ENEMY_COUNT[players.length - 1]!);
   const kinds = lineup ?? Array.from({ length: count }, (_, i) => native(usual[i % usual.length]!, world));
 
   for (;;) {

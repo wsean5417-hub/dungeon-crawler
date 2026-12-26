@@ -3,14 +3,14 @@ import type { BossKind, EnemyKind, WorldId } from './types';
 
 export type { BossKind, WorldId } from './types';
 
-/** Each world and who lives there. The last of each list is the heavy one. */
-export const WORLDS: Record<WorldId, { name: string; kinds: EnemyKind[] }> = {
+/** Each world and who lives there. The last of each list is the heavy one. `extra` more in every room make up for a world whose enemies are easier to handle. */
+export const WORLDS: Record<WorldId, { name: string; kinds: EnemyKind[]; extra?: number }> = {
   station: { name: 'Space station', kinds: ['crawler', 'trooper', 'spitter', 'brute'] },
   pirate: { name: 'Pirate ship', kinds: ['crab', 'pirate', 'cannoneer'] },
-  mine: { name: 'Frozen mine', kinds: ['burrower', 'miner', 'yeti'] },
+  mine: { name: 'Frozen mine', kinds: ['burrower', 'miner', 'yeti'], extra: 1 },
   castle: { name: 'Haunted castle', kinds: ['ghost', 'knight', 'armour'] },
-  jungle: { name: 'Jungle temple', kinds: ['beetle', 'wasp', 'snapper'] },
-  volcano: { name: 'Volcano forge', kinds: ['cinder', 'stoker', 'hammerer'] },
+  jungle: { name: 'Jungle temple', kinds: ['beetle', 'wasp', 'snapper'], extra: 1 },
+  volcano: { name: 'Volcano forge', kinds: ['cinder', 'stoker', 'hammerer'], extra: 2 },
   neon: { name: 'Neon rooftops', kinds: ['thug', 'drone', 'bouncer'] },
 };
 export const WORLD_IDS = Object.keys(WORLDS) as WorldId[];
