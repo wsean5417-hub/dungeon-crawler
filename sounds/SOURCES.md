@@ -87,7 +87,9 @@ Not found, or not looked for yet when work paused:
 - A crackle of something freezing over. Ice breaking is the nearest
 - A laser sword and laser rifle. These do not exist to record, so build them in code or from hums and electric buzz
 
-The user was also asked to allow freesound.org, opengameart.org, kenney.nl, sonniss.com and pixabay.com. With those open, look there first for this list.
+freesound.org and opengameart.org are open now (environment `dungeon-crawler`): look there first for this list. On Freesound the previews download without an account. kenney.nl, sonniss.com and pixabay.com turn away automated visitors themselves, so packs from there have to be downloaded by the user and handed over.
+
+**Rule from the user:** only what may be used in a game sold on Steam. CC0 first, then CC BY with the credit written down here. Never non-commercial, share-alike, "editorial", unclear or paid sounds, and no famous recordings. Write down the page, author and licence of every file before using it.
 
 ## Before a recording goes in
 
