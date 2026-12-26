@@ -1,6 +1,6 @@
 /** You: a blade in the left hand and a gun in the right. */
 import type { Stance } from '../rig';
-import { act, faceTo, farTo, type Key, tipOf } from './act';
+import { act, faceTo, farTo, type Key, mirror, tipOf } from './act';
 import { beam, bodyOf, gash, shoot, type Shot, wayTo } from './hits';
 import type { Act, Move } from './types';
 
@@ -29,19 +29,24 @@ function aimed(a: Act, keys: Key[], at: number): Key[] {
   });
 }
 
+/** Everyone else has their blade in the left hand. */
+const RIGHT_HANDED = new Set(['pirate 0']);
 /** A blow with the blade that lands on frame `at`. Blood flies the way the blade goes: forwards, up and to the right. */
 async function blow(a: Act, keys: Key[], at: number, fly: [ahead: number, up: number, right: number], more: { trail?: [from: number, to: number]; much?: number; root?: number; shake?: number; on?: Record<number, () => unknown> } = {}): Promise<void> {
   const { view, u, to, target, land } = a;
   faceTo(u, to);
   let landing: Promise<unknown> | undefined;
-  await act(view, u, aimed(a, keys, at), {
-    ...(more.trail && { trail: [{ side: 'L' as const, from: more.trail[0], to: more.trail[1], root: more.root ?? 0.45 }] }),
+  const right = RIGHT_HANDED.has(u.shape);
+  const side = right ? 'R' : 'L';
+  const over = right ? -1 : 1;
+  await act(view, u, right ? aimed(a, keys, at).map(mirror) : aimed(a, keys, at), {
+    ...(more.trail && { trail: [{ side, from: more.trail[0], to: more.trail[1], root: more.root ?? 0.45 }] }),
     on: { ...more.on, [at]: () => {
       const { x, z } = wayTo(u, to);
       const body = bodyOf(target, to, 0.55);
-      const tip = tipOf(u, 'L');
+      const tip = tipOf(u, side);
       body.y = Math.max(0.2, (body.y + tip.y) / 2);
-      gash(view, target, body, { x: x * fly[0] - z * fly[2], y: fly[1], z: z * fly[0] + x * fly[2] }, more.much);
+      gash(view, target, body, { x: x * fly[0] - z * fly[2] * over, y: fly[1], z: z * fly[0] + x * fly[2] * over }, more.much);
       if (more.shake) void view.shake(more.shake);
       landing = land();
     } },

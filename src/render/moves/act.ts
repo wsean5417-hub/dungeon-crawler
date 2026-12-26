@@ -31,6 +31,23 @@ interface Options {
   each?: (frame: number) => void;
   fps?: number;
 }
+/** The same with left and right swapped. */
+export function mirror(k: Key): Key {
+  const over = (p?: [number, number, number]): [number, number, number] | undefined => p && [p[0]!, p[1]!, -p[2]!];
+  const hand = (h: Stance['R']): Stance['R'] => h && { ...h, ...(h.p && { p: over(h.p)! }), ...(h.way && { way: over(h.way)! }), ...(h.edge && { edge: over(h.edge)! }) };
+  const foot = (f: Stance['footR']): Stance['footR'] => f && [f[0], f[1], -f[2], ...(f[3] === undefined ? [] : [f[3]])] as Stance['footR'];
+  const out: Key = { ...k };
+  for (const n of ['turn', 'roll', 'twist', 'side', 'tilt', 'look', 'aside'] as const) if (k[n] !== undefined) out[n] = -k[n]!;
+  if (k.hip) out.hip = over(k.hip)!;
+  if (k.fall) out.fall = [k.fall[0], -k.fall[1]!, -k.fall[2]!];
+  for (const [a, c] of [['R', 'L'], ['L', 'R']] as const) {
+    delete out[a]; delete out[`foot${a}`]; delete out[`elbow${a}`];
+    if (k[c]) out[a] = hand(k[c]);
+    if (k[`foot${c}`]) out[`foot${a}`] = foot(k[`foot${c}`])!;
+    if (k[`elbow${c}`]) out[`elbow${a}`] = over(k[`elbow${c}`])!;
+  }
+  return out;
+}
 /** The last stance of those who are still in one. */
 const held = new WeakMap<UnitView, Numbers>();
 
@@ -51,7 +68,7 @@ export function letGo(u: UnitView): void {
 export function strike(u: UnitView, s: Stance, fresh = false): void {
   const sk = skeletonOf(u.model.geometry);
   if (!sk || !u.pose.rig) return;
-  const n = stand(sk, (!fresh && held.get(u)) || restOf(sk), s);
+  const n = stand(sk, (!fresh && u.pose.held && held.get(u)) || restOf(sk), s);
   held.set(u, n);
   u.pose.rig.set(sk, n);
 }
@@ -63,7 +80,7 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
     for (const f of Object.values(on)) f();
     return;
   }
-  let last = held.get(u) ?? restOf(sk);
+  let last = (u.pose.held && held.get(u)) || restOf(sk);
   const rest = restOf(sk);
   const line = [{ at: 0, n: last, ease: EASE.soft }];
   for (const key of keys) {
@@ -134,6 +151,12 @@ export function tipOf(u: UnitView, side: Side, k = 1): Vector3 {
   const sk = skeletonOf(u.model.geometry);
   if (!sk || !u.pose.rig || !u.pose.rig.rigged.value) return new Vector3(0.4, u.height * 0.7, 0).applyMatrix4(world(u));
   return u.pose.rig.tip(sk, side, k).applyMatrix4(world(u));
+}
+/** Where it bites or spits. */
+export function mouthOf(u: UnitView): Vector3 {
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk || !u.pose.rig?.rigged.value) return new Vector3(0.4, u.height * 0.7, 0).applyMatrix4(world(u));
+  return u.pose.rig.mouth(sk).applyMatrix4(world(u));
 }
 const world = (u: UnitView) => {
   u.body.updateMatrixWorld(true);

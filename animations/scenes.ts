@@ -51,6 +51,21 @@ const apart = (gun: GunKind, events: (target: string) => GameEvent[]): Scene =>
 /** One shot from close by, and what it does. */
 const struck = (kind: EnemyKind, nature: Nature, who: 'you' | 'them' = 'them', left = 4, world: WorldId = 'station'): Scene =>
   make({ world, me: { x: 4, y: 4 }, foes: [{ kind, nature, x: 6, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'attack', id: who === 'you' ? E() : 'me', style: 'gun', hit: hit(who === 'you' ? 'me' : E(), 5, left) }]);
+type Strike = Extract<GameEvent, { type: 'strike' }>;
+type Trick = Strike['trick'];
+/** The tiles round one, itself last. */
+const round = (x: number, y: number, far = 1): Vec[] => [-far, 0, far].flatMap((dy) => [-far, 0, far].map((dx) => ({ x: x + dx, y: y + dy }))).filter((t) => t.x !== x || t.y !== y);
+const line = (from: number, to: number, y = 4): Vec[] => Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => ({ x: from + i * Math.sign(to - from || 1), y }));
+/** What it does with those tiles, after it has said so if `ready`. */
+const trick = (what: Trick, tiles: Vec[], { ready = true, to, hits = [hit('me', 5, 6)], more = [] }: { ready?: boolean; to?: Vec; hits?: Hit[]; more?: GameEvent[] } = {}): GameEvent[] => [
+  ...(ready ? [{ type: 'windup', id: E(), tiles, trick: what } as GameEvent, { type: 'aim', id: 'me', dir: { x: 1, y: 0 } } as GameEvent] : []),
+  { type: 'strike', id: E(), trick: what, tiles, hits, to: to ?? { x: 6, y: 4 }, floor: [] }, ...more,
+];
+/** You at 4, and one of them at `x`. */
+const versus = (world: WorldId, kind: EnemyKind, nature: Nature | undefined, x: number, events: GameEvent[], more: Partial<Scene> = {}): Scene =>
+  make({ world, me: { x: 4, y: 4 }, foes: [{ kind, ...(nature && { nature }), x, y: 4 }] }, { x, y: 4 }, events, more);
+const attack = (style: 'sword' | 'gun' | 'bite' | 'throw', damage = 4): GameEvent[] => [{ type: 'attack', id: E(), style, hit: hit('me', damage, 6) }];
+const fling = (how: 'throw' | 'pull' | 'knock', to: number, damage = 3): GameEvent[] => [{ type: 'fling', id: E(), target: 'me', how, to: { x: to, y: 4 }, hits: [hit('me', damage, 6)] }];
 export const lineUp = (foes: { kind: EnemyKind; nature?: Nature }[]): Scene =>
   make({ me: { x: 0, y: 7 }, foes: foes.map((f, i) => ({ ...f, x: 1 + i * 2, y: 4 })) }, { x: 5, y: 4 }, []);
 
@@ -89,4 +104,42 @@ export const SCENES: Record<string, () => Scene> = {
   'die-flying': () => struck('drone', 'spotter', 'them', 0, 'neon'),
   'die-ghost': () => struck('ghost', 'haunter', 'them', 0, 'castle'),
   'die-plant': () => struck('snapper', 'grabber', 'them', 0, 'jungle'),
+
+  crawler: () => versus('station', 'crawler', 'charger', 5, attack('bite')),
+  'brute-smash': () => versus('station', 'brute', 'smasher', 5, [{ type: 'windup', id: E(), tiles: [{ x: 4, y: 4 }] }, { type: 'aim', id: 'me', dir: { x: 1, y: 0 } }, { type: 'smash', id: E(), tiles: [{ x: 4, y: 4 }], hits: [hit('me', 7, 3)] }]),
+  'brute-charge': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'brute', nature: 'smasher', x: 8, y: 4 }] }, { x: 8, y: 4 }, [{ type: 'charge', id: E(), path: line(7, 4), hits: [hit('me', 6, 4)], done: true }]),
+  spitter: () => versus('station', 'spitter', undefined, 7, attack('throw')),
+
+  crab: () => versus('pirate', 'crab', 'pincher', 5, attack('bite')),
+  'boarder-gun': () => versus('pirate', 'pirate', 'boarder', 7, attack('gun')),
+  'boarder-knife': () => versus('pirate', 'pirate', 'boarder', 5, attack('sword')),
+  'duellist-gun': () => versus('pirate', 'pirate', 'duellist', 7, attack('gun')),
+  'duellist-sword': () => versus('pirate', 'pirate', 'duellist', 5, attack('sword')),
+  cannoneer: () => versus('pirate', 'cannoneer', 'bombardier', 7, trick('cannonball', [{ x: 4, y: 4 }, ...round(4, 4)])),
+  knock: () => versus('mine', 'yeti', undefined, 5, fling('knock', 3)),
+
+  'burrower-burst': () => make({ world: 'mine', me: { x: 4, y: 4 }, foes: [{ kind: 'burrower', x: 7, y: 4, burrowed: true }] }, { x: 7, y: 4 }, trick('burst', [{ x: 5, y: 4 }, ...round(5, 4)], { ready: false, to: { x: 5, y: 4 } }), { to: { x: 6, y: 4 } }),
+  'burrower-bite': () => versus('mine', 'burrower', undefined, 5, attack('bite')),
+  pickaxe: () => versus('mine', 'miner', 'picker', 7, attack('throw')),
+  dynamite: () => versus('mine', 'miner', 'blaster', 7, trick('dynamite', [{ x: 4, y: 4 }, ...round(4, 4)])),
+  yeti: () => versus('mine', 'yeti', undefined, 8, trick('leap', [{ x: 5, y: 4 }, ...round(5, 4)], { to: { x: 5, y: 4 } })),
+
+  ghost: () => versus('castle', 'ghost', 'haunter', 5, attack('bite')),
+  sentinel: () => versus('castle', 'knight', 'sentinel', 5, attack('sword')),
+  lancer: () => versus('castle', 'knight', 'lancer', 6, attack('sword')),
+  armour: () => make({ world: 'castle', me: { x: 4, y: 4 }, foes: [{ kind: 'armour', x: 5, y: 4, asleep: false }] }, { x: 5, y: 4 }, trick('cleave', [{ x: 4, y: 4 }, { x: 4, y: 3 }, { x: 4, y: 5 }])),
+
+  beetle: () => make({ world: 'jungle', me: { x: 3, y: 4 }, foes: [{ kind: 'beetle', x: 8, y: 4 }] }, { x: 8, y: 4 }, trick('roll', line(7, 4), { ready: false, to: { x: 4, y: 4 } })),
+  wasp: () => versus('jungle', 'wasp', 'darter', 5, attack('bite')),
+  'snapper-bite': () => versus('jungle', 'snapper', undefined, 5, attack('bite')),
+  'snapper-pull': () => versus('jungle', 'snapper', undefined, 7, fling('pull', 6)),
+
+  cinder: () => versus('volcano', 'cinder', undefined, 5, trick('selfdestruct', [{ x: 5, y: 4 }, ...round(5, 4)], { ready: false, to: { x: 5, y: 4 } })),
+  stoker: () => versus('volcano', 'stoker', undefined, 6, trick('flames', [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 4, y: 3 }, { x: 4, y: 5 }], { ready: false })),
+  hammerer: () => versus('volcano', 'hammerer', undefined, 5, trick('inner', round(5, 4))),
+
+  bat: () => versus('neon', 'thug', 'batter', 5, fling('knock', 3)),
+  bottle: () => versus('neon', 'thug', 'bottler', 7, attack('throw')),
+  drone: () => versus('neon', 'drone', undefined, 7, attack('gun')),
+  bouncer: () => make({ world: 'neon', me: { x: 5, y: 4 }, foes: [{ kind: 'bouncer', nature: 'bruiser', x: 6, y: 4 }] }, { x: 5, y: 4 }, fling('throw', 2), { from: { x: 3, y: 4 }, to: { x: 6, y: 4 } }),
 };

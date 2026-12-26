@@ -1,4 +1,5 @@
 /** Every attack with its versions. The first of each is how it is now. Only for the page in `animations/`: the game itself uses `chosen.ts`. */
+import { foes } from './foes';
 import { hurt } from './hurt';
 import { drafts, player } from './player';
 import { trooper } from './trooper';
@@ -9,8 +10,10 @@ export interface Version {
   /** What is different about it, in a few words. */
   about: string;
   /** Null is how it is now. */
-  move: Move | null;
+  move: Choice | null;
 }
+/** One, or several that belong together: a blow and what comes before it. Those go by what they are for. */
+type Choice = Move | Record<string, Move>;
 export interface Entry {
   id: string;
   name: string;
@@ -23,7 +26,7 @@ export interface Entry {
 export interface Group { id: string; name: string; entries: Entry[] }
 
 const NOW: Version = { name: 'As it is now', about: 'To compare with', move: null };
-const entry = (id: string, name: string, when: string, keys: string | string[], ...versions: [name: string, about: string, move: Move][]): Entry => ({
+const entry = (id: string, name: string, when: string, keys: string | string[], ...versions: [name: string, about: string, move: Choice][]): Entry => ({
   id, name, when, keys: [keys].flat(), versions: [NOW, ...versions.map(([name_, about, move]) => ({ name: name_, about, move }))],
 });
 
@@ -85,6 +88,126 @@ export const GROUPS: Group[] = [
       entry('ready', 'Ready shot', 'You were ready, and somebody walked into it.', 'player/ready',
         ['Already aiming', 'Fires at once and stays on them', player.waited],
         ['Drops and fires', 'Down low in one jump', player.spin]),
+    ],
+  },
+  {
+    id: 'station', name: 'Crawlers, brutes and spitters', entries: [
+      entry('crawler', 'Crawler bites', 'It is next to you.', 'crawler/bite',
+        ['Pounce', 'Jumps up at your chest and bites there', foes.pounce],
+        ['At the legs', 'Shoots in low, clamps on and tears', foes.legBite]),
+      entry('brute-smash', 'Brute smashes', 'It raises its arms on its own turn, and brings them down on the next.', ['brute/windup smash', 'brute/smash'],
+        ['Both fists', 'Up over its head and held there, then both into the floor', foes.bothFists],
+        ['One great fist', 'Drawn far back, then over the top', foes.oneFist]),
+      entry('brute-charge', 'Brute charges', 'You are in a straight line.', 'brute/charge',
+        ['Shoulder first', 'Bent low, one shoulder forward, heels dug in at the end', foes.shoulderDown],
+        ['On all fours', 'Gallops on its fists like an ape', foes.onAllFours]),
+      entry('spitter', 'Spitter spits', 'It can see you.', 'spitter/throw',
+        ['Rears back', 'Fills up, then the whole neck comes forward', foes.heave],
+        ['Brings it up', 'Retches twice, then a low hard spit', foes.retch]),
+    ],
+  },
+  {
+    id: 'pirate', name: 'Pirate Bay', entries: [
+      entry('crab', 'Crab pinches', 'It is next to you.', 'crab/bite',
+        ['One big claw', 'Raised high and brought down', foes.bigClaw],
+        ['Both at once', 'Wide open, shut, and it pulls', foes.clap]),
+      entry('boarder-gun', 'Boarder shoots', 'He has one shot.', 'pirate 0/gun',
+        ['Like a duel', 'Side on, muzzle at the ceiling, then down onto you', foes.duel('L')],
+        ['From the hip', 'Crouched, and it nearly takes his arm off', foes.snap('L')]),
+      entry('boarder-knife', 'Boarder stabs', 'He is next to you.', 'pirate 0/sword',
+        ['Under the ribs', 'Right up close, in low and driven upwards', player.gutStab],
+        ['From above', 'Raised high and brought down point first', player.fromAbove]),
+      entry('duellist-gun', 'Duellist shoots', 'He has one shot.', 'pirate 1/gun',
+        ['Like a duel', 'Side on, muzzle at the ceiling, then down onto you', foes.duel('R')],
+        ['From the hip', 'Crouched, and it nearly takes his arm off', foes.snap('R')]),
+      entry('duellist-sword', 'Duellist cuts', 'He is next to you.', 'pirate 1/sword',
+        ['Down from the shoulder', 'A step in and a full cut across the body', player.shoulderCut],
+        ['Rising cut', 'Coiled low, then up from hip to shoulder', player.risingCut]),
+      entry('cannoneer', 'Cannoneer fires', 'He marks where it will land, and fires on his next turn.', ['cannoneer/windup cannonball', 'cannoneer/cannonball'],
+        ['Shoved back', 'Feet wide, and the shot pushes him along the floor', foes.braced],
+        ['On one knee', 'Kneels and points it at the sky', foes.fromTheKnee]),
+      entry('knock', 'A big one knocks you back', 'Cannoneers and yetis, when you stand too close.', all('knock', 'cannoneer', 'yeti'),
+        ['Shoulder', 'Drops low and rams you', foes.barge],
+        ['Boot', 'Knee up, then a straight kick', foes.kick]),
+    ],
+  },
+  {
+    id: 'mine', name: 'The mine', entries: [
+      entry('burrower-burst', 'Digger comes up', 'It was under the floor.', 'burrower/burst',
+        ['Breaches', 'Straight up out of the floor, teeth first', foes.breach],
+        ['Claws first', 'Two hands on the edge, and it hauls itself out', foes.clawsFirst]),
+      entry('burrower-bite', 'Digger claws at you', 'It is next to you.', 'burrower/bite',
+        ['Digs at you', 'Three quick ones, left and right', foes.diggingClaws]),
+      entry('pickaxe', 'Miner throws the pickaxe', 'He can see you.', 'miner/throw',
+        ['Overarm', 'Leans back and throws with the whole body', foes.pickaxeOver],
+        ['Round the side', 'Flat and hard', foes.pickaxeSide]),
+      entry('dynamite', 'Blaster throws dynamite', 'He lights it on one turn and throws it on the next.', ['miner/windup dynamite', 'miner/dynamite'],
+        ['Overarm', 'Held up behind him while it burns', foes.dynamiteOver],
+        ['Underarm', 'A high slow toss', foes.dynamiteUnder]),
+      entry('yeti', 'Yeti leaps', 'It crouches on one turn and lands on the next.', ['yeti/windup leap', 'yeti/leap'],
+        ['Fists first', 'Comes down with both arms', foes.fistsDown],
+        ['Feet first', 'Higher, arms out, and stamps', foes.feetFirst]),
+    ],
+  },
+  {
+    id: 'castle', name: 'The castle', entries: [
+      entry('ghost', 'Ghost grabs you', 'It is next to you.', 'ghost/bite',
+        ['Reaches in', 'Both hands into your chest, and pulls', foes.reachesIn],
+        ['Rakes', 'One hand, then the other', foes.rakes]),
+      entry('sentinel', 'Knight with a sword', 'You are next to him.', 'knight 0/sword',
+        ['Down from the shoulder', 'A step in and a full cut across the body', player.shoulderCut],
+        ['Run through', 'A low lunge. The blade stays in, turns, and comes out', player.runThrough]),
+      entry('lancer', 'Knight with a lance', 'He reaches two tiles.', 'knight 1/sword',
+        ['Drives it in', 'From far back, with all his weight', foes.lanceCharge],
+        ['Over the top', 'High grip, point down', foes.lanceDown]),
+      entry('armour', 'Walking armour swings', 'It raises the sword on one turn and swings on the next.', ['armour/windup cleave', 'armour/cleave'],
+        ['Wide sweep', 'From over the shoulder, right round', foes.greatSweep],
+        ['Straight down', 'Over its head and into the floor', foes.greatDrop]),
+    ],
+  },
+  {
+    id: 'jungle', name: 'The jungle', entries: [
+      entry('beetle', 'Beetle rolls', 'You are in a straight line.', 'beetle/roll',
+        ['Curls up', 'Legs in, and over and over', foes.bowl],
+        ['Spins up first', 'On the spot like a wheel in mud, then it goes', foes.wheelspin]),
+      entry('wasp', 'Wasp stings', 'It is next to you.', 'wasp/bite',
+        ['Curls under', 'Rears up and jabs twice with the tail', foes.stingUnder],
+        ['Swoops', 'Up, down onto you, and off to one side', foes.swoop]),
+      entry('snapper-bite', 'Snapper bites', 'It is next to you.', 'snapper/bite',
+        ['Snaps shut', 'Back, forward, clack', foes.snapUp],
+        ['From above', 'Down over you, and it swallows', foes.bitesDown]),
+      entry('snapper-pull', 'Snapper pulls you in', 'You are two or three tiles away.', 'snapper/pull',
+        ['Like a whip', 'Fast out and fast back', foes.whip],
+        ['Hauls', 'Leans back with all its weight', foes.haul]),
+    ],
+  },
+  {
+    id: 'volcano', name: 'The volcano', entries: [
+      entry('cinder', 'Cinder blows itself up', 'It got to you.', 'cinder/selfdestruct',
+        ['Swells', 'Bigger and brighter until it bursts', foes.swells],
+        ['Goes quiet', 'Sinks down and goes dark. Then it is too late', foes.goesQuiet]),
+      entry('stoker', 'Stoker sprays fire', 'You are in front of him.', 'stoker/flames',
+        ['Side to side', 'Sweeps it across all of it', foes.sideToSide],
+        ['Leans into it', 'Straight ahead, and it pushes back', foes.leansIn]),
+      entry('hammerer', 'Hammerer pounds the floor', 'The ring round it, or the one after that.', ['hammerer/windup inner', 'hammerer/inner', 'hammerer/windup outer', 'hammerer/outer'],
+        ['Both at once', 'Up, and down, and they bounce', foes.bothHammers],
+        ['Left, right, both', 'Two to get going, then the big one', foes.drumming]),
+    ],
+  },
+  {
+    id: 'neon', name: 'Neon city', entries: [
+      entry('bat', 'Thug swings the bat', 'You are next to him.', 'thug/knock',
+        ['Home run', 'Steps in, and right round', foes.homeRun],
+        ['At the knees', 'Low, from the other side', foes.kneecaps]),
+      entry('bottle', 'Thug throws a bottle', 'He can see you.', 'thug/throw',
+        ['Overarm', 'Leans back and throws with the whole body', foes.bottleOver],
+        ['Underarm', 'A high lazy one', foes.bottleUnder]),
+      entry('drone', 'Drone shoots', 'It can see you.', 'drone/gun',
+        ['Three shots', 'Each one pushes it back', foes.stream],
+        ['Banks', 'Slips sideways and shoots on the way back', foes.banks]),
+      entry('bouncer', 'Bouncer throws you', 'You are next to him.', 'bouncer/throw',
+        ['By the collar', 'Swings you back, then out', foes.overTheRope],
+        ['Both palms', 'One hard shove', foes.showsYouOut]),
     ],
   },
   {
@@ -162,7 +285,7 @@ export function pick(choices: Record<string, string>): Moves {
   const moves: Moves = {};
   for (const { id, keys, versions } of ENTRIES) {
     const move = versions.find((v) => v.name === choices[id])?.move;
-    if (move) for (const k of keys) moves[k] = move;
+    if (move) for (const k of keys) moves[k] = typeof move === 'function' ? move : move[k.split('/')[1]!];
   }
   return moves;
 }

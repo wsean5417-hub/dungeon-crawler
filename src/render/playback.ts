@@ -20,6 +20,12 @@ function chosen(view: View, u: UnitView | undefined, what: string): Move | undef
   if (!u || view.reducedMotion) return undefined;
   return view.moves[`${u.shape || u.kind}/${what}`] ?? view.moves[`${u.kind}/${what}`];
 }
+/** Lets go of a stance that was only the start of something, when what comes next is as it always was. */
+function relax(u: UnitView | undefined): void {
+  if (!u?.pose.held) return;
+  u.pose.held = false;
+  u.pose.rig?.rest();
+}
 /** Runs it. Whatever the blow did is shown when it says so, and in any case before it is over. */
 async function perform(move: Move, act: Omit<Act, 'land' | 'path' | 'tiles' | 'hits'> & Partial<Act>, land: (at?: Vector3) => Promise<unknown>): Promise<void> {
   let landing: Promise<unknown> | undefined;
@@ -174,6 +180,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
           await perform(pound, { view, u, to: middle, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits, tiles: e.tiles }, () => (e.hits.length ? wound(e.hits, u) : miss()));
           break;
         }
+        relax(u);
         face(u, middle.x + 0.5, middle.y + 0.5);
         await view.tween(380, (t) => {
           u.body.position.y = Math.sin(t * Math.PI) * 0.7;
@@ -207,6 +214,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
           });
           break;
         }
+        relax(u);
         await strike(view, e);
         view.setFloor(e.floor);
         if (e.hits.length) await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
@@ -473,7 +481,10 @@ async function stun(view: View, id: string, long = true): Promise<void> {
   view.floatText(id, 'Stunned', '#ffd166');
   const daze = chosen(view, u, 'stunned');
   if (u && daze) await perform(daze, { view, u, to: placeOf(u) }, async () => {});
-  else if (long) await view.wait(350);
+  else {
+    relax(u);
+    if (long) await view.wait(350);
+  }
 }
 
 const isEnemy = (view: View, id: string) => (view.units.get(id)?.kind ?? 'player') !== 'player';
@@ -584,6 +595,7 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
     if (hit.hp <= 0) view.remove(hit.target);
     return;
   }
+  if (hit.hp <= 0) relax(u);
   await view.tween(260, (t) => {
     u.material.emissive.setScalar((1 - t) * 0.9);
     u.body.scale.set(1 + (1 - t) * 0.15, 1 - (1 - t) * 0.15, 1 + (1 - t) * 0.15);
