@@ -26,8 +26,7 @@ it('random play never breaks anything: every mix', () => {
     const end = fuzz(s, seed, 60);
     for (const e of end.enemies) expect(threatened(end, e)).toHaveLength(120);
   }
-});
-
+}, 30_000);
 
 it.each(BOSSES)('random play never breaks anything: $kind', ({ kind }) => {
   for (let seed = 1; seed <= 42; seed++) {

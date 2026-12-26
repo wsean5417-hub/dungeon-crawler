@@ -3,7 +3,7 @@ import { GRID_W } from '../src/engine/balance';
 import { inRoom, tileIndex, UNREACHED } from '../src/engine/grid';
 import { moveField } from '../src/engine/fight';
 import { dice } from '../src/engine/random';
-import type { Action, FightState } from '../src/engine/types';
+import type { Action, FightState, GameEvent } from '../src/engine/types';
 
 /** Something a player might press, sensible or not. */
 export function randomAction(s: FightState, id: string, roll: (n: number) => number): Action {
@@ -58,6 +58,17 @@ export function broken(s: FightState): string | null {
   return null;
 }
 
+/** Big hits are always shown a turn before they land. Returns whose was not, or null. */
+function unshown(before: FightState, events: GameEvent[]): string | null {
+  const struck = new Set<string>();
+  for (const e of events) {
+    if (e.type !== 'strike' && e.type !== 'smash') continue;
+    if (struck.has(e.id) || !before.enemies.find((o) => o.id === e.id)?.windup) return `${e.id} never showed its hit`;
+    struck.add(e.id);
+  }
+  return null;
+}
+
 /** Plays random actions, checking everything after each one. Returns how it ended. */
 export function fuzz(start: FightState, seed: number, rounds: number): FightState {
   const roll = dice(seed);
@@ -70,7 +81,7 @@ export function fuzz(start: FightState, seed: number, rounds: number): FightStat
     const r = applyAction(s, id, action);
     if (JSON.stringify(s) !== before) throw new Error(`${action.type} changed its input`);
     if (!r.ok) continue;
-    const wrong = broken(r.state);
+    const wrong = broken(r.state) ?? unshown(s, r.events);
     if (wrong) throw new Error(`${wrong} after ${JSON.stringify(action)} in round ${s.round}: ${JSON.stringify(r.events).slice(0, 1500)}`);
     s = r.state;
   }

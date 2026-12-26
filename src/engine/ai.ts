@@ -26,6 +26,8 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
     soak(state, enemy, events);
     clearFallen(state, events);
     if (enemy.hp <= 0) continue;
+    // The Commander sent it ahead of its turn, and the players have yet to see what it is about to do.
+    if (enemy.windup && events.some((e) => e.type === 'windup' && e.id === enemy.id)) continue;
     takeTurn(state, enemy, events);
     if (standing(state).length === 0) return;
   }
