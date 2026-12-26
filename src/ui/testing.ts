@@ -13,7 +13,7 @@ export interface Setup {
   melee: MeleeKind;
   gun: GunKind;
   grenades: number;
-  enemies: Record<EnemyKind, number>;
+  enemies: Record<'crawler' | 'trooper' | 'brute', number>;
   room: TestRoom;
   look: Look;
 }
@@ -28,7 +28,7 @@ const ABOUT: Record<MeleeKind | GunKind | 'grenade', string> = {
   grenade: `Grenades: throw one up to ${GRENADE.range} tiles, over anything. It goes off after the enemies move, for ${GRENADE.damage} damage to everyone within a tile, you too.`,
 };
 const ROOMS: Record<TestRoom, string> = { plain: 'Usual mix.', store: 'Barrels everywhere.', quiet: 'They have not noticed you yet.', medbay: 'With extra health lying about.' };
-const KINDS: [EnemyKind, string][] = [['crawler', 'Crawlers'], ['trooper', 'Troopers'], ['brute', 'Brutes']];
+const KINDS: [keyof Setup['enemies'], string][] = [['crawler', 'Crawlers'], ['trooper', 'Troopers'], ['brute', 'Brutes']];
 
 export const newSetup = (): Setup => ({
   melee: 'axe',
@@ -145,7 +145,7 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
       }),
     );
   const total = lineupOf(setup).length;
-  const counter = ([kind, text]: [EnemyKind, string]) => {
+  const counter = ([kind, text]: [keyof Setup['enemies'], string]) => {
     const line = document.createElement('div');
     line.className = 'counter';
     const name = document.createElement('span');

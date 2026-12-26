@@ -58,7 +58,8 @@ const HELD: Record<MeleeKind | GunKind, () => Part[]> = {
     [box(0.1, 0.18, 0.08), 0x8a5a30, 0.12, 0.52, 0.27],
   ],
 };
-const BUILDERS: Record<'player' | Nature, (melee: MeleeKind, gun: GunKind) => BufferGeometry> = {
+/** Natures without a model of their own yet look like a hunter. */
+const BUILDERS: Partial<Record<Nature, (melee: MeleeKind, gun: GunKind) => BufferGeometry>> & Record<'player' | 'hunter', (melee: MeleeKind, gun: GunKind) => BufferGeometry> = {
   player: (melee, gun) =>
     build([
       [pill(0.1, 0.16), 0xb8481a, 0, 0.18, -0.12],
@@ -142,13 +143,16 @@ const BUILDERS: Record<'player' | Nature, (melee: MeleeKind, gun: GunKind) => Bu
     ]),
 };
 
-export const HEIGHT: Record<UnitKind, number> = { player: 1.3, crawler: 0.85, trooper: 1.3, brute: 1.6 };
+export const HEIGHT: Record<UnitKind, number> = { player: 1.3, crawler: 0.85, trooper: 1.3, brute: 1.6,
+  spitter: 1, crab: 0.7, pirate: 1.3, cannoneer: 1.5, burrower: 0.9, miner: 1.3, yeti: 1.7, ghost: 1.4, knight: 1.4, armour: 1.6, beetle: 0.8, wasp: 1.2,
+  snapper: 1.4, cinder: 0.8, stoker: 1.4, hammerer: 1.7, thug: 1.3, drone: 1.2, bouncer: 1.7, queen: 1.9, commander: 1.5, warden: 1.9, twin: 1.5, foreman: 1.7,
+};
 
 const cache = new Map<string, BufferGeometry>();
 export function unitGeometry(look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun'): BufferGeometry {
   const key = look === 'player' ? `${look} ${melee} ${gun}` : look;
   let g = cache.get(key);
-  if (!g) cache.set(key, (g = BUILDERS[look](melee, gun)));
+  if (!g) cache.set(key, (g = (BUILDERS[look] ?? BUILDERS.hunter)(melee, gun)));
   return g;
 }
 

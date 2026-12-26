@@ -48,8 +48,8 @@ const HOVER = new Color(0xf3efe2);
 /** Tiles that give you away now, and those that might after the enemies' next step. */
 const EYE = { now: new Color(0xf3efe2), soon: new Color(0x6f9a9b) };
 
-const SPILL: Record<FloorKind, Color> = { fire: new Color(0x8a3a16), ice: new Color(0xcdeeff), water: new Color(0x2f7fd6) };
-const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0) };
+const SPILL: Record<FloorKind, Color> = { fire: new Color(0x8a3a16), ice: new Color(0xcdeeff), water: new Color(0x2f7fd6), acid: new Color(0x9ccc2a) };
+const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0), acid: new Color(0xa6d93a) };
 const BARREL_HEIGHT = 0.8;
 /** Tints a whole model: greyed out while it has not noticed anyone, orange while it burns. */
 const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };
@@ -527,7 +527,7 @@ export class View {
   private add(u: Player | Enemy): void {
     const shapeOf = this.look ? realUnit : unitGeometry;
     const geometry: BufferGeometry = u.kind === 'player' ? shapeOf('player', u.melee, u.gun) : shapeOf(u.nature);
-    const pose = this.look ? this.poseFor(u.kind === 'player' || u.kind === 'trooper' ? 'person' : u.kind) : null;
+    const pose = this.look ? this.poseFor(u.kind === 'crawler' || u.kind === 'brute' ? u.kind : 'person') : null;
     const material = pose?.material ?? this.toonMaterial();
     const body = new Object3D();
     const model = new Mesh(geometry, material);

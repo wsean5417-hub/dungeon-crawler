@@ -46,7 +46,7 @@ const RIPPLES = 10;
 const SPECKS = 420;
 /** How long a tile goes on smoking after its fire is out, in seconds. */
 const SMOULDER = 9;
-const POOL = { ice: new Color('#6fa9c4'), water: new Color('#0a2740') };
+const POOL = { ice: new Color('#6fa9c4'), water: new Color('#0a2740'), acid: new Color('#7fae1c') };
 const matrix = new Matrix4();
 const corner = new Vector3();
 const shade = new Color();

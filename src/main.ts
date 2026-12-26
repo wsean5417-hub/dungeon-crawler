@@ -621,6 +621,7 @@ const BARRELS = {
   fire: { name: 'Fuel barrel', leaves: 'fire, which burns' },
   ice: { name: 'Coolant barrel', leaves: 'ice, which is slow to cross' },
   water: { name: 'Water barrel', leaves: 'water, which puts out fire' },
+  acid: { name: 'Acid barrel', leaves: 'acid, which hurts to step in' },
 };
 /** Nothing burns once the room is clear. */
 const spills = (b: Barrel) => b.leaves !== 'fire' || state?.status !== 'exploring';
