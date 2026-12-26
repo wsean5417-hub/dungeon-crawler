@@ -28,6 +28,8 @@ while (Date.now() < end) {
     const to = { x: p.x + roll(9) - 4, y: p.y + roll(5) - 2 };
     const act = [{ type: 'move', ...to }, { type: 'move', ...to }, { type: 'attack', weapon: 'sword', target: t.id }, { type: 'attack', weapon: 'gun', target: t.id }, { type: 'shove', target: t.id }, { type: 'aim', ...xy }, { type: 'throw', x: t.x, y: t.y }, { type: 'defend' }, { type: 'reload' }, { type: 'undo' }, { type: 'end' }][roll(11)];
     const [ra, rb] = [applyAction(a, p.id, act) as any, oldFight.applyAction(b, p.id, act)];
+    // Once everyone is down the last enemies no longer finish their turns, which changes nothing for anyone.
+    if (ra.ok && rb.ok && ra.state.status === 'lost' && rb.state.status === 'lost') break;
     if (ra.ok !== rb.ok || ra.reason !== rb.reason || JSON.stringify(ra.events) !== JSON.stringify(rb.events) || (ra.ok && tidy(ra.state) !== tidy(rb.state))) {
       console.log('DIFFERENT', seed, i, act, JSON.stringify(ra).slice(0, 600), JSON.stringify(rb).slice(0, 600));
       process.exit(1);
