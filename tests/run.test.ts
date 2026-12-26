@@ -30,6 +30,7 @@ describe('a run', () => {
 
   it('two passages part ways, so that the next room lies clear of the one not taken', () => {
     let forks = 0;
+    const seen = { entry: new Set<number>(), exit: new Set<number>() };
     for (let seed = 1; seed <= 40; seed++) {
       const run = startRun(seed, [{ id: 'p0', name: '' }]);
       const fight = enterRoom(run);
@@ -37,14 +38,20 @@ describe('a run', () => {
         const next = nextRoom(run, { ...fight, status: 'left', players: fight.players.map((p) => ({ ...p, leaving: exit.id })) });
         const room = enterRoom(next);
         expect(enterRoom(loseLife(next)).entry).toBe(room.entry);
-        if (fight.exits.length < 2) return expect(room.entry).toBe(room.h / 2);
+        if (fight.exits.length < 2) {
+          seen.entry.add(room.entry);
+          seen.exit.add(exit.tiles[0]!.y);
+          return;
+        }
         forks++;
         const top = exit.tiles[0]!.y + 1 - room.entry;
         const other = fight.exits[1 - i]!.tiles[0]!.y + 1;
-        expect(other + 1 <= top || other - 1 >= top + room.h).toBe(true);
+        expect(other + 2 <= top || other - 2 >= top + room.h).toBe(true);
       });
     }
     expect(forks).toBeGreaterThan(20);
+    expect(seen.entry.size).toBeGreaterThan(3);
+    expect(seen.exit.size).toBeGreaterThan(3);
   });
 
   it('a lost life restarts the same room with the health you came in with, but at least half', () => {

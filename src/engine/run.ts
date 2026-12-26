@@ -16,7 +16,7 @@ export interface Run {
   players: (Recruit & { hp: number })[];
   /** Counts from 1, which is also what it is when left out. */
   level?: number;
-  /** Where this room was entered, if the one before it had two doors. */
+  /** Where this room can be entered, if the one before it had two doors. */
   side?: Side | undefined;
   /** Whose enemies live here. The space station if left out. */
   world?: WorldId;
@@ -127,7 +127,9 @@ export function nextRoom(run: Run, fight: FightState): Run {
   const chosen = fight.players.find((p) => p.leaving)?.leaving;
   const door = Math.max(0, fight.exits.findIndex((e) => e.id === chosen));
   // Two passages part ways: the room behind the upper one lies further up, so it is entered near its lower end, and the other way round.
-  const side = fight.exits.length < 2 ? undefined : door ? 'top' : 'bottom';
+  // A tile stays free between it and the other passage.
+  const [upper, lower] = fight.exits;
+  const side: Side | undefined = upper && lower && { near: door ? 'top' : 'bottom', most: lower.tiles[0]!.y - upper.tiles[0]!.y - 2 };
   return { ...run, players, side, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };
 }
 

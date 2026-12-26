@@ -28,7 +28,7 @@ function bare(n = 1): FightState {
   Object.assign(s.players[0]!, { x: 3, y: 4 });
   return s;
 }
-const SIDES = [undefined, 'top', 'bottom'] as const;
+const SIDES = [undefined, { near: 'top', most: 2 }, { near: 'bottom', most: 2 }] as const;
 const push = { type: 'push', x: 4, y: 4 };
 
 describe('puzzle rooms', () => {

@@ -709,10 +709,11 @@ describe('random rooms', () => {
     let barrels = 0;
     for (let seed = 0; seed < 300; seed++) {
       const n = (seed % 4) + 1;
-      const side = ([undefined, 'top', 'bottom'] as const)[Math.floor(seed / 7) % 3];
+      const side = ([undefined, { near: 'top', most: 2 }, { near: 'bottom', most: 3 }] as const)[Math.floor(seed / 7) % 3];
       const s = makeRoom(seed % ROOMS, kindFor(seed), seed, team(n), DOORS, undefined, { side });
       expect(makeRoom(seed % ROOMS, kindFor(seed), seed, team(n), DOORS, undefined, { side })).toEqual(s);
-      expect(s.entry).toBe(side === 'top' ? 2 : side === 'bottom' ? s.h - 2 : s.h / 2);
+      expect(s.entry).toBeGreaterThanOrEqual(side?.near === 'bottom' ? s.h - 3 : 2);
+      expect(s.entry).toBeLessThanOrEqual(side?.near === 'top' ? 2 : s.h - 2);
       expect(Math.abs(s.players[0]!.y + 0.5 - s.entry)).toBeLessThan(1);
       seen.add(JSON.stringify(s.crates));
       if (s.alertedAt === null) quiet++;

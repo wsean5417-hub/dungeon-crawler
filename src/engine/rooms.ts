@@ -57,12 +57,15 @@ const SMALL = [{ w: 10, h: 8 }, { w: 11, h: 8 }, { w: 12, h: 8 }];
 /** Big enough to creep around in. */
 const LARGE = { w: 12, h: 10 };
 
-/** Where in the left wall a room is entered. */
-export type Side = 'top' | 'bottom';
+/** Which end of the left wall a room is entered near, and how far from that end the middle of the door can be. */
+export interface Side {
+  near: 'top' | 'bottom';
+  most: number;
+}
 
 /** Which world it is: its theme, and how many worlds in, which makes everyone tougher. */
 export interface Place {
-  /** In the middle if left out. */
+  /** Anywhere if left out. */
   side?: Side | undefined;
   world?: WorldId;
   level?: number;
@@ -89,10 +92,10 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
   const like = Math.min(room + scale.ahead, ROOMS - 1);
   const usual = hard && like > 0 ? HARD[kind][like - 1]! : LINEUPS[like]![roll(LINEUPS[like]!.length)]!;
   const count = lineup?.length ?? Math.round((usual.length + scale.extra + (WORLDS[world ?? 'station'].extra ?? 0)) * ENEMY_COUNT[players.length - 1]!);
+  const { entry, exits } = placeDoors(doors, w, h, seed, side);
   const kinds = lineup ?? Array.from({ length: count }, (_, i) => native(usual[i % usual.length]!, world));
 
   for (;;) {
-    const entry = entryAt(h, side);
     const starts = startTiles(entry - roll(2), h, players.length);
     const taken = new Set<number>(starts.map((t) => tileIndex(t.x, t.y)));
     const place = (x: number, y: number): Vec | null => {
@@ -102,7 +105,6 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       return { x, y };
     };
     // The tiles by the doors stay clear.
-    const exits = placeDoors(doors, w, h);
     const door = exits.flatMap((e) => e.tiles);
     for (const t of door) taken.add(tileIndex(t.x, t.y));
 
@@ -179,25 +181,31 @@ export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: 
   }
 }
 
-/** In line with the doors of a room that has two, so that the room lies clear of the passage behind the other one. */
-const entryAt = (h: number, side?: Side) => (side === 'top' ? 2 : side === 'bottom' ? h - 2 : h / 2);
-
 const startTiles = (first: number, h: number, count: number) =>
   [0, -2, 2, -3, 3, -4, 4].map((dy) => first + dy).filter((y) => y >= 0 && y < h).slice(0, count).map((y, i): Vec => ({ x: i % 2, y }));
 
-/** One door in the middle of the right wall, or two spread along it. */
-function placeDoors(doors: Door[], w: number, h: number): Exit[] {
-  const tops = doors.length > 1 ? [1, h - 3] : [h / 2 - 1];
-  return doors.map((d, i) => ({ ...d, tiles: [0, 1].map((dy) => ({ x: w - 1, y: tops[i]! + dy })) }));
+/** The least distance from the middle of a door to a corner, and between the middles of two doors. */
+const CORNER = 2;
+const APART = 4;
+
+/** Puts the way in somewhere along the left wall, and one or two doors somewhere along the right one. */
+function placeDoors(doors: Door[], w: number, h: number, seed: number, side?: Side): { entry: number; exits: Exit[] } {
+  // Dice of its own, so that a room looks the same however it is entered.
+  const roll = dice(mix(seed, 301));
+  const from = (least: number, most: number) => least + roll(Math.max(0, most - least) + 1);
+  const along = from(CORNER, side ? Math.min(side.most, h - CORNER) : h - CORNER);
+  const entry = side?.near === 'bottom' ? h - along : along;
+  const first = from(CORNER, doors.length > 1 ? h - CORNER - APART : h - CORNER);
+  const middles = [first, from(first + APART, h - CORNER)];
+  return { entry, exits: doors.map((d, i) => ({ ...d, tiles: [-1, 0].map((dy) => ({ x: w - 1, y: middles[i]! + dy })) })) };
 }
 
 /** A room without enemies, whose door opens once the puzzle is solved. Solving it in few steps is the bonus goal. */
 function makePuzzle(room: number, kind: 'crates' | 'mirrors', seed: number, players: Recruit[], doors: Door[], side?: Side): FightState {
   const roll = dice(seed);
   const { w, h } = SMALL[0]!;
-  const entry = entryAt(h, side);
+  const { entry, exits } = placeDoors(doors, w, h, seed, side);
   const starts = startTiles(entry, h, players.length);
-  const exits = placeDoors(doors, w, h);
   const late = room > 2;
   const { crates, best, ...board } = (kind === 'crates' ? crateBoard : mirrorBoard)({ w, h, starts, doors: exits, entry, roll }, late);
   const state = setUp({ w, h, crates, starts, enemies: [], doors: exits, entry, quiet: false }, players, seed);
