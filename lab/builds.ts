@@ -1,3 +1,4 @@
+import { LEVELS } from '../src/engine/scaling';
 import { dice, mix } from '../src/engine/random';
 import type { Recruit } from '../src/engine/types';
 import { type Levels, open, UPGRADE_IDS, UPGRADES, type Upgrade, type UpgradeId } from '../src/engine/upgrades';
@@ -36,6 +37,7 @@ const TWEAKS: Record<string, (n: number) => void> = {
   health: (k) => (UPGRADES.health.apply = (s, n) => (s.hp += k * n)),
   armour: (k) => (UPGRADES.armour.apply = (s, n) => (s.armour += k * n)),
   most: (n) => (UPGRADES.health.max = UPGRADES.armour.max = n),
+  extra: (n) => LEVELS.forEach((l) => (l.extra += n)),
   shared: () => (shared = true),
   ready: (k) => (UPGRADES.handgun.apply = (s, n) => ((s.damage.handgun += n), (s.ready.handgun += k * n))),
 };

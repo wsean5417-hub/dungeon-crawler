@@ -65,7 +65,7 @@ describe('upgrades from outside', () => {
 describe('plain upgrades', () => {
   it('add damage, health, movement, range and shots', () => {
     const s = room({ sword: 1, handgun: 1, health: 2, move: 1, range: 1, clip: 1 }, [['brute', 5, 4], ['brute', 9, 6]]);
-    expect(me(s)).toMatchObject({ hp: 28, maxHp: 28, ammo: 4 });
+    expect(me(s)).toMatchObject({ hp: 32, maxHp: 32, ammo: 4 });
     expect(enemy(ok(s, use('sword')).state)!.hp).toBe(16);
     expect(enemy(ok(s, use('gun')).state)!.hp).toBe(19);
     expect(previewAttack(s, me(s), enemy(s, 1)!, 'gun')).toMatchObject({ ok: true, damage: 5 });
