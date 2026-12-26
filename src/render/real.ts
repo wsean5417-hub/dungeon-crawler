@@ -198,7 +198,7 @@ const box = new Box3();
  * Writes down for each point whom it goes along with. A head and everything on it are one piece, and so is
  * anything pinned. The rest is soft: each point moves by itself. `by` is how much larger the model will be made.
  */
-export function settle(parts: Part[], build: Build, by = 1): Part[] {
+export function settle(parts: Part[], build: Build, by = 1, kind = ''): Part[] {
   const head = HEADS[build];
   const walks = ['person', 'big', 'huge', 'egg', 'brute', 'stilts'].includes(build);
   for (const [g] of parts) {
@@ -231,7 +231,7 @@ export function settle(parts: Part[], build: Build, by = 1): Part[] {
     }
     g.setAttribute('about', new BufferAttribute(to, 3));
   }
-  if (rig.on) bind(parts, build, by);
+  if (rig.on) bind(parts, build, by, kind);
   return parts;
 }
 
@@ -424,8 +424,8 @@ export const kept = (key: string, make: () => Part[]) => {
   return g;
 };
 export const unitParts = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun'): Part[] =>
-  look === 'charger' ? settle(crawler('#4a5228', '#77704a', '#23260f', '#ff9a1e', false), 'crawler')
-  : look === 'flanker' ? settle(crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true), 'crawler')
+  look === 'charger' ? settle(crawler('#4a5228', '#77704a', '#23260f', '#ff9a1e', false), 'crawler', 1, 'crawler 0')
+  : look === 'flanker' ? settle(crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true), 'crawler', 1, 'crawler 1')
   : look === 'smasher' ? settle(brute(), 'brute')
   : settle(person(look, melee, gun), 'person');
 export const realUnit = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun') =>

@@ -36,7 +36,7 @@ export const realMound = () => cache.get('mound') ?? cache.set('mound', forge(mo
 /** What it is made of, before it is joined. */
 export function partsOf(kind: string, variant = 0): Part[] {
   const by = scaleOf(kind, variant);
-  return move(settle(FOES[kind]!.looks[variant]!(), buildOf(kind, variant), by), new Matrix4().makeScale(by, by, by));
+  return move(settle(FOES[kind]!.looks[variant]!(), buildOf(kind, variant), by, kind), new Matrix4().makeScale(by, by, by));
 }
 export const scaleOf = (kind: string, variant = 0): number => FOES[kind]!.size ?? TALLER[buildOf(kind, variant)] ?? 1;
 export function realFoe(kind: string, variant = 0): BufferGeometry {

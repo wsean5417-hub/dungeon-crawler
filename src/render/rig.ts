@@ -5,7 +5,7 @@
  *
  * Off unless something needs it, and then every model and shader is exactly as it was without this file.
  */
-import { Box3, BufferAttribute, type BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import { Box3, BufferAttribute, type BufferGeometry, Color, Matrix4, Quaternion, Vector3 } from 'three';
 
 export const rig = { on: false };
 
@@ -39,6 +39,22 @@ export interface Skeleton {
   legs: Record<Side, Leg>;
   /** Both hands are on the same thing. */
   both: boolean;
+  /** Not like a person at all. Then none of the above but `by` counts. */
+  beast?: Beast;
+}
+/** Those who are not like a person: what turns about where. Feet stay on the floor while the body moves over them. */
+interface Beast {
+  body: Vector3;
+  head?: Vector3;
+  tail?: Vector3;
+  jaw?: Vector3;
+  /** Claws, scythes, sleeves: whatever is at the front, right and left. `rider` if they are on the head's part. */
+  arms?: { R: Vector3; L: Vector3; rider?: Side[] };
+  feet: Vector3;
+  /** Where it bites, or spits, on its head. */
+  mouth: Vector3;
+  /** The far ends of its arms. */
+  tips: Record<Side, Vector3>;
 }
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const smooth = (from: number, to: number, x: number) => {
@@ -60,10 +76,116 @@ const LIKE_A_BRUTE = {
 const mirrored = (v: Vector3, s: Side) => V(v.x, v.y, v.z * sign(s));
 
 type Bound = [a: number, b: number, much: number];
+const [BODY, HEAD, TAIL, JAW, LOW] = [0, 1, 2, 7, 8];
+const CLAW = { R: 3, L: 4 };
+const FOOT = { R: 5, L: 6 };
+interface Whole { c: Vector3; min: Vector3; max: Vector3; size: Vector3; loose: boolean; limb: Limb | undefined }
+interface Kind extends Omit<Beast, 'tips'> { where: (v: Vector3, part: Whole) => Bound }
+const alone = (bone: number): Bound => [bone, 0, 0];
+const legsOut = (from: number, to: number) => (v: Vector3): Bound => [BODY, FOOT[sideOf(v.z)], smooth(from, to, Math.abs(v.z))];
+const bothSides = (x: number, y: number, z: number) => ({ R: V(x, y, z), L: V(x, y, -z) });
+const crawls = (y: number): Kind => ({
+  body: V(-0.05, y, 0), head: V(0.28, y, 0), tail: V(-0.48, y, 0), feet: V(0, y, 0.17), mouth: V(0.72, y - 0.06, 0), arms: { ...bothSides(0.54, y - 0.04, 0.07), rider: ['R', 'L'] },
+  where: (v, { c, max, min }) =>
+    Math.max(max.z, -min.z) > 0.3 ? legsOut(0.15, 0.48)(v)
+    : c.x > 0.57 && c.y < y ? alone(CLAW[sideOf(c.z)])
+    : c.x < -0.45 && c.y > y + 0.02 && max.y > y + 0.09 && y < 0.32 ? [BODY, TAIL, c.y > y + 0.2 ? 1 : smooth(-0.46, -0.6, v.x)]
+    : [BODY, HEAD, smooth(0.24, 0.36, v.x)],
+});
+/** By name, or by name and look. */
+const KINDS: Record<string, Kind> = {
+  'crawler 0': crawls(0.35),
+  'crawler 1': crawls(0.29),
+  spitter: {
+    body: V(-0.05, 0.4, 0), head: V(0.22, 0.52, 0), jaw: V(0.4, 0.86, 0), feet: V(0, 0.4, 0.13), mouth: V(0.7, 0.89, 0),
+    where: (v, { c, loose, max }) => loose ? legsOut(0.13, 0.44)(v) : c.x > 0.5 && max.y < 0.88 && c.y > 0.65 ? alone(JAW) : v.x > 0.14 || c.x > 0.2 ? [BODY, HEAD, smooth(0.48, 0.74, v.y)] : alone(BODY),
+  },
+  beetle: {
+    body: V(-0.1, 0.33, 0), head: V(0.34, 0.28, 0), feet: V(0, 0.3, 0.2), mouth: V(0.66, 0.6, 0),
+    where: (v, { c, loose }) => loose ? legsOut(0.2, 0.46)(v) : c.x > 0.36 ? alone(HEAD) : alone(BODY),
+  },
+  burrower: {
+    body: V(-0.1, 0.33, 0), head: V(0.36, 0.28, 0), arms: bothSides(0.14, 0.29, 0.2), feet: V(-0.3, 0.26, 0.2), mouth: V(0.7, 0.27, 0),
+    where: (v, { c, loose }) => loose ? (c.x > 0 ? [BODY, CLAW[sideOf(c.z)], smooth(0.18, 0.3, Math.abs(v.z))] : legsOut(0.2, 0.32)(v)) : [BODY, HEAD, smooth(0.32, 0.5, v.x)],
+  },
+  cinder: {
+    body: V(0, 0.4, 0), feet: V(0, 0.33, 0.19), mouth: V(0.28, 0.5, 0),
+    where: (v, { loose }) => (loose ? legsOut(0.19, 0.44)(v) : alone(BODY)),
+  },
+  crab: {
+    body: V(0, 0.35, 0), arms: bothSides(0.13, 0.35, 0.24), feet: V(0, 0.36, 0.2), mouth: V(0.45, 0.4, 0),
+    where: (v, { c, loose }) => loose ? legsOut(0.2, 0.55)(v) : c.x > 0.12 && Math.abs(c.z) > 0.2 ? [BODY, CLAW[sideOf(c.z)], smooth(0.22, 0.32, Math.abs(v.z) + Math.max(0, v.x - 0.25))] : alone(BODY),
+  },
+  wasp: {
+    body: V(0.05, 0.9, 0), head: V(0.2, 0.9, 0), tail: V(-0.1, 0.83, 0), feet: V(0, 0, 0), mouth: V(0.4, 0.76, 0),
+    where: (v, { c, loose }) => loose ? alone(BODY) : c.x < -0.25 && Math.abs(c.z) < 0.04 ? [BODY, TAIL, smooth(-0.12, -0.24, v.x)] : c.x > 0.22 ? alone(HEAD) : alone(BODY),
+  },
+  drone: {
+    body: V(0, 0.95, 0), head: V(0, 0.86, 0), feet: V(0, 0, 0), mouth: V(0.38, 0.64, 0),
+    where: (_, { max }) => alone(max.y < 0.88 ? HEAD : BODY),
+  },
+  ghost: {
+    body: V(0, 0.9, 0), head: V(0, 1.2, 0), arms: bothSides(-0.01, 1.08, 0.13), feet: V(0, 0, 0), mouth: V(0.12, 1.28, 0),
+    where: (v, { c }) => c.x > 0.08 && Math.abs(c.z) > 0.16 && c.y > 0.65 && c.y < 1.15 ? [BODY, CLAW[sideOf(c.z)], smooth(0, 0.1, v.x)] : [BODY, HEAD, Math.abs(v.z) < 0.22 && c.y > 0.95 ? smooth(1.16, 1.25, v.y) : 0],
+  },
+  snapper: {
+    body: V(0, 0.12, 0), head: V(0.02, 1.02, 0), jaw: V(0.02, 1.02, 0), feet: V(0, 0, 0), mouth: V(0.5, 1.03, 0),
+    where: (v, { c, max }) => max.y < 0.4 && Math.hypot(c.x, c.z) < 0.7 ? alone(LOW) : c.x > 0.1 && c.y > 0.72 ? alone(c.y < 1.0 ? JAW : HEAD) : c.y > 0.95 ? alone(HEAD) : [LOW, BODY, smooth(0.05, 0.6, v.y)],
+  },
+  twin: {
+    body: V(0, 0.6, 0), arms: bothSides(0, 0.95, 0.45), feet: V(0, 0.4, 0.15), mouth: V(0.45, 1.08, 0),
+    where: (v, { c, limb, min }) => limb || (Math.abs(c.z) > 0.42 && c.x > 0.16) ? alone(CLAW[sideOf(c.z)]) : min.y < 0.3 && c.y < 0.45 && Math.abs(c.z) > 0.04 ? [BODY, FOOT[sideOf(c.z)], smooth(0.42, 0.24, v.y)] : alone(BODY),
+  },
+  queen: {
+    body: V(0, 0.92, 0), head: V(0.2, 1.24, 0), tail: V(-0.16, 0.9, 0), arms: bothSides(0.14, 1.12, 0.17), feet: V(0, 0.92, 0.13), mouth: V(0.55, 1.22, 0),
+    where: (v, { c, loose }) =>
+      loose ? alone(BODY)
+      : c.x < -0.35 && Math.abs(c.z) < 0.45 && c.y < 1.15 && !(Math.abs(c.z) > 0.2 && c.y > 0.6 && c.x > -0.4) ? [BODY, TAIL, smooth(-0.14, -0.3, v.x)]
+      : c.x > 0.12 && Math.abs(c.z) > 0.22 && c.y > 1.0 && c.y < 1.45 ? [BODY, CLAW[sideOf(c.z)], smooth(0.17, 0.3, Math.abs(v.z))]
+      : Math.abs(c.z) > 0.2 && c.y < 1.0 ? [BODY, FOOT[sideOf(c.z)], smooth(0.92, 0.2, v.y)]
+      : [BODY, HEAD, v.x > 0.05 ? smooth(1.2, 1.32, v.y) : 0],
+  },
+  commander: {
+    body: V(0, 0.92, 0), head: V(0, 1.235, 0), arms: { R: V(-0.01, 1.66, 0.12), L: V(0.05, 0.92, -0.33), rider: ['R'] }, feet: V(0, 0.86, 0.19), mouth: V(0.12, 1.8, 0),
+    where: (v, { c, limb, max, size }) =>
+      (limb && c.z > 0.08) || (c.x > 0.13 && c.z > 0.16 && c.y > 1.5) ? alone(CLAW.R)
+      : c.z < -0.27 && c.x > 0.05 && c.y > 0.8 && c.y < 1.1 ? alone(CLAW.L)
+      : c.y > 1.21 ? alone(HEAD)
+      : max.y < 0.9 && Math.abs(c.z) > 0.08 && size.z < 0.4 ? [BODY, FOOT[sideOf(c.z)], smooth(0.88, 0.45, v.y)]
+      : alone(BODY),
+  },
+};
+function bindBeast(parts: [BufferGeometry, unknown][], kind: Kind, by: number): void {
+  const { where, ...own } = kind;
+  const beast: Beast = { ...own, tips: { R: own.mouth.clone(), L: own.mouth.clone() } };
+  const far = { R: 0, L: 0 };
+  const v = V(0, 0, 0);
+  for (const [g, stuff] of parts) {
+    const p = g.getAttribute('position') as BufferAttribute;
+    const { min, max } = box.setFromBufferAttribute(p).clone();
+    const c = min.clone().add(max).multiplyScalar(0.5);
+    const part: Whole = { c, min, max, size: max.clone().sub(min), loose: ((stuff as number[])[4] ?? 0) < 0, limb: g.userData.limb as Limb | undefined };
+    const to = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const b = where(v.fromBufferAttribute(p, i), part);
+      to.set(b, i * 3);
+      for (const s of ['R', 'L'] as const) {
+        if (!own.arms || (b[0] !== CLAW[s] && !(b[1] === CLAW[s] && b[2] > 0.9))) continue;
+        const d = v.distanceTo(own.arms[s]);
+        if (d > far[s]) [far[s], beast.tips[s]] = [d, v.clone()];
+      }
+    }
+    g.setAttribute('bone', new BufferAttribute(to, 3));
+  }
+  const like = LIKE_A_PERSON;
+  if (parts[0]) parts[0][0].userData.skeleton = { by, hips: like.hips, waist: like.waist, neck: like.neck, arms: {}, legs: { R: like.leg, L: like.leg }, both: false, beast } satisfies Skeleton;
+}
 const box = new Box3();
 
 /** Says for each point of a model which bones it goes along with. Called before the parts are joined and scaled. */
-export function bind(parts: [BufferGeometry, unknown][], build: string, by: number): void {
+export function bind(parts: [BufferGeometry, unknown][], build: string, by: number, kind = ''): void {
+  const beast = KINDS[kind] ?? KINDS[kind.split(' ')[0]!];
+  if (beast) return bindBeast(parts, beast, by);
   const heavy = build === 'brute';
   if (!heavy && !['person', 'big', 'huge'].includes(build)) return;
   const like = heavy ? LIKE_A_BRUTE : LIKE_A_PERSON;
@@ -220,9 +342,38 @@ export interface Stance {
   fall?: [forwards: number, roll?: number, spin?: number];
   /** Squashed is less than 1. */
   tall?: number;
+  /** How long it has been falling to pieces, in seconds: for empty armour. */
+  apart?: number;
+  /** For those who are not like a person, instead of everything up to the elbows. */
+  b?: Pose4;
+}
+/** Angles are positive for: down at the front, to its right, and rolled to its right. */
+export interface Pose4 {
+  at?: P3;
+  tip?: number;
+  turn?: number;
+  roll?: number;
+  head?: P3;
+  headTip?: number;
+  headTurn?: number;
+  /** How far the mouth is open. */
+  jaw?: number;
+  tail?: [tip: number, turn: number];
+  /** Moves an arm, and turns it inwards and up. */
+  R?: P3;
+  L?: P3;
+  armR?: [inwards: number, up: number];
+  armL?: [inwards: number, up: number];
+  footR?: P3;
+  footL?: P3;
+  /** Legs up and out, or curled in below. */
+  splay?: number;
 }
 const N = 60;
-const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46 } as const;
+/** The same for those who are not like a person. The two are told apart by how long they are. */
+const M = 48;
+const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37 } as const;
+const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46, apart: 50 } as const;
 export type Numbers = Float64Array;
 
 const UP = V(0, 1, 0);
@@ -242,6 +393,11 @@ function joint(out: Matrix4, about: Vector3, turn: number, tip: number, roll: nu
 }
 
 export function restOf(sk: Skeleton): Numbers {
+  if (sk.beast) {
+    const n = new Float64Array(M);
+    n[BT.tall] = 1;
+    return n;
+  }
   const n = new Float64Array(N);
   n[AT.both] = sk.both ? 1 : 0;
   n[AT.tall] = 1;
@@ -271,13 +427,21 @@ function trunk(sk: Skeleton, n: Numbers): void {
 /** Everything a stance says is written over `from`. What it leaves out stays as it was, and hands stay where they were on the chest. */
 export function stand(sk: Skeleton, from: Numbers, s: Stance): Numbers {
   const n = new Float64Array(from);
+  if (sk.beast) {
+    for (const [key, v] of Object.entries({ ...s.b, go: s.go, up: s.up, aside: s.aside, fall: s.fall, tall: s.tall })) {
+      const i = BT[key as keyof typeof BT];
+      if (typeof v === 'number') n[i] = v;
+      else v?.forEach((x, k) => (n[i + k] = x ?? 0));
+    }
+    return n;
+  }
   trunk(sk, from);
   const before = chest.clone().invert();
   const put = (i: number, v: number | readonly (number | undefined)[] | undefined) => {
     if (typeof v === 'number') n[i] = v;
     else v?.forEach((x, k) => (n[i + k] = x ?? 0));
   };
-  for (const key of ['hip', 'turn', 'tip', 'roll', 'twist', 'lean', 'side', 'nod', 'look', 'tilt', 'footR', 'footL', 'go', 'up', 'aside', 'fall', 'both', 'tall'] as const) put(AT[key], s[key]);
+  for (const key of ['hip', 'turn', 'tip', 'roll', 'twist', 'lean', 'side', 'nod', 'look', 'tilt', 'footR', 'footL', 'go', 'up', 'aside', 'fall', 'both', 'tall', 'apart'] as const) put(AT[key], s[key]);
   trunk(sk, n);
   const rest = restOf(sk);
   for (const side of ['R', 'L'] as const) {
@@ -321,7 +485,8 @@ export function stand(sk: Skeleton, from: Numbers, s: Stance): Numbers {
 }
 
 export function between(a: Numbers, b: Numbers, k: number, out: Numbers): Numbers {
-  for (let i = 0; i < N; i++) out[i] = a[i]! + (b[i]! - a[i]!) * k;
+  for (let i = 0; i < a.length; i++) out[i] = a[i]! + (b[i]! - a[i]!) * k;
+  if (a.length === M) return out;
   for (const s of ['R', 'L'] as const) {
     const i = AT[s] + 3;
     q1.fromArray(a, i).slerp(q2.fromArray(b, i), k).toArray(out, i);
@@ -375,6 +540,9 @@ function reach(upper: Matrix4, lower: Matrix4, a0: Vector3, b0: Vector3, c0: Vec
 export class Rig {
   readonly bones = { value: new Float32Array(BONES * 12) };
   readonly rigged = { value: 0 };
+  /** How much of it has gone up in smoke. */
+  readonly fade = { value: 0 };
+  readonly ember = { value: new Color(0xff7a22) };
   /** Where what is held ended up: takes a point of it, along its own sides, to the model. */
   readonly holds: Record<Side, Matrix4> = { R: new Matrix4(), L: new Matrix4() };
   /** The most that a hand or foot could not reach, for finding stances that are impossible. */
@@ -390,10 +558,12 @@ export class Rig {
 
   rest(): void {
     this.rigged.value = 0;
+    this.fade.value = 0;
   }
 
   set(sk: Skeleton, given: Numbers): void {
     const { all } = this;
+    if (sk.beast) return this.setBeast(sk, sk.beast, given);
     const n = this.now;
     n.set(given);
     this.strain = 0;
@@ -481,9 +651,43 @@ export class Rig {
         hand.elements[14]! += got.z - at.z;
       } else hand.copy(lower);
     }
-    // Falling over, all in one piece.
-    const [forwards, roll, spin] = [n[AT.fall]!, n[AT.fall + 1]!, n[AT.fall + 2]!];
-    const tall = n[AT.tall]!;
+    if (n[AT.apart]! > 0) this.shed(sk, n[AT.apart]!);
+    this.topple([n[AT.fall]!, n[AT.fall + 1]!, n[AT.fall + 2]!], n[AT.tall]!);
+    this.head.copy(sk.neck).setY(sk.neck.y + 0.15).applyMatrix4(all[SKULL]!);
+    this.heart.copy(sk.waist).setY(sk.waist.y + 0.25).applyMatrix4(all[CHEST]!);
+    this.send(sk.by);
+  }
+
+  private setBeast(sk: Skeleton, b: Beast, n: Numbers): void {
+    const { all } = this;
+    this.strain = 0;
+    this.rigged.value = 1;
+    const three = (i: number): P3 => [n[i]!, n[i + 1]!, n[i + 2]!];
+    const body = joint(all[BODY]!, b.body, n[BT.turn]!, n[BT.tip]!, n[BT.roll]!, ...three(BT.at));
+    all[LOW]!.identity();
+    const on = (bone: number, parent: Matrix4, about: Vector3 | undefined, turn: number, tip: number, by: P3 = [0, 0, 0]) => {
+      if (about) all[bone]!.multiplyMatrices(parent, joint(m1, about, turn, tip, 0, ...by));
+      else all[bone]!.copy(parent);
+    };
+    on(HEAD, body, b.head, n[BT.headTurn]!, n[BT.headTip]!, three(BT.head));
+    on(JAW, all[HEAD]!, b.jaw, 0, n[BT.jaw]!);
+    on(TAIL, body, b.tail, n[BT.tail + 1]!, n[BT.tail]!);
+    for (const s of ['R', 'L'] as const) {
+      const i = BT[s === 'R' ? 'armR' : 'armL'];
+      on(CLAW[s], b.arms?.rider?.includes(s) ? all[HEAD]! : body, b.arms?.[s], -n[i]! * sign(s), -n[i + 1]!, three(BT[s]));
+      // Feet do not go along: where they are is said by itself.
+      const foot = three(BT[s === 'R' ? 'footR' : 'footL']);
+      joint(all[FOOT[s]]!, spare[1]!.set(b.feet.x, b.feet.y, b.feet.z * sign(s)), 0, 0, -n[BT.splay]! * sign(s), foot[0] - n[BT.go]!, foot[1], foot[2] - n[BT.aside]!);
+    }
+    this.topple(three(BT.fall), n[BT.tall]!);
+    this.head.copy(b.mouth).applyMatrix4(all[HEAD]!);
+    this.heart.copy(b.body).applyMatrix4(body);
+    this.send(sk.by);
+  }
+
+  /** Falling over, all in one piece. */
+  private topple([forwards, roll, spin]: P3, tall: number): void {
+    const { all } = this;
     if (forwards || roll || spin || tall !== 1) {
       joint(m2, spare[13]!.set(0, 0, 0), spin, forwards, roll);
       if (tall !== 1) m2.multiply(m1.makeScale(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall)));
@@ -491,8 +695,41 @@ export class Rig {
       this.holds.R.premultiply(m2);
       this.holds.L.premultiply(m2);
     }
-    this.head.copy(sk.neck).setY(sk.neck.y + 0.15).applyMatrix4(all[SKULL]!);
-    this.heart.copy(sk.waist).setY(sk.waist.y + 0.25).applyMatrix4(all[CHEST]!);
+  }
+
+  /** Every piece falls by itself, bounces once and lies still. */
+  private shed(sk: Skeleton, t: number): void {
+    const { all } = this;
+    const arm = (s: Side) => V(0.2, 0.92, 0.3 * sign(s));
+    const leg = (s: Side) => V(0.02, 0.35, 0.12 * sign(s));
+    // Which bones, their middle, how thick, which way it goes, and how it turns: about z, then about x.
+    const pieces: [number[], Vector3, number, P3, number, number][] = [
+      [[SKULL], V(sk.neck.x, sk.neck.y + 0.15, 0), 0.13, [0.55, 1.1, 0.25], -5, 1],
+      [[HIPS, CHEST], V(0, 0.95, 0), 0.16, [-0.1, 0, 0], 1.35, 0.2],
+      [[ARM.R, ARM.R + 1, ARM.R + 2], arm('R'), 0.08, [0.15, 0.5, 0.9], 0.15, 1.45],
+      [[ARM.L, ARM.L + 1, ARM.L + 2], arm('L'), 0.08, [0.25, 0.3, -0.9], -0.12, -1.45],
+      [[LEG.R, LEG.R + 1, LEG.R + 2], leg('R'), 0.09, [0.05, 0, 0.35], -0.3, 1.45],
+      [[LEG.L, LEG.L + 1, LEG.L + 2], leg('L'), 0.09, [-0.05, 0, -0.3], 0.4, -1.45],
+    ];
+    for (const [i, [bones, whole, thick, [dx, dy, dz], a, r]] of pieces.entries()) {
+      const late = Math.max(0, t - [0, 0.1, 0.02, 0.05, 0.16, 0.2][i]!);
+      // From wherever it is by now.
+      const middle = whole.applyMatrix4(all[bones.at(-1)!]!);
+      const [high, low] = [Math.max(thick, middle.y), thick];
+      const lands = (dy + Math.sqrt(dy * dy + 2 * 9 * (high - low))) / 9;
+      const after = late - lands;
+      const up = after < 0 ? high + dy * late - 4.5 * late * late : low + Math.max(0, 0.9 * after - 4.5 * after * after);
+      const far = Math.min(late, lands + 0.15);
+      const k = Math.min(1, late / lands);
+      joint(m2, middle, 0, -a * k, r * k, dx * far, up - high, dz * far);
+      for (const n of bones) all[n]!.premultiply(m2);
+      if (bones.includes(ARM.R)) this.holds.R.premultiply(m2);
+      if (bones.includes(ARM.L)) this.holds.L.premultiply(m2);
+    }
+  }
+
+  private send(by: number): void {
+    const { all } = this;
     const to = this.bones.value;
     all.forEach(({ elements: e }, i) => {
       for (let row = 0; row < 3; row++) {
@@ -500,13 +737,22 @@ export class Rig {
         to[at] = e[row]!;
         to[at + 1] = e[row + 4]!;
         to[at + 2] = e[row + 8]!;
-        to[at + 3] = e[row + 12]! * sk.by;
+        to[at + 3] = e[row + 12]! * by;
       }
     });
   }
 
+  /** Where it bites or spits, in the model. */
+  mouth(sk: Skeleton, out = V(0, 0, 0)): Vector3 {
+    return out.copy(sk.beast?.mouth ?? sk.neck).applyMatrix4(this.all[sk.beast ? HEAD : SKULL]!).multiplyScalar(sk.by);
+  }
+
   /** The end of what a hand holds, in the model: a muzzle, or the point of a blade. `k` is 0 at the grip and 1 at the end. */
   tip(sk: Skeleton, s: Side, k = 1, out = V(0, 0, 0)): Vector3 {
+    if (sk.beast) {
+      const { arms, tips, mouth } = sk.beast;
+      return arms ? out.copy(tips[s]).lerp(arms[s], 1 - k).applyMatrix4(this.all[CLAW[s]]!).multiplyScalar(sk.by) : out.copy(mouth).applyMatrix4(this.all[HEAD]!).multiplyScalar(sk.by);
+    }
     const arm = sk.arms[s];
     if (!arm?.grip) return out.copy(arm?.to ?? this.heart).multiplyScalar(sk.by);
     return out.set(arm.tip * k, arm.top * 0.6, 0).applyMatrix4(this.holds[s]).multiplyScalar(sk.by);
@@ -518,7 +764,7 @@ export class Rig {
  */
 export function faults(r: Rig, sk: Skeleton): { head: number; chest: number; strain: number } {
   const out = { head: 0, chest: 0, strain: r.strain };
-  if (!r.rigged.value) return out;
+  if (!r.rigged.value || sk.beast) return out;
   const heavy = sk.waist.y < 0.75;
   const back = r.chestTurn.clone().invert();
   for (const s of ['R', 'L'] as const) {
@@ -537,4 +783,4 @@ export function faults(r: Rig, sk: Skeleton): { head: number; chest: number; str
 }
 export const skeletonOf = (g: BufferGeometry): Skeleton | null => (g.userData.skeleton as Skeleton | undefined) ?? null;
 /** How far forwards, up and aside all of it has gone. */
-export const gone = (n: Numbers): P3 => [n[AT.go]!, n[AT.up]!, n[AT.aside]!];
+export const gone = (n: Numbers): P3 => (n.length === M ? [n[BT.go]!, n[BT.up]!, n[BT.aside]!] : [n[AT.go]!, n[AT.up]!, n[AT.aside]!]);

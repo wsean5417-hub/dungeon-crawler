@@ -219,6 +219,14 @@ ${bendCode(build)}`)
           .replace('glance *= 1. - walk;', 'glance *= (1. - walk) * (1. - rigged);')
           .replace('bend(position,', 'bend(rigTurn(position, 1.),')
           .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rigTurn(objectNormal, 0.);');
+        // The dead smoulder away in patches.
+        Object.assign(s.uniforms, { fade: this.rig.fade, ember: this.rig.ember });
+        s.fragmentShader = s.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float fade; uniform vec3 ember;')
+          .replace('#include <emissivemap_fragment>', `float left = 1.;
+if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fade * 1.02 + .02; if (left < 0.) discard; }
+#include <emissivemap_fragment>`)
+          .replace('#include <opaque_fragment>', 'if (fade > 0.) outgoingLight = outgoingLight * (1. - fade * .7) + ember * smoothstep(.055, 0., left);\n#include <opaque_fragment>');
       }
       if (build === 'crab') s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.xz = turn(objectNormal.xz, vec2(0.), walk * 1.57);');
     };

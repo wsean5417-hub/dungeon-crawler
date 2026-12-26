@@ -5,7 +5,7 @@ import { playEvents } from '../src/render/playback';
 import { View } from '../src/render/view';
 import type { Enemy } from '../src/engine/types';
 import { isBlade, madeUp } from './armoury';
-import { type Scene, SCENES } from './scenes';
+import { lineUp, type Scene, SCENES } from './scenes';
 
 // Before any model is made.
 rig.on = true;
@@ -58,6 +58,16 @@ export class Stage {
         await view.wait(pause);
       }
     })();
+  }
+
+  /** Only for looking at models: puts these next to each other, all facing right. */
+  lineUp(foes: Parameters<typeof lineUp>[0]): void {
+    this.turn++;
+    this.view.halt();
+    this.shown = '';
+    this.scene = lineUp(foes);
+    this.view.load(this.scene.state, this.scene.look);
+    for (const u of this.view.units.values()) u.body.rotation.y = 0;
   }
 
   /** What passes through what right now. Only for `probe.mjs`. */

@@ -48,6 +48,12 @@ const close = (kind: EnemyKind, nature: Nature, setting: Partial<Setting>, event
 const apart = (gun: GunKind, events: (target: string) => GameEvent[]): Scene =>
   make({ me: { x: 4, y: 4 }, gun, foes: [{ kind: 'trooper', nature: 'hunter', x: 7, y: 4 }] }, { x: 7, y: 4 }, events(E()));
 
+/** One shot from close by, and what it does. */
+const struck = (kind: EnemyKind, nature: Nature, who: 'you' | 'them' = 'them', left = 4, world: WorldId = 'station'): Scene =>
+  make({ world, me: { x: 4, y: 4 }, foes: [{ kind, nature, x: 6, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'attack', id: who === 'you' ? E() : 'me', style: 'gun', hit: hit(who === 'you' ? 'me' : E(), 5, left) }]);
+export const lineUp = (foes: { kind: EnemyKind; nature?: Nature }[]): Scene =>
+  make({ me: { x: 0, y: 7 }, foes: foes.map((f, i) => ({ ...f, x: 1 + i * 2, y: 4 })) }, { x: 5, y: 4 }, []);
+
 export const SCENES: Record<string, () => Scene> = {
   'trooper-aimed': () => make({ foes: [{ kind: 'trooper', nature: 'marksman', x: 7, y: 4 }] }, { x: 7, y: 4 }, [{ type: 'attack', id: E(), style: 'gun', hit: hit('me', 4, 10) }], { from: { x: 4, y: 4 } }),
   'trooper-hip': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'trooper', nature: 'marksman', x: 6, y: 5 }], crates: [{ x: 4, y: 4 }] }, { x: 6, y: 3 },
@@ -67,4 +73,20 @@ export const SCENES: Record<string, () => Scene> = {
   machinegun: () => ({ ...apart('shotgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]), weapon: 'machinegun' }),
   laserrifle: () => ({ ...apart('shotgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]), weapon: 'laserrifle' }),
   acidgun: () => ({ ...apart('shotgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]), weapon: 'acidgun' }),
+
+  'hurt-you': () => struck('trooper', 'hunter', 'you'),
+  blocked: () => make({ me: { x: 4, y: 4 }, foes: [{ kind: 'trooper', nature: 'hunter', x: 6, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'attack', id: E(), style: 'gun', hit: hit('me', 2, 8, { defended: true }) }]),
+  'hurt-people': () => struck('trooper', 'hunter'),
+  'hurt-broad': () => struck('brute', 'smasher'),
+  'hurt-crawling': () => struck('crawler', 'charger'),
+  'stunned-people': () => make({ me: { x: 4, y: 4 }, foes: [{ kind: 'trooper', nature: 'hunter', x: 6, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'stunned', id: E() }]),
+  'stunned-crawling': () => make({ me: { x: 4, y: 4 }, foes: [{ kind: 'crawler', nature: 'charger', x: 6, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'stunned', id: E() }]),
+  'die-you': () => struck('trooper', 'hunter', 'you', 0),
+  'die-people': () => struck('trooper', 'hunter', 'them', 0),
+  'die-broad': () => struck('brute', 'smasher', 'them', 0),
+  'die-armour': () => struck('knight', 'lancer', 'them', 0, 'castle'),
+  'die-crawling': () => struck('crawler', 'charger', 'them', 0),
+  'die-flying': () => struck('drone', 'spotter', 'them', 0, 'neon'),
+  'die-ghost': () => struck('ghost', 'haunter', 'them', 0, 'castle'),
+  'die-plant': () => struck('snapper', 'grabber', 'them', 0, 'jungle'),
 };

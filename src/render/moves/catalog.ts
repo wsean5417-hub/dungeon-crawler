@@ -1,4 +1,5 @@
 /** Every attack with its versions. The first of each is how it is now. Only for the page in `animations/`: the game itself uses `chosen.ts`. */
+import { hurt } from './hurt';
 import { drafts, player } from './player';
 import { trooper } from './trooper';
 import type { Move, Moves } from './types';
@@ -25,6 +26,11 @@ const NOW: Version = { name: 'As it is now', about: 'To compare with', move: nul
 const entry = (id: string, name: string, when: string, keys: string | string[], ...versions: [name: string, about: string, move: Move][]): Entry => ({
   id, name, when, keys: [keys].flat(), versions: [NOW, ...versions.map(([name_, about, move]) => ({ name: name_, about, move }))],
 });
+
+const all = (what: string, ...kinds: string[]) => kinds.map((k) => `${k}/${what}`);
+const PEOPLE = ['trooper', 'pirate', 'miner', 'stoker', 'thug'];
+const BROAD = ['brute', 'yeti', 'hammerer', 'cannoneer', 'bouncer', 'warden', 'foreman'];
+const CRAWLING = ['crawler', 'spitter', 'crab', 'burrower', 'beetle', 'cinder'];
 
 export const GROUPS: Group[] = [
   {
@@ -79,6 +85,58 @@ export const GROUPS: Group[] = [
       entry('ready', 'Ready shot', 'You were ready, and somebody walked into it.', 'player/ready',
         ['Already aiming', 'Fires at once and stays on them', player.waited],
         ['Drops and fires', 'Down low in one jump', player.spin]),
+    ],
+  },
+  {
+    id: 'hit', name: 'Being hit', entries: [
+      entry('hurt-you', 'You are hurt', 'Somebody hits you.', 'player/hurt',
+        ['Flinch', 'A jerk away from it, and back', hurt.flinch],
+        ['Stagger', 'Knocked back a step', hurt.stagger]),
+      entry('blocked', 'You block it', 'You were defending, or it did nothing.', 'player/blocked',
+        ['On the forearms', 'Ducks in behind both arms', hurt.forearms],
+        ['Off the shoulder', 'Turns side on and it glances off', hurt.shrugged]),
+      entry('hurt-people', 'A person is hurt', 'Troopers, pirates, miners, stokers, thugs and knights.', all('hurt', ...PEOPLE, 'knight', 'armour'),
+        ['Flinch', 'A jerk away from it, and back', hurt.flinch],
+        ['Stagger', 'Knocked back a step', hurt.stagger]),
+      entry('hurt-broad', 'A big one is hurt', 'Brutes, yetis, hammerers, cannoneers, bouncers, the Warden and the Foreman.', all('hurt', ...BROAD),
+        ['Hardly notices', 'A twitch, then looks round at you', hurt.hardlyNoticed],
+        ['Rocked back', 'One heavy step to stay up', hurt.rocked]),
+      entry('hurt-crawling', 'A crawling one is hurt', 'Crawlers, spitters, crabs, diggers, beetles, cinders, the plant and the Hive Queen.', all('hurt', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'),
+        ['Recoils', 'Springs back with all legs at once', hurt.recoil],
+        ['Legs buckle', 'Goes down on one side, then shakes itself', hurt.buckle]),
+      entry('stunned-people', 'A person is stunned', 'You shoved them into something.', all('stunned', 'player', ...PEOPLE, 'knight', 'armour', ...BROAD),
+        ['Sways', 'Head loose, does not know which way is up', hurt.sway],
+        ['Down on one knee', 'Drops, shakes the head, gets up', hurt.oneKnee]),
+      entry('stunned-crawling', 'A crawling one is stunned', 'You shoved it into something.', all('stunned', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'),
+        ['Wobbles', 'Every leg wants to go somewhere else', hurt.wobble]),
+    ],
+  },
+  {
+    id: 'dying', name: 'Going down', entries: [
+      entry('die-you', 'You go down', 'Your health is gone.', 'player/die',
+        ['Knees first', 'The legs give, then over sideways', hurt.kneesFirst],
+        ['Off your feet', 'Thrown onto your back', hurt.offFeet]),
+      entry('die-people', 'A person dies', 'Troopers, pirates, miners, stokers and thugs.', all('die', ...PEOPLE),
+        ['Knees first', 'The legs give, then over sideways', hurt.kneesFirst],
+        ['Off their feet', 'Thrown onto their back', hurt.offFeet]),
+      entry('die-broad', 'A big one dies', 'Brutes, yetis, hammerers, cannoneers, bouncers, the Warden and the Foreman.', all('die', ...BROAD),
+        ['Like a tree', 'Stands there, sways, and comes down whole', hurt.tree],
+        ['Knees, then face', 'Drops hard, looks up, falls flat', hurt.heavyKnees]),
+      entry('die-armour', 'A knight falls apart', 'Knights and walking armour.', all('die', 'knight', 'armour'),
+        ['Plates fly', 'Every piece drops on its own', hurt.toPieces],
+        ['Into a heap', 'Sinks to the knees, then comes apart', hurt.heap]),
+      entry('die-crawling', 'A crawling one dies', 'Crawlers, spitters, crabs, diggers, beetles and cinders.', all('die', ...CRAWLING),
+        ['On its back', 'Flips over and the legs fold up', hurt.onItsBack],
+        ['Splat', 'Squashed flat, and it bursts', hurt.splat]),
+      entry('die-flying', 'A flying one dies', 'Wasps and drones.', all('die', 'wasp', 'drone'),
+        ['Spins down', 'Round and round, trailing smoke', hurt.spinDown],
+        ['Like a stone', 'Drops, bounces once', hurt.likeAStone]),
+      entry('die-ghost', 'A ghost is gone', 'It has nothing to fall down.', 'ghost/die',
+        ['Blown thin', 'Stretched out and carried off', hurt.blownThin],
+        ['Pulled under', 'Reaching up as it is dragged into the floor', hurt.pulledUnder]),
+      entry('die-plant', 'The plant dies', 'The snapper in the jungle.', 'snapper/die',
+        ['Withers', 'Wilts until its chin is on the floor', hurt.withers],
+        ['Cut down', 'Over sideways, still snapping', hurt.cutDown]),
     ],
   },
   {
