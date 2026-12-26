@@ -641,7 +641,7 @@ const BARRELS = {
 /** Nothing burns once the room is clear. */
 const spills = (b: Barrel) => b.leaves !== 'fire' || state?.status !== 'exploring';
 const describeBarrel = (b: Barrel) =>
-  `${barrelName(look.world, b.leaves)}: hit it to hurt everyone on the red tiles.${spills(b) ? ` Leaves ${BARRELS[b.leaves]}.` : ''}`;
+  `${barrelName(look.world, b.leaves)}: hit it to hurt everyone on the red tiles.${spills(b) ? ` Leaves ${BARRELS[b.leaves]}.` : ''}${b.leaves === 'fire' ? ' Breaks crates beside it.' : ''}`;
 const describeReach = (e: Enemy) =>
   e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : e.kind === 'crawler' || e.kind === 'trooper' ? `${e.name} can hit purple tiles` : `${e.name}: ${ABOUT[e.kind]}`;
 

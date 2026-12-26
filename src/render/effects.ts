@@ -311,6 +311,16 @@ export class Effects {
     air.burst(cx, 0.3, cz, 1.1, 0.7);
   }
 
+  /** A crate comes apart, down to `height`. */
+  splinter(x: number, y: number, height: number): void {
+    this.air.unblock(x, y);
+    if (height) this.air.block(x, y, height);
+    if (this.still) return;
+    this.dust(x, y, 0.6);
+    this.throwUp('dirt', 26, x + 0.5, 0.6, y + 0.5, 2.6, 3);
+    this.throwUp('ash', 10, x + 0.5, 0.7, y + 0.5, 1.6, 2.2);
+  }
+
   /** Something heavy lands: dust rolls out along the floor, and grit flies up. */
   dust(x: number, y: number, much = 1): void {
     if (this.still) return;

@@ -410,10 +410,10 @@ export const realWeapon = (kind: MeleeKind | GunKind | 'grenade') =>
 
 /** A frame of bars round a box. */
 export const frame = (w: number, h: number, d: number, bar: number, stuff: Stuff, y0 = 0): Part[] => [
-  ...[-1, 1].flatMap((sx) => [-1, 1].map((sz): Part => [slab(bar, h, bar, (sx * (w - bar)) / 2, y0 + h / 2, (sz * (d - bar)) / 2, 0.012), stuff])),
+  ...[-1, 1].flatMap((sx) => [-1, 1].map((sz): Part => [slab(bar, h - 0.012, bar, (sx * (w - bar)) / 2, y0 + h / 2, (sz * (d - bar)) / 2, 0.012), stuff])),
   ...[y0 + bar / 2, y0 + h - bar / 2].flatMap((y) => [-1, 1].flatMap((s): Part[] => [
-    [slab(w, bar, bar, 0, y, (s * (d - bar)) / 2, 0.012), stuff],
-    [slab(bar, bar, d, (s * (w - bar)) / 2, y, 0, 0.012), stuff],
+    [slab(w - 0.008, bar, bar, 0, y, (s * (d - bar - 0.008)) / 2, 0.012), stuff],
+    [slab(bar, bar - 0.006, d - 0.016, (s * (w - bar - 0.014)) / 2, y, 0, 0.012), stuff],
   ])),
 ];
 export const PROPS = {
@@ -464,13 +464,13 @@ export const PROPS = {
   ],
   plate: (): Part[] => [
     [slab(0.84, 0.04, 0.84, 0, 0.02, 0, 0.015), GUNMETAL],
-    ...[[0.72, 0.03, 0, 0.35], [0.72, 0.03, 0, -0.35], [0.03, 0.72, 0.35, 0], [0.03, 0.72, -0.35, 0]].map(([w, d, x, z]): Part => [plain(w!, 0.012, d!, x!, 0.042, z!), glow('#ffffff', 1.2)]),
+    ...[[0.72, 0.03, 0, 0.35], [0.72, 0.03, 0, -0.35], [0.03, 0.72, 0.35, 0], [0.03, 0.72, -0.35, 0]].map(([w, d, x, z]): Part => [plain(w!, 0.012, d!, x!, x ? 0.0435 : 0.042, z!), glow('#ffffff', 1.2)]),
   ],
   medCell: (): Part[] => [
     [slab(0.36, 0.16, 0.26, 0, 0.09, 0, 0.04), ['#d9dcd6', 0.45, 0.1, 0, 0.4]],
     [slab(0.37, 0.025, 0.27, 0, 0.1, 0, 0.01), GUNMETAL],
     [plain(0.15, 0.012, 0.05, 0, 0.172, 0), glow('#4fff7a', 3)],
-    [plain(0.05, 0.012, 0.15, 0, 0.172, 0), glow('#4fff7a', 3)],
+    [plain(0.05, 0.012, 0.15, 0, 0.1735, 0), glow('#4fff7a', 3)],
     [slab(0.12, 0.03, 0.03, 0, 0.19, 0.12, 0.01), STEEL],
   ],
   /** Under a weapon on show. */
@@ -487,7 +487,7 @@ export const PROPS = {
     [plain(0.19, 0.05, 1.7, 0, 0.42, 0), glow('#ff9a2e', 2)],
   ],
 };
-export type Prop = keyof typeof PROPS;
+export type Prop = keyof typeof PROPS | 'broken' | 'wreck';
 
 export const NOISE = `
 float hash31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }

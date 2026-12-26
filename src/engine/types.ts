@@ -63,6 +63,8 @@ export interface Goal {
 /** Low crates halve handgun damage. Tall ones stop shots, and hide you. */
 export interface Crate extends Vec {
   tall?: boolean;
+  /** Was tall until something blew up beside it. */
+  broken?: boolean;
   /** Can be pushed, in puzzle rooms. */
   loose?: boolean;
   /** A mirror on a stand, and which way it leans seen from above. */
@@ -285,6 +287,8 @@ export interface FightState {
   h: number;
   crates: Crate[];
   barrels: Barrel[];
+  /** Where a crate was blown to pieces. Only to be seen: anyone can stand there. */
+  wrecks: Vec[];
   /** Tiles that are not plain floor. */
   floor: FloorTile[];
   /** Med cells dropped by fallen enemies. */
@@ -374,7 +378,7 @@ export type GameEvent =
   /** Someone hits a barrel. */
   | { type: 'burst'; id: string; style: Weapon; x: number; y: number }
   /** A barrel goes off. `floor` is the whole room's, afterwards. */
-  | { type: 'blast'; x: number; y: number; hits: Hit[]; floor: FloorTile[] }
+  | { type: 'blast'; x: number; y: number; hits: Hit[]; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: Vec[] } }
   | { type: 'floor'; floor: FloorTile[] }
   /** Caught fire, or stopped burning. */
   | { type: 'burning'; target: string; on: boolean }

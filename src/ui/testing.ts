@@ -82,6 +82,8 @@ const EXHIBITS: [Exhibit['what'], string][][] = [
   [],
   [['sword', 'Sword'], ['dagger', 'Dagger'], ['axe', 'Battle axe'], ['handgun', 'Handgun'], ['shotgun', 'Shotgun'], ['grenade', 'Grenade']],
 ];
+/** What a fuel barrel leaves of the first two, standing beside them. */
+const BLOWN = [{ what: 'wreck', text: 'Blown up', x: 1.5, up: 0.4 }, { what: 'broken', text: 'Blown in half', x: 3.5, up: 1 }] as const;
 const ROWS = [0.6, 2.7, 4.9, 9.8];
 const BOSS_ROW = 7.3;
 /** One of each look a kind comes in. */
@@ -117,8 +119,9 @@ export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]
   state.floor = [{ x: column(4), y: ROWS[1]!, kind: 'fire', left: null }, { x: 10, y: 3, kind: 'ice', left: null }, { x: 11, y: 3, kind: 'water', left: null }];
   const { names = {} } = THEMES[setup.look.world];
   const called = (what: string, text: string) => names[what as keyof typeof names] ?? text;
-  const exhibits = EXHIBITS.flatMap((row, r) => row.map(([what], i): Exhibit => ({ what, x: column(i), y: ROWS[r]! })));
+  const exhibits = [...BLOWN.map(({ what, x }): Exhibit => ({ what, x, y: ROWS[0]! })), ...EXHIBITS.flatMap((row, r) => row.map(([what], i): Exhibit => ({ what, x: column(i), y: ROWS[r]! })))];
   const pins = [
+    ...BLOWN.map(({ x, text, up }): Pin => ({ text, x, y: ROWS[0]!, up })),
     ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text: called(what, text), x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1 }))),
     ...[...(['fire', 'ice', 'water'] as const).map((leaves) => barrelName(setup.look.world, leaves)), 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5 })),
     { text: 'You', ...spot(0), up: 1.75 },

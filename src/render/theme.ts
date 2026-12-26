@@ -6,6 +6,7 @@ import type { WorldId } from '../engine/worlds';
 import type { Outside } from './outside';
 import { fill, type Pen, type Roll, SIZE } from './pens';
 import { forge, glow, GUNMETAL, kept, move, type Part, plain, type Prop, PROPS, realMaterial, slab, type Stuff } from './real';
+import { flattened, halved } from './wreck';
 import { castle } from './worlds/castle';
 import { jungle } from './worlds/jungle';
 import { mine } from './worlds/mine';
@@ -62,7 +63,7 @@ export interface Theme {
   /** What the light on the wall hangs in, around `x`. The usual one is a strip under a steel hood. */
   lamp?: (x: number, color: string) => Part[];
   /** Things that look different here. */
-  props?: Partial<Record<Prop, () => Part[]>>;
+  props?: Partial<Record<keyof typeof PROPS, () => Part[]>>;
   /** What those are called. */
   names?: Partial<Record<Prop, string>>;
 }
@@ -83,7 +84,13 @@ export const lampsOf = ({ world, light }: Look, sections: number) => Array.from(
 /** With one of each lamp, the light from above is a neutral one. */
 export const moodOf = ({ world, light }: Look) => pick(light === 'all' ? 2 : light, 0, THEMES[world].lights);
 
+const wrecks = new Map<string, BufferGeometry>();
 export const propOf = (world: WorldId, kind: Prop): BufferGeometry => {
+  if (kind === 'broken' || kind === 'wreck') {
+    const key = `${world} ${kind}`;
+    if (!wrecks.has(key)) wrecks.set(key, kind === 'broken' ? halved(propOf(world, 'tall')) : flattened(propOf(world, 'crate')));
+    return wrecks.get(key)!;
+  }
   const own = THEMES[world].props?.[kind];
   return own ? kept(`${world} ${kind}`, own) : kept(`prop ${kind}`, PROPS[kind]);
 };

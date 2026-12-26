@@ -186,7 +186,7 @@ describe('tricks', () => {
     expect(enemy(bang({}))).toMatchObject({ hp: 4, stunned: false });
     expect(enemy(bang({ flash: 1 }))!.stunned).toBe(true);
     const fire = bang({ napalm: 1 });
-    expect(fire.floor.filter((f) => f.kind === 'fire')).toHaveLength(5);
+    expect(fire.floor.filter((f) => f.kind === 'fire')).toHaveLength(9);
     expect(enemy(fire)!.burning).toBe(2);
   });
 

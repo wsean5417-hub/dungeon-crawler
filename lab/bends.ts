@@ -7,12 +7,14 @@
  */
 import { BufferAttribute, type BufferGeometry, Color, Mesh, NoToneMapping, PerspectiveCamera, RawShaderMaterial, Scene, Vector3, WebGLRenderer, WebGLRenderTarget } from 'three';
 import { bendCode, type Build } from '../src/render/pose';
-import { forge, type Part, unitParts } from '../src/render/real';
+import { forge, type Part, PROPS, unitParts } from '../src/render/real';
 import { buildOf, FOE_KINDS, looksOf, partsOf, FOR_NOW, scaleOf } from '../src/render/foes';
+import { THEMES } from '../src/render/theme';
 import { ideas } from '../src/render/bosses';
 
 for (const [k, f] of Object.entries(ideas)) FOR_NOW[k] = { ...f, world: 'castle' };
 const ask = new URLSearchParams(location.search);
+const still = (parts: Part[]) => { for (const [g] of parts) g.setAttribute('about', g.getAttribute('position').clone()); return parts; };
 interface Model { name: string; build: Build; by: number; parts: () => Part[] }
 const all: Model[] = [
   ...(['sword', 'dagger', 'axe'] as const).flatMap((m) => (['handgun', 'shotgun'] as const).map((g): Model => ({ name: `player ${m} ${g}`, build: 'person', by: 1, parts: () => unitParts('player', m, g) }))),
@@ -20,6 +22,11 @@ const all: Model[] = [
   ...(['charger', 'flanker'] as const).map((n): Model => ({ name: n, build: 'crawler', by: 1, parts: () => unitParts(n) })),
   { name: 'smasher', build: 'brute', by: 1, parts: () => unitParts('smasher') },
   ...[...FOE_KINDS, ...Object.keys(ideas)].flatMap((k) => Array.from({ length: looksOf(k) }, (_, i): Model => ({ name: `${k}:${i}`, build: buildOf(k, i), by: scaleOf(k, i), parts: () => partsOf(k, i) }))),
+  // Scenery does not move, but can flicker.
+  ...Object.entries(THEMES).flatMap(([w, { props, walls }]) => [
+    ...(Object.keys(PROPS) as (keyof typeof PROPS)[]).filter((k) => w === 'station' || props?.[k]).map((k): Model => ({ name: `prop ${w} ${k}`, build: 'statue', by: 1, parts: () => still(props?.[k]?.() ?? PROPS[k]()) })),
+    ...walls.map((wall): Model => ({ name: `wall ${w} ${wall.name}`, build: 'statue', by: 1, parts: () => still(wall.parts(0, 2)) })),
+  ]),
 ];
 const wanted = ask.get('show')?.split(',');
 const models = all.filter((m) => !wanted || wanted.some((w) => m.name.startsWith(w)));

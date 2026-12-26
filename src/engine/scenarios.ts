@@ -157,6 +157,7 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
     w: layout.w,
     h: layout.h,
     crates: layout.crates,
+    wrecks: [],
     barrels: layout.barrels ?? [],
     floor: [],
     pickups: layout.pickups ?? [],

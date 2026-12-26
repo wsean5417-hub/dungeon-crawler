@@ -127,6 +127,9 @@ export class View {
   private readonly ray = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
   private readonly crates: InstancedMesh;
+  /** Tall ones blown in half, and what is left of low ones. */
+  private readonly broken: InstancedMesh;
+  private readonly wrecks: InstancedMesh;
   private readonly tall: InstancedMesh;
   private readonly medCells: InstancedMesh;
   private readonly barrels: InstancedMesh;
@@ -213,6 +216,8 @@ void main() {
       return m;
     };
     this.crates = many(TILES);
+    this.broken = many(TILES);
+    this.wrecks = many(TILES);
     this.tall = many(TILES, glassy);
     this.medCells = many(TILES);
     this.barrels = many(TILES);
@@ -245,7 +250,7 @@ void main() {
     }
 
     this.props = [
-      ...([[this.crates, 'crate'], [this.tall, 'tall'], [this.barrels, 'barrel'], [this.medCells, 'medCell'], [this.loose, 'loose'], [this.mirrors, 'mirror'], [this.plates, 'plate'], [this.lamps, 'lamp']] as const).map(([mesh, prop]) => ({ mesh, prop })),
+      ...([[this.crates, 'crate'], [this.broken, 'broken'], [this.wrecks, 'wreck'], [this.tall, 'tall'], [this.barrels, 'barrel'], [this.medCells, 'medCell'], [this.loose, 'loose'], [this.mirrors, 'mirror'], [this.plates, 'plate'], [this.lamps, 'lamp']] as const).map(([mesh, prop]) => ({ mesh, prop })),
       ...this.doors.map((d) => ({ mesh: d.slab, prop: 'door' as const })),
     ];
     this.baseProjection.copy(this.camera.projectionMatrix);
@@ -488,13 +493,7 @@ void main() {
       this.pin([]);
     }
     this.setRoom(state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1));
-    for (const [mesh, crates] of [[this.crates, state.crates.filter((c) => !c.tall && !c.loose && !c.mirror)], [this.tall, state.crates.filter((c) => c.tall)]] as const) {
-      crates.forEach((c, i) => mesh.setMatrixAt(i, matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5)));
-      mesh.count = crates.length;
-      mesh.visible = crates.length > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-    this.low = new Set(state.crates.filter((c) => !c.tall && !c.loose && !c.mirror).map((c) => c.y * GRID_W + c.x));
+    this.setCrates(state.crates, state.wrecks);
     this.doors.forEach((d, i) => {
       const at = this.doorAt[i];
       d.slab.visible = at !== undefined;
@@ -737,6 +736,20 @@ void main() {
     this.invalidate();
   }
 
+  private setCrates(crates: Crate[], wrecks: Vec[]): void {
+    const low = crates.filter((c) => !c.tall && !c.loose && !c.mirror);
+    for (const [mesh, list] of [[this.crates, low.filter((c) => !c.broken)], [this.broken, low.filter((c) => c.broken)], [this.tall, crates.filter((c) => c.tall)], [this.wrecks, wrecks]] as [InstancedMesh, Vec[]][]) {
+      // What is broken is turned a different way each time.
+      const turned = mesh === this.broken || mesh === this.wrecks;
+      list.forEach((c, i) => mesh.setMatrixAt(i, matrix.makeRotationY(turned ? ((c.x + c.y * 3) % 4) * (Math.PI / 2) : 0).setPosition(c.x + 0.5, 0, c.y + 0.5)));
+      mesh.count = list.length;
+      mesh.visible = list.length > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.low = new Set(low.map((c) => c.y * GRID_W + c.x));
+    this.crateList = crates;
+  }
+
   setBarrels(barrels: Barrel[]): void {
     this.barrelList = barrels;
     this.effects.fuses = barrels.filter((b) => b.fuse);
@@ -806,10 +819,20 @@ void main() {
   }
 
   /** The bang, then what it leaves behind. */
-  async blast(x: number, y: number, floor: FloorTile[]): Promise<void> {
+  async blast(x: number, y: number, floor: FloorTile[], broken?: { crates: Crate[]; wrecks: Vec[] }): Promise<void> {
     const leaves = this.barrelList.find((b) => b.x === x && b.y === y)?.leaves ?? 'fire';
     this.setBarrels(this.barrelList.filter((b) => b.x !== x || b.y !== y));
     this.effects.unblock({ x, y });
+    if (broken) {
+      // Whatever is not as it was.
+      for (const c of this.crateList) {
+        const now = broken.crates.find((b) => b.x === c.x && b.y === c.y);
+        if (now && now.tall === c.tall) continue;
+        this.effects.splinter(c.x, c.y, now ? 0.7 : 0);
+      }
+      this.setCrates(broken.crates, broken.wrecks);
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     await this.bang(x, y, leaves);
     this.setFloor(floor);
   }

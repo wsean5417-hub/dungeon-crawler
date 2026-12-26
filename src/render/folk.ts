@@ -188,7 +188,7 @@ type Skin = ReturnType<typeof skinAt>;
 export const jacket = (skin: Skin, stuff: Stuff, { from = 1.15, to = 0.74, gap = 0.4, out = 0.018 }: { from?: number; to?: number; gap?: number; out?: number } = {}): Part[] =>
   both((s): Part[] => [[clothPanel((u, v) => {
     const y = from - (from - to) * v;
-    const a = gap * (0.55 + 0.45 * v) + (Math.PI + 0.03 - gap * (0.55 + 0.45 * v)) * u;
+    const a = gap * (0.55 + 0.45 * v) + (Math.PI + (s > 0 ? 0.03 : -0.02) - gap * (0.55 + 0.45 * v)) * u;
     return skin(y, a * s, out + 0.006 * Math.sin(u * 17 + v * 6) + 0.012 * Math.max(0, 1 - u * 9));
   }, s), stuff]]);
 /** A strap or a sash across the body, through points given as height and angle. */

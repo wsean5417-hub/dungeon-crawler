@@ -394,11 +394,11 @@ function twin(heads: boolean): Part[] {
   // The coat: buttoned round the middle, tails behind, and a bow under the chin.
   const wrap = (from: number, to: number, gap: number, out: number, stuff: Stuff, waves = 0.006): Part[] => both((s): Part[] => [[sheet((u, v) => {
     const k = s > 0 ? 1 - u : u;
-    return eggAt(from + (to - from) * v, (gap * (1.25 - 0.5 * v) + (Math.PI + 0.03 - gap * (1.25 - 0.5 * v)) * k) * s, out + waves * Math.sin(k * 19 + v * 5));
+    return eggAt(from + (to - from) * v, (gap * (1.25 - 0.5 * v) + (Math.PI + 0.03 - gap * (1.25 - 0.5 * v)) * k) * s, out + (s > 0 ? 0 : 0.009) + waves * Math.sin(k * 19 + v * 5));
   }, 13, 6, 0.016), stuff]]);
   parts.push([paint(loft([[0, 0.315, 0, 0.12], [0, 0.36, 0, 0.215], [0, 0.44, 0, 0.32], [0, 0.55, 0, 0.405], [0, 0.66, 0, 0.452]], { sides: 30, fine: 2, shape: (a, t) => 1 + 0.012 * Math.sin(a * 9 + t * 8) }), legs[0]), ['#fff', legs[1], 0, 0, 0.8]],
     ...wrap(0.98, 0.62, 0, 0.012, second, 0.003), ...wrap(0.995, 0.6, 0.62, 0.03, main),
-    ...both((s): Part[] => [[sheet((u, v) => { const k = s > 0 ? 1 - u : u; const a = (1.75 + 1.32 * k) * s; const p = eggAt(0.64, a, 0.03 + v * 0.1); return V(p.x * (1 + v * 0.1), 0.64 - v * (heads ? 0.44 : 0.3) * (0.55 + 0.45 * k), p.z * (1 - v * 0.12) + 0.01 * Math.sin(u * 14) * v); }, 8, 5, 0.016), main]]),
+    ...both((s): Part[] => [[sheet((u, v) => { const k = s > 0 ? 1 - u : u; const a = (1.75 + 1.32 * k) * s; const p = eggAt(0.64, a, (s > 0 ? 0.03 : 0.038) + v * 0.1); return V(p.x * (1 + v * 0.1), 0.64 - v * (heads ? 0.44 : 0.3) * (0.55 + 0.45 * k), p.z * (1 - v * 0.12) + 0.01 * Math.sin(u * 14) * v); }, 8, 5, 0.016), main]]),
     [loft(range(25).map((i): Ring => { const p = eggAt(0.655, (i / 24) * Math.PI * 2, 0.034); return [p.x, p.y, p.z, 0.014, 0.04]; }), { sides: 7, fine: 1 }), second],
     // The coin on the belt, with their own side showing.
     [taper(V(0.475, 0.655, 0), V(0.51, 0.655, 0), 0.078, 0.078, 22), metal], ...(heads ? [[ball(0.042, 0.51, 0.66, 0, [0.4, 1.15, 0.85], 10), metal] as Part] : range(4).map((i): Part => [tube([V(0.515, 0.61, 0), V(0.515, 0.655, (i - 1.5) * 0.024), V(0.512, 0.705, (i - 1.5) * 0.042)], 0.009, 0.004, 5), metal])),
@@ -467,7 +467,7 @@ function foreman(): Part[] {
     ...both((s): Part[] => [strap(body, [[1.07, 0.55 * s], [1.13, 0.9 * s], [1.14, 1.9 * s], [1.0, 2.9 * s]], 0.045, LEATHER, 0.024), [ball(0.02, ...(body(1.075, 0.52 * s, 0.045).toArray() as [number, number, number]), [1, 1, 1], 9), GOLD]]),
     strap(body, [[0.8, -3.1], [0.79, -1.2], [0.78, 0], [0.79, 1.2], [0.8, 3.1]], 0.06, LEATHER, 0.05), [slab(0.02, 0.085, 0.1, 0.236, 0.78, 0, 0.008), GOLD]);
   // Tongs and a rag at the belt.
-  parts.push(...pin([1, -1].map((k): Part => [tube([V(0.12 + k * 0.012, 0.86, -0.25), V(0.13 - k * 0.012, 0.68, -0.275), V(0.13 - k * 0.028, 0.5, -0.28), V(0.13 + k * 0.004, 0.42, -0.28)], 0.0115, 0.0115, 6), iron]), V(0.12, 0.82, -0.25)), [sheet((u, v) => V(0.14 - u * 0.08, 0.76 - v * 0.2 - 0.02 * Math.sin(u * 5), 0.245 + 0.015 * Math.sin(u * 12 + v * 4)), 4, 4, 0.012), ['#a83a22', 0.9, 0, 0, 1.2]]);
+  parts.push(...pin([1, -1].map((k): Part => [tube([V(0.12 + k * 0.012, 0.86, -0.25), V(0.13 - k * 0.012, 0.68, -0.275), V(0.13 - k * 0.028, 0.5, -0.28), V(0.13 + k * 0.004, 0.42, -0.28)], 0.0115, 0.0115, 6), iron]), V(0.12, 0.7, -0.06)), [sheet((u, v) => V(0.14 - u * 0.08, 0.76 - v * 0.2 - 0.02 * Math.sin(u * 5), 0.245 + 0.015 * Math.sin(u * 12 + v * 4)), 4, 4, 0.012), ['#a83a22', 0.9, 0, 0, 1.2]]);
   // Bare forearms like other people's legs. One hand has the hammer.
   const [elbow, wrist] = [V(0.02, 0.86, -0.43), V(0.27, 0.95, -0.38)];
   const rolled = (e: Vector3, w: Vector3, s: number) => sleeve(V(-0.02, 1.08, 0.285 * s), e, w, shirt, { size: 1.72, bare: 0.5, skin: hide });

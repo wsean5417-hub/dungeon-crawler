@@ -23,11 +23,11 @@ export function caught(state: FightState, barrel: Barrel, tile: Vec): boolean {
   return chain(state, barrel).some((b) => inBlast(b, tile));
 }
 
-/** Covers a tile and the four beside it. */
+/** Covers a tile and the eight round it. */
 export function spill(state: FightState, { x, y }: Vec, kind: FloorKind): void {
   const walls = cratesOnly(state);
-  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-    const t = { x: x + dx, y: y + dy };
+  for (let i = 0; i < 9; i++) {
+    const t = { x: x - 1 + (i % 3), y: y - 1 + Math.floor(i / 3) };
     if (!inRoom(state, t.x, t.y) || walls[tileIndex(t.x, t.y)]) continue;
     const old = state.floor.find((f) => same(f, t));
     // Nothing burns once the room is clear, because there are no turns for it to burn in.
@@ -36,7 +36,16 @@ export function spill(state: FightState, { x, y }: Vec, kind: FloorKind): void {
   }
 }
 
-/** Sets off a barrel and any others in reach. Everyone standing nearby is hurt, whichever side they are on. */
+/** Knocks a tall crate beside a blast down to a low one, and a low one to pieces. True if there was any. */
+function smash(state: FightState, blast: Vec): boolean {
+  const near = state.crates.filter((c) => touching(blast, c));
+  if (!near.length) return false;
+  state.wrecks = [...state.wrecks, ...near.filter((c) => !c.tall).map(({ x, y }) => ({ x, y }))];
+  state.crates = state.crates.filter((c) => c.tall || !near.includes(c)).map((c) => (near.includes(c) ? { x: c.x, y: c.y, broken: true } : c));
+  return true;
+}
+
+/** Sets off a barrel and any others in reach. Fuel breaks crates; the rest only burst. Everyone standing nearby is hurt, whichever side they are on. */
 export function explode(state: FightState, first: Barrel, events: GameEvent[]): void {
   const calm = state.status === 'exploring';
   for (const barrel of chain(state, first)) {
@@ -54,8 +63,15 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
       }
       return hit;
     });
+    const broken = leaves === 'fire' && smash(state, barrel);
     spill(state, barrel, leaves);
-    events.push({ type: 'blast', x, y, hits, floor: state.floor });
+    events.push({ type: 'blast', x, y, hits, floor: state.floor, ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) });
+    // Nothing left to hide inside.
+    for (const e of state.enemies) {
+      if (!e.inside || state.crates.some((c) => same(c, e))) continue;
+      delete e.inside;
+      events.push({ type: 'stance', id: e.id, now: 'appear' });
+    }
     for (const u of near) touchFloor(state, u, [u], events);
   }
 }

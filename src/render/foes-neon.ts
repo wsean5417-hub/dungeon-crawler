@@ -47,7 +47,7 @@ const bat = (nails: boolean): Part[] => [
 
 const bottle = (color: string, lit: boolean): Part[] => [
   [loft([[-0.09, 0, 0, 0.036], [-0.08, 0, 0, 0.042], [0.06, 0, 0, 0.042], [0.11, 0, 0, 0.018], [0.17, 0, 0, 0.016]], { sides: 12, fine: 2, ends: 'flat' }), [color, 0.06, 0.15, 0.12, 0]],
-  [taper(V(-0.05, 0, 0), V(0.035, 0, 0), 0.0435, 0.0435, 12), ['#d8c9a0', 0.8, 0, 0, 0.4]],
+  [taper(V(-0.05, 0, 0), V(0.035, 0, 0), 0.046, 0.046, 12), ['#d8c9a0', 0.8, 0, 0, 0.4]],
   ...(lit ? [[tube([V(0.16, 0, 0), V(0.21, 0.01, 0), V(0.23, 0.04, 0.01)], 0.016, 0.012, 6), ['#cfc4a8', 0.9, 0, 0, 1]], [loft([[0.21, 0.02, 0, 0.022], [0.26, 0.05, 0, 0.04], [0.33, 0.035, 0.01, 0.022], [0.39, 0.05, 0, 0.002]], { sides: 8 }), glow('#ff8a1e', 2.5)]] as Part[] : []),
 ];
 
@@ -86,7 +86,7 @@ function thug(pig: boolean): Part[] {
     ...comb.flatMap((p, i): Part[] => { const out = p.clone().sub(V(HEAD.x - 0.01, HEAD.y, 0)).normalize(); const tall = 0.1 + 0.06 * Math.sin((i / 8) * Math.PI); return [[paint(loft([[p.x - out.x * 0.02, p.y - out.y * 0.02, 0, 0.02, 0.034], [p.x + out.x * tall * 0.6 - 0.012, p.y + out.y * tall * 0.6, 0, 0.014, 0.03], [p.x + out.x * tall - 0.035, p.y + out.y * tall, 0, 0.003]], { sides: 7 }), '#ff2f8a', [CYAN, (q) => (q.distanceTo(HEAD) - 0.17) * 11]), ['#fff', 0.6, 0, 0.12, 1.2]]]; }),
     [sheet((u, v) => { const a = (u - 0.5) * 2.4; return V(HEAD.x - 0.003 + Math.cos(a) * 0.139, HEAD.y + 0.03 - v * 0.042 * (1 - 0.4 * Math.abs(u - 0.5)), Math.sin(a) * 0.113); }, 14, 1, 0.012), ['#120a18', 0.06, 0.6, 0, 0]],
     neon(range(9).map((i) => { const a = (i / 8 - 0.5) * 2.4; return V(HEAD.x + Math.cos(a) * 0.144, HEAD.y + 0.029, Math.sin(a) * 0.117); }), CYAN, 0.006),
-    ...jacket(body, hide, { gap: 0.6, to: 0.8, out: 0.024 }),
+    ...jacket(body, hide, { gap: 0.6, to: 0.8, out: 0.034 }),
     // Studs and spikes on the shoulders, a bolt of light down the back.
     ...both((s): Part[] => [...range(5).map((i): Part => { const a = 0.3 + i * 0.5; const p = V(-0.01 + Math.cos(a) * 0.055, 1.145, (0.16 + Math.sin(a) * 0.03) * s); return [taper(p, p.clone().add(V(Math.cos(a) * 0.02, 0.055, 0.02 * s)), 0.013, 0.002, 6), STEEL]; }), strap(body, [[1.12, 0.45 * s], [0.95, 0.6 * s], [0.8, 0.62 * s]], 0.04, hide, 0.038)]),
     neon([[1.08, 3.0], [0.96, 3.35], [0.965, 2.95], [0.83, 3.25]].map(([y, a]) => body(y!, a!, 0.036)), PINK, 0.01),
@@ -148,7 +148,7 @@ function bouncer(velvet: boolean): Part[] {
   const parts: Part[] = [
     ...figure({ trousers: velvet ? suit : ['#1c1a26', 0.6, 0, 0, 0.7], boots: ['#0d0b10', 0.12, 0.2, 0, 0.2], shirt, belly, chest, legs: 1.2, shaft: 0.12, baggy: 0.7, belt: LEATHER, buckle: GOLD }),
     neck(skin, 1.75), ...head({ skin, hair: velvet ? '#120c0c' : '#5a3a22', jaw: 1.7, nose: 1.25, angry: 1.2, stubble: velvet ? 0.3 : 0.6, moustache: velvet ? undefined : 'walrus', beard: velvet ? 0.03 : 0, wild: 0.4 }),
-    ...jacket(body, suit, { gap: 0.5, to: 0.75, out: 0.024 }), ...skirts(0.77, 0.6, suit, { wide: 0.142 * belly + 0.03, deep: 0.102 * belly + 0.028, flare: 1.1, gap: 0.5, folds: 0.4 }),
+    ...jacket(body, suit, { gap: 0.5, to: 0.75, out: 0.034 }), ...skirts(0.77, 0.6, suit, { wide: 0.142 * belly + 0.03, deep: 0.102 * belly + 0.028, flare: 1.1, gap: 0.5, folds: 0.4 }),
     // Lapels.
     ...both((s): Part[] => [[sheet((u, v) => body(1.13 - u * 0.27, (0.3 + 0.1 * u + v * 0.42 * Math.sin(Math.min(1, 0.25 + u * 0.95) * Math.PI) ** 0.8) * s, 0.044 + 0.006 * v), 8, 3, 0.012), velvet ? ['#2a0d38', 0.18, 0.1, 0, 0.2] : ['#ece8de', 0.35, 0, 0, 0.3]]]),
     // Shades and an earpiece with a curly wire.

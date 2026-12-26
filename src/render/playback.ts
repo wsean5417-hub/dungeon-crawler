@@ -237,7 +237,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         break;
       }
       case 'blast':
-        await view.blast(e.x, e.y, e.floor);
+        await view.blast(e.x, e.y, e.floor, e.broken);
         await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
         break;
       case 'floor':

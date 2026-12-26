@@ -58,6 +58,7 @@ npm run dev
 - **Barrels work after the fight too.** In a cleared room they cost nothing to set off, leave no fire and cannot put anyone down. Secrets may use this later.
 - **One colour, one meaning.** Purple is only what an enemy can hit. Being noticed is shown with eyes.
 - **Tall crates** stop every shot both ways, ready to fire included. They turn up from room 3, and are drawn slightly see-through so nobody is hidden behind them.
+- **Fuel barrels break crates.** Fire and scorch marks cover all 8 tiles round the blast. A tall crate beside it is knocked down to a low one, and a low one to wreckage that anyone can stand on. Barrels of ice and water spill just as far, but break nothing.
 - **Enemies have names.** Ordinary ones get everyday names (Space trooper Steven, Crawler Joe). Bosses and specialised enemies get over the top ones (Jason the Bloodthirsty).
 - **Enemies are numbered in turn order.** The number is fixed for the fight and shown on the board and in the turn order. Pointing at an enemy shows everywhere it could reach, never what it plans to do.
 - **Three lives per world.** A world is six rooms and a boss. Going down costs a life and restarts that room with the health you came in with, but never less than half, so losing is never a way to heal. Losing the third ends the run; XP is kept either way. Later, extra lives can be found in rooms, above all in secret ones. Still to agree in stage 4: whether a team shares its lives.
@@ -104,7 +105,7 @@ npm run dev
 4. Done: two puzzle rooms, crates and mirrors.
 5. The Hive Queen.
 
-The user turned down breakable crates, a steady shot bonus, enemies climbing out of vents, and saving actions. Gadgets may come later, as upgrades (stage 3).
+The user turned down a steady shot bonus, enemies climbing out of vents, and saving actions. Gadgets may come later, as upgrades (stage 3).
 
 ## To settle in stage 2
 

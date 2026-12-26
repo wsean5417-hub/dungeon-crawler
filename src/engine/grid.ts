@@ -108,7 +108,7 @@ export function sees(state: FightState, a: Vec, b: Vec): boolean {
 }
 
 const known = new WeakMap<Crate[], { tall: Crate[]; gaps: [Crate, Crate][] }>();
-/** What stops shots: tall crates, and the gap between two that touch corner to corner. Crates never change, so it is worked out once a room. */
+/** What stops shots: tall crates, and the gap between two that touch corner to corner. The list is replaced whenever a crate changes, so it is worked out once for each. */
 function walls(crates: Crate[]) {
   let found = known.get(crates);
   if (!found) {

@@ -464,10 +464,35 @@ describe('barrels', () => {
     const r = ok(s, shoot).state;
     expect(r.enemies.map((e) => e.hp)).toEqual([18, 6, 12]);
     expect(r).toMatchObject({ barrels: [], players: [{ hp: 20, ammo: 2, ap: 1 }] });
-    expect(r.floor.map((f) => f.kind)).toEqual(['ice', 'ice', 'ice', 'ice', 'ice']);
+    expect(r.floor.map((f) => f.kind)).toEqual(Array(9).fill('ice'));
     // The state it was given is untouched.
     expect(s).toMatchObject({ floor: [], barrels: [{ id: 'b' }] });
     expect(ok({ ...s, players: [{ ...s.players[0]!, x: 4 }] }, shoot).state.players[0]!.hp).toBe(14);
+  });
+
+  it('of fuel break the crates beside them, and leave fire in every direction', () => {
+    const s = withBarrel('fire', [5, 4], [1, 4], ['brute', 9, 0]);
+    s.crates = [{ x: 6, y: 3, tall: true }, { x: 4, y: 5 }, { x: 7, y: 4, tall: true }, { x: 5, y: 6 }];
+    const { state: r, events } = ok(s, shoot);
+    expect(r.crates).toEqual([{ x: 6, y: 3, broken: true }, { x: 7, y: 4, tall: true }, { x: 5, y: 6 }]);
+    expect(r.wrecks).toEqual([{ x: 4, y: 5 }]);
+    expect(events.find((e) => e.type === 'blast')).toMatchObject({ broken: { crates: r.crates, wrecks: r.wrecks } });
+    // Everywhere but where a crate still stands, and the wreckage burns too.
+    expect(r.floor).toHaveLength(8);
+    expect(r.floor.some((f) => f.x === 4 && f.y === 5)).toBe(true);
+    expect(ground(r)[tileIndex(4, 5)]).toBe(0);
+    expect([sees(s, { x: 5, y: 2 }, { x: 8, y: 5 }), sees(r, { x: 6, y: 2 }, { x: 6, y: 5 })]).toEqual([false, true]);
+    // Two in a row bring a tall one all the way down.
+    const twice = ok({ ...s, barrels: [...s.barrels, { id: 'b2', x: 6, y: 4, leaves: 'fire' }] }, shoot).state;
+    expect(twice.wrecks).toContainEqual({ x: 6, y: 3 });
+    // The rest only burst.
+    for (const leaves of ['ice', 'water'] as const) expect(ok({ ...s, barrels: [{ ...s.barrels[0]!, leaves }] }, shoot).state).toMatchObject({ crates: s.crates, wrecks: [] });
+    // Nowhere left to hide.
+    const spooky = withBarrel('fire', [5, 4], [1, 4], ['ghost', 6, 5], ['brute', 9, 0]);
+    spooky.crates = [{ x: 6, y: 5 }];
+    spooky.enemies[0]!.inside = true;
+    const seen = ok(spooky, shoot).state.enemies[0]!;
+    expect([seen.inside, seen.hp === spooky.enemies[0]!.hp]).toEqual([undefined, true]);
   });
 
   it('set each other off', () => {
@@ -495,7 +520,7 @@ describe('barrels', () => {
     s.enemies[1]!.hp = 24;
     s = ok(s, { type: 'end' }).state;
     expect(s.enemies[0]!.hp).toBe(4);
-    expect(s.floor).toHaveLength(5);
+    expect(s.floor).toHaveLength(9);
     for (let i = 0; i < 2; i++) s = ok(s, { type: 'end' }).state;
     expect(s.floor).toEqual([]);
   });
@@ -523,7 +548,7 @@ describe('barrels', () => {
     expect(r).toMatchObject({ status: 'exploring', barrels: [], floor: [], players: [{ hp: 1, burning: 0, ammo: 3 }] });
     expect(reason(s, { type: 'attack', weapon: 'laser', target: 'b' })).toBe('Unknown target');
     expect(reason({ ...s, players: [{ ...s.players[0]!, x: 0, y: 0 }] }, shoot)).toBe('9 tiles away, reaches 6');
-    expect(ok({ ...s, barrels: [{ ...s.barrels[0]!, leaves: 'ice' }] }, shoot).state.floor).toHaveLength(5);
+    expect(ok({ ...s, barrels: [{ ...s.barrels[0]!, leaves: 'ice' }] }, shoot).state.floor).toHaveLength(9);
   });
 
   it('ice takes two steps a tile', () => {
