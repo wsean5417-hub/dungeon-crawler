@@ -25,8 +25,7 @@ An entry with a wind-up has two moves (`{ 'windup smash': ..., smash: ... }`): c
 
 ## Left
 
-- Nothing until there are picks. Then put them in `chosen.ts`, and play a few fights with them.
-- With new ways of dying, `scripts/playtest.mjs` waits only two seconds for the bonus action after a kill, which is tight on a slow machine. Give it five.
+The user has picked: `PICKS.md` has their words and `TODO.md` the work. Parked until they say go.
 
 ## Weak spots
 
@@ -34,9 +33,3 @@ An entry with a wind-up has two moves (`{ 'windup smash': ..., smash: ... }`): c
 - The Foreman and the Warden are so big that in the close-up their hands touch you at the end of some blows. From the game's camera it does not show.
 - When a knight sinks into a heap, or you drop to your knees, the blade goes a little into the floor for a moment.
 - The Twins still fall and crack as they do now.
-
-## Open questions
-
-- Should the dead smoulder away, as they do in all the new versions, or stay on the floor until the fight is over?
-- The grenade throw leaves both hands full, so it comes from the hand that holds the gun.
-- Should the four idea weapons get real models?
