@@ -479,7 +479,7 @@ async function playOn([name, options]) {
   await point(last.x, last.y, 0.2);
   // The hint must not stay on the barrel once the box is closed.
   await page.keyboard.press('Escape');
-  if (!(await page.textContent('#hint')).match(/^(Look around|Take the ordinary)/)) errors.push('The hint is stuck on a barrel');
+  if (!(await page.textContent('#hint')).match(/lit passage/)) errors.push('The hint is stuck on a barrel');
   await point(last.x, last.y, 0.2);
   if (await page.isEnabled('#use-gun')) {
     await mark();

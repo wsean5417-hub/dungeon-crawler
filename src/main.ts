@@ -705,9 +705,14 @@ const describeDoor = (i: number) => {
   return `${SIGNS[sign]!.name} door: something special, good or bad`;
 };
 
+const PRESS = matchMedia('(hover: none)').matches ? 'Tap' : 'Click';
 const restingHint = () => {
   if (state && locked(state)) return goalNote;
-  if (state?.status === 'exploring') return state.exits.length > 1 ? 'Take the ordinary door, or chance the one with a sign?' : `Look around, ${nearestDoor(state) < 0 ? 'then head for the door' : 'or leave by the door'}`;
+  if (state?.status === 'exploring') {
+    const two = state.exits.length > 1;
+    if (doorSteps(state).every((n) => n === Infinity)) return two ? 'Walk to a lit passage. The ordinary one, or the one with a sign?' : 'Room clear. Walk to the lit passage to leave';
+    return `${PRESS} ${two ? 'a' : 'the'} lit passage to go to the next room`;
+  }
   if (throwing) return 'Pick where it lands. It goes off after the enemies have moved.';
   if (aiming) return 'Pick a tile. The first enemy to step into the gold gets shot.';
   if (goalNote) return goalNote;
