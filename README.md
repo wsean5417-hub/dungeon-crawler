@@ -70,7 +70,7 @@ npm run dev
 - **Actions must be impossible to miss.** The count is in words beside the buttons, a kill announces its bonus action, End turn only lights up when no actions are left, and asks once more if some are.
 - **Rules are learned on the way.** The start screen has one paragraph. Rooms give one tip each, and the full list is folded away.
 - **Restart button (T)** is for testing only. Remove it before release.
-- **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
+- **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan. The exception: a marksman who is hit in the open by someone behind cover goes round that cover for up to three turns, firing from the hip at half damage. Before, both stood still and traded shots. Sending him to cover instead made that worse, and making him move without firing gave him away for free. Hunters go round cover anyway.
 - **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.
 - **The players' ship, still to build:** the passage they come out of at the start of each world becomes a ship or some other vessel, the one they travel from world to world in. The way out of the boss room leads back into it. Until then both are an ordinary passage.
 - **Eyes and attack range, for stage 5:** the user wants a new look for the eyes that show where you would be noticed, and for the attack range of players and enemies, in the way the movement range became an outline. The "Unaware" tag over enemies might become a closed eye, to say that they have not seen the player yet.

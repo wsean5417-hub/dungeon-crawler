@@ -12,6 +12,9 @@ import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
 /** Rounds a flanker may spend circling before it has to close in. */
 const PATIENCE = 4;
 
+/** Turns a marksman who was hit in the open spends on getting round the player's cover. */
+const PUSH = 3;
+
 /** True for the first few rounds after the players were noticed. */
 const patient = (state: FightState) => state.round - (state.alertedAt ?? 1) < PATIENCE;
 
@@ -163,7 +166,7 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
 
   if (stats.weapon === 'gun') {
     if (stunned) return;
-    // Moving and shooting are separate actions, as they are for players, and a trooper gets one a turn.
+    // Moving and shooting are separate actions, as they are for players, and a trooper gets one a turn, except as below.
     const inSight = targets.filter((p) => distance(enemy, p) <= range && sees(state, enemy, p));
     const clear = inSight.filter((p) => !inCover(crates, enemy, p));
     const pool = enemy.nature === 'hunter' && clear.length ? clear : inSight;
@@ -184,7 +187,15 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
     }
     const canShoot = (t: Vec) => distance(t, target) <= range && sees(state, t, target);
     const canSee = (t: Vec) => canShoot(t) && !inCover(crates, t, target);
-    if (enemy.nature === 'hunter' && !clear.length && (victim || !someTile(reach, canSee))) {
+    // Hit in the open by someone behind cover, a marksman is losing. Rather than trading shots he goes round that cover, firing as he moves.
+    if (enemy.nature === 'marksman') {
+      if (clear.length) delete enemy.pushing;
+      else if (!enemy.pushing && isHit(enemy) && victim && !inCover(crates, victim, enemy)) enemy.pushing = PUSH;
+      enemy.felt = enemy.hp;
+    }
+    const pushing = (enemy.pushing ?? 0) > 0;
+    if (pushing && !--enemy.pushing!) delete enemy.pushing;
+    if ((enemy.nature === 'hunter' || pushing) && !clear.length && (victim || !someTile(reach, canSee))) {
       // Keep working round the cover, even if it takes several turns. Shoot only if there is no way.
       const walks = distanceField(enemy, ways);
       let goal = -1;
@@ -195,7 +206,12 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
         const toGoal = distanceField(tileAt(goal), ways);
         const from = { x: enemy.x, y: enemy.y };
         if (!step((tile) => -toGoal[tileIndex(tile.x, tile.y)]! * 10)) return;
-        if (enemy.x !== from.x || enemy.y !== from.y) return;
+        if (enemy.x !== from.x || enemy.y !== from.y) {
+          // A shot from the hip does half damage, whether or not there is cover in the way.
+          const seen = pushing && targets.find((p) => distance(enemy, p) <= range && sees(state, enemy, p));
+          if (seen) events.push({ type: 'attack', id: enemy.id, style: 'gun', hit: wound(enemy, seen, stats.damage, true, 'shot') });
+          return;
+        }
       }
     }
     if (victim) {
@@ -302,6 +318,8 @@ function flank(enemy: Enemy, target: Player, closerThan: number, allies: Enemy[]
     return -walk * 4 + sideways * 6 + (inCover(crates, target, tile) ? 12 : 0) + (tile.x === enemy.x && tile.y === enemy.y ? -8 : 0);
   };
 }
+
+const isHit = (enemy: Enemy) => enemy.hp < (enemy.felt ?? enemy.maxHp);
 
 const tileAt = (i: number): Vec => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) });
 
@@ -414,12 +432,13 @@ export function threatened(state: FightState, enemy: Enemy): Uint8Array {
   const crates = cratesOnly(state);
   const cleared = { ...state, enemies: [], barrels: [] };
   const open = ground(cleared);
-  // Shooting takes the whole turn, so a gun reaches only from where it stands.
-  const reach = WEAPONS[weapon].melee ? distanceField(enemy, blockedTiles(cleared), move) : null;
+  // Shooting takes the whole turn, so a gun reaches only from where it stands, unless its owner may fire as he moves.
+  const mobile = enemy.nature === 'marksman' && !enemy.stunned && (isHit(enemy) || enemy.pushing || enemy.burning);
+  const reach = WEAPONS[weapon].melee || mobile ? distanceField(enemy, blockedTiles(cleared), move) : null;
   zone.forEach((_, i) => {
     const tile = tileAt(i);
     if (crates[i]) return;
-    const hit = reach ? someTile(reach, (t) => strikes(open, t, tile)) : distance(enemy, tile) <= WEAPONS.gun.range && sees(state, enemy, tile);
+    const hit = mobile ? someTile(reach!, (t) => distance(t, tile) <= WEAPONS.gun.range && sees(state, t, tile)) : reach ? someTile(reach, (t) => strikes(open, t, tile)) : distance(enemy, tile) <= WEAPONS.gun.range && sees(state, enemy, tile);
     if (hit) zone[i] = 1;
   });
   return zone;

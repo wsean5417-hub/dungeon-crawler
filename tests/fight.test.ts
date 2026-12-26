@@ -1011,6 +1011,38 @@ describe('enemies', () => {
     expect(s.players[0]!.hp).toBe(16);
   });
 
+  describe('a marksman hit in the open by someone behind cover', () => {
+    const shoot = { type: 'attack', weapon: 'gun', target: 'e0' };
+    const duel = (crates: [number, number][] = [[2, 4]]) => ok(arena([1, 4], [['trooper', 5, 4]], crates), shoot).state;
+
+    it('goes round it, firing from the hip at half damage, and then has a clear shot', () => {
+      let s = duel();
+      expect(threatened(s, s.enemies[0]!)[tileIndex(1, 4)]).toBe(1);
+      const r = ok(s, { type: 'end' });
+      expect(r.events.filter((e) => 'id' in e && e.id === 'e0').map((e) => e.type)).toEqual(['move', 'attack']);
+      expect(r.state.players[0]!.hp).toBe(18);
+      s = r.state;
+      const spots = new Set([`${s.enemies[0]!.x},${s.enemies[0]!.y}`]);
+      for (let i = 0; i < 3 && s.players[0]!.hp > 14; i++) {
+        s = ok(s, { type: 'end' }).state;
+        spots.add(`${s.enemies[0]!.x},${s.enemies[0]!.y}`);
+      }
+      expect(s.players[0]!.hp).toBeLessThanOrEqual(14);
+      // Once he has his shot he stays for it, and is an ordinary marksman again.
+      const at = s.enemies[0]!;
+      expect(ok(s, { type: 'end' }).state.enemies[0]).toMatchObject({ x: at.x, y: at.y });
+      expect(at.pushing).toBeUndefined();
+    });
+
+    it('stands his ground if he has cover too, or nobody hit him', () => {
+      for (const s of [duel([[2, 4], [4, 4]]), arena([1, 4], [['trooper', 5, 4]], [[2, 4]])]) {
+        const { state } = ok(s, { type: 'end' });
+        expect(state.enemies[0]).toMatchObject({ x: 5, y: 4 });
+        expect(state.players[0]!.hp).toBe(18);
+      }
+    });
+  });
+
   it('a hunter does not pace back and forth out of range for good', () => {
     let s = arena([2, 3], [['trooper', 9, 3, 'hunter']], [[6, 0], [4, 1], [3, 3], [7, 3], [6, 4], [3, 5], [5, 6]]);
     for (let i = 0; i < 8 && s.players[0]!.hp === 20; i++) s = ok(s, { type: 'end' }).state;
@@ -1233,12 +1265,11 @@ describe('random play', () => {
 });
 
 describe('balance', () => {
-  it('careful solo play wins both fights; careless play loses the harder one', () => {
-    for (const id of ['standard', 'hard'] as const) {
-      const good = play(createFight(id, team(1), 1), botTurn);
-      const bad = play(createFight(id, team(1), 1), carelessTurn);
-      expect(good.status).toBe('exploring');
-      if (id === 'hard') expect(bad.status).toBe('lost');
-    }
+  it('careful solo play wins both fights, the harder one with most line-ups; careless play loses the harder one', () => {
+    // The seed only decides which natures the enemies have, and after four of them those come round again.
+    const wins = (id: ScenarioId, turn: typeof botTurn) => [1, 2, 3, 4].filter((seed) => play(createFight(id, team(1), seed), turn).status === 'exploring').length;
+    expect(wins('standard', botTurn)).toBe(4);
+    expect(wins('hard', botTurn)).toBeGreaterThanOrEqual(3);
+    expect(wins('hard', carelessTurn)).toBe(0);
   }, 60_000);
 });

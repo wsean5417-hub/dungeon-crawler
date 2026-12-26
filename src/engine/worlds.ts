@@ -30,7 +30,7 @@ export const isBoss = (kind: EnemyKind): kind is BossKind => ENEMY[kind].boss ==
 /** One line about each, for the testing area. */
 export const ABOUT: Record<EnemyKind, string> = {
   crawler: 'Runs up and bites. Some come straight at you, others circle round.',
-  trooper: 'Shoots from up to 6 tiles away, but never moves and shoots in one turn. Use cover.',
+  trooper: 'Shoots from up to 6 tiles away. Stays put or moves, unless you hit him in the open from behind cover: then he may come round it, firing at half damage.',
   brute: 'Raises its fists, then smashes the red tiles a turn later. Also charges in a straight line.',
   spitter: 'Spits over cover, and leaves acid that hurts if you stay in it. Backs away when you get close.',
   crab: 'Scuttles sideways in straight lines, and spends a turn turning round. Its shell soaks up most of a hit: shove it onto its back.',

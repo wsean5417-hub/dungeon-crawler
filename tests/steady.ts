@@ -80,7 +80,7 @@ function threat(s: FightState, me: Player, zones: Zones): number {
       if (rings(e, me) <= ENEMY[e.kind].move + 1) add((e.angry ? 5 : 3) + (e.might ?? 0));
       continue;
     }
-    const key = [e.id, e.x, e.y, e.facing?.x, e.facing?.y, e.armed, me.x, me.y].join();
+    const key = [e.id, e.hp, e.x, e.y, e.facing?.x, e.facing?.y, e.armed, me.x, me.y].join();
     let zone = zones.get(key);
     if (!zone) zones.set(key, (zone = threatened(s, e)));
     if (!zone[tileIndex(me.x, me.y)]) continue;

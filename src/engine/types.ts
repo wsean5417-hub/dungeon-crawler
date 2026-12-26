@@ -243,6 +243,10 @@ export interface Enemy extends Unit {
   post: Vec;
   /** Got nowhere last turn, because of fire, a player's aim or its own side. It does not put up with that twice running. */
   waited: boolean;
+  /** Its health on its last turn, to tell whether it has been hit since. Troopers only. */
+  felt?: number;
+  /** Turns left to get round the cover of whoever shot it in the open. Marksmen only. */
+  pushing?: number;
   /** Added to all its damage. Only in later worlds. */
   might?: number;
   /** Everything below is only ever set for the kinds that use it. */
