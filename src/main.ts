@@ -1148,7 +1148,8 @@ function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'ret
   $('overlay').hidden = false;
   view.covered = true;
   $('app').inert = true;
-  button('play-run').focus({ preventScroll: true });
+  // Inside another page, that is not allowed before the first press.
+  if (self === top || navigator.userActivation?.hasBeenActive) button('play-run').focus({ preventScroll: true });
 }
 
 // Lets the automated playtest find tiles on screen. Not included in normal builds.
