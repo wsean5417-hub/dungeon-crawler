@@ -6,7 +6,7 @@ import { BARREL, ENEMY, GRENADE, GRID_W } from '../src/engine/balance';
 import { finalDamage } from '../src/engine/damage';
 import { applyAction, cannotThrow, inBang, moveField } from '../src/engine/fight';
 import { cone, cratesOnly, distance, inCover, tileIndex, touching, UNREACHED } from '../src/engine/grid';
-import type { Action, Enemy, FightState, Player, Trick } from '../src/engine/types';
+import type { Action, Enemy, FightState, GameEvent, Player, Trick } from '../src/engine/types';
 import { gunOf } from '../src/engine/upgrades';
 import { random } from './player';
 
@@ -22,6 +22,8 @@ export interface Habits {
   gun?: false;
   defend?: false;
   shove?: false;
+  /** Stays on one tile the whole fight. */
+  move?: false;
 }
 const AIMS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
 const find = (s: FightState, id: string) => s.players.find((p) => p.id === id)!;
@@ -37,7 +39,7 @@ function options(s: FightState, p: Player, h: Habits): Action[] {
   }
   for (const { id: target } of s.barrels) list.push({ type: 'attack', weapon: 'gun', target }, { type: 'attack', weapon: 'sword', target });
   if (p.grenades) for (const e of s.enemies) if (cannotThrow(s, p, e) === null) list.push({ type: 'throw', x: e.x, y: e.y });
-  moveField(s, p).forEach((steps, i) => {
+  if (h.move !== false) moveField(s, p).forEach((steps, i) => {
     if (steps !== UNREACHED && steps > 0) list.push({ type: 'move', x: i % GRID_W, y: Math.floor(i / GRID_W) });
   });
   return list;
@@ -151,18 +153,19 @@ export function steadyTurn(s: FightState, id: string, h: Habits, gauss: () => nu
 }
 
 /** Plays a whole fight. `watch` sees the state after every round. */
-export function playSteady(start: FightState, seed: number, h: Habits = {}, most = 50, watch?: (s: FightState) => void): FightState {
+export function playSteady(start: FightState, seed: number, h: Habits = {}, most = 50, watch?: (s: FightState, events: GameEvent[]) => void): FightState {
   const gauss = random(seed * 7919 + 13);
   let s = start;
   while (s.status === 'fighting' && s.round < most) {
+    let events: GameEvent[] = [];
     for (const { id } of s.players) {
       if (s.status !== 'fighting' || find(s, id).hp <= 0) continue;
       s = steadyTurn(s, id, h, gauss);
       if (s.status !== 'fighting' || find(s, id).hp <= 0) continue;
       const r = applyAction(s, id, { type: 'end' });
-      if (r.ok) s = r.state;
+      if (r.ok) [s, events] = [r.state, r.events];
     }
-    watch?.(s);
+    watch?.(s, events);
   }
   return s;
 }
@@ -175,10 +178,10 @@ export interface Tally {
   unfinished: number;
 }
 /** Plays many fights and adds them up. */
-export function tally(start: (seed: number) => FightState, games: number, h: Habits = {}, most = 50): Tally {
+export function tally(start: (seed: number) => FightState, games: number, h: Habits = {}, most = 50, watch?: (s: FightState, events: GameEvent[]) => void): Tally {
   const t = { won: 0, health: 0, rounds: 0, unfinished: 0 };
   for (let seed = 1; seed <= games; seed++) {
-    const s = playSteady(start(seed), seed, h, most);
+    const s = playSteady(start(seed), seed, h, most, watch);
     t.rounds += s.round / games;
     if (s.status === 'fighting') t.unfinished += 1 / games;
     if (s.status !== 'exploring') continue;
