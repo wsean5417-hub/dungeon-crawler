@@ -63,6 +63,16 @@ describe('puzzle rooms', () => {
     expect(seen.size).toBe(200);
   });
 
+  it('keep the beam and its lamp out of every doorway', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const s = makeRoom(1 + (seed % 5), 'mirrors', seed, team(1), seed % 3 ? undefined : DOORS);
+      if (s.puzzle?.kind !== 'mirrors') throw new Error('No beam');
+      const { from, to } = s.puzzle;
+      const doors = [2, 3, 4, 5].map((y) => `-1,${y}`).concat(s.exits.flatMap((e) => e.tiles.map((t) => `${s.w},${t.y}`)));
+      for (const t of [from, to, beam(s).at(-1)!]) expect(doors).not.toContain(`${t.x},${t.y}`);
+    }
+  });
+
   it('end with an open door that everyone can reach, and the bonus for the shortest way', () => {
     for (const [kind, seed] of [['crates', 3], ['crates', 8], ['mirrors', 3], ['mirrors', 8]] as const) {
       let s = makeRoom(3, kind, seed, team(1));

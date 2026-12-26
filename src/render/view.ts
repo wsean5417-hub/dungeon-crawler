@@ -813,7 +813,7 @@ void main() {
 
   private setCrates(crates: Crate[], wrecks: Vec[]): void {
     const low = crates.filter((c) => !c.tall && !c.loose && !c.mirror);
-    for (const [mesh, list] of [[this.crates, low.filter((c) => !c.broken)], [this.broken, low.filter((c) => c.broken)], [this.tall, crates.filter((c) => c.tall)], [this.wrecks, wrecks]] as [InstancedMesh, Vec[]][]) {
+    for (const [mesh, list] of [[this.crates, low.filter((c) => !c.broken)], [this.broken, low.filter((c) => c.broken)], [this.tall, crates.filter((c) => c.tall).sort(this.turned ? (a, b) => b.x - a.x : (a, b) => a.y - b.y)], [this.wrecks, wrecks]] as [InstancedMesh, Vec[]][]) {
       // What is broken is turned a different way each time.
       const turned = mesh === this.broken || mesh === this.wrecks;
       list.forEach((c, i) => mesh.setMatrixAt(i, matrix.makeRotationY(turned ? ((c.x + c.y * 3) % 4) * (Math.PI / 2) : 0).setPosition(c.x + 0.5, 0, c.y + 0.5)));

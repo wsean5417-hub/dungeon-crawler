@@ -30,7 +30,7 @@ import type { GunKind, MeleeKind, Vec } from '../engine/types';
 import type { WorldId } from '../engine/worlds';
 import { Effects } from './effects';
 import { Backdrop } from './outside';
-import { haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
+import { clearTop, haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
 import { type Floor, floorGeometry, floorMaterial, HALL, lampsOf, LEFT, type Look, moodOf, pick, propOf, realHall, realRoom, RIGHT, SECTION, sectionsOf, THEMES } from './theme';
 
 const TILES = GRID_W * GRID_H;
@@ -54,8 +54,8 @@ interface Bearing {
 
 export class StageSet {
   readonly solid = realMaterial();
-  /** Tall crates can hide someone, so they are a little see-through. */
-  readonly glassy = realMaterial({ transparent: true, opacity: 0.9 });
+  /** The top half of a tall crate hides the tile behind it, so it is clear but for its frame. */
+  readonly glassy = clearTop(realMaterial({ transparent: true }));
   readonly shade = new MeshBasicMaterial({ map: spot('rgba(0,0,0,.85)'), transparent: true, depthWrite: false });
   readonly shadeGeometry = new PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2);
   /** Fire, smoke, water and ice. */

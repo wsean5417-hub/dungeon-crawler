@@ -140,12 +140,16 @@ export function crateBoard(space: Space, late: boolean): Board {
 export function mirrorBoard(space: Space, late: boolean): Board {
   const { w, h, roll } = space;
   const want = TURNS[late ? 'late' : 'early'];
+  // Everyone came in by a door in the middle of the left wall. Neither end of the beam can be in it or against its frame, nor does the beam start out pointing at any door.
+  const inEntry = (t: Vec) => t.x < 0 && Math.abs(t.y + 0.5 - h / 2) < 2;
+  const inDoor = (t: Vec) => inEntry(t) || (t.x === w && space.doors.some((d) => d.tiles.some((o) => o.y === t.y)));
   const outside = (t: Vec) => t.x < 0 || t.y < 0 || t.x >= w || t.y >= h;
   for (;;) {
     const { crates: blocks, pick, taken } = scatter(space, 5);
     // The beam comes in anywhere but the right, where the doors are.
     const side = roll(3);
     const from = side === 0 ? { x: -1, y: 1 + roll(h - 2) } : { x: 2 + roll(w - 4), y: side === 1 ? -1 : h };
+    if (inEntry(from)) continue;
     const dir = side === 0 ? { x: 1, y: 0 } : { x: 0, y: side === 1 ? 1 : -1 };
     // Follow the beam, putting a mirror in its way every few tiles.
     const mirrors: Crate[] = [];
@@ -172,7 +176,7 @@ export function mirrorBoard(space: Space, late: boolean): Board {
       const crates = [...blocks, ...set(bits)];
       const path = trace(crates, w, h, from, dir);
       const to = path.at(-1)!;
-      if (!outside(to) || to.x === w || (to.x === from.x && to.y === from.y)) continue;
+      if (!outside(to) || to.x === w || inEntry(to) || (to.x === from.x && to.y === from.y)) continue;
       const bounces = path.filter((t) => mirrors.some((m) => m.x === t.x && m.y === t.y)).length;
       const k = `${to.x},${to.y}`;
       const end = ends.get(k);
@@ -186,7 +190,7 @@ export function mirrorBoard(space: Space, late: boolean): Board {
     if (!good.length) continue;
     const { to, bits } = good[roll(good.length)]!;
     const ones = (n: number) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
-    const starts = Array.from({ length: settings }, (_, b) => b).filter((b) => Math.min(...bits.map((s) => ones(s ^ b))) === want.turns);
+    const starts = Array.from({ length: settings }, (_, b) => b).filter((b) => Math.min(...bits.map((s) => ones(s ^ b))) === want.turns && !inDoor(trace([...blocks, ...set(b)], w, h, from, dir).at(-1)!));
     if (!starts.length) continue;
     return { kind: 'mirrors', from, dir, to, best: want.turns, crates: [...blocks, ...set(starts[roll(starts.length)]!)] };
   }

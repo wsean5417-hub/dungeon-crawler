@@ -533,6 +533,22 @@ if (rugged > 0.) {
   };
   return m;
 }
+/** Makes the upper half see-through, except along the edges. For things one tile wide. */
+export function clearTop(m: MeshStandardMaterial): MeshStandardMaterial {
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (s, renderer) => {
+    before.call(m, s, renderer);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vInside;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInside = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vInside;').replace('#include <opaque_fragment>', `#include <opaque_fragment>
+// How far in from the sides and the top. Two of them are small only along an edge.
+vec3 deep = vec3(.44 - abs(vInside.x), .44 - abs(vInside.z), 1.34 - vInside.y);
+float second = max(min(deep.x, deep.y), min(max(deep.x, deep.y), deep.z));
+float rim = 1. - smoothstep(.05, .08, second);
+gl_FragColor.a *= mix(1., mix(.4, .95, rim), smoothstep(.5, .72, vInside.y));`);
+  };
+  m.customProgramCacheKey = () => 'clear';
+  return m;
+}
 /** A soft round spot. Dark where things stand, bright round lamps. */
 export function spot(inner: string, solid = 0): CanvasTexture {
   const el = document.createElement('canvas');
