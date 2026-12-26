@@ -9,6 +9,7 @@ import {
   CylinderGeometry,
   Group,
   GreaterDepth,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -27,6 +28,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { emblem } from './emblem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
@@ -84,14 +86,14 @@ export interface UnitView {
   height: number;
 }
 
-/** Two doors at most. The slab, the lit strip on the floor in front, and the sign above. */
+/** Two doors at most. The slab, the lit strip on the floor in front, and the plates with its sign: one on the door, one in the floor behind it. */
 interface DoorView {
   slab: Mesh;
   strip: Mesh<PlaneGeometry, MeshBasicMaterial>;
-  label: HTMLElement;
-  /** Which sign hangs there now, and its size once measured. */
-  sign: number | null;
-  size: { w: number; h: number } | null;
+  onDoor: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  onFloor: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  /** Which symbol is on it now. */
+  sign: string | null;
 }
 
 type Tween = { start: number; ms: number; step: (t: number) => void; done: () => void };
@@ -184,6 +186,11 @@ export class View {
   private pins: { el: HTMLElement; x: number; y: number; up: number; size: { w: number; h: number } | null }[] = [];
   private puzzle: Puzzle | null = null;
   private crateList: Crate[] = [];
+  private cellList: Vec[] = [];
+  private floorList: Vec[] = [];
+  /** Tall crates in the order they are drawn, and how clear each is now. */
+  private tallList: Vec[] = [];
+  private readonly clear = new InstancedBufferAttribute(new Float32Array(TILES), 1);
   private barrelList: Barrel[] = [];
   private readonly spills = new Map<number, FloorKind>();
   private readonly doors: DoorView[] = [];
@@ -276,12 +283,15 @@ void main() {
     this.beam.castShadow = false;
     const strip = new PlaneGeometry(0.62, 1.96).rotateX(-Math.PI / 2);
     for (let i = 0; i < 2; i++) {
-      const label = document.createElement('div');
-      label.className = 'sign';
-      labels.append(label);
-      const door: DoorView = { slab: new Mesh(new BufferGeometry(), solid), strip: new Mesh(strip, new MeshBasicMaterial()), label, sign: null, size: null };
+      // One material for both plates, so they always glow alike.
+      const glow = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
+      const door: DoorView = { slab: new Mesh(new BufferGeometry(), solid), strip: new Mesh(strip, new MeshBasicMaterial()), onDoor: new Mesh(new PlaneGeometry(1, 1).rotateY(-Math.PI / 2), glow), onFloor: new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glow), sign: null };
+      // It sinks into the floor with the door.
+      door.onDoor.position.set(-0.125, 0.56, 0);
+      door.slab.add(door.onDoor);
+      door.onDoor.visible = door.onFloor.visible = false;
       door.slab.castShadow = door.slab.receiveShadow = true;
-      this.scene.add(door.slab, door.strip);
+      this.scene.add(door.slab, door.strip, door.onFloor);
       this.doors.push(door);
     }
 
@@ -316,6 +326,12 @@ void main() {
   /** Puts everything into the look of its world. */
   private dress(state: FightState, look: Look, exhibits: Exhibit[]): void {
     for (const { mesh, prop } of this.props) mesh.geometry = propOf(look.world, prop);
+    this.tall.geometry.setAttribute('clear', this.clear);
+    // Some worlds have thicker doors than others.
+    for (const { slab, onDoor } of this.doors) {
+      slab.geometry.computeBoundingBox();
+      onDoor.position.x = slab.geometry.boundingBox!.min.x - 0.015;
+    }
     const standing = [...state.crates.map((c) => ({ x: c.x, y: c.y, height: c.tall ? 1.4 : 0.75 })), ...state.barrels.map((b) => ({ x: b.x, y: b.y, height: BARREL_HEIGHT }))];
     this.set.show(look, state.w, state.h, this.doorAt, exhibits.length ? null : state.h / 2, standing, exhibits);
   }
@@ -356,7 +372,7 @@ void main() {
     }
     this.renderer.setPixelRatio(this.maxRatio);
     this.renderer.setSize(w, h, false);
-    for (const d of [...this.doors, ...this.pins]) d.size = null;
+    for (const d of this.pins) d.size = null;
     this.frameUp();
     // Resizing wipes the canvas, so waiting for the next frame would show a blank flash.
     this.draw();
@@ -428,6 +444,31 @@ void main() {
   /** How long the last frame meant to wait for this one, in ms. */
   private wanted = 0;
 
+  /** Tall crates turn clear while something is behind them, and solid again afterwards. True while any is still changing. */
+  private seeThrough(): boolean {
+    if (!this.tallList.length) return false;
+    const { clear } = this;
+    const things: Vec[] = [...this.crateList, ...this.barrelList, ...this.cellList, ...this.floorList, ...this.grenadeList];
+    for (const { body, model } of this.units.values()) if (model.visible) things.push({ x: body.position.x - 0.5, y: body.position.z - 0.5 });
+    let [busy, changed] = [false, false];
+    this.tallList.forEach((c, i) => {
+      // How far behind it something is, seen from the camera, and how far to the side.
+      const hidden = things.some((t) => {
+        const [back, side] = this.turned ? [t.x - c.x, t.y - c.y] : [c.y - t.y, t.x - c.x];
+        return back > 0.3 && back < 1.6 && Math.abs(side) < 0.8;
+      });
+      const now = clear.getX(i);
+      const goal = hidden ? 1 : 0;
+      if (now === goal) return;
+      const next = this.reducedMotion ? goal : now + Math.sign(goal - now) * Math.min(Math.abs(goal - now), 0.12);
+      clear.setX(i, next);
+      changed = true;
+      busy ||= next !== goal;
+    });
+    if (changed) clear.needsUpdate = true;
+    return busy;
+  }
+
   private readonly render = (now: number): void => {
     this.frame = 0;
     // When nobody is doing anything, far fewer frames are plenty.
@@ -442,7 +483,8 @@ void main() {
         t.done();
       }
     }
-    const airy = this.set.tick(now, this.movers());
+    const fading = this.seeThrough();
+    const airy = this.set.tick(now, this.movers()) || fading;
     const alive = airy || (!this.reducedMotion && this.units.size > 0);
     // Enough for smoke, or just for the poses of those standing about.
     this.calm = Math.max(this.covered ? 400 : airy ? 30 : 78, this.rest);
@@ -601,12 +643,14 @@ void main() {
       const at = this.doorAt[i];
       d.slab.visible = at !== undefined;
       d.strip.visible = false;
-      d.label.hidden = true;
+      d.onDoor.visible = d.onFloor.visible = false;
       d.sign = null;
+      d.onFloor.position.set(state.w + 1.1, 0.02, at ?? 0);
       d.slab.position.set(state.w + 0.25, 0, at ?? 0);
       d.strip.position.set(state.w + 0.33, 0.006, at ?? 0);
     });
     this.dress(state, look, exhibits);
+    this.clear.array.fill(0);
     this.setGrenades(state.grenades);
     this.puzzle = state.puzzle;
     this.setPieces(state.crates);
@@ -838,14 +882,17 @@ void main() {
 
   setMedCells(cells: Vec[]): void {
     cells.forEach((c, i) => this.medCells.setMatrixAt(i, matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5)));
+    this.cellList = cells;
     this.medCells.count = cells.length;
     this.medCells.instanceMatrix.needsUpdate = true;
     this.invalidate();
   }
 
   private setCrates(crates: Crate[], wrecks: Vec[]): void {
+    // Furthest first, because they can be see-through.
+    this.tallList = crates.filter((c) => c.tall).sort(this.turned ? (a, b) => b.x - a.x : (a, b) => a.y - b.y);
     const low = crates.filter((c) => !c.tall && !c.loose && !c.mirror);
-    for (const [mesh, list] of [[this.crates, low.filter((c) => !c.broken)], [this.broken, low.filter((c) => c.broken)], [this.tall, crates.filter((c) => c.tall).sort(this.turned ? (a, b) => b.x - a.x : (a, b) => a.y - b.y)], [this.wrecks, wrecks]] as [InstancedMesh, Vec[]][]) {
+    for (const [mesh, list] of [[this.crates, low.filter((c) => !c.broken)], [this.broken, low.filter((c) => c.broken)], [this.tall, this.tallList], [this.wrecks, wrecks]] as [InstancedMesh, Vec[]][]) {
       // What is broken is turned a different way each time.
       const turned = mesh === this.broken || mesh === this.wrecks;
       list.forEach((c, i) => mesh.setMatrixAt(i, matrix.makeRotationY(turned ? ((c.x + c.y * 3) % 4) * (Math.PI / 2) : 0).setPosition(c.x + 0.5, 0, c.y + 0.5)));
@@ -874,6 +921,7 @@ void main() {
   setFloor(floor: FloorTile[]): void {
     this.spills.clear();
     for (const f of floor) this.spills.set(f.y * GRID_W + f.x, f.kind);
+    this.floorList = floor;
     this.effects.setFloor(floor);
     this.repaint();
   }
@@ -1136,19 +1184,6 @@ void main() {
       const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, u.height + 0.1);
       u.label.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translateY(-100%)`;
     }
-    this.doorAt.forEach((at, i) => {
-      const door = this.doors[i]!;
-      const { label } = door;
-      if (label.hidden) return;
-      // Measured only when it changes, because doing it in every frame makes the browser lay out the page each time.
-      const size = (door.size ??= { w: label.offsetWidth, h: label.offsetHeight });
-      const p = this.toScreen(this.w - 0.25, at - 0.5, 1.2);
-      // Kept inside the picture, because doors stand at its edge.
-      const half = size.w / 2 + 2;
-      const x = Math.max(half, Math.min(p.x, this.width - half));
-      const y = Math.max(size.h + 2, p.y);
-      label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
-    });
   }
 
   floatText(id: string, text: string, color: string): void {
@@ -1166,14 +1201,25 @@ void main() {
     this.labels.append(el);
   }
 
-  /** Hangs a sign over a door, or takes it away. */
-  setSign(i: number, sign: number | null, icon: (sign: number) => Element): void {
+  /** How many doors show a symbol. */
+  get signs(): number {
+    return this.doors.filter((d) => d.onDoor.visible).length;
+  }
+
+  /** Puts a symbol on a door, or takes it away. */
+  setSign(i: number, path: string | null): void {
     const door = this.doors[i]!;
-    if (door.sign === sign) return;
-    door.sign = sign;
-    door.size = null;
-    door.label.hidden = sign === null;
-    door.label.replaceChildren(...(sign === null ? [] : [icon(sign)]));
+    const { onDoor, onFloor } = door;
+    if (door.sign !== path) {
+      door.sign = path;
+      onDoor.visible = path !== null;
+      if (path) onDoor.material.map = emblem(path);
+      onDoor.material.needsUpdate = true;
+    }
+    // From the side the door is seen at a slant, so there its plate is wider. From the front the door hides the floor behind it.
+    onFloor.visible = path !== null && !this.turned;
+    onFloor.scale.setScalar(1.25);
+    onDoor.scale.set(1, this.turned ? 1.06 : 0.9, this.turned ? 1.15 : 1.5);
     this.invalidate();
   }
 
@@ -1181,34 +1227,26 @@ void main() {
   paintDoors(shown: boolean, usable: boolean[], hovered: number): void {
     this.doorAt.forEach((_, i) => {
       const door = this.doors[i]!;
-      const { strip, label } = door;
-      // The sign grows once the room is clear.
-      if (strip.visible !== shown) door.size = null;
+      const { strip, onDoor } = door;
       strip.visible = shown;
       strip.material.color.set(usable[i] ? 0x79c7b8 : 0x4a7f7f);
       if (hovered === i) strip.material.color.lerp(HOVER, 0.55);
-      label.classList.toggle('open', shown);
-      label.classList.toggle('near', shown && hovered === i);
+      // Quiet during a fight, and bright once it matters.
+      onDoor.material.color.setScalar(!shown ? 0.62 : hovered === i ? 1.5 : 1);
     });
     this.invalidate();
   }
 
-  /** Which door's sign the pointer is on, or with `doorway` also which door, with some slack for fingers. -1 if none. */
-  onDoor(clientX: number, clientY: number, doorway: boolean): number {
-    // Signs first, because one door's can hang close to the other door.
-    const sign = this.doorAt.findIndex((_, i) => {
-      const { label } = this.doors[i]!;
-      const b = label.hidden ? null : label.getBoundingClientRect();
-      return b && clientX > b.left && clientX < b.right && clientY > b.top && clientY < b.bottom;
-    });
-    if (sign >= 0 || !doorway) return sign;
+  /** Which door the pointer is on, with some slack for fingers. -1 if none. */
+  onDoor(clientX: number, clientY: number): number {
     const r = this.canvas.getBoundingClientRect();
     const px = clientX - r.left;
     const py = clientY - r.top;
     const slack = 10;
     return this.doorAt.findIndex((at) => {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const x of [this.w, this.w + 0.5]) {
+      // The start of the passage counts as well, because the sign is there.
+      for (const x of [this.w, this.w + 1.5]) {
         for (const y of [at - 1, at + 1]) {
           for (const up of [0, 1.1]) {
             const p = this.toScreen(x - 0.5, y - 0.5, up);

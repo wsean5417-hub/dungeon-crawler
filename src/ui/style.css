@@ -232,57 +232,6 @@ button:disabled {
   color: var(--dim);
   text-decoration: line-through;
 }
-/* The sign over a door. Quiet during a fight, and clear once it matters. */
-.sign {
-  position: absolute;
-  /* Behind the enemies' own labels. */
-  z-index: -1;
-  left: 0;
-  top: 0;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 3px 6px;
-  border-radius: 8px;
-  background: #0b181bd9;
-  color: #ffd166;
-  font-size: 13px;
-  line-height: 1.1;
-  text-align: center;
-  white-space: nowrap;
-  opacity: 0.7;
-}
-.sign.open {
-  opacity: 1;
-}
-.sign.near {
-  outline: 2px solid var(--ink);
-}
-.sign svg {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.sign.open svg {
-  width: 32px;
-  height: 32px;
-}
-/* The room is so small here that a big sign would cover the other door. */
-@media (max-width: 374px) {
-  .sign {
-    padding: 2px 4px;
-    font-size: 11px;
-  }
-  .sign.open svg {
-    width: 20px;
-    height: 20px;
-  }
-}
-
 #restart + #quit {
   margin-left: -16px;
 }

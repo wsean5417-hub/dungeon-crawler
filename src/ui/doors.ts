@@ -24,15 +24,6 @@ export const ROOM_NAMES: Record<RoomKind, string> = {
   boss: 'Boss room',
 };
 
-export function signIcon(sign: number): SVGSVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', SIGNS[sign]!.path);
-  svg.append(path);
-  return svg;
-}
-
 /** `short` goes with the count at the top, `long` in the line at the bottom. Both have to fit a small phone. */
 const GOALS: Record<GoalKind, { short: string; long: string }> = {
   unhurt: { short: 'No damage', long: 'Lose no health' },

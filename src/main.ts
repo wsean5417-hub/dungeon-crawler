@@ -11,7 +11,7 @@ import { createFight } from './engine/scenarios';
 import { ABOUT, BOSSES, isBoss, type WorldId } from './engine/worlds';
 import { barrelName, THEMES } from './render/theme';
 import type { Action, Barrel, BossKind, Crate, Enemy, EnemyKind, FightState, GameEvent, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
-import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
+import { goalHint, goalText, ROOM_NAMES, SIGNS } from './ui/doors';
 import { nextTip } from './ui/tips';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
 import { lookFor } from './render/looks';
@@ -390,8 +390,8 @@ function keepTurn() {
 }
 
 const over = (s: FightState) => s.status === 'left' || s.status === 'lost';
-/** The door pointed at, or -1. A sign counts even where it hangs over a tile, the doorway only where there is no tile. */
-const atDoor = (e: PointerEvent, offGrid: boolean) => (state?.status === 'exploring' ? view.onDoor(e.clientX, e.clientY, offGrid) : -1);
+/** The door pointed at, or -1. Only where there is no tile. */
+const atDoor = (e: PointerEvent, offGrid: boolean) => (offGrid && state?.status === 'exploring' ? view.onDoor(e.clientX, e.clientY) : -1);
 const leave = (door: number) => {
   const exit = state?.exits[door];
   if (exit) void act({ type: 'exit', exit: exit.id });
@@ -865,7 +865,7 @@ function refresh() {
   const sign = state.exits[door]?.sign;
   button('end').disabled = !live && door < 0;
   $('end-label').textContent = !exploring ? 'End turn' : shut ? 'Locked' : sign === undefined ? 'Leave room' : `Leave: ${SIGNS[sign]!.name}`;
-  state.exits.forEach((e, i) => view.setSign(i, e.sign ?? null, signIcon));
+  state.exits.forEach((e, i) => view.setSign(i, e.sign === undefined ? null : SIGNS[e.sign]!.path));
   showGoal(state.goal);
   // Actions mean nothing once the room is clear.
   $('moves').classList.toggle('idle', !live);
@@ -1011,6 +1011,9 @@ if (import.meta.env.MODE === 'e2e') {
       },
       get turned() {
         return view.turned;
+      },
+      get signs() {
+        return view.signs;
       },
       /** Which target a press would choose. */
       pick: (x: number, y: number) => view.pick(x, y, targets(state!)).enemy?.id,

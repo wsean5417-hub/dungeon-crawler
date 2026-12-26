@@ -284,7 +284,7 @@ async function playOn([name, options]) {
     await shot('door');
     await mark();
     const { w, exits } = (await game()).s;
-    if ((await page.locator('.sign.open:visible').count()) !== exits.filter((e) => e.sign !== undefined).length) errors.push('The doors do not show their signs');
+    if ((await page.evaluate(() => window.__game.signs)) !== exits.filter((e) => e.sign !== undefined).length) errors.push('The doors do not show their signs');
     await point(w - 0.25, exits[0].tiles[0].y + 0.5, 0.3);
     await landed();
   };
@@ -359,9 +359,11 @@ async function playOn([name, options]) {
     return hint.getBoundingClientRect().top < 0 || hint.scrollHeight > hint.clientHeight + 1;
   });
   if (cut) errors.push('The hint about the doors is cut off');
-  const signBox = await page.locator('.sign:visible').boundingBox();
-  const middle = [signBox.x + signBox.width / 2, signBox.y + signBox.height / 2];
-  await (touch ? page.touchscreen.tap(...middle) : page.mouse.click(...middle));
+  const pressSign = async () => {
+    const { s } = await game();
+    await point(s.w - 0.375, s.exits.find((e) => e.sign !== undefined).tiles[0].y + 0.5, 0.56);
+  };
+  await pressSign();
   if (!(await page.textContent('#hint')).startsWith('Move closer')) errors.push('Pressing the sign of a far door explains nothing');
   // Up close, the special door leads to the special room.
   const behind = await page.evaluate(() => {
@@ -373,9 +375,7 @@ async function playOn([name, options]) {
   });
   await shot('choice');
   await mark();
-  const closeSign = await page.locator('.sign:visible').boundingBox();
-  const target = [closeSign.x + closeSign.width / 2, closeSign.y + closeSign.height / 2];
-  await (touch ? page.touchscreen.tap(...target) : page.mouse.click(...target));
+  await pressSign();
   await landed();
   if ((await run()).path.at(-1) !== behind) errors.push(`The special door led to ${(await run()).path.at(-1)}, not ${behind}`);
   if (cramped.length) errors.push(`Does not fit: ${cramped.join(', ')}`);
