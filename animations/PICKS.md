@@ -8,13 +8,17 @@ Word for word, from the page, 26 December 2026. The work is parked again until t
 - Shot from the hip: Three wild shots (note: have to  be careful with this as if its multiplayer there may be someone stood where the wild shots go, may have htem hit low on the ground or just in the leg of the player)
 - The orange trooper shoots: Two quick shots (note: have both shots make the player flinch like it does on the second shot but take the damage off at the end)
 - Carrying the gun: Muzzle down
-- YOU: BLADES AND HANDS
+
+## YOU: BLADES AND HANDS
+
 - Sword: Run through
 - Dagger: Under the ribs (note: arm looks a bit odd with ti clipping into the chest but good motion)
 - Battle axe: Wide hew (note: is holding it the wrong way round?)
 - Shove: Boot
 - Grenade throw: Overarm (note: needs to put gun away and then throw)
-- YOU: GUNS
+
+## YOU: GUNS
+
 - Handgun: none of these (note: yes but sort out the wrist looking goofy)
 - Shotgun: Loaded with one hand (note: yes but cross the other weapon underneath so the left arm is supporting the barrel, keep it by the side all other times)
 - Ready shot: none of these (note: should be alreadying aiming in the middle direction of the cone and then turn to shoot at whoever enters)
