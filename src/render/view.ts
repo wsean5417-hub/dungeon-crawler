@@ -145,7 +145,7 @@ export class View {
   private readonly props: { mesh: InstancedMesh | Mesh; prop: Prop }[];
   /** Where the camera is in the showroom: angles, how far, and what it looks at. Null in a fight. */
   orbit: { yaw: number; pitch: number; far: number; x: number; y: number; z: number } | null = null;
-  private pins: { el: HTMLElement; x: number; y: number; up: number }[] = [];
+  private pins: { el: HTMLElement; x: number; y: number; up: number; size: { w: number; h: number } | null }[] = [];
   private puzzle: Puzzle | null = null;
   private crateList: Crate[] = [];
   private barrelList: Barrel[] = [];
@@ -300,7 +300,7 @@ export class View {
     }
     this.renderer.setPixelRatio(this.maxRatio);
     this.renderer.setSize(w, h, false);
-    for (const d of this.doors) d.size = null;
+    for (const d of [...this.doors, ...this.pins]) d.size = null;
     this.frameUp();
     // Resizing wipes the canvas, so waiting for the next frame would show a blank flash.
     this.draw();
@@ -410,8 +410,9 @@ export class View {
   private watchSpeed(now: number, slow: number): void {
     const gap = this.lastFrame ? now - this.lastFrame : 0;
     this.lastFrame = now;
-    if (gap > 250) return;
-    this.slowFrames = Math.max(0, this.slowFrames + (gap > slow ? 1 : -1));
+    // Very slow frames count for more, or it would take a weak phone half a minute to get going. One long gap, such as
+    // coming back from another tab, is not enough to change anything.
+    this.slowFrames = Math.max(0, this.slowFrames + (gap > slow * 3 ? 3 : gap > slow ? 1 : -1));
     if (this.slowFrames > 20 && this.maxRatio <= 0.75 && !this.simple) {
       this.slowFrames = 0;
       this.simple = true;
@@ -752,7 +753,7 @@ export class View {
       el.className = 'pin';
       el.textContent = text;
       this.labels.append(el);
-      return { el, ...where };
+      return { el, ...where, size: null };
     });
     this.invalidate();
   }
@@ -928,9 +929,15 @@ export class View {
   }
 
   private placeLabels(): void {
-    for (const { el, x, y, up } of this.pins) {
+    // On small screens they would cover each other, so those with no room wait until the camera is closer.
+    const shown: { x: number; y: number; w: number; h: number }[] = [];
+    for (const pin of this.pins) if (!pin.size) pin.el.hidden = false;
+    for (const pin of this.pins) pin.size ??= { w: pin.el.offsetWidth, h: pin.el.offsetHeight };
+    for (const { el, x, y, up, size } of this.pins) {
       const p = this.toScreen(x, y, up);
-      el.hidden = p.behind;
+      const { w, h } = size!;
+      el.hidden = p.behind || shown.some((s) => Math.abs(s.x - p.x) < (s.w + w) / 2 && Math.abs(s.y - p.y) < (s.h + h) / 2);
+      if (!el.hidden) shown.push({ x: p.x, y: p.y, w, h });
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
     }
     for (const u of this.units.values()) {

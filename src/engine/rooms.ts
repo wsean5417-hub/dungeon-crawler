@@ -56,7 +56,6 @@ const SMALL = [{ w: 10, h: 8 }, { w: 11, h: 8 }, { w: 12, h: 8 }];
 /** Big enough to creep around in. */
 const LARGE = { w: 12, h: 10 };
 
-/** One door in the middle of the right wall, or two spread along it. */
 /** Which world it is: its theme, and how many worlds in, which makes everyone tougher. */
 export interface Place {
   world?: WorldId;
@@ -173,6 +172,7 @@ export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: 
 
 const startTiles = (middle: number, count: number) => [0, -2, 2, -3].map((dy, i): Vec => ({ x: i % 2, y: middle + dy })).slice(0, count);
 
+/** One door in the middle of the right wall, or two spread along it. */
 function placeDoors(doors: Door[], w: number, h: number): Exit[] {
   const tops = doors.length > 1 ? [1, h - 3] : [h / 2 - 1];
   return doors.map((d, i) => ({ ...d, tiles: [0, 1].map((dy) => ({ x: w - 1, y: tops[i]! + dy })) }));

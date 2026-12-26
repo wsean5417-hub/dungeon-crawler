@@ -67,9 +67,11 @@ export class Backdrop {
   private readonly made = new Map<Outside, ShaderMaterial>();
   readonly mesh = new Mesh(new PlaneGeometry(90, 90).rotateX(-Math.PI / 2));
 
-  constructor() {
+  /** `still` is for people who asked for less movement. */
+  constructor(private readonly still: boolean) {
     this.mesh.position.set(6, -2.2, 5);
-    this.mesh.renderOrder = -1;
+    // After everything solid, so that nothing is worked out for the parts hidden behind the room.
+    this.mesh.renderOrder = 0.5;
   }
 
   show(kind: Outside): void {
@@ -96,6 +98,6 @@ void main() {
   }
 
   tick(now: number): void {
-    this.time.value = (now / 1000) % 3600;
+    if (!this.still) this.time.value = (now / 1000) % 3600;
   }
 }
