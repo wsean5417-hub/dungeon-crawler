@@ -36,13 +36,22 @@ export function spill(state: FightState, { x, y }: Vec, kind: FloorKind): void {
   }
 }
 
-/** Knocks a tall crate beside a blast down to a low one, and a low one to pieces. True if there was any. */
-function smash(state: FightState, blast: Vec): boolean {
-  const near = state.crates.filter((c) => touching(blast, c));
+/** Knocks tall crates down to low ones, and low ones to pieces. True if there were any. */
+export function smash(state: FightState, struck: (c: Vec) => boolean): boolean {
+  const near = state.crates.filter(struck);
   if (!near.length) return false;
   state.wrecks = [...state.wrecks, ...near.filter((c) => !c.tall).map(({ x, y }) => ({ x, y }))];
   state.crates = state.crates.filter((c) => c.tall || !near.includes(c)).map((c) => (near.includes(c) ? { x: c.x, y: c.y, broken: true } : c));
   return true;
+}
+
+/** Whoever hid inside a crate that is gone has nothing left to hide in. */
+export function flushOut(state: FightState, events: GameEvent[]): void {
+  for (const e of state.enemies) {
+    if (!e.inside || state.crates.some((c) => same(c, e))) continue;
+    delete e.inside;
+    events.push({ type: 'stance', id: e.id, now: 'appear' });
+  }
 }
 
 /** Sets off a barrel and any others in reach. Fuel breaks crates; the rest only burst. Everyone standing nearby is hurt, whichever side they are on. */
@@ -63,15 +72,10 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
       }
       return hit;
     });
-    const broken = leaves === 'fire' && smash(state, barrel);
+    const broken = leaves === 'fire' && smash(state, (c) => touching(barrel, c));
     spill(state, barrel, leaves);
     events.push({ type: 'blast', x, y, hits, floor: state.floor, ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) });
-    // Nothing left to hide inside.
-    for (const e of state.enemies) {
-      if (!e.inside || state.crates.some((c) => same(c, e))) continue;
-      delete e.inside;
-      events.push({ type: 'stance', id: e.id, now: 'appear' });
-    }
+    flushOut(state, events);
     for (const u of near) touchFloor(state, u, [u], events);
   }
 }

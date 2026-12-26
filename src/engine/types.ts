@@ -396,8 +396,8 @@ export type GameEvent =
   | { type: 'smash'; id: string; tiles: Vec[]; hits: Hit[] }
   /** `done` is false for the part before a shot interrupts it. */
   | { type: 'charge'; id: string; path: Vec[]; hits: Hit[]; done: boolean }
-  /** A wind-up of one of the newer kinds lands on those tiles. `to` is where the enemy ends up, and `floor` the whole room's afterwards. */
-  | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[] }
+  /** A wind-up of one of the newer kinds lands on those tiles. `to` is where the enemy ends up, and `floor` and `broken` the whole room's afterwards. */
+  | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: Vec[] } }
   /** An enemy looks different from now on. `facing` is always the way it faces now, if it has one. */
   | { type: 'stance'; id: string; now: Stance; facing?: Vec }
   /** Someone is thrown, or pulled, to `to`. `hits` has what it did to them and anyone they landed against. */

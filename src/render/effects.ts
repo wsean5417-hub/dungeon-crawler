@@ -69,6 +69,8 @@ const SPECK: Record<SpeckKind, { color: [number, number, number]; solid: number;
 interface Mover extends Vec {
   id: string;
   burning: boolean;
+  /** A boss past halfway glows and gives off embers. */
+  raging: boolean;
 }
 
 export class Effects {
@@ -95,6 +97,7 @@ export class Effects {
 
   /** Barrels about to go off. */
   fuses: Vec[] = [];
+  private raging: Mover[] = [];
   private air = new Air(1, 1);
   private floor: FloorTile[] = [];
   /** Every fire to be seen, with how strongly it burns. Those that are out linger here until they have died down. */
@@ -277,6 +280,10 @@ export class Effects {
       x += f.left * (f.x + 0.5);
       z += f.left * (f.y + 0.5);
     }
+    for (const m of this.raging) {
+      glow.setMatrixAt(glow.count, matrix.makeTranslation(m.x + 0.5, 0.012, m.y + 0.5));
+      glow.setColorAt(glow.count++, shade.setRGB(1.5, 0.35, 0.3).multiplyScalar(1 + Math.sin(t * 5) * 0.35));
+    }
     this.steps.value = stepsFor(flames.size);
     fires.instanceMatrix.needsUpdate = glow.instanceMatrix.needsUpdate = true;
     if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
@@ -314,6 +321,26 @@ export class Effects {
       this.throwUp('ash', 30, cx, 0.5, cz, 2, 2.4);
     }
     air.burst(cx, 0.3, cz, 1.1, 0.7);
+  }
+
+  /** A shell from far away comes down: smaller than a barrel, but there are many. */
+  shell(x: number, y: number): void {
+    this.char([{ x, y }]);
+    if (this.still) return;
+    const [cx, cz] = [x + 0.5, y + 0.5];
+    const { air } = this;
+    air.puff(cx, 0.35, cz, 0.55, { smoke: 1.3, warmth: 3 });
+    for (let i = 0; i < 5; i++) air.puff(cx + some(0.5), 0.3 + Math.random() * 0.9, cz + some(0.5), 0.3, { smoke: 1.4, warmth: 1 + Math.random() * 2.4 });
+    for (let i = 0; i < 4; i++) air.puff(cx + some(0.8), 0.4 + Math.random() * 0.6, cz + some(0.8), 0.45, { smoke: 0.8 });
+    this.throwUp('spark', 40, cx, 0.3, cz, 3, 3.8);
+    this.throwUp('dirt', 18, cx, 0.2, cz, 2.6, 4);
+    air.burst(cx, 0.25, cz, 1, 0.6);
+  }
+
+  /** Leaves tiles black and smouldering. */
+  char(tiles: Vec[]): void {
+    for (const { x, y } of tiles) this.burnt.set(y * GRID_W + x, { x, y, out: this.kinds.get(y * GRID_W + x) === 'fire' ? Infinity : this.time.value });
+    this.mark();
   }
 
   /** A crate comes apart, down to `height`. */
@@ -377,7 +404,11 @@ export class Effects {
     const dt = gap > 0.25 || gap < 0 ? 1 / 60 : gap;
     this.last = now;
     this.time.value += dt;
-    for (const m of movers) this.passBy(m, dt);
+    this.raging = [];
+    for (const m of movers) {
+      this.passBy(m, dt);
+      if (m.raging) this.raging.push(m);
+    }
 
     // At most about a quarter of the time goes to the air. On a slow phone it moves in slow motion instead.
     const each = Math.max(1 / 30, (this.cost * 4) / 1000);
@@ -399,7 +430,7 @@ export class Effects {
     }
     this.fly(dt);
     this.flicker(dt);
-    return this.floor.length > 0 || this.fuses.length > 0 || this.flames.size > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
+    return this.floor.length > 0 || this.fuses.length > 0 || this.raging.length > 0 || this.flames.size > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
   }
 
   /** What fires, embers, ice and water give off all the time. */
@@ -410,6 +441,10 @@ export class Effects {
       air.puff(x + 0.5 + some(0.12), 1.0, y + 0.5 + some(0.12), 0.42, { smoke: 0.085 * left, warmth: 0.17 * left });
       if (Math.random() < 0.2 * left) this.speck('spark', x + 0.5 + some(0.28), 0.25 + Math.random() * 0.4, y + 0.5 + some(0.28), some(0.35), 0.9 + Math.random() * 0.9, some(0.35));
       if (Math.random() < 0.05) this.speck('ash', x + 0.5 + some(0.2), 0.7, y + 0.5 + some(0.2), some(0.3), 0.7, some(0.3));
+    }
+    for (const { x, y } of this.raging) {
+      air.puff(x + 0.5 + some(0.3), 0.9, y + 0.5 + some(0.3), 0.35, { smoke: 0.07, warmth: 0.07 });
+      if (Math.random() < 0.35) this.speck('spark', x + 0.5 + some(0.45), 0.1 + Math.random() * 0.6, y + 0.5 + some(0.45), some(0.3), 0.8 + Math.random() * 0.8, some(0.3));
     }
     for (const { x, y } of this.fuses) {
       air.puff(x + 0.5, 1, y + 0.5, 0.2, { smoke: 0.1, warmth: 0.2 });

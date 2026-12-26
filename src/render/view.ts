@@ -76,6 +76,8 @@ export interface UnitView {
   shadow: Mesh;
   label: HTMLElement;
   burning: boolean;
+  /** A boss in its second phase. */
+  raging: boolean;
   /** How it breathes and walks. */
   pose: Pose;
   /** In tiles. */
@@ -114,6 +116,32 @@ function missileShape(what: Missile): BufferGeometry {
   }
   return g;
 }
+
+/** One segment per point of health. A boss that changes halfway has two bars, one for each phase, and the first breaks when it is empty. */
+function healthBars(u: Player | Enemy): HTMLElement {
+  const bar = (points: number, boss = false, wide = 150) => {
+    const hp = document.createElement('span');
+    hp.className = boss ? 'hp boss' : 'hp';
+    hp.append(document.createElement('i'));
+    // Never too wide for a phone: with a lot of health each segment is worth more.
+    const each = boss ? Math.ceil(points / 36) : 1;
+    hp.style.setProperty('--max', String(Math.ceil(points / each)));
+    if (boss) hp.style.setProperty('--step', `${Math.min(8, Math.floor(wide / Math.ceil(points / each)))}px`);
+    return hp;
+  };
+  if (u.kind === 'player' || !isBoss(u.kind)) return bar(u.maxHp);
+  // The Twins change when one of them falls, not halfway.
+  if (u.kind === 'twin') return bar(u.maxHp, true, 110);
+  const half = Math.floor(u.maxHp / 2);
+  const [first, second] = [bar(u.maxHp - half, true), bar(half, true)];
+  first.dataset['from'] = second.dataset['to'] = String(half / u.maxHp);
+  second.classList.add('second');
+  const both = document.createElement('span');
+  both.className = 'bars';
+  both.append(first, second);
+  return both;
+}
+
 
 /**
  * Draws the fight. It renders only when something has changed, so a player who is thinking costs
@@ -458,7 +486,7 @@ void main() {
   }
 
   private *movers() {
-    for (const { id, body, burning } of this.units.values()) yield { id, x: body.position.x, y: body.position.z, burning };
+    for (const { id, body, burning, raging } of this.units.values()) yield { id, x: body.position.x, y: body.position.z, burning, raging };
   }
 
   /** Only the playtest changes this, to get through fights it does nothing in. */
@@ -627,10 +655,6 @@ void main() {
     const status = document.createElement('span');
     status.className = 'status';
     status.hidden = true;
-    const hp = document.createElement('span');
-    hp.className = u.kind !== 'player' && isBoss(u.kind) ? 'hp long' : 'hp';
-    hp.append(document.createElement('i'));
-    hp.style.setProperty('--max', String(u.maxHp));
     const row = document.createElement('span');
     row.className = 'row';
     if (u.kind !== 'player') {
@@ -639,11 +663,11 @@ void main() {
       tag.textContent = String(u.number);
       row.append(tag);
     }
-    row.append(hp);
+    row.append(healthBars(u));
     label.append(status, row);
     this.labels.append(label);
     this.scene.add(body, shadow);
-    const view: UnitView = { id: u.id, kind: u.kind, body, model, shape: u.kind === 'player' ? '' : `${u.kind} ${variant}`, material, shadow, label, burning: false, pose, height };
+    const view: UnitView = { id: u.id, kind: u.kind, body, model, shape: u.kind === 'player' ? '' : `${u.kind} ${variant}`, material, shadow, label, burning: false, raging: false, pose, height };
     this.units.set(u.id, view);
     this.place(view, u.x, u.y);
     this.setHealth(u.id, u.hp / u.maxHp);
@@ -699,11 +723,19 @@ void main() {
     const over = e.kind === 'crab' && e.exposed === true;
     u.model.rotation.x = over ? Math.PI : 0;
     u.model.position.y = over ? u.height * 0.8 : 0;
+    if (e.angry && isBoss(e.kind) && !u.raging) this.rage(u);
     if (e.facing) u.body.rotation.y = -Math.atan2(e.facing.y, e.facing.x);
     this.invalidate();
   }
 
-  /** The same, for a change in the middle of a turn. */
+  /** From here on this boss is in its second phase. */
+  rage(u: UnitView): void {
+    u.raging = true;
+    u.label.classList.add('raging');
+    this.invalidate();
+  }
+
+  /** The same as `update`, for a change in the middle of a turn. */
   stance(id: string, now: Stance): void {
     const e = this.known.get(id);
     const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false }, dropped: { armed: false }, fetched: { armed: true } };
@@ -894,21 +926,28 @@ void main() {
     this.invalidate();
   }
 
+  /** Where crates are about to break. */
+  changed(crates: Crate[]): Vec[] {
+    return this.crateList.filter((c) => crates.find((b) => b.x === c.x && b.y === c.y)?.tall !== c.tall || !crates.some((b) => b.x === c.x && b.y === c.y));
+  }
+
+  /** Shows the crates as they are now. Whatever is not as it was flies apart. */
+  breakCrates({ crates, wrecks }: { crates: Crate[]; wrecks: Vec[] }): void {
+    for (const c of this.crateList) {
+      const now = crates.find((b) => b.x === c.x && b.y === c.y);
+      if (now && now.tall === c.tall) continue;
+      this.effects.splinter(c.x, c.y, now ? 0.7 : 0);
+    }
+    this.setCrates(crates, wrecks);
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
   /** The bang, then what it leaves behind. */
   async blast(x: number, y: number, floor: FloorTile[], broken?: { crates: Crate[]; wrecks: Vec[] }): Promise<void> {
     const leaves = this.barrelList.find((b) => b.x === x && b.y === y)?.leaves ?? 'fire';
     this.setBarrels(this.barrelList.filter((b) => b.x !== x || b.y !== y));
     this.effects.unblock({ x, y });
-    if (broken) {
-      // Whatever is not as it was.
-      for (const c of this.crateList) {
-        const now = broken.crates.find((b) => b.x === c.x && b.y === c.y);
-        if (now && now.tall === c.tall) continue;
-        this.effects.splinter(c.x, c.y, now ? 0.7 : 0);
-      }
-      this.setCrates(broken.crates, broken.wrecks);
-      this.renderer.shadowMap.needsUpdate = true;
-    }
+    if (broken) this.breakCrates(broken);
     await this.bang(x, y, leaves);
     this.setFloor(floor);
   }
@@ -934,8 +973,13 @@ void main() {
   }
 
   setHealth(id: string, fraction: number): void {
-    const bar = this.units.get(id)?.label.querySelector<HTMLElement>('.hp i');
-    if (bar) bar.style.transform = `scaleX(${fraction})`;
+    for (const bar of this.units.get(id)?.label.querySelectorAll<HTMLElement>('.hp') ?? []) {
+      // Each bar has its own share of the health, from `from` up to `to`.
+      const [from, to] = [Number(bar.dataset['from'] ?? 0), Number(bar.dataset['to'] ?? 1)];
+      const left = Math.max(0, Math.min(1, (fraction - from) / (to - from)));
+      (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${left})`;
+      if (from) bar.classList.toggle('spent', left === 0);
+    }
   }
 
   setStatus(id: string, text: string, unaware = false): void {
@@ -1016,6 +1060,20 @@ void main() {
       missile.position.set(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * high + (0.2 - up) * t, z + (to.y + 0.5 - z) * t);
       if (what === 'shield') missile.rotation.set(0, t * 14, 0);
       else missile.rotation.set(0, -Math.atan2(to.y + 0.5 - z, to.x + 0.5 - x), -t * far * 2.2);
+    });
+    missile.visible = false;
+  }
+
+  /** A shell drops out of nowhere onto a tile. */
+  async fall(to: Vec): Promise<void> {
+    const { missile } = this;
+    missile.geometry = missileShape('cannonball');
+    missile.material = this.plainMissile;
+    this.plainMissile.color.set(MISSILES.cannonball);
+    missile.visible = true;
+    await this.tween(130, (t) => {
+      missile.position.set(to.x + 0.5 - (1 - t) * 1.6, 0.2 + (1 - t) * 7, to.y + 0.5 - (1 - t) * 0.8);
+      this.effects.whoosh(missile.position.x, Math.min(1.8, missile.position.y), missile.position.z, 0, 0);
     });
     missile.visible = false;
   }

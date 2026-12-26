@@ -8,7 +8,7 @@ import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/pu
 import { gunOf } from './engine/upgrades';
 import { bossOf, enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
 import { createFight } from './engine/scenarios';
-import { ABOUT, BOSSES, type WorldId } from './engine/worlds';
+import { ABOUT, BOSSES, isBoss, type WorldId } from './engine/worlds';
 import { barrelName, THEMES } from './render/theme';
 import type { Action, Barrel, BossKind, Crate, Enemy, EnemyKind, FightState, GameEvent, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
@@ -538,6 +538,7 @@ async function act(action: Action) {
         if (after.puzzle && goal.status !== 'won') showBanner('Door open', '');
         if (goal.status === 'won') showBanner('Bonus goal!', `+${GOAL_HEALTH} health next room`);
       },
+      phase: showPhase,
     });
     for (const e of after.enemies) view.update(e);
     view.setDropped(after.enemies);
@@ -593,8 +594,28 @@ function showTitle(now: Run) {
   else showBanner('Boss', bossName(now), true);
 }
 
+/** What each boss does differently once it is badly hurt. */
+const PHASES: Record<BossKind, string> = {
+  queen: 'The Hive Queen is furious',
+  commander: 'The Commander draws his sabre',
+  warden: 'The Warden will throw his shield',
+  twin: 'The last twin wants revenge',
+  foreman: 'The Foreman has lost his temper',
+};
+
+function showPhase(id: string) {
+  const kind = state?.enemies.find((e) => e.id === id)?.kind;
+  if (!kind || !isBoss(kind)) return;
+  showBanner('Phase 2', PHASES[kind]);
+  $('banner').classList.add('phase');
+  const red = $('fury');
+  red.hidden = false;
+  red.getAnimations().forEach((a) => (a.currentTime = 0));
+}
+
 function showBanner(strong: string, rest: string, title = false) {
   const banner = $('banner');
+  banner.classList.remove('phase');
   banner.classList.toggle('title', title);
   const b = document.createElement('b');
   b.textContent = strong;
@@ -710,7 +731,7 @@ function showCondition(s: FightState, id: string) {
   const e = s.enemies.find((u) => u.id === id);
   if (!e) return;
   const unaware = s.alertedAt === null;
-  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && 'Angry', e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
+  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && (isBoss(e.kind) ? 'Phase 2' : 'Angry'), e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
 }
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
@@ -965,7 +986,7 @@ if (import.meta.env.MODE === 'e2e') {
       /** From this room into another just like it. */
       travel: () => begin(structuredClone(state!), 0),
       /** Shows made-up events. */
-      play: (events: GameEvent[]) => void playEvents(view, events, [], new Map(), { hit() {}, turn() {}, bonus() {}, snap() {}, goal() {} }),
+      play: (events: GameEvent[]) => void playEvents(view, events, [], new Map(), { hit() {}, turn() {}, bonus() {}, snap() {}, goal() {}, phase: showPhase }),
       /** The room on screen again, in another look. */
       scene: (world: WorldId, floor: number, wall: number, light: number) => {
         closeTesting();

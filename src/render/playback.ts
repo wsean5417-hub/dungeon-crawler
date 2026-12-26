@@ -1,6 +1,6 @@
-import { isHeavy } from '../engine/worlds';
+import { isBoss, isHeavy } from '../engine/worlds';
 import type { GameEvent, Goal, Hit, Stance, Vec } from '../engine/types';
-import { strike, THROWN } from './stunts';
+import { enrage, strike, THROWN } from './stunts';
 import type { UnitView, View } from './view';
 
 const STANCES: Partial<Record<Stance, string>> = {
@@ -21,6 +21,8 @@ export interface Listeners {
   /** A player who was ready has fired, so they no longer are. */
   snap: (id: string) => void;
   goal: (goal: Goal) => void;
+  /** A boss enters its second phase. */
+  phase: (id: string) => void;
 }
 
 /** Plays a list of events in order. Resolves once the last one has finished. */
@@ -137,6 +139,11 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         if (!u) break;
         if (e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
         view.stance(e.id, e.now);
+        if ((e.now === 'angry' || e.now === 'draw') && u.kind !== 'player' && isBoss(u.kind)) {
+          on.phase(e.id);
+          await enrage(view, u);
+          break;
+        }
         if (e.now === 'burrow' || e.now === 'surface' || e.now === 'wake') view.effects.dust(u.body.position.x - 0.5, u.body.position.z - 0.5, 0.7);
         if (STANCES[e.now]) view.floatText(e.id, STANCES[e.now]!, '#ffd166');
         await view.wait(STANCES[e.now] ? 300 : 120);

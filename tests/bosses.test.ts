@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { threatened } from '../src/engine/ai';
 import { ENEMY, GRID_W } from '../src/engine/balance';
 import { BOSS } from '../src/engine/bosses';
-import { cratesOnly, distanceField, ground, inCover, tileIndex } from '../src/engine/grid';
+import { cratesOnly, distance, distanceField, ground, inCover, tileIndex } from '../src/engine/grid';
 import { makeTest } from '../src/engine/rooms';
-import { rings } from '../src/engine/tricks';
-import type { BossKind, FightState } from '../src/engine/types';
+import { area, rings } from '../src/engine/tricks';
+import type { BossKind, FightState, Vec } from '../src/engine/types';
 import { BOSSES } from '../src/engine/worlds';
 import { end, fire, foe, hp, of, ok, put, room, shove, shown, slash, stand } from './arena';
 import { tally } from './steady';
@@ -108,6 +108,27 @@ describe('the Commander', () => {
     const early = end(put(begun, 0, { clock: 2, calls: 0 })).events;
     expect(of(early, 'order')).toEqual([]);
     expect(of(early, 'stance').map((e) => e.now)).toContain('reload');
+  });
+  it('starts fires with his shells and breaks crates, but lights none under anybody', () => {
+    let [fires, broken] = [0, 0];
+    for (let round = 1; round <= 40; round++) {
+      const s = { ...put(room([['commander', 11, 0], ['trooper', 7, 5]]), 0, { trick: 'barrage', windup: [] as Vec[], calls: 0, clock: 4 }), round };
+      s.crates = [{ x: 4, y: 3, tall: true }, { x: 6, y: 4 }, { x: 0, y: 0 }];
+      s.enemies[0]!.windup = area(s, { x: 5, y: 4 }, 2).filter((t) => distance(t, { x: 5, y: 4 }) < 4);
+      const { events, state } = end(s);
+      expect(end(s).events).toEqual(events);
+      const e = of(events, 'strike')[0]!;
+      const lit = e.floor.filter((f) => f.kind === 'fire');
+      for (const f of lit) expect([...s.players, s.enemies[1]!].some((u) => u.x === f.x && u.y === f.y)).toBe(false);
+      fires += lit.length;
+      broken += Number(!!e.broken);
+      // A tall one becomes a low one, a low one wreckage, and those further off stay whole.
+      if (e.broken) expect(e.broken.crates.length + e.broken.wrecks.length).toBe(3);
+      expect(state.crates).toContainEqual({ x: 0, y: 0 });
+      expect(e.broken?.crates.some((c) => c.x === 4 && c.tall && e.broken!.wrecks.length === 0) ?? false).toBe(false);
+    }
+    expect(fires).toBeGreaterThan(80);
+    expect(broken).toBeGreaterThan(8);
   });
   it('calls recruits, who are not as tough as the real thing', () => {
     const [, small, other] = end(room([['commander', 10, 4]])).state.enemies;

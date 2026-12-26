@@ -14,7 +14,7 @@ export const BOSS = {
   brood: { solo: 4, more: 2, wait: 4 },
   troops: { solo: 3, more: 2, wait: 3, health: 0.8 },
   queen: { dive: 6, spit: 3, leap: 6, safe: 6 },
-  commander: { barrage: 6, sabre: 6, lunge: 7 },
+  commander: { barrage: 6, fires: 4, sabre: 6, lunge: 7 },
   warden: { bash: 7, quake: 6, thrown: 7, far: 6, rest: 2 },
   twin: { fastball: 7, pincer: 2, rage: 3, rest: 2 },
   foreman: { hammer: 8, shoulder: 5, fuse: 2 },
@@ -145,12 +145,12 @@ function hatch(turn: Turn): void {
 
 // ---- The Commander ----
 
-/** Has others do the work: calls troops, sends one of them again, or has the guns fire at 9 tiles a turn later. He never lets you near him. Counter: go for him while he reloads, or fell the troops until there are none left and he has to draw his sabre. */
+/** Has others do the work: calls troops, sends one of them again, or has the guns shell the ground round you a turn later, which starts fires and breaks crates. He never lets you near him. Counter: go for him while he reloads, or fell the troops until there are none left and he has to draw his sabre. */
 function commander(turn: Turn): void {
   const { state, me, events } = turn;
   const { damage, range } = statsOf('commander');
   me.calls ??= most(state, BOSS.troops);
-  if (me.trick === 'barrage') land(turn, BOSS.commander.barrage);
+  if (me.trick === 'barrage') land(turn, BOSS.commander.barrage, { fires: BOSS.commander.fires });
   if (me.trick === 'lunge') {
     dash(turn, BOSS.commander.lunge);
     // Whoever only just stepped aside still gets the edge of it.

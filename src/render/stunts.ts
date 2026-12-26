@@ -32,6 +32,37 @@ function tumble(u: UnitView, a: number): void {
   u.model.position.set(Math.sin(a) * lift, lift - Math.cos(a) * lift, 0);
 }
 
+/** A boss reaches its second phase: it buckles, then goes off like a bomb. */
+export async function enrage(view: View, u: UnitView): Promise<void> {
+  const { effects } = view;
+  const { x, y } = here(u);
+  await view.tween(420, (t) => {
+    u.body.scale.set(1 + t * 0.12, 1 - t * 0.22, 1 + t * 0.12);
+    u.material.emissive.setRGB(t * 0.5, t * 0.06, t * 0.04);
+  });
+  view.rage(u);
+  effects.lick(x, y);
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const) effects.dust(x + dx * 0.9, y + dy * 0.9, 0.6);
+  effects.lick(x + 0.4, y);
+  effects.lick(x - 0.4, y);
+  void view.shake(1.6);
+  await view.tween(260, (t) => {
+    const k = t * (2 - t);
+    u.body.scale.set(1.12 + k * 0.16, 0.78 + k * 0.55, 1.12 + k * 0.16);
+    u.material.emissive.setRGB(0.5 + k * 0.7, 0.06 + k * 0.14, 0.04 + k * 0.06);
+  });
+  void view.shake(0.8);
+  await view.tween(700, (t) => {
+    // Swollen and trembling for a moment, then back to size.
+    const k = Math.max(0, 1 - Math.max(0, t - 0.4) / 0.6);
+    const shiver = Math.sin(t * 90) * 0.02 * k;
+    u.body.scale.set(1 + 0.28 * k + shiver, 1 + 0.33 * k, 1 + 0.28 * k - shiver);
+    u.material.emissive.setRGB(1.2 * k, 0.2 * k, 0.1 * k);
+  });
+  u.body.scale.setScalar(1);
+  u.material.emissive.setScalar(0);
+}
+
 /** Everything up to the moment it hits. Whoever is hurt is shown afterwards. */
 export async function strike(view: View, e: Strike): Promise<void> {
   const u = view.units.get(e.id);
@@ -51,17 +82,22 @@ export async function strike(view: View, e: Strike): Promise<void> {
       void view.shake(0.8);
       await view.bang(middle.x, middle.y);
       return;
-    case 'barrage':
+    case 'barrage': {
       turnTo(u, centre);
-      // One after another over the tiles, but never for long.
-      for (const [i, t] of e.tiles.entries()) {
-        effects.lick(t.x, t.y);
-        effects.dust(t.x, t.y, 0.5);
-        if (i % 2) await view.wait(70);
+      // Six shells, one after another all over it. The ones that start a fire or break a crate are among them.
+      const marked = [...e.floor.filter((f) => f.kind === 'fire' && e.tiles.some((t) => t.x === f.x && t.y === f.y)), ...(e.broken ? view.changed(e.broken.crates) : [])].slice(0, 5);
+      const others = e.tiles.filter((t) => !marked.some((m) => m.x === t.x && m.y === t.y));
+      const shells = [...marked, ...Array.from({ length: 6 - marked.length }, (_, i) => others[Math.floor(((i + 0.5) * others.length) / (6 - marked.length))] ?? middle)];
+      for (const [i, t] of [...shells.filter((_, i) => i % 2), ...shells.filter((_, i) => !(i % 2))].entries()) {
+        await view.fall(t);
+        effects.shell(t.x, t.y);
+        void view.shake(0.5 + i * 0.12);
       }
-      void view.shake(0.6);
-      await view.wait(120);
+      effects.char(e.tiles);
+      if (e.broken) view.breakCrates(e.broken);
+      await view.wait(160);
       return;
+    }
     case 'selfdestruct':
       await view.tween(260, (t) => {
         u.body.scale.setScalar(1 + t * 0.35);

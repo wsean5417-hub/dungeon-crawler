@@ -1,8 +1,9 @@
 import { snap, watcher } from './ai';
-import { ENEMY, GRID_H, GRID_W, KNOCKED, MARKED, SLIP } from './balance';
+import { ENEMY, FIRE_ROUNDS, GRID_H, GRID_W, KNOCKED, MARKED, SLIP } from './balance';
 import { clearFallen, hurt, type Harm } from './damage';
 import { blockedTiles, cratesOnly, distance, distanceField, ground, inRoom, pathTo, pinched, strikes, tileIndex, UNREACHED } from './grid';
-import { explode, harmful, touchFloor } from './hazards';
+import { explode, flushOut, harmful, smash, touchFloor } from './hazards';
+import { dice, mix } from './random';
 import type { Enemy, EnemyKind, FightState, FloorKind, GameEvent, Hit, Player, Stance, Trick, Unit, Vec } from './types';
 import { isHeavy } from './worlds';
 
@@ -106,8 +107,27 @@ export function setOffAll(state: FightState, tiles: Vec[], events: GameEvent[]):
 }
 
 const BLASTS = new Set<Trick>(['cannonball', 'dynamite', 'barrage', 'selfdestruct']);
+/** Starts fires here and there where shells came down, but never under anybody. One that lands on a crate breaks it instead. True if any did. */
+function ignite(state: FightState, tiles: Vec[], fires: number, events: GameEvent[]): boolean {
+  const middle = tiles[0]!;
+  const crates = state.crates.filter((c) => rings(c, middle) <= 2 && distance(c, middle) < 4);
+  const taken = [...state.barrels, ...[...state.players, ...state.enemies].filter((u) => u.hp > 0)];
+  // Crates count twice, because there are so few of them.
+  const spots = [...tiles.filter((t) => !has(taken, t)), ...crates, ...crates];
+  const roll = dice(mix(state.round * 97 + tileIndex(middle.x, middle.y), 41));
+  const lit: Vec[] = [];
+  while (lit.length < fires) {
+    const left = spots.filter((t) => !has(lit, t));
+    if (!left.length) break;
+    lit.push(left[roll(left.length)]!);
+  }
+  const broken = smash(state, (c) => has(lit, c));
+  spread(state, lit.filter((t) => !has(crates, t)), 'fire', FIRE_ROUNDS, events, true);
+  return broken;
+}
+
 /** Lands a wind-up where the enemy stands, or moves it to `to` first. */
-export function land(turn: Turn, damage: number, { to, floor, left = 3 }: { to?: Vec; floor?: FloorKind; left?: number } = {}): Hit[] {
+export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 0 }: { to?: Vec; floor?: FloorKind; left?: number; fires?: number } = {}): Hit[] {
   const { state, me, events } = turn;
   const tiles = me.windup!;
   const trick = me.trick!;
@@ -118,7 +138,9 @@ export function land(turn: Turn, damage: number, { to, floor, left = 3 }: { to?:
   if (to) Object.assign(me, { x: to.x, y: to.y });
   const after: GameEvent[] = [];
   if (floor) spread(state, tiles, floor, left, after, true);
-  events.push({ type: 'strike', id: me.id, trick, tiles, hits, to: { x: me.x, y: me.y }, floor: state.floor }, ...after);
+  const broken = fires > 0 && ignite(state, tiles, fires, after);
+  events.push({ type: 'strike', id: me.id, trick, tiles, hits, to: { x: me.x, y: me.y }, floor: state.floor, ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) }, ...after);
+  if (broken) flushOut(state, events);
   setOffAll(state, tiles, events);
   clearFallen(state, events);
   return hits;
