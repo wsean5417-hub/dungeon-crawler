@@ -30,6 +30,7 @@ import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
+import { isBoss } from '../engine/worlds';
 import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound } from './foes';
 import { type Prop, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
@@ -519,7 +520,7 @@ export class View {
     status.className = 'status';
     status.hidden = true;
     const hp = document.createElement('span');
-    hp.className = 'hp';
+    hp.className = u.kind !== 'player' && isBoss(u.kind) ? 'hp long' : 'hp';
     hp.append(document.createElement('i'));
     hp.style.setProperty('--max', String(u.maxHp));
     const row = document.createElement('span');
