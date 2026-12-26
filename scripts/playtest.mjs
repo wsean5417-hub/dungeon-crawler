@@ -327,6 +327,7 @@ async function playOn([name, options]) {
   // Quitting a run asks first.
   await press('#quit');
   await shot('quit');
+  if (await page.evaluate(() => document.getElementById('quit').getBoundingClientRect().right > document.getElementById('status').getBoundingClientRect().right)) errors.push('The question before quitting is cut off');
   if (!(await run()) || (await page.isVisible('#overlay'))) errors.push('Quit ended the run without asking');
   await press('#quit');
   if ((await run()) || !(await page.isVisible('#overlay'))) errors.push('A second press of Quit did not end the run');
