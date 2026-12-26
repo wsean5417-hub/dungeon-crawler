@@ -1,4 +1,5 @@
 /** What a world looks like: its floors, walls, lights and the things standing about in it. */
+import type { FloorKind } from '../engine/types';
 import { BufferAttribute, type BufferGeometry, CanvasTexture, Matrix4, type MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
 import { dice } from '../engine/random';
 import type { WorldId } from '../engine/worlds';
@@ -66,6 +67,12 @@ export interface Theme {
   names?: Partial<Record<Prop, string>>;
 }
 
+const FILLS: Record<FloorKind, string> = { fire: 'Fuel barrel', ice: 'Coolant barrel', water: 'Water barrel', acid: 'Acid barrel' };
+/** What a barrel is called, which depends on the world. */
+export const barrelName = (world: WorldId, leaves: FloorKind): string => {
+  const { barrel } = THEMES[world].names ?? {};
+  return barrel ? `${barrel} (${leaves})` : FILLS[leaves];
+};
 export const THEMES: Record<WorldId, Theme> = { station, pirate, mine, castle, jungle, volcano, neon };
 
 /** A wall section with a lamp on it is two tiles wide. */

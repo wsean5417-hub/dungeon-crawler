@@ -9,7 +9,7 @@ import { gunOf } from './engine/upgrades';
 import { enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
 import { createFight } from './engine/scenarios';
 import { ABOUT, type WorldId } from './engine/worlds';
-import { THEMES } from './render/theme';
+import { barrelName, THEMES } from './render/theme';
 import type { Action, Barrel, BossKind, Crate, Enemy, EnemyKind, FightState, GameEvent, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
 import { nextTip } from './ui/tips';
@@ -271,6 +271,7 @@ function openTesting() {
   $('testing').hidden = false;
   $('banner').hidden = true;
   $('overlay').hidden = true;
+  view.covered = false;
   $('app').inert = false;
   fillPanel($('testing-panel'), setup, (what) => what !== 'fight' && furnish());
   furnish();
@@ -329,6 +330,7 @@ function begin(fight: FightState) {
   named = '';
   view.load(state, look);
   $('overlay').hidden = true;
+  view.covered = false;
   $('app').inert = false;
   refresh();
 }
@@ -589,7 +591,7 @@ function select(id: string | null) {
     return;
   }
   const mine = isBarrel(enemy) && caught(state, enemy, me(state));
-  $('target-name').textContent = isBarrel(enemy) ? `${BARRELS[enemy.leaves].name}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Hurts everyone on the red tiles.'}` : `${enemy.name}, ${enemy.hp} health`;
+  $('target-name').textContent = isBarrel(enemy) ? `${barrelName(look.world, enemy.leaves)}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Hurts everyone on the red tiles.'}` : `${enemy.name}, ${enemy.hp} health`;
   const you = me(state);
   const free = quickStab(you) && state.status === 'fighting' ? ', free' : '';
   const names = [['sword', MELEE_NAMES[you.melee], isBarrel(enemy) ? '' : you.melee === 'axe' ? ' to all around' : free], ['gun', GUN_NAMES[you.gun], you.gun === 'shotgun' && !isBarrel(enemy) ? ' in a cone' : '']] as const;
@@ -631,15 +633,15 @@ function placeTarget(enemy: Target | undefined = state ? targets(state).find((e)
 }
 
 const BARRELS = {
-  fire: { name: 'Fuel barrel', leaves: 'fire, which burns' },
-  ice: { name: 'Coolant barrel', leaves: 'ice, which is slow to cross' },
-  water: { name: 'Water barrel', leaves: 'water, which puts out fire' },
-  acid: { name: 'Acid barrel', leaves: 'acid, which hurts to step in' },
+  fire: 'fire, which burns',
+  ice: 'ice, which is slow to cross',
+  water: 'water, which puts out fire',
+  acid: 'acid, which hurts to step in',
 };
 /** Nothing burns once the room is clear. */
 const spills = (b: Barrel) => b.leaves !== 'fire' || state?.status !== 'exploring';
 const describeBarrel = (b: Barrel) =>
-  `${BARRELS[b.leaves].name}: hit it to hurt everyone on the red tiles.${spills(b) ? ` Leaves ${BARRELS[b.leaves].leaves}.` : ''}`;
+  `${barrelName(look.world, b.leaves)}: hit it to hurt everyone on the red tiles.${spills(b) ? ` Leaves ${BARRELS[b.leaves]}.` : ''}`;
 const describeReach = (e: Enemy) =>
   e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : e.kind === 'crawler' || e.kind === 'trooper' ? `${e.name} can hit purple tiles` : `${e.name}: ${ABOUT[e.kind]}`;
 
@@ -685,7 +687,7 @@ function showCondition(s: FightState, id: string) {
   const e = s.enemies.find((u) => u.id === id);
   if (!e) return;
   const unaware = s.alertedAt === null;
-  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && 'Angry', e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
+  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && 'Angry', e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
 }
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
@@ -883,6 +885,7 @@ function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'ret
   button('play-testing').hidden = kind === 'retry' || kind === 'over';
   button('play-testing').textContent = kind === 'test' ? 'Change the setup' : 'Testing area';
   $('overlay').hidden = false;
+  view.covered = true;
   $('app').inert = true;
   button('play-run').focus({ preventScroll: true });
 }
