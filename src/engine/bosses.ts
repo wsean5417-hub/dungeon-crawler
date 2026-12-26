@@ -1,16 +1,401 @@
-import type { Turn } from './tricks';
-import type { BossKind, Enemy, FightState, GameEvent, Vec } from './types';
+import { takeTurn } from './ai';
+import { ENEMY } from './balance';
+import { clearFallen } from './damage';
+import { best, closeIn, flight, hit, inReach, inSight, seek } from './foes';
+import { blockedTiles, cratesOnly, distance, inRoom, tileIndex } from './grid';
+import { makeEnemy } from './scenarios';
+import { ahead, allTiles, area, calmDown, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, prey, reaches, ready, rings, same, spread, stance, standing, towards, type Turn, walkTo, ways } from './tricks';
+import type { BossKind, Enemy, EnemyKind, FightState, GameEvent, Player, Vec } from './types';
+import { isBoss, WORLDS } from './worlds';
 
-export function BOSSES_ACT(): Partial<Record<BossKind, (turn: Turn) => void>> {
-  return {};
+/** The five bosses. They hunt from the start, change halfway, and never call for help without end. */
+export const BOSS = {
+  /** Eggs she can lay and helpers he can call in a fight: for one player, and for each one more. */
+  brood: { solo: 4, more: 2, wait: 4 },
+  troops: { solo: 4, more: 2, wait: 3 },
+  queen: { dive: 6, spit: 3 },
+  commander: { barrage: 6, sabre: 5, lunge: 6 },
+  warden: { bash: 3, quake: 5, thrown: 6, far: 5, rest: 3 },
+  twin: { fastball: 7, pincer: 2, rage: 2, rest: 2 },
+  foreman: { hammer: 6, shoulder: 3, fuse: 2 },
+} as const;
+
+const statsOf = (kind: BossKind) => ({ ...ENEMY[kind], range: ENEMY[kind].range ?? 0 });
+const partners = (state: FightState, me: Enemy) => state.enemies.filter((e) => e !== me && e.hp > 0);
+const helpers = (state: FightState, me: Enemy) => partners(state, me).filter((e) => !isBoss(e.kind));
+const most = (state: FightState, { solo, more }: { solo: number; more: number }) => solo + more * (state.players.length - 1);
+
+/** Turns angry at half health. Returns true for the rest of the fight. */
+function halfway(turn: Turn): boolean {
+  const { me } = turn;
+  if (!me.angry && me.hp * 2 <= me.maxHp) {
+    me.angry = true;
+    stance(turn, 'angry');
+  }
+  return me.angry === true;
 }
-export function bossFallen(_state: FightState, _me: Enemy, _events: GameEvent[]): void {}
+
+/** Brings in enemies of the world the fight is in. They act from the next round on. */
+function summon({ state, me, events }: Turn, kind: EnemyKind, tiles: Vec[]): void {
+  if (!tiles.length) return;
+  const first = state.called ?? Math.max(...state.enemies.map((e) => e.number));
+  const enemies = tiles.map((t, i) => makeEnemy(kind, t, first + i, first + i, state.round * 131 + first, me.might));
+  state.called = first + tiles.length;
+  state.enemies.push(...enemies);
+  events.push({ type: 'summon', id: me.id, enemies: enemies.map((e) => ({ ...e })) });
+}
+
+/** Free tiles for helpers: near the boss and not on top of the players. */
+function spots({ state, me }: Turn, count: number, near: number, far: number): Vec[] {
+  const taken = blockedTiles(state);
+  for (const b of state.floor) if (b.kind === 'fire' || b.kind === 'acid') taken[tileIndex(b.x, b.y)] = 1;
+  const free = allTiles.filter((t, i) => taken[i] !== 1 && rings(t, me) >= near && rings(t, me) <= far && standing(state).every((p) => distance(p, t) > 2));
+  const found: Vec[] = [];
+  // Spread out, so that one swing does not get them all.
+  while (found.length < count) {
+    const t = best(free.filter((f) => !has(found, f)), (f) => Math.min(4, ...found.map((o) => distance(o, f))) * 10 - distance(f, me));
+    if (!t) break;
+    found.push(t);
+  }
+  return found;
+}
+
+// ---- The Hive Queen ----
+
+/** Stings, spits, dives a turn after picking the spot, and lays eggs that hatch a turn later. Counter: a dive that misses leaves her stuck in the floor, and standing on an egg squashes it. Angry, she dives twice as often and leaves acid. */
+function queen(turn: Turn): void {
+  const { state, me, events } = turn;
+  const { damage, move, range } = statsOf('queen');
+  me.calls ??= most(state, BOSS.brood);
+  const angry = halfway(turn);
+  if (me.trick === 'dive') {
+    const spot = me.windup![0]!;
+    const hits = land(turn, BOSS.queen.dive, { to: landing(turn, spot, me.windup!), ...(angry && { floor: 'acid' as const }) });
+    if (!hitPlayer(state, hits) && !angry) {
+      me.stunned = true;
+      stance(turn, 'dizzy');
+    }
+    return;
+  }
+  if (me.trick === 'eggs') hatch(turn);
+  if (!standing(state).length) return;
+  me.clock = (me.clock ?? 0) + 1;
+  const target = prey(turn);
+  const near = inReach(turn, target);
+  const small = helpers(state, me).length;
+  if (me.calls > 0 && me.clock % BOSS.brood.wait === 2 && small < 2 + state.players.length) {
+    const tiles = spots(turn, Math.min(me.calls, 2), 1, 3);
+    if (tiles.length) {
+      me.calls -= tiles.length;
+      return ready(turn, 'eggs', tiles);
+    }
+  }
+  // Swoops in and stings, then on her next turn picks where to dive.
+  if (!near && me.clock % 2) {
+    const { tiles, path } = flight(turn, move);
+    const beside = best(tiles.filter((t) => rings(t, target) === 1), (t) => -distance(t, me));
+    if (beside) {
+      if (!go(turn, path(beside))) return;
+      hit(turn, target, damage);
+      if (!angry) return;
+    } else if (inSight(turn, target, range)) {
+      hit(turn, target, BOSS.queen.spit, 'throw');
+      spread(state, cross(state, target), 'acid', 3, events);
+      return;
+    } else {
+      const to = best(tiles, (t) => -distance(t, target));
+      if (to && !go(turn, path(to))) return;
+    }
+  } else if (near && !angry && me.clock % 2) return hit(turn, near, damage);
+  if (standing(state).includes(target) && distance(me, target) <= range + 2) ready(turn, 'dive', cross(state, target));
+}
+
+function hatch(turn: Turn): void {
+  const { state, me, events } = turn;
+  const tiles = me.windup!;
+  calmDown(me);
+  const taken = blockedTiles(state);
+  events.push({ type: 'strike', id: me.id, trick: 'eggs', tiles, hits: [], to: { x: me.x, y: me.y }, floor: state.floor });
+  summon(turn, WORLDS[state.world ?? 'station'].kinds[0]!, tiles.filter((t) => taken[tileIndex(t.x, t.y)] !== 1));
+}
+
+// ---- The Commander ----
+
+/** Has others do the work: calls troops, sends one of them again, or has the guns fire at 9 tiles a turn later. He never lets you near him. Counter: go for him between calls, or fell the troops until there are none left and he has to draw his sabre. */
+function commander(turn: Turn): void {
+  const { state, me, events } = turn;
+  const { damage, range } = statsOf('commander');
+  me.calls ??= most(state, BOSS.troops);
+  if (me.trick === 'barrage') land(turn, BOSS.commander.barrage);
+  if (me.trick === 'lunge') return dash(turn, BOSS.commander.lunge);
+  if (me.hp <= 0 || !standing(state).length) return;
+  const troops = helpers(state, me);
+  me.clock = (me.clock ?? 0) + 1;
+  if (!troops.length && !me.calls) return duel(turn);
+  const target = prey(turn);
+  if (me.calls > 0 && (me.clock === 1 || (troops.length < 2 && me.clock > BOSS.troops.wait))) {
+    const [small, other] = WORLDS[state.world ?? 'station'].kinds as [EnemyKind, EnemyKind];
+    const tiles = spots(turn, Math.min(me.calls, 1 + state.players.length), 1, 3);
+    if (tiles.length) {
+      me.calls -= tiles.length;
+      me.clock = 1;
+      events.push({ type: 'order', id: me.id, order: 'help' });
+      tiles.forEach((t, i) => summon(turn, i % 2 ? small : other, [t]));
+      return;
+    }
+  }
+  // Too close for a man in a clean uniform.
+  if (standing(state).some((p) => rings(p, me) <= 2)) {
+    const gap = (t: Vec) => Math.min(...standing(state).map((p) => distance(p, t)));
+    if (!walkTo(turn, ways(turn, target, ENEMY.commander.move), (t) => Math.min(5, gap(t)) * 10)) return;
+  }
+  // Only those who act after him, so that nobody shows a big hit and lands it in the same breath.
+  const runner = best(troops.filter((e) => e.number > me.number && !e.stunned && !e.asleep && ENEMY[e.kind].move), (e) => -distance(e, prey({ ...turn, me: e })) - (e.windup ? 5 : 0));
+  if (me.clock % 3 === 0 && runner) {
+    events.push({ type: 'order', id: me.id, order: 'advance' });
+    return takeTurn(state, runner, events);
+  }
+  if (me.clock % 3 === 1 || !inSight(turn, target, range)) {
+    events.push({ type: 'order', id: me.id, order: 'fire' });
+    return ready(turn, 'barrage', area(state, target));
+  }
+  hit(turn, target, damage, 'gun', covered(state, me, target));
+}
+const covered = (state: FightState, me: Enemy, p: Player) => {
+  const crates = cratesOnly(state);
+  const by = towards(p, me);
+  return rings(me, p) > 1 && crates[tileIndex(p.x + by.x, p.y + by.y)] === 1 && inRoom(state, p.x + by.x, p.y + by.y);
+};
+
+/** With nobody left to send, he draws his sabre and lunges down a line of 4 tiles. */
+function duel(turn: Turn): void {
+  const { state, me } = turn;
+  if (!me.angry) {
+    me.angry = true;
+    stance(turn, 'draw');
+  }
+  const target = prey(turn);
+  const near = inReach(turn, target);
+  if (near) {
+    hit(turn, near, BOSS.commander.sabre, 'sword');
+    if (!standing(state).length) return;
+  } else if (!closeIn(turn, target, ENEMY.commander.move + 1)) return;
+  const now = standing(state).includes(target) ? target : prey(turn);
+  const line = straight(state, me, towards(me, now), 4);
+  if (has(line, now)) ready(turn, 'lunge', line);
+}
+
+/** Tiles in a line until something solid. */
+function straight(state: FightState, from: Vec, dir: Vec, far: number): Vec[] {
+  const crates = cratesOnly(state);
+  const tiles: Vec[] = [];
+  for (let i = 1; i <= far; i++) {
+    const t = { x: from.x + dir.x * i, y: from.y + dir.y * i };
+    if (!inRoom(state, t.x, t.y) || crates[tileIndex(t.x, t.y)] === 1) break;
+    tiles.push(t);
+  }
+  return tiles;
+}
+
+/** Runs down the line he pointed along, past whoever moved out of it, up to the first one who did not. */
+function dash(turn: Turn, damage: number): void {
+  const { state, me } = turn;
+  const taken = blockedTiles(state, me);
+  let to: Vec = { x: me.x, y: me.y };
+  for (const t of me.windup!) {
+    if (taken[tileIndex(t.x, t.y)] === 1) break;
+    to = t;
+  }
+  land(turn, damage, { to });
+}
+
+// ---- The Warden ----
+
+/** A wall with a spear. Turns only an eighth of a circle at a time. Counter: get round him, or shove his shield aside. Halfway, he starts throwing the shield, and until it comes back nothing covers him. */
+function warden(turn: Turn): void {
+  const { state, me } = turn;
+  const { damage, move, range } = statsOf('warden');
+  if (me.exposed) {
+    delete me.exposed;
+    stance(turn, 'ready');
+  }
+  const angry = halfway(turn);
+  me.clock = (me.clock ?? 0) + 1;
+  if (me.trick === 'shield') {
+    // It lies at the end of its flight until he calls it back.
+    const end = me.windup!.at(-1)!;
+    land(turn, BOSS.warden.thrown);
+    me.armed = false;
+    me.dropped = { x: end.x, y: end.y };
+    stance(turn, 'dropped');
+    if (standing(state).length) ready(turn, 'return', line(state, me.dropped, me));
+    return;
+  }
+  if (me.trick === 'return') {
+    land(turn, BOSS.warden.thrown);
+    me.armed = true;
+    delete me.dropped;
+    me.clock = 0;
+    return stance(turn, 'fetched');
+  }
+  if (me.windup) land(turn, me.trick === 'quake' ? BOSS.warden.quake : damage);
+  if (me.hp <= 0 || !standing(state).length) return;
+  const target = prey(turn);
+  turnTowards(turn, target);
+  const front = standing(state).find((p) => reaches(state, me, p) && ahead(me, me.facing!, p));
+  if (front) fling(turn, front, towards(me, front), 1, BOSS.warden.bash, 'knock');
+  if (!standing(state).length || me.stunned) return;
+  const behind = standing(state).some((p) => rings(p, me) === 1 && !ahead(me, me.facing!, p));
+  if (behind) return ready(turn, 'quake', area(state, me));
+  if (angry && me.armed && me.clock >= BOSS.warden.rest && rings(me, target) <= range) {
+    const path = line(state, me, target, BOSS.warden.far);
+    if (has(path, target)) return ready(turn, 'shield', path);
+  }
+  if (rings(me, target) > 2 && !closeIn(turn, target, move)) return;
+  const spear = thrust(state, me);
+  if (has(spear, target)) return ready(turn, 'thrust', spear);
+}
+/** The three squares in front of him, and two more straight ahead. */
+const thrust = (state: FightState, me: Enemy) => {
+  const far = straight(state, me, me.facing!, 3);
+  return area(state, me, 1, 1).filter((t) => ahead(me, me.facing!, t) && !has(far, t)).concat(far);
+};
+
+function turnTowards(turn: Turn, target: Vec): void {
+  const { state, me } = turn;
+  const now = DIRS8.findIndex((d) => same(d, me.facing!));
+  const want = DIRS8.findIndex((d) => same(d, towards(me, target)));
+  const by = ((want - now + 12) % 8) - 4;
+  // Against a team he has to be quicker.
+  const step = Math.min(Math.abs(by), state.players.length > 1 ? 2 : 1);
+  face(turn, DIRS8[(now + Math.sign(by) * step + 8) % 8]!);
+}
+
+/** Tiles on the straight line from one tile to another, and on past it up to `far`. Stops at crates. The first tile is left out. */
+function line(state: FightState, from: Vec, to: Vec, far = rings(from, to)): Vec[] {
+  const crates = cratesOnly(state);
+  const long = rings(from, to) || 1;
+  const tiles: Vec[] = [];
+  for (let i = 1; i <= far; i++) {
+    const t = { x: from.x + Math.round(((to.x - from.x) * i) / long), y: from.y + Math.round(((to.y - from.y) * i) / long) };
+    // On its way back it flies over everything.
+    if (!inRoom(state, t.x, t.y) || (crates[tileIndex(t.x, t.y)] === 1 && far !== long)) break;
+    if (crates[tileIndex(t.x, t.y)] !== 1) tiles.push(t);
+  }
+  return tiles;
+}
+
+// ---- The Twins ----
+
+/** Stand close together and one throws the other at you, a turn after pointing. Both beside you, they hit harder. Counter: keep them apart, and wear both down evenly, because whoever is left gets angry. */
+function twin(turn: Turn): void {
+  const { state, me, events } = turn;
+  const { damage, move, range } = statsOf('twin');
+  const other = partners(state, me).find((e) => e.kind === 'twin');
+  me.clock = (me.clock ?? 0) + 1;
+  if (me.trick === 'fastball') {
+    const spot = me.windup![0]!;
+    if (other && rings(me, other) <= 2 && !other.stunned) {
+      const to = landing({ state, me: other, events }, spot, me.windup!);
+      const at = { x: to.x, y: to.y };
+      const hits = hurtAll({ state, me: other, events }, me.windup!.filter((t) => !same(t, me)), BOSS.twin.fastball);
+      Object.assign(other, at);
+      events.push({ type: 'fling', id: me.id, target: other.id, how: 'throw', to: at, hits: [] });
+      events.push({ type: 'strike', id: me.id, trick: 'fastball', tiles: me.windup!, hits, to: { x: me.x, y: me.y }, floor: state.floor });
+      clearFallen(state, events);
+    }
+    calmDown(me);
+    me.clock = 0;
+    return;
+  }
+  const angry = me.angry === true;
+  const rage = angry ? BOSS.twin.rage : 0;
+  if (me.trick === 'leap') {
+    land(turn, BOSS.twin.fastball, { to: landing(turn, me.windup![0]!, me.windup!) });
+    if (me.hp <= 0 || !standing(state).length) return;
+  }
+  const target = prey(turn);
+  // Whoever acts first throws, as long as neither has just flown.
+  if (other && !other.windup && me.clock > BOSS.twin.rest && rings(me, other) <= 2 && rings(me, target) > 1 && distance(me, target) <= range + 1) return ready(turn, 'fastball', cross(state, target));
+  if (angry && me.clock > 1 && rings(me, target) > 1 && distance(me, target) <= range) {
+    me.clock = 0;
+    return ready(turn, 'leap', cross(state, target));
+  }
+  if (!closeIn(turn, target, move + (angry ? 1 : 0))) return;
+  const near = inReach(turn, target);
+  if (near) hit(turn, near, damage + rage + (other && reaches(state, other, near) ? BOSS.twin.pincer : 0));
+}
+
+// ---- The Foreman ----
+
+const LEAVES = ['fire', 'ice', 'fire', 'water'] as const;
+/** Throws barrels beside you that go off by themselves a turn later, then hurries after them. Counter: set them off while he is close, because his own barrels hurt him twice as much. Angry, he throws two at a time. */
+function foreman(turn: Turn): void {
+  const { state, me, events } = turn;
+  const { range } = statsOf('foreman');
+  const angry = halfway(turn);
+  if (me.windup) land(turn, BOSS.foreman.hammer);
+  if (me.hp <= 0 || !standing(state).length) return;
+  me.clock = (me.clock ?? 0) + 1;
+  const target = prey(turn);
+  const near = inReach(turn, target);
+  if (near) {
+    // Shoulders you off, then takes a swing at whoever is still there next turn.
+    fling(turn, near, towards(me, near), 1, BOSS.foreman.shoulder, 'knock');
+    if (standing(state).length && !me.stunned) ready(turn, 'smash', area(state, me));
+    return;
+  }
+  if (me.clock % 2 && distance(me, target) <= range + 1) {
+    const taken = blockedTiles(state);
+    for (const p of state.pickups) taken[tileIndex(p.x, p.y)] = 1;
+    let thrown = 0;
+    for (const p of standing(state).sort((a, b) => distance(me, a) - distance(me, b)).flatMap((p) => (angry ? [p, p] : [p])).slice(0, angry ? 1 + state.players.length : Math.ceil(state.players.length / 2))) {
+      const t = best(allTiles.filter((o, i) => taken[i] !== 1 && rings(o, p) === 1 && rings(o, me) > 1), (o) => -distance(o, me) - 3 * state.barrels.filter((b) => rings(b, o) <= 1).length);
+      if (!t) continue;
+      taken[tileIndex(t.x, t.y)] = 1;
+      const leaves = LEAVES[(state.round + thrown) % LEAVES.length]!;
+      state.barrels = [...state.barrels, { x: t.x, y: t.y, id: `thrown:${state.round}:${thrown++}`, leaves, fuse: BOSS.foreman.fuse }];
+      events.push({ type: 'lob', id: me.id, x: t.x, y: t.y, barrels: state.barrels });
+    }
+  }
+  if (!seek(turn, target, () => false)) return;
+  if (rings(me, target) === 1) ready(turn, 'smash', area(state, me));
+}
+
+// ---- Hooks ----
+
+export function BOSSES_ACT(): Record<BossKind, (turn: Turn) => void> {
+  return { queen, commander, warden, twin, foreman };
+}
+
+/** What a boss's fall does to those left. */
+export function bossFallen(state: FightState, me: Enemy, events: GameEvent[]): void {
+  if (me.kind !== 'twin') return;
+  for (const other of state.enemies) {
+    if (other.kind !== 'twin' || other.hp <= 0 || other.angry) continue;
+    other.angry = true;
+    calmDown(other);
+    stance({ state, me: other, events }, 'angry');
+  }
+}
+
 export interface Reach {
   walk: (steps: number) => Vec[];
   melee: (from: Vec[]) => void;
   shot: (far?: number) => void;
   mark: (test: (t: Vec) => boolean) => void;
 }
-export function bossReach(_state: FightState, _me: Enemy, _reach: Reach): boolean {
-  return false;
+/** Everywhere a boss could hit or ready a hit on next turn. Marks nothing and returns false for anyone else. */
+export function bossReach(me: Enemy, { walk, melee, mark }: Reach): boolean {
+  const { move, range = 0 } = ENEMY[me.kind];
+  if (!isBoss(me.kind)) return false;
+  if (me.kind === 'warden') {
+    melee([me]);
+    const from = walk(move);
+    mark((t) => from.some((f) => rings(f, t) <= 3) || (me.angry === true && rings(me, t) <= range));
+  } else if (me.kind === 'commander' && me.angry) {
+    const from = walk(move + 1);
+    mark((t) => from.some((f) => rings(f, t) <= 4));
+  } else mark((t) => distance(me, t) <= range + move + 1);
+  return true;
 }

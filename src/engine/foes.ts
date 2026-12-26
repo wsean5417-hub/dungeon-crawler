@@ -109,25 +109,25 @@ export function foeTurn(turn: Turn): void {
 
 const stats = (me: Enemy) => ENEMY[me.kind];
 /** Hits one player from up close or from afar. */
-function hit({ me, events }: Turn, victim: Player, damage: number, style: 'sword' | 'gun' | 'bite' | 'throw' = 'bite', cover = false): void {
+export function hit({ me, events }: Turn, victim: Player, damage: number, style: 'sword' | 'gun' | 'bite' | 'throw' = 'bite', cover = false): void {
   events.push({ type: 'attack', id: me.id, style, hit: style === 'bite' || style === 'sword' ? closeHit(me, victim, damage) : wound(me, victim, damage, cover, 'shot') });
 }
 /** Whoever is close enough to hit, the one it is after first. */
-const inReach = ({ state, me }: Turn, target: Player) => [target, ...standing(state)].find((p) => reaches(state, me, p));
-const inSight = ({ state, me }: Turn, target: Vec, range = stats(me).range!) => distance(me, target) <= range && sees(state, me, target);
+export const inReach = ({ state, me }: Turn, target: Player) => [target, ...standing(state)].find((p) => reaches(state, me, p));
+export const inSight = ({ state, me }: Turn, target: Vec, range = stats(me).range!) => distance(me, target) <= range && sees(state, me, target);
 const others = ({ state, me }: Turn) => state.enemies.filter((e) => e !== me && e.hp > 0);
 /** Walks towards the target, stopping as soon as it is within reach. */
-function closeIn(turn: Turn, target: Player, move = stats(turn.me).move): boolean {
+export function closeIn(turn: Turn, target: Player, move = stats(turn.me).move): boolean {
   const w = ways(turn, target, move);
   return walkTo(turn, w, (t, left) => (strikes(w.open, t, target) ? 0 : -left * 10));
 }
 /** Walks to somewhere `good`, or closer if there is no such tile in reach. */
-function seek(turn: Turn, target: Player, good: (t: Vec) => boolean, move = stats(turn.me).move): boolean {
+export function seek(turn: Turn, target: Player, good: (t: Vec) => boolean, move = stats(turn.me).move): boolean {
   return walkTo(turn, ways(turn, target, move), (t, left) => (good(t) ? 500 : 0) - left * 10);
 }
 
 /** Tiles it could float to: over crates and everyone's heads, but not through tall crates, and only ending on a free one. */
-function flight({ state, me }: Turn, move: number, inCrates = false): { tiles: Vec[]; path: (to: Vec) => Vec[] } {
+export function flight({ state, me }: Turn, move: number, inCrates = false): { tiles: Vec[]; path: (to: Vec) => Vec[] } {
   const air = new Uint8Array(GRID_W * GRID_H);
   allTiles.forEach((t, i) => {
     if (!inRoom(state, t.x, t.y) || (!inCrates && state.crates.some((c) => c.tall && same(c, t)))) air[i] = 1;
@@ -716,7 +716,7 @@ export function foeReach(state: FightState, me: Enemy): Uint8Array | null {
     const { tiles } = flight({ state: clear, me, events: [] }, steps, inside);
     return tiles.filter((t) => !crates[tileIndex(t.x, t.y)]);
   };
-  const boss = bossReach(state, me, { walk, melee, shot, mark });
+  const boss = bossReach(me, { walk, melee, shot, mark });
   if (boss) return zone;
   switch (me.kind) {
     case 'spitter':
@@ -739,17 +739,17 @@ export function foeReach(state: FightState, me: Enemy): Uint8Array | null {
     case 'pirate':
     case 'miner':
       if (me.armed && me.nature !== 'blaster') shot();
-      else if (me.nature === 'blaster') mark((t) => distance(me, t) <= range + 1);
+      else if (me.nature === 'blaster') mark((t) => distance(me, t) <= range + move + 1);
       else melee(walk(move));
       break;
     case 'cannoneer':
-      mark((t) => distance(me, t) <= range + 1);
+      mark((t) => distance(me, t) <= range + 2);
       break;
     case 'burrower':
       mark((t) => distance(me, t) <= move + 2);
       break;
     case 'yeti':
-      mark((t) => distance(me, t) <= range + 1);
+      mark((t) => distance(me, t) <= range + move + 1);
       break;
     case 'ghost':
     case 'wasp': {
@@ -773,8 +773,12 @@ export function foeReach(state: FightState, me: Enemy): Uint8Array | null {
       break;
     }
     case 'snapper':
-    case 'drone':
       shot();
+      break;
+    case 'drone': {
+      const spots = flown(move);
+      mark((t) => spots.some((f) => distance(f, t) <= range && sees(state, f, t)));
+    }
       break;
     case 'stoker':
       mark((t) => walk(move).some((f) => distance(f, t) <= range && sees(state, f, t)));

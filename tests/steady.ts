@@ -1,10 +1,12 @@
-import { directDamage } from '../src/engine/foes';
+import { BOSS } from '../src/engine/bosses';
+import { directDamage, FOE } from '../src/engine/foes';
+import { rings } from '../src/engine/tricks';
 import { threatened } from '../src/engine/ai';
 import { BARREL, ENEMY, GRENADE, GRID_W } from '../src/engine/balance';
 import { finalDamage } from '../src/engine/damage';
 import { applyAction, cannotThrow, inBang, moveField } from '../src/engine/fight';
 import { cone, cratesOnly, distance, inCover, tileIndex, touching, UNREACHED } from '../src/engine/grid';
-import type { Action, Enemy, FightState, Player } from '../src/engine/types';
+import type { Action, Enemy, FightState, Player, Trick } from '../src/engine/types';
 import { gunOf } from '../src/engine/upgrades';
 import { random } from './player';
 
@@ -42,7 +44,8 @@ function options(s: FightState, p: Player, h: Habits): Action[] {
 }
 
 /** What a wind-up does to someone standing in it. */
-const heavy = (e: Enemy) => (e.trick === 'outer' ? 4 : ENEMY[e.kind].damage);
+const LANDS: Partial<Record<Trick, number>> = { outer: FOE.hammerer.outer, dynamite: FOE.miner.dynamite, eggs: 0, dive: BOSS.queen.dive, barrage: BOSS.commander.barrage, lunge: BOSS.commander.lunge, quake: BOSS.warden.quake, shield: BOSS.warden.thrown, return: BOSS.warden.thrown, fastball: BOSS.twin.fastball };
+const heavy = (e: Enemy) => (e.kind === 'twin' ? BOSS.twin.fastball : LANDS[e.trick!] ?? ENEMY[e.kind].damage) + (e.might ?? 0);
 /** Kinds that only ever hit tiles they have shown first. */
 const SHOWS = new Set(['brute', 'cannoneer', 'armour', 'beetle', 'stoker', 'hammerer', 'cinder', 'burrower']);
 
@@ -68,6 +71,11 @@ function threat(s: FightState, me: Player, zones: Zones): number {
     if (SHOWS.has(e.kind)) {
       // Not dangerous this turn, but being near still costs the next one.
       if (distance(e, me) <= 3) damage += 1;
+      continue;
+    }
+    if (ENEMY[e.kind].boss) {
+      // Bosses reach nearly everywhere, but what they do up close is the worst of it.
+      if (rings(e, me) <= ENEMY[e.kind].move + 1) add((e.angry ? 5 : 3) + (e.might ?? 0));
       continue;
     }
     const key = [e.id, e.x, e.y, e.facing?.x, e.facing?.y, e.armed, me.x, me.y].join();
@@ -101,6 +109,8 @@ export function appeal(s: FightState, id: string, h: Habits, zones: Zones): numb
   let nearest = Infinity;
   for (const e of s.enemies) {
     const hit = s.grenades.some((g) => inBang(g, e)) ? GRENADE.damage * 0.6 : 0;
+    // Standing on an egg is worth about as much as felling what comes out of it.
+    if (e.trick === 'eggs' && e.windup!.some((t) => s.players.some((p) => p.hp > 0 && t.x === p.x && t.y === p.y))) left -= 9;
     left += Math.max(1, e.hp - e.burning * 2 - hit) + 6;
     // Being beside or behind a shield is worth having.
     if (e.stunned) left -= 2.5;

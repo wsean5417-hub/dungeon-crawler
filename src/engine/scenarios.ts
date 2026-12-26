@@ -128,6 +128,13 @@ export interface Layout {
   world?: WorldId;
 }
 
+/** One enemy. `i` is its place among everyone there has been in the fight, and `nth` among its own kind, which decides its nature. */
+export function makeEnemy(kind: EnemyKind, { x, y }: Vec, i: number, nth: number, seed: number, might = 0, hp = Math.round(ENEMY[kind].hp * (1 + might / 4))): Enemy {
+  const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + nth) % NATURES[kind].length]!;
+  // The colon keeps enemy ids from ever matching a player id.
+  return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false, ...newcomer(kind, nth), ...(might && { might }) };
+}
+
 /**
  * Puts everyone in place. `seed` decides which enemies get which nature and name. Enemies of the same
  * kind take turns through the natures, so a pair always differs.
@@ -172,12 +179,10 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
         from: { ...layout.starts[i]! },
       };
     }),
-    enemies: layout.enemies.map(({ kind, x, y }, i): Enemy => {
-      const nth = made[kind]++;
-      const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + nth) % NATURES[kind].length]!;
-      const hp = Math.round((scale?.hp[kind] ?? ENEMY[kind].hp) * (isBoss(kind) ? BOSS_HEALTH[players.length - 1]! : 1));
-      // The colon keeps enemy ids from ever matching a player id.
-      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false, ...newcomer(kind, nth), ...(scale?.might && { might: scale.might }) };
+    enemies: layout.enemies.map(({ kind, x, y }, i) => {
+      const enemy = makeEnemy(kind, { x, y }, i, made[kind]++, seed, scale?.might, scale?.hp[kind]);
+      if (isBoss(kind)) enemy.hp = enemy.maxHp = Math.round(enemy.hp * BOSS_HEALTH[players.length - 1]!);
+      return enemy;
     }),
     round: 1,
     alertedAt: layout.quiet ? null : 1,
@@ -187,5 +192,6 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
     puzzle: null,
     undo: [],
     ...(layout.world && { world: layout.world }),
+    ...(layout.enemies.some((e) => isBoss(e.kind)) && { called: layout.enemies.length }),
   };
 }
