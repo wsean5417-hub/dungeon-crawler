@@ -91,10 +91,6 @@ interface DoorView {
 
 type Tween = { start: number; ms: number; step: (t: number) => void; done: () => void };
 
-/**
- * Draws the fight. It renders only when something has changed, so a player who is thinking costs
- * no GPU time or battery.
- */
 /** Things that fly through the air, and their colours. */
 export type Missile = 'acid' | 'cannonball' | 'dynamite' | 'pickaxe' | 'bottle' | 'shield' | 'egg' | 'keg';
 const MISSILES: Record<Missile, number> = { acid: 0x9be01a, cannonball: 0x1c1d20, dynamite: 0xb3261c, pickaxe: 0x8a8f96, bottle: 0x2f8a4a, shield: 0x9aa6b4, egg: 0xd9c98f, keg: 0xa8401f };
@@ -116,6 +112,10 @@ function missileShape(what: Missile): BufferGeometry {
   return g;
 }
 
+/**
+ * Draws the fight. It renders only when something has changed, so a player who is thinking costs
+ * no GPU time or battery.
+ */
 export class View {
   readonly units = new Map<string, UnitView>();
   private readonly renderer: WebGLRenderer;

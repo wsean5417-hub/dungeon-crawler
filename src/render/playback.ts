@@ -112,9 +112,10 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       }
       case 'stance': {
         const u = view.units.get(e.id);
-        if (u && e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
+        if (!u) break;
+        if (e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
         view.stance(e.id, e.now);
-        if (e.now === 'burrow' || e.now === 'surface' || e.now === 'wake') view.effects.dust(u?.body.position.x! - 0.5, u?.body.position.z! - 0.5, 0.7);
+        if (e.now === 'burrow' || e.now === 'surface' || e.now === 'wake') view.effects.dust(u.body.position.x - 0.5, u.body.position.z - 0.5, 0.7);
         if (STANCES[e.now]) view.floatText(e.id, STANCES[e.now]!, '#ffd166');
         await view.wait(STANCES[e.now] ? 300 : 120);
         break;
