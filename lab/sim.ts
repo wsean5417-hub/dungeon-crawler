@@ -67,7 +67,7 @@ else {
     const b = builds.reduce((x, y) => (at.get(y)! < at.get(x)! ? y : x));
     const n = at.get(b)! + 1;
     if (n > most) process.exit(9);
-    const r = playWorld(n * 7919, parse(b, n * 7919), SKILLS[skill], +level, world);
+    const r = playWorld(n * 7919, parse(b, n * 7919, +level), SKILLS[skill], +level, world);
     appendFileSync(file, JSON.stringify([name(b), n, ...FIELDS.map((f) => +(+r[f]).toFixed(3))]) + '\n');
     at.set(b, n);
   }

@@ -50,6 +50,8 @@ export interface Upgrade {
   /** One line, for what each level does. */
   about: string;
   max: number;
+  /** Only one level for each world cleared, or enemies would fall too fast. */
+  perWorld?: true;
   /** What the player has to carry for it to do anything. */
   needs?: MeleeKind[] | GunKind[] | 'grenades';
   apply: (stats: Stats, level: number) => void;
@@ -57,12 +59,12 @@ export interface Upgrade {
 
 /** How far one grenade upgrade, or being ready for one more, goes. Everything else about upgrades is in the list below. */
 const list = {
-  sword: { name: 'Sharper sword', about: '+2 sword damage', max: 3, needs: ['sword'], apply: (s, n) => (s.damage.sword += 2 * n) },
-  dagger: { name: 'Sharper dagger', about: '+1 dagger damage', max: 3, needs: ['dagger'], apply: (s, n) => (s.damage.dagger += n) },
-  axe: { name: 'Heavier axe', about: '+2 axe damage', max: 3, needs: ['axe'], apply: (s, n) => (s.damage.axe += 2 * n) },
-  handgun: { name: 'Better bullets', about: '+1 handgun damage, and +2 when ready to fire', max: 3, needs: ['handgun'], apply: (s, n) => ((s.damage.handgun += n), (s.ready.handgun += 2 * n)) },
-  shotgun: { name: 'Bigger shells', about: '+2 shotgun damage', max: 3, needs: ['shotgun'], apply: (s, n) => ((s.damage.shotgun += 2 * n), (s.ready.shotgun += 2 * n)) },
-  grenade: { name: 'Bigger bang', about: '+3 grenade damage', max: 3, needs: 'grenades', apply: (s, n) => (s.damage.grenade += 3 * n) },
+  sword: { name: 'Sharper sword', about: '+2 sword damage', max: 3, perWorld: true, needs: ['sword'], apply: (s, n) => (s.damage.sword += 2 * n) },
+  dagger: { name: 'Sharper dagger', about: '+1 dagger damage', max: 3, perWorld: true, needs: ['dagger'], apply: (s, n) => (s.damage.dagger += n) },
+  axe: { name: 'Heavier axe', about: '+2 axe damage', max: 3, perWorld: true, needs: ['axe'], apply: (s, n) => (s.damage.axe += 2 * n) },
+  handgun: { name: 'Better bullets', about: '+1 handgun damage, and +2 when ready to fire', max: 3, perWorld: true, needs: ['handgun'], apply: (s, n) => ((s.damage.handgun += n), (s.ready.handgun += 2 * n)) },
+  shotgun: { name: 'Bigger shells', about: '+2 shotgun damage', max: 3, perWorld: true, needs: ['shotgun'], apply: (s, n) => ((s.damage.shotgun += 2 * n), (s.ready.shotgun += 2 * n)) },
+  grenade: { name: 'Bigger bang', about: '+3 grenade damage', max: 3, perWorld: true, needs: 'grenades', apply: (s, n) => (s.damage.grenade += 3 * n) },
   health: { name: 'Tougher', about: '+4 health', max: 3, apply: (s, n) => (s.hp += 4 * n) },
   armour: { name: 'Armour', about: 'Soaks up the first 4 damage in every room', max: 3, apply: (s, n) => (s.armour += 4 * n) },
   move: { name: 'Light feet', about: 'Move 1 tile further', max: 2, apply: (s, n) => (s.move += n) },
@@ -107,6 +109,12 @@ export function suits(id: UpgradeId, { melee = 'sword', gun = 'handgun', grenade
   const { needs } = UPGRADES[id];
   if (needs === 'grenades') return grenades + (upgrades.pouch ?? 0) > 0;
   return !needs || (needs as string[]).some((w) => w === melee || w === gun);
+}
+
+/** Upgrades a player could take next, on their way into a world, which count from 1. */
+export function open(recruit: Omit<Recruit, 'id' | 'name'>, level: number): UpgradeId[] {
+  const has = recruit.upgrades ?? {};
+  return UPGRADE_IDS.filter((id) => (has[id] ?? 0) < (UPGRADES[id].perWorld ? Math.min(level - 1, UPGRADES[id].max) : UPGRADES[id].max) && suits(id, recruit));
 }
 
 export function statsFor(levels: Levels = {}): Stats {

@@ -838,7 +838,9 @@ function refresh() {
 
 function showHealth(hp: number) {
   const max = state ? me(state).maxHp : PLAYER.hp;
-  $('hp-text').textContent = `${hp}/${max}`;
+  // Armour comes on top, and is back in every room.
+  const plates = state ? me(state).plates : 0;
+  $('hp-text').textContent = `${hp}/${max}${plates ? ` +${plates}` : ''}`;
   $('hp-fill').style.transform = `scaleX(${hp / max})`;
 }
 

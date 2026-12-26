@@ -1,6 +1,6 @@
 import { dice, mix } from '../src/engine/random';
 import type { Recruit } from '../src/engine/types';
-import { type Levels, suits, UPGRADE_IDS, UPGRADES, type Upgrade, type UpgradeId } from '../src/engine/upgrades';
+import { type Levels, open, UPGRADE_IDS, UPGRADES, type Upgrade, type UpgradeId } from '../src/engine/upgrades';
 
 /** What someone with a plan would buy, in order. For example tank@8 is the first 8 of these. */
 const PLANS: Record<string, UpgradeId[]> = {
@@ -28,20 +28,29 @@ for (const [id, idea] of Object.entries(IDEAS)) {
 export type Kit = Omit<Recruit, 'id' | 'name'>;
 
 /** `any@8` is 8 levels at random, and `pick@8` is the best of three on offer, 8 times. Both differ from seed to seed. */
-export function parse(build: string, seed: number): Kit {
+export function parse(build: string, seed: number, level = 9): Kit {
   const kit: Kit = {};
   const levels: Levels = {};
   const add = (id: UpgradeId, n = 1) => (levels[id] = (levels[id] ?? 0) + n);
   const roll = dice(mix(seed, 77));
   for (const part of build.split('+')) {
-    const [id, level] = part.split(':') as [string, string?];
+    const [id, amount] = part.split(':') as [string, string?];
     const [plan, count] = part.split('@') as [string, string?];
-    if (level) add(id as UpgradeId, +level);
-    else if (count && PLANS[plan]) for (const u of PLANS[plan].slice(0, +count)) add(u);
+    if (amount) add(id as UpgradeId, +amount);
+    else if (count && PLANS[plan]) {
+      // Skips what is not on offer yet, and comes back to it.
+      for (let i = 0; i < +count; i++) {
+        const now = open({ ...kit, upgrades: levels }, level);
+        const wanted = PLANS[plan].slice();
+        for (const [u, n] of Object.entries(levels)) for (let j = 0; j < n; j++) wanted.splice(wanted.indexOf(u as UpgradeId), 1);
+        const next = wanted.find((u) => now.includes(u));
+        if (next) add(next);
+      }
+    }
     else if (count) {
       for (let i = 0; i < +count; i++) {
-        const open = REAL.filter((u) => (levels[u] ?? 0) < UPGRADES[u].max && suits(u, { ...kit, upgrades: levels }));
-        const offer = Array.from({ length: plan === 'pick' ? 3 : 1 }, () => open.splice(roll(open.length), 1)[0]!);
+        const left = open({ ...kit, upgrades: levels }, level).filter((u) => REAL.includes(u));
+        const offer = Array.from({ length: plan === 'pick' ? 3 : 1 }, () => left.splice(roll(left.length), 1)[0]!);
         add(offer.reduce((a, b) => (value(b) > value(a) ? b : a)));
       }
     } else if (id === 'grenades') kit.grenades = 2;
