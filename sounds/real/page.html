@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dungeon Crawler realistic sounds</title>
+<meta name="claude:search" content="A listening page for a space dungeon crawler game. Each row is one game sound made from real recordings, such as a pistol shot, a brute roar, a barrel explosion or boss music, with three or four versions to play and compare. The listener picks favourites, adds notes and copies the picks as text. Dark teal page with orange buttons.">
+<style>/*FONTS*/
+/*CSS*/
+.wide { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.said { margin: 4px 0 0; color: var(--gold); font-size: 15px; }
+.play small { color: var(--dim); font-size: 13px; margin-left: 6px; }
+.play.on small { color: inherit; }
+.done h3::after { content: ' ✓'; color: var(--gold); }
+details { margin: 48px 0 24px; } summary { cursor: pointer; padding: 12px 0; } details li { font-size: 14px; margin: 4px 0; overflow-wrap: anywhere; } details a { color: var(--gold); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dungeon Crawler realistic sounds</h1>
+  <p>Made from real recordings, following your notes (shown in yellow). Press a name to hear it, then <b>Pick</b> your favourite, or <b>None of these</b>. When you are done, press <b>Copy my picks</b> and paste the text into our chat.</p>
+  <p class="dim">You can stop and come back later. Music and fire repeat until you press them again. Nothing plays? Turn your volume up, and on an iPhone switch silent mode off. Headphones help with the deep sounds.</p>
+  <nav id="nav" aria-label="Sections"></nav>
+</header>
+<main id="groups"></main>
+<div class="wide"><details><summary>Where the recordings come from</summary><p class="dim">All free to use in a game that is sold. The CC BY ones need a credit in the game.</p><ul>/*CREDITS*/</ul></details></div>
+<footer>
+  <label class="volume">Volume <input id="volume" type="range" min="0" max="100" value="70"></label>
+  <button id="stop">Stop</button>
+  <button id="next">Next to pick</button>
+  <button id="copy" class="primary">Copy my picks</button>
+  <span id="count" class="dim" role="status"></span>
+</footer>
+<dialog id="picks" aria-labelledby="picks-title">
+  <h2 id="picks-title">Your picks</h2>
+  <p id="picks-status" role="status"></p>
+  <textarea id="picks-text" readonly rows="12" aria-label="Your picks as text"></textarea>
+  <button id="picks-close" class="primary">Close</button>
+</dialog>
+<script>const GROUPS = /*DATA*/;
+/*SCRIPT*/</script>
+</body>
+</html>

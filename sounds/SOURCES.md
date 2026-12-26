@@ -87,7 +87,7 @@ Not found, or not looked for yet when work paused:
 - A crackle of something freezing over. Ice breaking is the nearest
 - A laser sword and laser rifle. These do not exist to record, so build them in code or from hums and electric buzz
 
-freesound.org and opengameart.org are open now (environment `dungeon-crawler`): look there first for this list. On Freesound the previews download without an account. kenney.nl, sonniss.com and pixabay.com turn away automated visitors themselves, so packs from there have to be downloaded by the user and handed over.
+freesound.org, opengameart.org, kenney.nl, sonniss.com and pixabay.com all turn away automated visitors, so do not fetch from them. Use the GitHub collections above instead.
 
 **Rule from the user:** only what may be used in a game sold on Steam. CC0 first, then CC BY with the credit written down here. Never non-commercial, share-alike, "editorial", unclear or paid sounds, and no famous recordings. Write down the page, author and licence of every file before using it.
 
@@ -97,3 +97,7 @@ freesound.org and opengameart.org are open now (environment `dungeon-crawler`): 
 2. Open its original page and check the licence is still the one above.
 3. Add its author, title, link, licence and what was changed to a credits file, and show the CC BY ones in the game.
 4. Commit only the small finished file, never the download.
+
+## What was made from these
+
+`real/` holds the realistic versions of the current game's sounds, and `real/CREDITS.md` lists every recording in them.
