@@ -6,7 +6,7 @@ import { ACESFilmicToneMapping, BufferAttribute, Color, DirectionalLight, Group,
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { type Build, Pose } from '../src/render/pose';
 import { realMaterial, realUnit, spot } from '../src/render/real';
-import { buildOf, realFoe, realMound, worldOf } from '../src/render/foes';
+import { buildOf, partsOf, realFoe, realMound, worldOf } from '../src/render/foes';
 
 const ask = new URLSearchParams(location.search);
 const size = Number(ask.get('size') ?? 300);
@@ -59,7 +59,7 @@ show.forEach((name, i) => {
   const [kind, variant = '0'] = name.split(':') as [string, string?];
   const old = kind === 'old';
   const geometry = old ? realUnit(variant as 'charger') : kind === 'mound' ? realMound() : realFoe(kind, Number(variant));
-  const build: Build = old ? (variant === 'smasher' ? 'brute' : variant === 'charger' || variant === 'flanker' ? 'crawler' : 'person') : kind === 'mound' ? 'statue' : buildOf(kind);
+  const build: Build = old ? (variant === 'smasher' ? 'brute' : variant === 'charger' || variant === 'flanker' ? 'crawler' : 'person') : kind === 'mound' ? 'statue' : buildOf(kind, Number(variant));
   const pose = new Pose(build);
   (pose as unknown as { own: number }).own = i * 3.7;
   pose.update(time * 1000, 0, 0, 0);
@@ -71,6 +71,10 @@ show.forEach((name, i) => {
   const { min, max } = geometry.boundingBox!;
   const f = (n: number) => n.toFixed(2);
   report.push(`${name} ${build}: ${geometry.index!.count / 3} triangles, x ${f(min.x)}..${f(max.x)} y ${f(min.y)}..${f(max.y)} z ${f(min.z)}..${f(max.z)}`);
+    if (ask.get('tally')) {
+    const n = partsOf(kind, Number(variant)).map(([g, m]) => { g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new Vector3()); return [(g.index?.count ?? g.getAttribute('position').count) / 3, `${m[0]} at ${c.toArray().map(f)}`] as const; });
+    report.push(...n.sort((a, b) => b[0] - a[0]).slice(0, 26).map(([k, w]) => `    ${k} ${w}`));
+  }
   const mesh = new Mesh(geometry, pose.material);
   mesh.castShadow = mesh.receiveShadow = true;
   const body = new Group();

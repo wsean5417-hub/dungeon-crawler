@@ -17,11 +17,17 @@ interface LoftOptions {
   shape?: (angle: number, t: number) => number;
 }
 
+/** Below 1, everything here is made of fewer points than asked for. The one place to trade looks for speed. */
+const DETAIL = 0.8;
+const fewer = (n: number, least: number) => Math.max(Math.min(n, least), Math.round(n * DETAIL));
+
 const smooth = (a: number, b: number, c: number, d: number, t: number) =>
   0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 
 /** A smooth skin over rings: limbs, bodies, horns, coats. */
-export function loft(rings: Ring[], { sides = 12, fine = 3, ends = 'round', hollow = 0, shape }: LoftOptions = {}): BufferGeometry {
+export function loft(rings: Ring[], { sides: wanted = 12, fine: between = 3, ends = 'round', hollow = 0, shape }: LoftOptions = {}): BufferGeometry {
+  const sides = fewer(wanted, 5);
+  const fine = fewer(between, 3);
   const full = rings.map(([x, y, z, a, b]) => [x, y, z, a, b ?? a]);
   const path: number[][] = [];
   const last = full.length - 1;
@@ -130,7 +136,7 @@ export function sheet(where: (u: number, v: number) => Vector3, nu: number, nv: 
 export type Bump = [x: number, y: number, z: number, wide: number, far: number, way?: Vector3];
 /** A ball of clay, in its own middle, pushed into shape. `front` puts more points on the side facing x. */
 export function lump(size: [number, number, number], bumps: Bump[], { around = 32, up = 22, front = 1, before }: { around?: number; up?: number; front?: number; before?: (p: Vector3) => void } = {}): BufferGeometry {
-  const raw = new SphereGeometry(1, around, up);
+  const raw = new SphereGeometry(1, fewer(around, 10), fewer(up, 8));
   const p = raw.getAttribute('position');
   const v = V(0, 0, 0);
   for (let i = 0; i < p.count; i++) {

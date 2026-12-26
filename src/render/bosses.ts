@@ -2,7 +2,7 @@
 import { both, loft, loose, lump, near, paint, range, type Ring, sheet, slab, step, tube } from './clay';
 import type { Foe } from './foes';
 import { figure, fist, girdle, head, mop, neck, skirts, sleeve } from './folk';
-import { ball, glow, GUNMETAL, LEATHER, type Part, plain, STEEL, type Stuff, taper, V } from './real';
+import { ball, glow, GUNMETAL, type Part, STEEL, type Stuff, taper, V } from './real';
 
 const GOLD: Stuff = ['#c08a35', 0.3, 0.95, 0, 0.35];
 
@@ -129,8 +129,8 @@ function commander(): Part[] {
   }
   parts.push(...both((s) => [
     // Epaulettes with a fringe.
-    [ball(0.066, -0.008, 1.128, 0.185 * s, [1.05, 0.34, 1.15], 18), GOLD],
-    ...range(11).map((i): Part => { const a = -1.5 + (i / 10) * 3; return [taper(V(Math.sin(a) * 0.066 - 0.008, 1.12, (0.195 + Math.cos(a) * 0.068) * s), V(Math.sin(a) * 0.076 - 0.008, 1.066, (0.198 + Math.cos(a) * 0.08) * s), 0.008, 0.007, 5), GOLD]; }),
+    [ball(0.07, -0.008, 1.135, 0.192 * s, [1.05, 0.36, 1.15], 16), GOLD],
+    ...range(11).map((i): Part => { const a = -1.5 + (i / 10) * 3; return [taper(V(Math.sin(a) * 0.066 - 0.008, 1.12, (0.2 + Math.cos(a) * 0.072) * s), V(Math.sin(a) * 0.082 - 0.008, 1.06, (0.21 + Math.cos(a) * 0.088) * s), 0.009, 0.008, 5), GOLD]; }),
     [loft([[0.06, 1.12, 0.17 * s, 0.006], [0.135, 1.0, 0.13 * s, 0.007], [0.128, 0.97, 0.05 * s, 0.007], [0.13, 1.03, 0.01 * s, 0.006]], { sides: 6 }), s > 0 ? GOLD : coat],
   ] as Part[]));
   // One hand behind the back; the other points with a baton.
@@ -151,7 +151,6 @@ function commander(): Part[] {
   parts.push([loft([[0.02, 0.75, 0.262, 0.018, 0.012], [-0.16, 0.55, 0.29, 0.018, 0.012], [-0.4, 0.35, 0.31, 0.014, 0.01]], { sides: 9, fine: 4 }), GUNMETAL], [taper(V(0.02, 0.755, 0.262), V(0.1, 0.835, 0.25), 0.014, 0.012, 9), GOLD], [tube([V(0.02, 0.77, 0.285), V(0.09, 0.78, 0.29), V(0.115, 0.845, 0.25)], 0.006, 0.006, 6), GOLD]);
   return parts;
 }
-void LEATHER; void plain; void girdle; void taper;
 
 export const bosses: Record<string, Foe> = {
   queen: { build: 'queen', bulk: 1.9, looks: [queen] },
