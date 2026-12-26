@@ -2,7 +2,7 @@
 import { type BufferGeometry, Matrix4 } from 'three';
 import { NATURES } from '../engine/scenarios';
 import type { Enemy } from '../engine/types';
-import { bosses } from './bosses';
+import { bosses, tombShield } from './bosses';
 import { type Build, TALLER } from './pose';
 import { forge, move, type Part, settle } from './real';
 import { castle } from './foes-castle';
@@ -49,13 +49,20 @@ export function realFoe(kind: string, variant = 0): BufferGeometry {
   }
   return g;
 }
+/** The Warden's shield by itself, lying flat. */
+export function realShield(): BufferGeometry {
+  let g = cache.get('shield');
+  if (!g) cache.set('shield', (g = forge(tombShield()).translate(-0.44, -0.665, -0.14).rotateZ(Math.PI / 2).scale(1.7, 1.7, 1.7)));
+  return g;
+}
 export const buildOf = (kind: string, variant = 0): Build => {
   const { build } = FOES[kind]!;
   return Array.isArray(build) ? build[variant % build.length]! : build;
 };
 export const looksOf = (kind: string): number => FOES[kind]?.looks.length ?? 1;
-/** Which of its looks an enemy has: one for each nature, or else they take turns. Armour looks different once it wakes up. */
-export function lookOf({ kind, nature, number, asleep }: Enemy): number {
+/** Which of its looks an enemy has: one for each nature, or else they take turns. Armour looks different once it wakes up, and the Warden without his shield. */
+export function lookOf({ kind, nature, number, asleep, armed }: Enemy): number {
+  if (kind === 'warden') return armed === false ? 1 : 0;
   if (kind === 'armour') return asleep ? 0 : 1;
   const natures = NATURES[kind];
   return natures.length > 1 ? Math.max(0, natures.indexOf(nature)) : number % looksOf(kind);

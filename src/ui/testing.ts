@@ -87,7 +87,7 @@ const BLOWN = [{ what: 'wreck', text: 'Blown up', x: 1.5, up: 0.4 }, { what: 'br
 const ROWS = [0.6, 2.7, 4.9, 9.8];
 const BOSS_ROW = 7.3;
 /** One of each look a kind comes in. */
-const each = (kind: EnemyKind) => Array<EnemyKind>(Math.max(NATURES[kind].length, looksOf(kind))).fill(kind);
+const each = (kind: EnemyKind) => Array<EnemyKind>(kind === 'warden' ? 1 : Math.max(NATURES[kind].length, looksOf(kind))).fill(kind);
 
 const LOW = new Set<EnemyKind>(['crawler', 'spitter', 'crab', 'burrower', 'beetle', 'cinder']);
 /** Everything there is, in rows. It is a fight in which nobody moves, so that the game itself draws it. */

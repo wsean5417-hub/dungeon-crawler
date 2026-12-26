@@ -3,7 +3,7 @@ import { Matrix4, SphereGeometry, type Vector3 } from 'three';
 import { both, type Bump, loft, loose, lump, near, paint, push, range, type Ring, sheet, slab, step, tube } from './clay';
 import type { Foe } from './foes';
 import { figure, fist, girdle, hand, HEAD, head, jacket, mop, neck, skinAt, skirts, sleeve, strap } from './folk';
-import { ball, blade, glow, held, LEATHER, move, type Part, pin, plain, posed, STEEL, type Stuff, taper, V } from './real';
+import { ball, glow, held, LEATHER, move, type Part, pin, plain, posed, STEEL, type Stuff, taper, V } from './real';
 
 const GOLD: Stuff = ['#c08a35', 0.3, 0.95, 0, 0.35];
 
@@ -207,39 +207,10 @@ function jackal(): Part[] {
   return parts;
 }
 
-/** Stone and bronze, older than whoever it was set to guard. Its shield faces one way, and so must you. */
-function warden(): Part[] {
+/** As tall as you are, and only ever between the two of you. */
+export function tombShield(): Part[] {
   const [stone, bronze, blue, eye] = [SAND, BRONZE, LAPIS, SPIRIT];
-  const parts: Part[] = [
-    ...both((s): Part[] => [
-      [worn(loft([[-0.01, 0.7, 0.085 * s, 0.1, 0.11], [0.02, 0.55, 0.115 * s, 0.1, 0.11], [0.04, 0.4, 0.125 * s, 0.078, 0.088], [0.005, 0.26, 0.13 * s, 0.085, 0.095], [-0.01, 0.1, 0.135 * s, 0.062, 0.07]], { sides: 14, fine: 4 })), stone],
-      [worn(loft([[-0.09, 0.045, 0.14 * s, 0.06, 0.045], [0.02, 0.06, 0.142 * s, 0.07, 0.06], [0.14, 0.04, 0.15 * s, 0.07, 0.038], [0.19, 0.03, 0.15 * s, 0.05, 0.026]], { sides: 12, fine: 2, ends: 'flat' })), stone],
-      ...range(4).map((i): Part => [ball(0.019, 0.21, 0.03, (0.15 + (i - 1.5) * 0.027) * s, [1.5, 0.9, 0.9], 7), ['#a58c62', 0.8, 0, 0, 1]]),
-      [loft([[0.012, 0.32, 0.13 * s, 0.1, 0.11], [0.0, 0.17, 0.133 * s, 0.083, 0.092]], { sides: 16, fine: 5, ends: 'flat', shape: (_, t) => 1 + 0.05 * ((t * 4) % 1) }), bronze],
-      [ball(0.066, 0.09, 0.4, 0.125 * s, [0.8, 1, 1], 11), bronze],
-    ]),
-    [worn(loft([[0, 0.64, 0, 0.165, 0.12], [0.01, 0.76, 0, 0.16, 0.12], [0.015, 0.92, 0, 0.22, 0.155], [0, 1.06, 0, 0.27, 0.17], [-0.01, 1.14, 0, 0.18, 0.12], [0, 1.2, 0, 0.09, 0.08]], { sides: 22, fine: 3, shape: (a, t) => 1 + 0.03 * Math.cos(2 * a) + 0.01 * Math.sin(a * 5 + t * 9) })), stone],
-    // A kilt of folded linen turned to stone, and a long apron down the front.
-    [paint(loft([[0, 0.8, 0, 0.17, 0.13], [0, 0.66, 0, 0.2, 0.165], [0, 0.47, 0, 0.24, 0.215]], { sides: 38, fine: 2, hollow: 0.015, shape: (a, t) => 1 + 0.045 * t * Math.sin(a * 22) }), '#cdb98c', ['#6b5638', (p) => 0.8 - (p.y - 0.42) * 2.6]), stone],
-    [sheet((u, v) => V(0.135 + v * 0.1, 0.8 - v * 0.42, (u - 0.5) * (0.12 + v * 0.06)), 4, 6, 0.018), blue], ...range(5).map((i): Part => [plain(0.016, 0.014, 0.125 + i * 0.012, 0.158 + i * 0.018, 0.74 - i * 0.078, 0), bronze]),
-    ...girdle(0.79, 0.178, 0.14, bronze, bronze, 0.055),
-    // The collar: rows of blue and bronze.
-    ...range(4).map((i): Part => [loft([[0.004, 1.175 - i * 0.032, 0, 0.1 + i * 0.047, 0.094 + i * 0.03], [0.004, 1.148 - i * 0.034, 0, 0.142 + i * 0.045, 0.12 + i * 0.026]], { sides: 30, fine: 1, ends: 'flat' }), i % 2 ? bronze : blue]),
-    // Cracks with something alive behind them.
-    ...[[V(0.17, 0.98, -0.05), V(0.172, 0.93, -0.09), V(0.158, 0.9, -0.06), V(0.143, 0.84, -0.1)], [V(-0.135, 1.05, 0.05), V(-0.16, 0.97, 0.1), V(-0.135, 0.92, 0.03), V(-0.13, 0.85, 0.07)], [V(0.165, 0.95, 0.09), V(0.155, 0.9, 0.12), V(0.14, 0.87, 0.09)]].map((line): Part => [tube(line, 0.011, 0.004, 5), glow(eye, 1.4)]),
-  ];
-  parts.push(...jackal());
-  parts.push(...both((s): Part[] => [
-    [ball(0.115, -0.005, 1.1, 0.295 * s, [1, 0.85, 1], 14), bronze], ...[0, 1].map((i): Part => [loft([[0, 1.1 - i * 0.05, (0.345 + i * 0.02) * s, 0.105 - i * 0.012], [0, 1.05 - i * 0.05, (0.37 + i * 0.015) * s, 0.1 - i * 0.012]], { sides: 14, fine: 1, ends: 'flat' }), i ? blue : bronze]),
-  ]));
-  const upper = (s: number, elbow: Vector3, wrist: Vector3): Part[] => [
-    [worn(loft([[0, 1.09, 0.31 * s, 0.092], [elbow.x * 0.5, (1.09 + elbow.y) / 2, (0.31 * s + elbow.z) / 2, 0.088], [elbow.x, elbow.y, elbow.z, 0.068], [(elbow.x + wrist.x) / 2, (elbow.y + wrist.y) / 2, (elbow.z + wrist.z) / 2, 0.076], [wrist.x, wrist.y, wrist.z, 0.052]], { sides: 13, fine: 4 })), stone],
-    [loft([elbow.clone().lerp(wrist, 0.45), wrist].map((p, i): Ring => [p.x, p.y, p.z, 0.085 - i * 0.02]), { sides: 14, fine: 5, ends: 'flat', shape: (_, t) => 1 + 0.05 * ((t * 3) % 1) }), bronze],
-  ];
-  // The shield: as tall as you are, and only ever between the two of you.
-  const [elbow, wrist] = [V(0.08, 0.86, 0.41), V(0.3, 0.84, 0.3)];
-  parts.push(...upper(1, elbow, wrist), ...fist(V(0.35, 0.84, 0.27), V(0, 1, 0), elbow, bronze, 1.35));
-  const shield = parts.length;
+  const parts: Part[] = [];
   const [mid, tall, broad] = [V(0.44, 0.665, 0.14), 0.5, 0.35];
   const half = (v: number) => (v < 0.35 ? broad * (0.62 + 0.38 * Math.sin((v / 0.35) * 1.571)) : broad);
   const shieldAt = (u: number, v: number, out = 0) => { const z = (u - 0.5) * 2 * half(v); return V(mid.x - z * z * 0.85 + out, mid.y + tall - v * tall * 2 + (v < 0.2 ? 0.09 * (1 - (z / broad) ** 2) * (1 - v / 0.2) : 0), mid.z - z); };
@@ -258,17 +229,11 @@ function warden(): Part[] {
     const p = onShield(z, y, 0.026);
     parts.push([kind === 0 ? ball(0.02, p.x, p.y, p.z, [0.4, 1, 1], 7) : kind === 1 ? plain(0.014, 0.05, 0.016, p.x, p.y, p.z) : kind === 2 ? plain(0.014, 0.016, 0.052, p.x, p.y, p.z) : taper(V(p.x, p.y - 0.022, p.z), V(p.x, p.y + 0.03, p.z), 0.022, 0.002, 4), r % 2 ? blue : bronze]);
   }
-  pin(parts.slice(shield), V(0.35, 0.84, 0.27));
-  // The other hand has a hooked sword.
-  const [low, hold] = [V(0.0, 0.85, -0.42), V(0.22, 0.82, -0.41)];
-  parts.push(...upper(-1, low, hold), ...fist(V(0.285, 0.82, -0.405), V(0.5, 1, 0), low, bronze, 1.35),
-    ...held([[taper(V(-0.12, 0, 0), V(0.16, 0, 0), 0.021, 0.021, 9), ['#3a2a1c', 0.6, 0, 0, 1]], [ball(0.032, -0.13, 0, 0, [1, 1, 1], 10), GOLD], [taper(V(0.13, 0, 0), V(0.2, 0, 0), 0.028, 0.03, 8), GOLD],
-      [blade([[0.17, -0.022], [0.3, -0.02], [0.4, -0.085], [0.55, -0.12], [0.7, -0.09], [0.8, 0.0], [0.83, 0.07], [0.74, 0.03], [0.62, -0.015], [0.5, -0.015], [0.4, 0.03], [0.3, 0.032], [0.17, 0.022]], 0.012, 0.014), ['#b08a4a', 0.26, 0.95, 0, 0.4]]], posed(0.285, 0.82, -0.405, 1.12)));
   return parts;
 }
 
-/** The same guard, if the statue were never of a man: hunched, on arms as long as it is tall, with the sand running out of it. */
-function colossus(): Part[] {
+/** Stone and bronze, older than whoever built the castle on top of it. Hunched, on arms as long as it is tall. */
+function warden(armed: boolean): Part[] {
   const [stone, bronze, blue, eye] = [SAND, BRONZE, LAPIS, SPIRIT];
   const parts: Part[] = [
     // A back like a hill, and hardly any waist.
@@ -302,18 +267,7 @@ function colossus(): Part[] {
     ];
     return [...legs, ...arms];
   }));
-  // Its shield is the door of the tomb, torn off and strapped to one arm.
-  const [X, Y, Z] = [0.47, 0.62, 0.5];
-  const door: Part[] = [
-    [worn(slab(0.09, 1.02, 0.56, 0, 0, 0, 0.03)), stone], ...[0.47, -0.47].map((y): Part => [slab(0.115, 0.07, 0.6, 0, y, 0, 0.015), bronze]), ...[0.26, -0.26].map((z): Part => [slab(0.112, 0.9, 0.05, 0, 0, z, 0.012), bronze]),
-    [ball(0.075, 0.045, 0.2, 0, [0.42, 1, 1.25], 16), glow(eye, 1.5)], [ball(0.036, 0.068, 0.2, 0, [0.42, 1.15, 0.8], 10), ['#06201c', 0.1, 0.2, 0, 0]],
-    ...[1, -0.8].map((k): Part => [tube(range(13).map((i) => { const z = (i / 12 - 0.5) * 0.4; return V(0.056, 0.2 + k * 0.105 * Math.cos((z / 0.2) * 1.571), z); }), 0.016, 0.016, 6, 1), bronze]),
-    ...range(3).flatMap((r) => range(5).map((i): Part => { const [y, z] = [-0.06 - r * 0.12, (i - 2) * 0.09]; const kind = (i * 5 + r * 3) % 3; return [kind === 0 ? ball(0.022, 0.05, y, z, [0.4, 1, 1], 7) : kind === 1 ? plain(0.02, 0.06, 0.018, 0.05, y, z) : plain(0.02, 0.018, 0.058, 0.05, y, z), r % 2 ? blue : bronze]; })),
-  ];
-  parts.push(...pin(move(door, new Matrix4().makeTranslation(X, Y, Z).multiply(new Matrix4().makeRotationY(0.22)).multiply(new Matrix4().makeRotationZ(0.06))), V(0.3, 0.45, 0.6)));
-  // Sand, running out of it as it has for four thousand years.
-  const grains: Stuff = ['#d8b878', 0.95, 0, 0, 1.8];
-  for (const [x, y, z, r] of [[-0.02, 0.78, -0.7, 0.02], [0.21, 0.88, 0.1, 0.016], [-0.29, 1.0, 0.2, 0.018]] as const) parts.push([loft([[x, y, z, r * 0.7], [x + 0.01, y * 0.55, z, r], [x, 0.03, z, r * 1.3]], { sides: 7, fine: 5, shape: (a, t) => 1 + 0.25 * Math.sin(t * 40 + a * 3) }), grains], [loft([[x, 0.0, z, r * 6], [x, 0.03, z, r * 3.4], [x, 0.06, z, r * 0.8]], { sides: 12, fine: 2 }), grains]);
+  if (armed) parts.push(...pin(move(tombShield(), new Matrix4().makeTranslation(0.5, 0.64, 0.48).multiply(new Matrix4().makeRotationY(0.2)).multiply(new Matrix4().makeTranslation(-0.44, -0.665, -0.14))), V(0.3, 0.45, 0.6)));
   return parts;
 }
 
@@ -490,9 +444,9 @@ function foreman(): Part[] {
 export const bosses: Record<string, Foe> = {
   queen: { build: 'queen', bulk: 1.9, looks: [queen] },
   commander: { build: 'stilts', bulk: 1.35, looks: [commander] },
-  warden: { build: 'huge', bulk: 1.5, looks: [warden] },
+  warden: { build: 'brute', bulk: 1.9, looks: [() => warden(true), () => warden(false)] },
   twin: { build: 'egg', bulk: 1.45, looks: [() => twin(true), () => twin(false)] },
   foreman: { build: 'huge', bulk: 1.55, looks: [foreman] },
 };
 /** Shapes to choose from, only to be looked at in `lab`. */
-export const ideas: Record<string, Foe> = { colossus: { build: 'brute', bulk: 1.9, looks: [colossus] } };
+export const ideas: Record<string, Foe> = {};

@@ -147,6 +147,9 @@ export async function strike(view: View, e: Strike): Promise<void> {
     case 'return': {
       const [a, b] = e.trick === 'shield' ? [middle, e.tiles.at(-1)!] : [e.tiles.at(-1)!, middle];
       turnTo(u, e.trick === 'shield' ? b : e.tiles.at(-1)!);
+      // It leaves his arm, or the floor, as it sets off.
+      if (e.trick === 'shield') view.stance(u.id, 'dropped');
+      else view.setDropped([]);
       await view.glide(e.trick === 'shield' ? here(u) : a, e.trick === 'shield' ? b : here(u), 'shield');
       return;
     }

@@ -33,7 +33,7 @@ import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Pu
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
 import { isBoss } from '../engine/worlds';
-import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound } from './foes';
+import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound, realShield } from './foes';
 import { type Prop, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
 import { HALL, LEFT, type Look, propOf, RIGHT } from './theme';
@@ -104,7 +104,7 @@ function missileShape(what: Missile): BufferGeometry {
     g =
       what === 'dynamite' ? new CylinderGeometry(0.06, 0.06, 0.32, 10)
       : what === 'bottle' ? mergeGeometries([new CylinderGeometry(0.065, 0.065, 0.2, 10), new CylinderGeometry(0.025, 0.05, 0.13, 8).translate(0, 0.16, 0)])
-      : what === 'shield' ? new CylinderGeometry(0.34, 0.34, 0.06, 20)
+      : what === 'shield' ? realShield()
       : what === 'pickaxe' ? mergeGeometries([new CylinderGeometry(0.025, 0.025, 0.55, 8), new BoxGeometry(0.44, 0.06, 0.05).translate(0, 0.25, 0)])
       : what === 'keg' ? new CylinderGeometry(0.27, 0.27, 0.7, 16)
       : what === 'egg' ? new SphereGeometry(0.16, 14, 10).scale(1, 1.3, 1)
@@ -171,7 +171,8 @@ void main() {
   gl_FragColor = vec4(1., .95, .85, k * k * out_ * much * .8);
 }`,
   }));
-  private readonly missile = new Mesh<BufferGeometry, MeshStandardMaterial>(undefined, new MeshStandardMaterial({ roughness: 0.55, metalness: 0.2 }));
+  private readonly plainMissile = new MeshStandardMaterial({ roughness: 0.55, metalness: 0.2 });
+  private readonly missile = new Mesh<BufferGeometry, MeshStandardMaterial>(undefined, this.plainMissile);
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
   private readonly tweens = new Set<Tween>();
   private frame = 0;
@@ -655,8 +656,8 @@ void main() {
     for (const { kind, dropped } of enemies) {
       if (!dropped) continue;
       const what = kind === 'miner' ? 'pickaxe' : 'shield';
-      const m = new Mesh(missileShape(what), droppedMaterial);
-      m.position.set(dropped.x + 0.5, 0.05, dropped.y + 0.5);
+      const m = new Mesh(missileShape(what), what === 'shield' ? this.set.solid : droppedMaterial);
+      m.position.set(dropped.x + 0.5, what === 'shield' ? 0.12 : 0.05, dropped.y + 0.5);
       if (what === 'pickaxe') m.rotation.set(Math.PI / 2, 0, 0.6);
       m.castShadow = true;
       this.dropped.add(m);
@@ -698,7 +699,7 @@ void main() {
   /** The same, for a change in the middle of a turn. */
   stance(id: string, now: Stance): void {
     const e = this.known.get(id);
-    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false } };
+    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false }, dropped: { armed: false }, fetched: { armed: true } };
     if (!e || !change[now]) return;
     const u = this.units.get(id)!;
     const { y } = u.body.rotation;
@@ -998,7 +999,8 @@ void main() {
     const { x, z } = from.body.position;
     const { missile } = this;
     missile.geometry = missileShape(what);
-    missile.material.color.set(MISSILES[what]);
+    missile.material = what === 'shield' ? this.set.solid : this.plainMissile;
+    this.plainMissile.color.set(MISSILES[what]);
     missile.visible = true;
     const far = Math.hypot(to.x + 0.5 - x, to.y + 0.5 - z);
     const up = from.height * 0.7;
@@ -1014,7 +1016,8 @@ void main() {
   async glide(from: Vec, to: Vec, what: Missile): Promise<void> {
     const { missile } = this;
     missile.geometry = missileShape(what);
-    missile.material.color.set(MISSILES[what]);
+    missile.material = what === 'shield' ? this.set.solid : this.plainMissile;
+    this.plainMissile.color.set(MISSILES[what]);
     missile.visible = true;
     await this.tween(140 + Math.hypot(to.x - from.x, to.y - from.y) * 60, (t) => {
       missile.position.set(from.x + 0.5 + (to.x - from.x) * t, 0.6, from.y + 0.5 + (to.y - from.y) * t);
