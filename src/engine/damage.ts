@@ -47,8 +47,10 @@ export function clearFallen(state: FightState, events: GameEvent[]): void {
   const all = state.players.some((p) => p.stats.salvage);
   const gone = state.enemies.filter((e) => e.hp <= 0);
   for (const { kind, x, y } of gone) {
-    if ((!ENEMY[kind].loot && !all) || state.pickups.some((p) => p.x === x && p.y === y)) continue;
-    state.pickups.push({ x, y });
+    if (!ENEMY[kind].loot && !all) continue;
+    const there = state.pickups.findIndex((p) => p.x === x && p.y === y);
+    if (there < 0) state.pickups.push({ x, y });
+    else state.pickups[there] = { x, y, count: (state.pickups[there]!.count ?? 1) + 1 };
     events.push({ type: 'drop', x, y });
   }
   state.enemies = state.enemies.filter((e) => e.hp > 0);

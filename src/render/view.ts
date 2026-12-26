@@ -33,7 +33,7 @@ import { markOf, spill, type Symbol, wayOut } from './emblem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
-import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
+import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId } from '../engine/worlds';
@@ -927,10 +927,16 @@ void main() {
     this.setPieces(this.crateList.map((c, i) => (i === index ? flipped(c) : c)));
   }
 
-  setMedCells(cells: Vec[]): void {
-    cells.forEach((c, i) => this.medCells.setMatrixAt(i, matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5)));
+  setMedCells(cells: Pickup[]): void {
+    let n = 0;
+    // Several on one tile lie round its middle.
+    for (const { x, y, count = 1 } of cells) for (let i = 0; i < count && n < TILES; i++) {
+      const turn = (i / count) * Math.PI * 2 + 0.6;
+      const out = count > 1 ? 0.23 : 0;
+      this.medCells.setMatrixAt(n++, matrix.makeRotationY(count > 1 ? turn : 0).setPosition(x + 0.5 + Math.cos(turn) * out, 0, y + 0.5 + Math.sin(turn) * out));
+    }
     this.cellList = cells;
-    this.medCells.count = cells.length;
+    this.medCells.count = n;
     this.medCells.instanceMatrix.needsUpdate = true;
     this.invalidate();
   }
