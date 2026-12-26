@@ -1,4 +1,4 @@
-import { RESET_COST, UNDO_STEPS } from './balance';
+import { RESET_COST } from './balance';
 import { cratesOnly, distance, tileIndex, touching } from './grid';
 import type { Crate, FightState, GameEvent, Player, Puzzle, Vec } from './types';
 
@@ -9,16 +9,16 @@ export const locked = (state: FightState) => state.puzzle !== null && !state.puz
 export const canReset = ({ puzzle, players }: FightState) =>
   puzzle !== null && !puzzle.solved && (taken(puzzle) > 0 || (players.length > 1 && players.some((p, i) => !same(p, puzzle.start.players[i]!))));
 
-/** What starting over would cost this player. Helping a teammate out before anything has moved is free. */
-export const resetCost = ({ puzzle }: FightState, player: Player) => (puzzle && taken(puzzle) ? Math.min(RESET_COST, player.hp - 1) : 0);
+/** Whether anything is somewhere else than it began. */
+const moved = ({ puzzle, crates }: FightState) => crates.some((c, i) => !same(c, puzzle!.start.crates[i]!) || c.mirror !== puzzle!.start.crates[i]!.mirror);
+
+/** What starting over would cost this player. Helping a teammate out while everything is where it began is free. */
+export const resetCost = (state: FightState, player: Player) => (state.puzzle && moved(state) ? Math.min(RESET_COST, player.hp - 1) : 0);
 
 const taken = (puzzle: Puzzle) => puzzle.dropped + puzzle.log.length;
 
-/** Adds a step, forgetting the oldest if there are too many. */
-function remember(puzzle: Puzzle, crate: number, { id, x, y }: Player): Puzzle {
-  const full = puzzle.log.length >= UNDO_STEPS ? 1 : 0;
-  return { ...puzzle, dropped: puzzle.dropped + full, log: [...puzzle.log.slice(full), { crate, by: id, x, y }] };
-}
+/** Adds a step. Only the last one can be taken back, so that undoing is no way round the price of starting over. */
+const remember = (puzzle: Puzzle, crate: number, { id, x, y }: Player): Puzzle => ({ ...puzzle, dropped: taken(puzzle), log: [{ crate, by: id, x, y }] });
 
 const same = (a: Vec, b: Vec) => a.x === b.x && a.y === b.y;
 
@@ -102,7 +102,7 @@ function step(state: FightState, player: Player, a: Record<string, unknown>, eve
   }
   if (a.type === 'undo') {
     const last = puzzle.log.at(-1);
-    if (!last) return puzzle.dropped ? `Only the last ${UNDO_STEPS} steps can be undone` : 'Nothing to undo';
+    if (!last) return puzzle.dropped ? 'Only the last step can be undone' : 'Nothing to undo';
     const crate = state.crates[last.crate]!;
     if (crate.loose) {
       // The crate goes back to where its pusher stepped, so that player has to step back too.
@@ -112,7 +112,8 @@ function step(state: FightState, player: Player, a: Record<string, unknown>, eve
       if (pusher) Object.assign(pusher, { x: last.x, y: last.y });
       state.crates = state.crates.map((c, i) => (i === last.crate ? { ...c, ...back } : c));
     } else state.crates = state.crates.map((c, i) => (i === last.crate ? flipped(c) : c));
-    state.puzzle = { ...puzzle, log: puzzle.log.slice(0, -1) };
+    // It still counts as a step.
+    state.puzzle = { ...puzzle, log: [], dropped: taken(puzzle) };
   } else {
     if (!canReset(state)) return 'Nothing has moved yet';
     const damage = resetCost(state, player);
@@ -120,10 +121,12 @@ function step(state: FightState, player: Player, a: Record<string, unknown>, eve
       player.hp -= damage;
       events.push({ type: 'burn', hit: { target: player.id, damage, hp: player.hp, cover: false, defended: false } });
     }
+    // Doing so for free does not wipe out the steps taken.
+    const dropped = moved(state) ? 0 : taken(puzzle);
     // Back to the beginning, players too, so that nobody ends up walled in.
     state.crates = puzzle.start.crates;
     state.players.forEach((p, i) => Object.assign(p, puzzle.start.players[i]));
-    state.puzzle = { ...puzzle, log: [], dropped: 0 };
+    state.puzzle = { ...puzzle, log: [], dropped };
   }
   events.push({ type: 'rewind', id: player.id, crates: state.crates, players: state.players.map(({ id, x, y }) => ({ id, x, y })) });
   return null;

@@ -129,8 +129,6 @@ export const GOAL_HEALTH = 4;
 
 /** Health it costs to start a puzzle over. It never puts anyone down. */
 export const RESET_COST = 2;
-/** How many of the last steps of a puzzle can be taken back, so that undoing is no way round that. */
-export const UNDO_STEPS = 3;
 /** How many tiles long the passage behind a door is. Stepping onto any of them leaves the room. */
 export const PASSAGE = 4;
 

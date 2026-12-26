@@ -112,15 +112,17 @@ describe('puzzle rooms', () => {
     for (const a of [{ type: 'push' }, { type: 'push', x: 'a', y: null }, { type: 'turn', x: 1e9, y: 0 }]) expect(reason(s, a)).not.toBe('ok');
   });
 
-  it('can be undone step by step, or started over', () => {
+  it('can take back the last step, or be started over', () => {
     const s = bare(2);
     const start = s.puzzle!.start.players;
     const one = ok(s, push).state;
     const back = ok(one, { type: 'undo' }).state;
     expect(back.crates).toEqual(s.crates);
     expect(back.players[0]).toMatchObject({ x: 3, y: 4 });
-    expect(back.goal!.done).toBe(0);
-    expect(reason(back, { type: 'undo' })).toBe('Nothing to undo');
+    // It still counts, and putting back what is already back is free but does not change that.
+    expect(back.goal!.done).toBe(1);
+    expect(reason(back, { type: 'undo' })).toBe('Only the last step can be undone');
+    expect(ok(back, { type: 'reset' }).state).toMatchObject({ goal: { done: 1 }, players: [{ hp: 20 }, { hp: 20 }] });
     // Another player stands where the crate has to go back to.
     const blocked = { ...one, players: [{ ...one.players[0]!, x: 0, y: 0 }, { ...one.players[1]!, x: 4, y: 4 }] };
     expect(reason(blocked, { type: 'undo' })).toBe('Someone is in the way');
@@ -146,16 +148,16 @@ describe('puzzle rooms', () => {
     Object.assign(s.players[0]!, { x: m.x - 1, y: m.y });
     const turn = { type: 'turn', x: m.x, y: m.y };
     for (let i = 0; i < 250; i++) s = ok(s, turn).state;
-    expect(s.puzzle).toMatchObject({ dropped: 247, solved: false });
-    expect(s.puzzle!.log).toHaveLength(3);
+    expect(s.puzzle).toMatchObject({ dropped: 249, solved: false });
+    expect(s.puzzle!.log).toHaveLength(1);
     expect(s.goal!.done).toBe(250);
-    while (s.puzzle!.log.length) s = ok(s, { type: 'undo' }).state;
-    expect(s.goal!.done).toBe(247);
+    s = ok(s, { type: 'undo' }).state;
+    expect(s.goal!.done).toBe(250);
     // What can no longer be undone can still be started over, also alone.
     expect(ok(s, { type: 'reset' }).state).toMatchObject({ crates: s.puzzle!.start.crates, puzzle: { dropped: 0 }, goal: { done: 0 } });
   });
 
-  it('cost 2 health to start over, never the last one, and only 3 steps can be undone', () => {
+  it('cost 2 health to start over, never the last one, and only the last step can be undone', () => {
     let s = makeRoom(2, 'mirrors', 4, team(2));
     const m = s.crates.find((c) => c.mirror)!;
     Object.assign(s.players[0]!, { x: m.x - 1, y: m.y - 1 });
@@ -168,10 +170,12 @@ describe('puzzle rooms', () => {
       const low = { ...s, players: s.players.map((p) => ({ ...p, hp: hp! })) };
       expect(ok(low, { type: 'reset' }).state.players[0]!.hp).toBe(left);
     }
-    for (let i = 0; i < 3; i++) s = ok(s, { type: 'undo' }).state;
-    expect(s.goal!.done).toBe(2);
-    expect(reason(s, { type: 'undo' })).toBe('Only the last 3 steps can be undone');
-    expect(ok(s, { type: 'reset' }).state.players[0]!.hp).toBe(18);
+    s = ok(ok(s, { type: 'turn', x: m.x, y: m.y }).state, { type: 'turn', x: m.x, y: m.y }).state;
+    s = ok(s, { type: 'undo' }).state;
+    expect(s.goal!.done).toBe(7);
+    expect(reason(s, { type: 'undo' })).toBe('Only the last step can be undone');
+    // Everything happens to be where it began.
+    expect(ok(s, { type: 'reset' }).state.players[0]!.hp).toBe(20);
   });
 
   it('miss the bonus, but still open, when it takes too long', () => {

@@ -386,7 +386,7 @@ function keepTurn() {
   clearTimeout(ending);
   ending = 0;
   button('reload').classList.remove('sure');
-  if (state && locked(state)) button('reload').firstChild!.textContent = 'Start over';
+  if (state && locked(state)) button('reload').firstChild!.textContent = 'Reset room';
   button('end').classList.remove('sure');
   if (state?.status === 'fighting') $('end-label').textContent = 'End turn';
 }
@@ -874,7 +874,7 @@ function refresh() {
   $('turn').textContent = live ? (state.alertedAt === null ? 'Unnoticed, your turn' : `Round ${state.round}, your turn`) : !exploring ? '' : !state.puzzle ? 'Room clear' : shut ? 'Door locked' : 'Door open';
   $('actions').classList.toggle('puzzle', shut);
   button('undo').firstChild!.textContent = shut ? 'Undo' : 'Undo move';
-  button('reload').firstChild!.textContent = shut ? 'Start over' : 'Reload';
+  button('reload').firstChild!.textContent = shut ? 'Reset room' : 'Reload';
   button('undo').disabled = shut ? !state.puzzle!.log.length : !live || !state.undo.length;
   button('reload').disabled = shut ? !canReset(state) : !live || p.ap < 1 || p.ammo >= clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;

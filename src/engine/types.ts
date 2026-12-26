@@ -37,9 +37,9 @@ export type GoalKind =
 /** What keeps the door shut in a puzzle room. There are no enemies and no turns. */
 export type Puzzle = {
   solved: boolean;
-  /** The last few pushes or turns, with where the player stood, so that they can be undone. */
+  /** The last push or turn, with where the player stood, unless it was undone. */
   log: { crate: number; by: string; x: number; y: number }[];
-  /** Steps too long ago to undo. They still count for the goal. */
+  /** Steps that can no longer be undone, or were. They still count for the goal. */
   dropped: number;
   /** How the room looked at first. */
   start: { crates: Crate[]; players: Vec[] };
