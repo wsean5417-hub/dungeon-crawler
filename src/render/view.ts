@@ -1,4 +1,6 @@
 import {
+  ShaderMaterial,
+  DoubleSide,
   ACESFilmicToneMapping,
   BoxGeometry,
   BufferGeometry,
@@ -154,6 +156,18 @@ export class View {
   /** Where the middle of each door is along the right wall. */
   private doorAt: number[] = [];
   private readonly dropped = new Group();
+  private readonly trail = new Mesh(new RingGeometry(0.5, 1.12, 64, 1).rotateX(Math.PI / 2), new ShaderMaterial({
+    transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { span: { value: new Vector2() }, much: { value: 0 } },
+    vertexShader: 'varying vec2 at; void main() { at = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec2 span; uniform float much; varying vec2 at;
+void main() {
+  float k = (atan(at.y, at.x) - span.x) / max(.01, span.y - span.x);
+  if (k < 0. || k > 1.) discard;
+  float out_ = smoothstep(.5, 1.05, length(at)) * smoothstep(1.12, 1.06, length(at));
+  gl_FragColor = vec4(1., .95, .85, k * k * out_ * much * .8);
+}`,
+  }));
   private readonly missile = new Mesh<BufferGeometry, MeshStandardMaterial>(undefined, new MeshStandardMaterial({ roughness: 0.55, metalness: 0.2 }));
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
   private readonly tweens = new Set<Tween>();
@@ -206,8 +220,9 @@ export class View {
     this.eyes = new InstancedMesh(mergeGeometries([new RingGeometry(0.15, 0.2, 20), new CircleGeometry(0.07, 12)].map((g) => g.scale(1.25, 0.85, 1).rotateX(-Math.PI / 2))), new MeshBasicMaterial({ toneMapped: false }), TILES);
     this.eyes.frustumCulled = false;
     this.eyes.visible = false;
-    this.scene.add(this.eyes, this.boom, this.bolt, this.missile, this.dropped);
+    this.scene.add(this.trail, this.eyes, this.boom, this.bolt, this.missile, this.dropped);
     this.missile.visible = false;
+    this.trail.visible = false;
     this.missile.castShadow = true;
     this.bolt.visible = false;
     this.loose = many(PIECES);
@@ -446,6 +461,17 @@ export class View {
       this.tweens.add({ start: -1, ms: (this.reducedMotion ? Math.min(ms, 80) : ms) / this.speed, step, done });
       this.invalidate();
     });
+  }
+
+  /** The mark a blade leaves in the air, from one angle to another, seen from whoever swings it. */
+  streak(u: UnitView, from: number, to: number, much: number): void {
+    const { trail } = this;
+    trail.visible = much > 0;
+    trail.position.set(u.body.position.x, 0.88, u.body.position.z);
+    // The blade starts a little to the side of where the body faces.
+    trail.rotation.y = u.body.rotation.y + 0.3;
+    trail.material.uniforms.span!.value.set(from, to);
+    trail.material.uniforms.much!.value = much;
   }
 
   /** How high someone's feet are there: on top of a low crate, for those who can climb. */

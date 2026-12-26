@@ -1,4 +1,4 @@
-import type { MeshStandardMaterial } from 'three';
+import { type MeshStandardMaterial, Vector2 } from 'three';
 import { NOISE, realMaterial } from './real';
 
 /**
@@ -13,6 +13,11 @@ export const TALLER: Partial<Record<Build, number>> = { big: 1.18, huge: 1.36 };
 
 /** Models face along x, with one side at positive z and the other at negative z. All sizes are in tiles. */
 const PERSON = `
+// An axe held upright is laid flat, edge first, for a swing.
+if (swing.y > 0. && p.z < -.2 && p.x > .16) {
+  p.xy = turn(p.xy, vec2(.32, .88), -.9 * swing.y);
+  p.yz = turn(p.yz, vec2(.88, -.33), 1.57 * swing.y);
+}
 float top = smoothstep(.7, .95, p.y);
 // Legs swing from the hip, and the knee bends as a foot comes forward.
 if (p.y < .68 && abs(p.z) < .25) {
@@ -26,6 +31,7 @@ p.y += top * (sin(beat * 1.9) * .013 + walk * abs(cos(stride)) * .03);
 p.x += top * (p.y - .7) * (sin(beat * .8) * .035 + walk * .14);
 p.z += smoothstep(.1, 1., p.y) * sin(beat * .55) * .022;
 p.xz = turn(p.xz, vec2(0.), top * (sin(beat * .7) * .07 + walk * sin(stride) * .16));
+p.xz = turn(p.xz, vec2(0.), swing.x * smoothstep(.55, .85, p.y));
 float arms = smoothstep(.12, .3, max(p.x, abs(p.z) - .12)) * (1. - smoothstep(1.05, 1.2, p.y)) * top;
 p.y += arms * sin(beat * 1.9 - 1.) * .016;
 if (p.y > 1.19 && length(p.xz) < .3) p.xz = turn(p.xz, vec2(0.), glance * .75);`;
@@ -151,6 +157,8 @@ export class Pose {
   private readonly beat = { value: 0 };
   private readonly walk = { value: 0 };
   private readonly stride = { value: 0 };
+  /** How far the waist is turned, and from 0 to 1 how flat an axe is held. */
+  readonly swing = { value: new Vector2() };
   /** So that no two breathe together. */
   private readonly own = Math.random() * 60;
   private last: { x: number; z: number } | null = null;
@@ -161,10 +169,11 @@ export class Pose {
     material.customProgramCacheKey = () => `pose ${build}`;
     material.onBeforeCompile = (s, renderer) => {
       before.call(material, s, renderer);
-      Object.assign(s.uniforms, { beat: this.beat, walk: this.walk, stride: this.stride });
+      Object.assign(s.uniforms, { beat: this.beat, walk: this.walk, stride: this.stride, swing: this.swing });
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
 uniform float beat, walk, stride;
+uniform vec2 swing;
 ${NOISE}
 vec2 turn(vec2 p, vec2 about, float a) { p -= about; return about + vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)); }
 vec3 bend(vec3 p, float loose) {
@@ -186,6 +195,7 @@ vec3 bend(vec3 p, float loose) {
   reset(): void {
     this.last = null;
     this.walk.value = 0;
+    this.swing.value.set(0, 0);
     this.material.color.set(0xffffff);
   }
 

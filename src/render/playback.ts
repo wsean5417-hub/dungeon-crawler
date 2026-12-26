@@ -46,9 +46,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'sweep': {
         const u = view.units.get(e.id);
         if (!u) break;
-        const from = u.body.rotation.y;
-        await view.tween(260, (t) => (u.body.rotation.y = from + ease(t) * Math.PI * 2));
-        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        await cleave(view, u, e.hits, () => Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit))));
         break;
       }
       case 'spray': {
@@ -321,6 +319,32 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
 }
 
 const isEnemy = (view: View, id: string) => (view.units.get(id)?.kind ?? 'player') !== 'player';
+
+/** One wide swing of an axe from the waist, with both feet on the floor. */
+async function cleave(view: View, u: UnitView, hits: Hit[], land: () => Promise<unknown>): Promise<void> {
+  const { swing } = u.pose;
+  // Towards the middle of everyone it hits. If they are all round, towards the first.
+  const spots = hits.flatMap((h) => view.units.get(h.target)?.body.position ?? []);
+  const { x, z } = u.body.position;
+  const [dx, dz] = [spots.reduce((n, p) => n + p.x - x, 0), spots.reduce((n, p) => n + p.z - z, 0)];
+  if (Math.hypot(dx, dz) > 0.3) face(u, x + dx, z + dz);
+  else if (spots[0]) face(u, spots[0].x, spots[0].z);
+  const [back, through] = [-0.95, 1.9];
+  await view.tween(170, (t) => swing.value.set(back * ease(t), ease(t)));
+  let landing: Promise<unknown> | undefined;
+  await view.tween(190, (t) => {
+    // Slow off the mark, then all at once.
+    const k = t * t * (3 - 2 * t);
+    swing.value.set(back + (through - back) * k, 1);
+    view.streak(u, back, swing.value.x, 1);
+    if (t > 0.55) landing ??= land();
+  });
+  await Promise.all([landing ?? land(), view.tween(300, (t) => {
+    view.streak(u, back, through, 1 - t);
+    swing.value.set(through * (1 - t * t * (3 - 2 * t)), 1 - t);
+  })]);
+  swing.value.set(0, 0);
+}
 
 function face(u: UnitView, x: number, z: number): void {
   u.body.rotation.y = -Math.atan2(z - u.body.position.z, x - u.body.position.x);
