@@ -1078,6 +1078,13 @@ describe('enemies', () => {
 });
 
 describe('untrusted input', () => {
+  it('nobody joins with weapons or grenades that do not exist', () => {
+    const join = (kit: object) => () => makeRoom(1, 'plain', 5, [{ id: 'p1', name: 'One', ...kit }]);
+    for (const kit of [{ melee: '__proto__' }, { melee: 'toString' }, { melee: ['axe'] }, { gun: 'rifle' }, { gun: 'toString' }, { gun: null }]) expect(join(kit)).toThrow('Unknown weapon');
+    for (const grenades of [-3, 1.5, NaN, 1e9, '2', null]) expect(join({ grenades })).toThrow('Not a number of grenades');
+    expect(join({ melee: 'axe', gun: 'shotgun', grenades: 2 })().players[0]).toMatchObject({ melee: 'axe', gun: 'shotgun', grenades: 2 });
+  });
+
   const s = createFight('standard', team(1), 1);
   it.each([
     null, undefined, 5, 'end', [], {}, { type: 'win' }, { type: 'move' }, { type: 'move', x: 1.5, y: 0 },
