@@ -1,4 +1,4 @@
-import { BOSS_HEALTH, ENEMY, ENEMY_COUNT, GUNS, MAX_PLAYERS, PLAYER } from './balance';
+import { BOSS_HEALTH, ENEMY, ENEMY_COUNT, GRENADE, GUNS, MAX_PLAYERS, MELEE, PLAYER } from './balance';
 import { newcomer } from './foes';
 import type { Scale } from './scaling';
 import { statsFor } from './upgrades';
@@ -112,6 +112,12 @@ export function createFight(scenario: ScenarioId, players: Recruit[], seed: numb
   );
 }
 
+/** Why someone cannot join with what they carry, or null if they can. It may come from someone else's browser. */
+function wrongKit({ melee = 'sword', gun = 'handgun', grenades = 0 }: Recruit): string | null {
+  if (typeof melee !== 'string' || !Object.hasOwn(MELEE, melee) || typeof gun !== 'string' || !Object.hasOwn(GUNS, gun)) return 'Unknown weapon';
+  return Number.isInteger(grenades) && grenades >= 0 && grenades <= GRENADE.count ? null : 'Not a number of grenades';
+}
+
 export interface Layout {
   w: number;
   h: number;
@@ -142,6 +148,10 @@ export function makeEnemy(kind: EnemyKind, { x, y }: Vec, i: number, nth: number
 export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: Scale): FightState {
   if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error('Player ids must be unique');
   const sneaking = players.some((p) => p.upgrades?.quiet) && !layout.enemies.some((e) => isBoss(e.kind));
+  for (const p of players) {
+    const wrong = wrongKit(p);
+    if (wrong) throw new Error(wrong);
+  }
   const made = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<EnemyKind, number>;
   return {
     w: layout.w,

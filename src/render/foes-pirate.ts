@@ -18,11 +18,22 @@ function crab(main: string, dark: string, pale: string, hermit: boolean): Part[]
   const parts: Part[] = [];
   if (hermit) {
     parts.push([hue(loft([[-0.2, 0.36, 0, 0.13], [0.02, 0.36, 0, 0.17, 0.12], [0.2, 0.35, 0, 0.15, 0.1], [0.3, 0.33, 0, 0.08, 0.06]], { sides: 18, fine: 3 })), shell]);
-    // A great whorled shell, leaning back.
-    const whorl = range(34).map((i): Ring => { const t = i / 33; const a = t * Math.PI * 5.2; const r = 0.2 * (1 - t) ** 1.25; return [-0.16 - t * 0.34 + Math.cos(a) * r * 0.4, 0.55 + t * 0.34 + Math.sin(a) * r, Math.cos(a) * r, 0.2 * (1 - t) ** 1.1 + 0.012]; });
-    parts.push([paint(loft(whorl, { sides: 14, fine: 1, shape: (a) => 1 + 0.05 * Math.sin(a * 7) }), '#c9b083', ['#6d3f2a', (p) => 0.75 * Math.max(0, Math.sin(p.x * 38 + p.y * 30 + Math.sin(p.z * 20)))], ['#5d6b52', (p) => 0.7 - p.y * 1.1]), ['#fff', 0.4, 0, 0, 1.3]]);
-    parts.push(...range(5).map((i): Part => { const a = 0.4 + i * 0.75; return [taper(V(-0.2 - i * 0.03, 0.55 + Math.sin(a) * 0.32, Math.cos(a) * 0.32), V(-0.24 - i * 0.03, 0.55 + Math.sin(a) * 0.45, Math.cos(a) * 0.45), 0.045, 0.004, 7), ['#a98c62', 0.5, 0, 0, 1]]; }));
-    parts.push(barnacle(-0.13, 0.84, 0.14, 0.035), barnacle(-0.06, 0.8, 0.2, 0.026), barnacle(-0.3, 0.6, 0.31, 0.034), barnacle(-0.12, 0.66, -0.31, 0.03));
+    // A turban shell: one long whorl that winds up to a point, leaning back.
+    const TURNS = 4.2;
+    const wind = (t: number, a: number) => { const f = Math.max(0, t + 0.1) ** 0.75 * TURNS + a / (Math.PI * 2); return f - Math.floor(f); };
+    const wide = (t: number) => (t < 0 ? 0.25 * Math.sqrt(Math.max(0, 1 - (t / 0.36) ** 2)) : 0.25 * (1 - t) ** 0.9);
+    const TALL = 0.62;
+    const turban = sheet((u, v) => {
+      const [a, t] = [u * Math.PI * 2, -0.36 + v * 1.36];
+      const r = wide(t) * (0.84 + 0.28 * Math.sin(Math.PI * wind(t, a)) ** 0.7);
+      return V(Math.cos(a) * r, t * TALL, Math.sin(a) * r);
+    }, 26, 40, 0.012);
+    paint(turban, '#dcc08a', ['#7a3a22', (p) => { const a = Math.atan2(p.z, p.x); return 0.9 * step(0.25, 0.6, Math.sin(a * 9 + p.y * 14)) * Math.sin(Math.PI * wind(p.y / TALL, a)); }], ['#3a2418', (p) => { const f = wind(p.y / TALL, Math.atan2(p.z, p.x)); return 1.1 - Math.min(f, 1 - f) * 9; }]);
+    const lean = posed(-0.13, 0.55, 0, 0.8);
+    parts.push([turban.applyMatrix4(lean), ['#fff', 0.35, 0, 0, 1]]);
+    // Knobs along the widest turn.
+    parts.push(...move(range(8).map((i): Part => { const a = 0.5 + i * 0.7; const y = 0.03 + i * 0.016; const r = wide(y / TALL); return [taper(V(Math.cos(a) * r, y, Math.sin(a) * r), V(Math.cos(a) * (r + 0.1), y + 0.03, Math.sin(a) * (r + 0.1)), 0.04, 0.004, 7), ['#efe0b8', 0.4, 0, 0, 0.8]]; }), lean));
+    parts.push(barnacle(-0.04, 0.8, 0.08, 0.034), barnacle(0.0, 0.79, 0.02, 0.026));
   } else {
     const back = lump([0.29, 0.17, 0.43], [
       ...[1, -1].flatMap((s): Bump[] => [[0.1, 0.12, 0.13 * s, 0.09, 0.035], [-0.1, 0.13, 0.17 * s, 0.1, 0.035], [0.02, 0.12, 0.29 * s, 0.07, 0.025]]),
@@ -126,11 +137,9 @@ function pirate(captain: boolean): Part[] {
       ...sleeve(V(-0.01, 1.085, -0.19), elbow, V(0.24, 0.93, -0.28), coat, { size: 1.08 }), ...fist(V(0.3, 0.95, -0.27), V(0.6, 1, 0.1), elbow, hide),
       [loft([[0.14, 0.898, -0.295, 0.055], [0.22, 0.922, -0.283, 0.062]], { sides: 12, fine: 1, ends: 'flat' }), ['#a23a22', 0.8, 0, 0, 0.8]],
       ...move(cutlass(), posed(0.3, 0.95, -0.27, 0.95)),
-      ...sleeve(V(-0.01, 1.085, 0.19), other, V(0.22, 0.9, 0.27), coat, { size: 1.08 }),
-      // The hook.
-      [loft([[0.12, 0.877, 0.288, 0.055], [0.2, 0.893, 0.275, 0.062]], { sides: 12, fine: 1, ends: 'flat' }), ['#a23a22', 0.8, 0, 0, 0.8]],
-      [taper(V(0.21, 0.898, 0.272), V(0.29, 0.912, 0.258), 0.045, 0.03, 10), IRON],
-      [tube([V(0.28, 0.91, 0.26), V(0.36, 0.92, 0.25), V(0.42, 0.97, 0.245), V(0.4, 1.035, 0.245), V(0.345, 1.03, 0.25)], 0.014, 0.003, 8, 4), STEEL],
+      ...sleeve(V(-0.01, 1.085, 0.19), other, V(0.21, 1.05, 0.268), coat, { size: 1.08 }),
+      [taper(V(0.13, 0.98, 0.283), V(0.2, 1.045, 0.27), 0.056, 0.06, 12), ['#a23a22', 0.8, 0, 0, 0.8]],
+      ...fist(V(0.26, 1.105, 0.265), V(0.9, 0.7, 0.0), other, hide), ...move(flintlock(), posed(0.27, 1.13, 0.265, 0.75)),
     ];
   }
   // Stripes, a wooden leg, and a pistol.
@@ -197,6 +206,6 @@ function cannoneer(old: boolean): Part[] {
 
 export const pirates: Record<string, Foe> = {
   crab: { build: 'crab', looks: [() => crab('#b3341c', '#5e130c', '#dba06a', false), () => crab('#2f6d8c', '#12303f', '#d0b48a', true)] },
-  pirate: { build: 'person', looks: [() => pirate(true), () => pirate(false)] },
+  pirate: { build: 'person', looks: [() => pirate(false), () => pirate(true)] },
   cannoneer: { build: 'big', bulk: 1.35, looks: [() => cannoneer(false), () => cannoneer(true)] },
 };

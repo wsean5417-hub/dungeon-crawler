@@ -52,13 +52,15 @@ const corner = new Vector3();
 const shade = new Color();
 const some = (much: number) => (Math.random() * 2 - 1) * much;
 
-type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost';
+type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost' | 'acid' | 'dirt';
 /** Colour, how solid, size in tiles, seconds it lasts, how hard it falls, and how much the air carries it. */
 const SPECK: Record<SpeckKind, { color: [number, number, number]; solid: number; size: number; life: number; falls: number; drifts: number }> = {
   spark: { color: [2.6, 0.62, 0.06], solid: 0, size: 0.045, life: 1.5, falls: -0.5, drifts: 0.9 },
   ash: { color: [0.05, 0.045, 0.04], solid: 0.8, size: 0.04, life: 2.6, falls: 0.12, drifts: 1 },
   drop: { color: [0.55, 0.78, 0.95], solid: 0.55, size: 0.06, life: 0.9, falls: 7, drifts: 0 },
   chip: { color: [0.85, 1, 1.1], solid: 0.85, size: 0.065, life: 0.9, falls: 6, drifts: 0 },
+  acid: { color: [0.55, 1.15, 0.08], solid: 0.7, size: 0.06, life: 0.9, falls: 6, drifts: 0 },
+  dirt: { color: [0.2, 0.15, 0.11], solid: 0.95, size: 0.07, life: 0.9, falls: 7, drifts: 0 },
   frost: { color: [1.1, 1.5, 1.8], solid: 0.1, size: 0.035, life: 2.4, falls: 0.1, drifts: 0.8 },
 };
 
@@ -89,6 +91,8 @@ export class Effects {
   private readonly smoke: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly specks: Points<BufferGeometry, ShaderMaterial>;
 
+  /** Barrels about to go off. */
+  fuses: Vec[] = [];
   private air = new Air(1, 1);
   private floor: FloorTile[] = [];
   /** Every fire to be seen, with how strongly it burns. Those that are out linger here until they have died down. */
@@ -286,6 +290,9 @@ export class Effects {
       air.puff(cx, 0.45, cz, 1.3, { mist: 1.6, warmth: -0.5 });
       this.throwUp('chip', 60, cx, 0.4, cz, 3.2, 3.4);
       this.throwUp('frost', 50, cx, 0.6, cz, 1.6, 1);
+    } else if (leaves === 'acid') {
+      air.puff(cx, 0.45, cz, 1, { mist: 0.7 });
+      this.throwUp('acid', 110, cx, 0.4, cz, 2.8, 4.2);
     } else if (leaves === 'water') {
       air.puff(cx, 0.45, cz, 1, { mist: 0.7 });
       this.throwUp('drop', 110, cx, 0.4, cz, 2.8, 4.2);
@@ -300,6 +307,28 @@ export class Effects {
       this.throwUp('ash', 30, cx, 0.5, cz, 2, 2.4);
     }
     air.burst(cx, 0.3, cz, 1.1, 0.7);
+  }
+
+  /** Something heavy lands: dust rolls out along the floor, and grit flies up. */
+  dust(x: number, y: number, much = 1): void {
+    if (this.still) return;
+    const [cx, cz] = [x + 0.5, y + 0.5];
+    for (let i = 0; i < 6 * much; i++) this.air.puff(cx + some(0.5), 0.14, cz + some(0.5), 0.4, { smoke: 0.35 });
+    this.air.burst(cx, 0.15, cz, 0.9, 0.45 * much);
+    this.throwUp('dirt', Math.round(16 * much), cx, 0.1, cz, 1.9 * much, 2.2);
+  }
+
+  /** A short lick of flame over a tile, which does not set the floor alight. */
+  lick(x: number, y: number): void {
+    if (this.still) return;
+    for (let i = 0; i < 4; i++) this.air.puff(x + 0.5 + some(0.35), 0.3 + Math.random() * 0.4, y + 0.5 + some(0.35), 0.35, { smoke: 0.5, warmth: 2.2 });
+    this.throwUp('spark', 14, x + 0.5, 0.4, y + 0.5, 1.4, 1.6);
+  }
+
+  splash(x: number, y: number, kind: 'acid' | 'drop'): void {
+    if (this.still) return;
+    this.throwUp(kind, 45, x + 0.5, 0.2, y + 0.5, 2, 2.6);
+    this.air.puff(x + 0.5, 0.3, y + 0.5, 0.5, { mist: 0.35 });
   }
 
   /** The flash and smoke at the end of a gun. `dx` and `dz` say which way it points. */
@@ -345,7 +374,7 @@ export class Effects {
     }
     this.fly(dt);
     this.flicker(dt);
-    return this.floor.length > 0 || this.flames.size > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
+    return this.floor.length > 0 || this.fuses.length > 0 || this.flames.size > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
   }
 
   /** What fires, embers, ice and water give off all the time. */
@@ -356,6 +385,10 @@ export class Effects {
       air.puff(x + 0.5 + some(0.12), 1.0, y + 0.5 + some(0.12), 0.42, { smoke: 0.085 * left, warmth: 0.17 * left });
       if (Math.random() < 0.2 * left) this.speck('spark', x + 0.5 + some(0.28), 0.25 + Math.random() * 0.4, y + 0.5 + some(0.28), some(0.35), 0.9 + Math.random() * 0.9, some(0.35));
       if (Math.random() < 0.05) this.speck('ash', x + 0.5 + some(0.2), 0.7, y + 0.5 + some(0.2), some(0.3), 0.7, some(0.3));
+    }
+    for (const { x, y } of this.fuses) {
+      air.puff(x + 0.5, 1, y + 0.5, 0.2, { smoke: 0.1, warmth: 0.2 });
+      if (Math.random() < 0.7) this.speck('spark', x + 0.5, 0.88, y + 0.5, some(0.9), 0.8 + Math.random(), some(0.9));
     }
     for (const { x, y, out } of this.burnt.values()) {
       const since = t - out;
@@ -376,6 +409,11 @@ export class Effects {
       if (kind === 'ice') {
         if (Math.random() < 0.3) air.puff(x + 0.5 + some(0.4), 0.12, y + 0.5 + some(0.4), 0.4, { mist: 0.085, warmth: -0.03 });
         if (Math.random() < 0.035) this.speck('frost', x + 0.5 + some(0.45), 0.1 + Math.random() * 0.45, y + 0.5 + some(0.45), some(0.08), some(0.05), some(0.08));
+      } else if (kind === 'acid') {
+        // It bubbles and steams.
+        if (Math.random() < 0.05) this.ripple(x + 0.5 + some(0.4), y + 0.5 + some(0.4), 0.5);
+        if (Math.random() < 0.06) this.speck('acid', x + 0.5 + some(0.4), 0.03, y + 0.5 + some(0.4), some(0.2), 0.9 + Math.random() * 0.6, some(0.2));
+        if (Math.random() < 0.2) air.puff(x + 0.5 + some(0.3), 0.12, y + 0.5 + some(0.3), 0.3, { mist: 0.05, warmth: 0.05 });
       } else if (kind === 'water' && Math.random() < 0.012) this.ripple(x + 0.5 + some(0.4), y + 0.5 + some(0.4), 0.45);
     }
   }
@@ -402,9 +440,9 @@ export class Effects {
     if (was.far < 0.16) return;
     was.far = 0;
     const kind = this.kinds.get(Math.floor(y) * GRID_W + Math.floor(x));
-    if (kind === 'water') {
+    if (kind === 'water' || kind === 'acid') {
       this.ripple(x, y, 1);
-      for (let i = 0; i < 9; i++) this.speck('drop', x + some(0.2), 0.05, y + some(0.2), ux * 0.9 + some(1.2), 1.3 + Math.random() * 1.7, uy * 0.9 + some(1.2));
+      for (let i = 0; i < 9; i++) this.speck(kind === 'acid' ? 'acid' : 'drop', x + some(0.2), 0.05, y + some(0.2), ux * 0.9 + some(1.2), 1.3 + Math.random() * 1.7, uy * 0.9 + some(1.2));
       air.puff(x, 0.12, y, 0.35, { mist: 0.12 });
     } else if (kind === 'ice') {
       for (let i = 0; i < 4; i++) this.speck('chip', x + some(0.2), 0.04, y + some(0.2), ux * 0.9 + some(0.9), 0.8 + Math.random() * 1.2, uy * 0.9 + some(0.9));

@@ -8,9 +8,9 @@ import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/pu
 import { gunOf } from './engine/upgrades';
 import { enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
 import { createFight } from './engine/scenarios';
-import type { WorldId } from './engine/worlds';
+import { ABOUT, type WorldId } from './engine/worlds';
 import { THEMES } from './render/theme';
-import type { Action, Barrel, Crate, Enemy, FightState, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
+import type { Action, Barrel, BossKind, Crate, Enemy, EnemyKind, FightState, GameEvent, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
 import { nextTip } from './ui/tips';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
@@ -519,6 +519,8 @@ async function act(action: Action) {
         if (goal.status === 'won') showBanner('Bonus goal!', `+${GOAL_HEALTH} health next room`);
       },
     });
+    for (const e of after.enemies) view.update(e);
+    view.setDropped(after.enemies);
   } finally {
     // The rules have already moved on, so never leave the controls locked.
     busy = false;
@@ -639,7 +641,7 @@ const spills = (b: Barrel) => b.leaves !== 'fire' || state?.status !== 'explorin
 const describeBarrel = (b: Barrel) =>
   `${BARRELS[b.leaves].name}: hit it to hurt everyone on the red tiles.${spills(b) ? ` Leaves ${BARRELS[b.leaves].leaves}.` : ''}`;
 const describeReach = (e: Enemy) =>
-  e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : `${e.name} can hit purple tiles`;
+  e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : e.kind === 'crawler' || e.kind === 'trooper' ? `${e.name} can hit purple tiles` : `${e.name}: ${ABOUT[e.kind]}`;
 
 /** Steps to each door, or Infinity for those more than one move away. */
 const doorSteps = (s: FightState) => s.exits.map((e) => (s.status === 'exploring' && !locked(s) ? (pathToExit(s, me(s), e)?.length ?? Infinity) : Infinity));
@@ -683,7 +685,7 @@ function showCondition(s: FightState, id: string) {
   const e = s.enemies.find((u) => u.id === id);
   if (!e) return;
   const unaware = s.alertedAt === null;
-  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
+  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && 'Angry', e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
 }
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
@@ -774,7 +776,7 @@ function paint(s = state) {
       : distance(from, at(i)) <= range && sees(s, from, at(i)) ? 'gun'
       : null,
     // About to be hit: by a brute, or by a grenade that is lying there.
-    [...s.enemies.flatMap((e) => e.windup ?? []), ...s.grenades.flatMap((g) => Array.from({ length: DOOR }, (_, i) => at(i)).filter((t) => t.x < s.w && t.y < s.h && inBang(g, t)))],
+    [...s.enemies.flatMap((e) => e.windup ?? []), ...[...s.grenades, ...s.barrels.filter((b) => b.fuse === 1)].flatMap((g) => Array.from({ length: DOOR }, (_, i) => at(i)).filter((t) => t.x < s.w && t.y < s.h && inBang(g, t)))],
     lit,
   );
   const exploring = s.status === 'exploring' && !busy;
@@ -834,7 +836,7 @@ function refresh() {
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
   if (over(state)) hint('');
-  view.setStatus(ME, [p.burning && 'On fire', p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
+  view.setStatus(ME, [p.held && 'Held', p.marked && 'Marked', p.burning && 'On fire', p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
   paint();
 }
 
@@ -924,6 +926,17 @@ if (import.meta.env.MODE === 'e2e') {
         openTesting();
         $(`world-${Object.keys(THEMES).indexOf(world)}`).click();
       },
+      /** A fight against these, in their own world. */
+      foes: (world: WorldId, kinds: EnemyKind[], boss?: BossKind) => {
+        closeTesting();
+        run = null;
+        look = lookFor(world, 1, 1, 'plain');
+        begin(makeTest('plain', kinds, 3, { id: ME, name: 'You' }, { world, ...(boss && { boss }) }));
+      },
+      /** As if the room had been entered just now. */
+      arrive: () => (enteredAt = performance.now()),
+      /** Shows made-up events. */
+      play: (events: GameEvent[]) => void playEvents(view, events, [], new Map(), { hit() {}, turn() {}, bonus() {}, snap() {}, goal() {} }),
       /** The room on screen again, in another look. */
       scene: (world: WorldId, floor: number, wall: number, light: number) => {
         closeTesting();

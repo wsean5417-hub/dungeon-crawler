@@ -4,11 +4,13 @@ import {
   BufferGeometry,
   CircleGeometry,
   Color,
+  CylinderGeometry,
+  Group,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  type MeshStandardMaterial,
+  MeshStandardMaterial,
   Object3D,
   PCFShadowMap,
   PerspectiveCamera,
@@ -25,10 +27,11 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
-import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
+import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
-import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe } from './foes';
+import { isBoss } from '../engine/worlds';
+import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound } from './foes';
 import { type Prop, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
 import { type Look, propOf } from './theme';
@@ -63,6 +66,9 @@ export interface UnitView {
   id: string;
   kind: Player['kind'] | Enemy['kind'];
   body: Object3D;
+  model: Mesh<BufferGeometry, MeshStandardMaterial>;
+  /** Which model it is, to notice when that changes. */
+  shape: string;
   material: MeshStandardMaterial;
   shadow: Mesh;
   label: HTMLElement;
@@ -89,6 +95,27 @@ type Tween = { start: number; ms: number; step: (t: number) => void; done: () =>
  * Draws the fight. It renders only when something has changed, so a player who is thinking costs
  * no GPU time or battery.
  */
+/** Things that fly through the air, and their colours. */
+export type Missile = 'acid' | 'cannonball' | 'dynamite' | 'pickaxe' | 'bottle' | 'shield' | 'egg' | 'keg';
+const MISSILES: Record<Missile, number> = { acid: 0x9be01a, cannonball: 0x1c1d20, dynamite: 0xb3261c, pickaxe: 0x8a8f96, bottle: 0x2f8a4a, shield: 0x9aa6b4, egg: 0xd9c98f, keg: 0xa8401f };
+const droppedMaterial = new MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.5, metalness: 0.3 });
+const missiles = new Map<Missile, BufferGeometry>();
+function missileShape(what: Missile): BufferGeometry {
+  let g = missiles.get(what);
+  if (!g) {
+    g =
+      what === 'dynamite' ? new CylinderGeometry(0.06, 0.06, 0.32, 10)
+      : what === 'bottle' ? mergeGeometries([new CylinderGeometry(0.065, 0.065, 0.2, 10), new CylinderGeometry(0.025, 0.05, 0.13, 8).translate(0, 0.16, 0)])
+      : what === 'shield' ? new CylinderGeometry(0.34, 0.34, 0.06, 20)
+      : what === 'pickaxe' ? mergeGeometries([new CylinderGeometry(0.025, 0.025, 0.55, 8), new BoxGeometry(0.44, 0.06, 0.05).translate(0, 0.25, 0)])
+      : what === 'keg' ? new CylinderGeometry(0.27, 0.27, 0.7, 16)
+      : what === 'egg' ? new SphereGeometry(0.16, 14, 10).scale(1, 1.3, 1)
+      : new SphereGeometry(what === 'acid' ? 0.13 : 0.16, 14, 10);
+    missiles.set(what, g);
+  }
+  return g;
+}
+
 export class View {
   readonly units = new Map<string, UnitView>();
   private readonly renderer: WebGLRenderer;
@@ -118,7 +145,7 @@ export class View {
   private readonly props: { mesh: InstancedMesh | Mesh; prop: Prop }[];
   /** Where the camera is in the showroom: angles, how far, and what it looks at. Null in a fight. */
   orbit: { yaw: number; pitch: number; far: number; x: number; y: number; z: number } | null = null;
-  private pins: { el: HTMLElement; x: number; y: number; up: number }[] = [];
+  private pins: { el: HTMLElement; x: number; y: number; up: number; size: { w: number; h: number } | null }[] = [];
   private puzzle: Puzzle | null = null;
   private crateList: Crate[] = [];
   private barrelList: Barrel[] = [];
@@ -126,6 +153,8 @@ export class View {
   private readonly doors: DoorView[] = [];
   /** Where the middle of each door is along the right wall. */
   private doorAt: number[] = [];
+  private readonly dropped = new Group();
+  private readonly missile = new Mesh<BufferGeometry, MeshStandardMaterial>(undefined, new MeshStandardMaterial({ roughness: 0.55, metalness: 0.2 }));
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
   private readonly tweens = new Set<Tween>();
   private frame = 0;
@@ -177,7 +206,9 @@ export class View {
     this.eyes = new InstancedMesh(mergeGeometries([new RingGeometry(0.15, 0.2, 20), new CircleGeometry(0.07, 12)].map((g) => g.scale(1.25, 0.85, 1).rotateX(-Math.PI / 2))), new MeshBasicMaterial({ toneMapped: false }), TILES);
     this.eyes.frustumCulled = false;
     this.eyes.visible = false;
-    this.scene.add(this.eyes, this.boom, this.bolt);
+    this.scene.add(this.eyes, this.boom, this.bolt, this.missile, this.dropped);
+    this.missile.visible = false;
+    this.missile.castShadow = true;
     this.bolt.visible = false;
     this.loose = many(PIECES);
     this.mirrors = many(PIECES);
@@ -222,7 +253,7 @@ export class View {
     this.placeCamera();
   }
 
-  private get effects() {
+  get effects() {
     return this.set.effects;
   }
 
@@ -269,7 +300,7 @@ export class View {
     }
     this.renderer.setPixelRatio(this.maxRatio);
     this.renderer.setSize(w, h, false);
-    for (const d of this.doors) d.size = null;
+    for (const d of [...this.doors, ...this.pins]) d.size = null;
     this.frameUp();
     // Resizing wipes the canvas, so waiting for the next frame would show a blank flash.
     this.draw();
@@ -379,8 +410,9 @@ export class View {
   private watchSpeed(now: number, slow: number): void {
     const gap = this.lastFrame ? now - this.lastFrame : 0;
     this.lastFrame = now;
-    if (gap > 250) return;
-    this.slowFrames = Math.max(0, this.slowFrames + (gap > slow ? 1 : -1));
+    // Very slow frames count for more, or it would take a weak phone half a minute to get going. One long gap, such as
+    // coming back from another tab, is not enough to change anything.
+    this.slowFrames = Math.max(0, this.slowFrames + (gap > slow * 3 ? 3 : gap > slow ? 1 : -1));
     if (this.slowFrames > 20 && this.maxRatio <= 0.75 && !this.simple) {
       this.slowFrames = 0;
       this.simple = true;
@@ -444,6 +476,7 @@ export class View {
     this.puzzle = state.puzzle;
     this.setPieces(state.crates);
     this.setMedCells(state.pickups);
+    this.setDropped(state.enemies);
     this.setBarrels(state.barrels);
     this.setFloor(state.floor);
     for (const u of [...state.players, ...state.enemies]) this.add(u);
@@ -488,7 +521,7 @@ export class View {
     status.className = 'status';
     status.hidden = true;
     const hp = document.createElement('span');
-    hp.className = 'hp';
+    hp.className = u.kind !== 'player' && isBoss(u.kind) ? 'hp long' : 'hp';
     hp.append(document.createElement('i'));
     hp.style.setProperty('--max', String(u.maxHp));
     const row = document.createElement('span');
@@ -503,10 +536,11 @@ export class View {
     label.append(status, row);
     this.labels.append(label);
     this.scene.add(body, shadow);
-    const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label, burning: false, pose, height };
+    const view: UnitView = { id: u.id, kind: u.kind, body, model, shape: u.kind === 'player' ? '' : `${u.kind} ${variant}`, material, shadow, label, burning: false, pose, height };
     this.units.set(u.id, view);
     this.place(view, u.x, u.y);
     this.setHealth(u.id, u.hp / u.maxHp);
+    if (u.kind !== 'player') this.update(u);
   }
 
   /** Someone who was not there when the room was loaded. */
@@ -514,6 +548,63 @@ export class View {
     if (!this.units.has(u.id)) this.add(u);
     this.renderer.shadowMap.needsUpdate = true;
     this.invalidate();
+  }
+
+  /** What enemies have thrown and not fetched yet lies on the floor. */
+  setDropped(enemies: Enemy[]): void {
+    this.dropped.clear();
+    for (const { kind, dropped } of enemies) {
+      if (!dropped) continue;
+      const what = kind === 'miner' ? 'pickaxe' : 'shield';
+      const m = new Mesh(missileShape(what), droppedMaterial);
+      m.position.set(dropped.x + 0.5, 0.05, dropped.y + 0.5);
+      if (what === 'pickaxe') m.rotation.set(Math.PI / 2, 0, 0.6);
+      m.castShadow = true;
+      this.dropped.add(m);
+    }
+    this.invalidate();
+  }
+
+  /** Remembered from when it was last drawn, for stunts that change it halfway. */
+  private readonly known = new Map<string, Enemy>();
+
+  /** Draws an enemy as it is now: dug in, hidden, woken up, on its back, or facing another way. */
+  update(e: Enemy): void {
+    const u = this.units.get(e.id);
+    if (!u) return;
+    this.known.set(e.id, e);
+    const shape = e.burrowed ? 'mound' : `${e.kind} ${lookOf(e)}`;
+    if (shape !== u.shape) {
+      u.shape = shape;
+      this.spare.push(u.pose);
+      const { color } = u.material;
+      const pose = this.poseFor(e.burrowed ? 'statue' : FOE_KINDS.includes(e.kind) ? buildOf(e.kind, lookOf(e)) : e.kind === 'crawler' || e.kind === 'brute' ? e.kind : 'person');
+      pose.reset();
+      pose.material.color.copy(color);
+      u.model.geometry = e.burrowed ? realMound() : FOE_KINDS.includes(e.kind) ? realFoe(e.kind, lookOf(e)) : realUnit(e.nature);
+      Object.assign(u, { pose, material: (u.model.material = pose.material) });
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    if (u.model.visible === (e.inside === true)) {
+      u.model.visible = u.shadow.visible = !e.inside;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    const over = e.kind === 'crab' && e.exposed === true;
+    u.model.rotation.x = over ? Math.PI : 0;
+    u.model.position.y = over ? u.height * 0.8 : 0;
+    if (e.facing) u.body.rotation.y = -Math.atan2(e.facing.y, e.facing.x);
+    this.invalidate();
+  }
+
+  /** The same, for a change in the middle of a turn. */
+  stance(id: string, now: Stance): void {
+    const e = this.known.get(id);
+    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false } };
+    if (!e || !change[now]) return;
+    const u = this.units.get(id)!;
+    const { y } = u.body.rotation;
+    this.update({ ...e, ...change[now] });
+    u.body.rotation.y = y;
   }
 
   remove(id: string): void {
@@ -524,6 +615,7 @@ export class View {
     this.spare.push(u.pose);
     u.label.remove();
     this.units.delete(id);
+    this.known.delete(id);
     this.invalidate();
   }
 
@@ -614,6 +706,7 @@ export class View {
 
   setBarrels(barrels: Barrel[]): void {
     this.barrelList = barrels;
+    this.effects.fuses = barrels.filter((b) => b.fuse);
     barrels.forEach((b, i) => {
       this.barrels.setMatrixAt(i, matrix.makeTranslation(b.x + 0.5, 0, b.y + 0.5));
       this.barrels.setColorAt(i, BARREL[b.leaves]);
@@ -660,7 +753,7 @@ export class View {
       el.className = 'pin';
       el.textContent = text;
       this.labels.append(el);
-      return { el, ...where };
+      return { el, ...where, size: null };
     });
     this.invalidate();
   }
@@ -777,6 +870,58 @@ export class View {
     this.bolt.visible = false;
   }
 
+  /** Something thrown in an arc, spinning on its way. */
+  async lob(from: UnitView, to: Vec, what: Missile, high = 1.2): Promise<void> {
+    const { x, z } = from.body.position;
+    const { missile } = this;
+    missile.geometry = missileShape(what);
+    missile.material.color.set(MISSILES[what]);
+    missile.visible = true;
+    const far = Math.hypot(to.x + 0.5 - x, to.y + 0.5 - z);
+    const up = from.height * 0.7;
+    await this.tween(220 + far * 45, (t) => {
+      missile.position.set(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * high + (0.2 - up) * t, z + (to.y + 0.5 - z) * t);
+      if (what === 'shield') missile.rotation.set(0, t * 14, 0);
+      else missile.rotation.set(0, -Math.atan2(to.y + 0.5 - z, to.x + 0.5 - x), -t * far * 2.2);
+    });
+    missile.visible = false;
+  }
+
+  /** Something that flies flat, spinning, from tile to tile. */
+  async glide(from: Vec, to: Vec, what: Missile): Promise<void> {
+    const { missile } = this;
+    missile.geometry = missileShape(what);
+    missile.material.color.set(MISSILES[what]);
+    missile.visible = true;
+    await this.tween(140 + Math.hypot(to.x - from.x, to.y - from.y) * 60, (t) => {
+      missile.position.set(from.x + 0.5 + (to.x - from.x) * t, 0.6, from.y + 0.5 + (to.y - from.y) * t);
+      missile.rotation.set(0, t * 18, 0);
+      this.effects.whoosh(missile.position.x, 0.6, missile.position.z, Math.sign(to.x - from.x), Math.sign(to.y - from.y));
+    });
+    missile.visible = false;
+  }
+
+  /** Jumps from where it stands to a tile. */
+  async hop(u: UnitView, to: Vec, high: number, ms: number): Promise<void> {
+    const from = { x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 };
+    const wide = u.shadow.scale.x;
+    await this.tween(ms, (t) => {
+      this.place(u, from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+      u.body.position.y = Math.sin(t * Math.PI) * high;
+      u.shadow.scale.setScalar(wide * (1 - Math.sin(t * Math.PI) * Math.min(0.5, high * 0.3)));
+    });
+    this.place(u, to.x, to.y);
+    u.shadow.scale.setScalar(wide);
+  }
+
+  /** The whole picture shakes for a moment. */
+  async shake(much = 1): Promise<void> {
+    if (this.reducedMotion) return;
+    const { style } = this.canvas;
+    await this.tween(260, (t) => (style.translate = t < 1 ? `${Math.sin(t * 40) * 5 * much * (1 - t)}px ${Math.cos(t * 33) * 4 * much * (1 - t)}px` : ''));
+    style.translate = '';
+  }
+
   /** Pixel position in the stage of a point above a tile. */
   toScreen(x: number, y: number, up: number): { x: number; y: number; behind: boolean } {
     v3.set(x + 0.5, up, y + 0.5).project(this.camera);
@@ -784,9 +929,15 @@ export class View {
   }
 
   private placeLabels(): void {
-    for (const { el, x, y, up } of this.pins) {
+    // On small screens they would cover each other, so those with no room wait until the camera is closer.
+    const shown: { x: number; y: number; w: number; h: number }[] = [];
+    for (const pin of this.pins) if (!pin.size) pin.el.hidden = false;
+    for (const pin of this.pins) pin.size ??= { w: pin.el.offsetWidth, h: pin.el.offsetHeight };
+    for (const { el, x, y, up, size } of this.pins) {
       const p = this.toScreen(x, y, up);
-      el.hidden = p.behind;
+      const { w, h } = size!;
+      el.hidden = p.behind || shown.some((s) => Math.abs(s.x - p.x) < (s.w + w) / 2 && Math.abs(s.y - p.y) < (s.h + h) / 2);
+      if (!el.hidden) shown.push({ x: p.x, y: p.y, w, h });
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
     }
     for (const u of this.units.values()) {

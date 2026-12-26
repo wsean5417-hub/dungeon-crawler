@@ -58,7 +58,7 @@ const report: string[] = [];
 show.forEach((name, i) => {
   const [kind, variant = '0'] = name.split(':') as [string, string?];
   const old = kind === 'old';
-  const geometry = old ? realUnit(variant as 'charger') : kind === 'mound' ? realMound() : realFoe(kind, Number(variant));
+  const geometry = old && variant === 'player' ? realUnit('player') : old ? realUnit(variant as 'charger') : kind === 'mound' ? realMound() : realFoe(kind, Number(variant));
   const build: Build = old ? (variant === 'smasher' ? 'brute' : variant === 'charger' || variant === 'flanker' ? 'crawler' : 'person') : kind === 'mound' ? 'statue' : buildOf(kind, Number(variant));
   const pose = new Pose(build);
   (pose as unknown as { own: number }).own = i * 3.7;
@@ -80,7 +80,7 @@ show.forEach((name, i) => {
   const body = new Group();
   body.add(mesh);
   scene.add(body);
-  const world = ask.get('world') ?? (old ? 'station' : worldOf(kind));
+  const world = ask.get('world') ?? (old ? 'station' : kind === 'mound' ? 'mine' : worldOf(kind));
   ground.color = new Color(FLOOR[world]!);
   lamp.color.set(LAMP[world]!);
   const tall = Math.max(1.1, max.y, (max.x - min.x) * 0.8, (max.z - min.z) * 0.8);

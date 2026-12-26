@@ -8,8 +8,10 @@ import { forge, move, type Part } from './real';
 import { castle } from './foes-castle';
 import { jungle } from './foes-jungle';
 import { mine, mound } from './foes-mine';
+import { neonRoofs } from './foes-neon';
 import { pirates } from './foes-pirate';
 import { station } from './foes-station';
+import { volcano } from './foes-volcano';
 
 export interface Foe {
   /** How it moves: the same for all looks, or one for each. */
@@ -22,7 +24,7 @@ export interface Foe {
   bulk?: number;
   world?: string;
 }
-const WORLDS: Record<string, Record<string, Foe>> = { station, castle, pirate: pirates, jungle, mine, bosses };
+const WORLDS: Record<string, Record<string, Foe>> = { station, castle, pirate: pirates, jungle, volcano, neon: neonRoofs, mine, bosses };
 const FOES: Record<string, Foe & { world: string }> = Object.fromEntries(Object.entries(WORLDS).flatMap(([world, kinds]) => Object.entries(kinds).map(([k, f]) => [k, { ...f, world: f.world ?? (world === 'bosses' ? 'station' : world) }])));
 
 const cache = new Map<string, BufferGeometry>();

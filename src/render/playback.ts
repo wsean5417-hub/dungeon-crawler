@@ -1,5 +1,6 @@
 import { isHeavy } from '../engine/worlds';
 import type { GameEvent, Goal, Hit, Stance, Vec } from '../engine/types';
+import { strike, THROWN } from './stunts';
 import type { UnitView, View } from './view';
 
 const STANCES: Partial<Record<Stance, string>> = {
@@ -100,15 +101,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'strike': {
         const u = view.units.get(e.id);
         if (!u) break;
-        // Plain for now: a hop to wherever it ends up, then everyone in the way is hit.
-        const from = { x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 };
-        const middle = e.tiles[0];
-        if (middle && (middle.x !== from.x || middle.y !== from.y)) face(u, middle.x + 0.5, middle.y + 0.5);
-        await view.tween(320, (t) => {
-          view.place(u, from.x + (e.to.x - from.x) * t, from.y + (e.to.y - from.y) * t);
-          u.body.position.y = Math.sin(t * Math.PI) * 0.6;
-        });
-        view.place(u, e.to.x, e.to.y);
+        await strike(view, e);
         view.setFloor(e.floor);
         if (e.hits.length) await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
         else {
@@ -120,6 +113,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'stance': {
         const u = view.units.get(e.id);
         if (u && e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
+        view.stance(e.id, e.now);
+        if (e.now === 'burrow' || e.now === 'surface' || e.now === 'wake') view.effects.dust(u?.body.position.x! - 0.5, u?.body.position.z! - 0.5, 0.7);
         if (STANCES[e.now]) view.floatText(e.id, STANCES[e.now]!, '#ffd166');
         await view.wait(STANCES[e.now] ? 300 : 120);
         break;
@@ -148,13 +143,21 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         for (const enemy of e.enemies) {
           maxHp.set(enemy.id, enemy.maxHp);
           view.arrive(enemy);
+          view.effects.dust(enemy.x, enemy.y, 0.6);
         }
         await view.wait(400);
         break;
-      case 'lob':
+      case 'lob': {
+        const u = view.units.get(e.id);
+        if (u) {
+          face(u, e.x + 0.5, e.y + 0.5);
+          await view.lob(u, e, 'keg', 1.5);
+          view.effects.dust(e.x, e.y, 0.5);
+        }
         view.setBarrels(e.barrels);
-        await view.wait(350);
+        await view.wait(200);
         break;
+      }
       case 'order':
         view.floatText(e.id, ORDERS[e.order], '#ffd166');
         await view.wait(450);
@@ -367,7 +370,10 @@ async function attack(
     from.body.position.z = z + (dz / length) * k;
   };
   if (far) {
-    await Promise.all([view.tween(140, lunge), view.shot(from, { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 })]);
+    const missile = style === 'throw' ? THROWN[from.kind] : undefined;
+    const at = { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 };
+    await Promise.all([view.tween(140, lunge), missile ? view.lob(from, at, missile, 0.8) : view.shot(from, at)]);
+    if (missile === 'acid') view.effects.splash(at.x, at.y, 'acid');
     await impact(view, hit, maxHp, onHit);
   } else {
     await view.tween(110, (t) => lunge(ease(t) / 2));
