@@ -102,6 +102,10 @@ describe('tricks', () => {
     expect(me(r.state).hp).toBe(18);
     expect(r.state.enemies.map((e) => e.stunned)).toEqual([true, false]);
     expect(me(ok(room({ parry: 1 }, two), end).state).hp).toBe(12);
+    // At level 2 the attacker is hit back, and can fall to it.
+    const back = ok(room({ parry: 2 }, two), defend, end).state;
+    expect(back.enemies.map((e) => e.hp)).toEqual([2, 8]);
+    expect(ok(room({ parry: 2, sword: 1 }, two), defend, end).state.enemies.map((e) => e.id)).toEqual(['enemy:1']);
     // And again the next round.
     expect(me(ok(r.state, defend, end).state).hp).toBe(16);
   });

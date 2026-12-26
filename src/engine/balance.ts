@@ -43,11 +43,49 @@ export const GUNS: Record<GunKind, { range: number; clip: number; damage: number
 /** Goes off after the enemies have moved, and hurts everyone within one tile of where it landed. */
 export const GRENADE = { damage: 8, range: 5, count: 2 };
 
+export interface EnemyStats {
+  hp: number;
+  move: number;
+  damage: number;
+  weapon: keyof typeof WEAPONS;
+  /** How far it reaches without touching you, if it can. */
+  range?: number;
+  /** Cannot be shoved, and shots do not stop it. */
+  heavy?: true;
+  boss?: true;
+  /** Leaves a med cell. People who fight from afar do not, so going for them first removes a gun but wins no health. */
+  loot?: true;
+}
+
 /** Every enemy is slower than the player, so keeping your distance and picking your ground pays off. */
-export const ENEMY: Record<EnemyKind, { hp: number; move: number; damage: number; weapon: keyof typeof WEAPONS }> = {
-  crawler: { hp: 8, move: 3, damage: 4, weapon: 'claws' },
+export const ENEMY: Record<EnemyKind, EnemyStats> = {
+  crawler: { hp: 8, move: 3, damage: 4, weapon: 'claws', loot: true },
   trooper: { hp: 12, move: 2, damage: WEAPONS.gun.damage, weapon: 'gun' },
-  brute: { hp: 24, move: 2, damage: 7, weapon: 'fists' },
+  brute: { hp: 24, move: 2, damage: 7, weapon: 'fists', heavy: true, loot: true },
+  spitter: { hp: 9, move: 2, damage: 3, range: 5, weapon: 'claws', loot: true },
+  crab: { hp: 6, move: 3, damage: 4, weapon: 'claws', loot: true },
+  pirate: { hp: 10, move: 3, damage: 5, range: 5, weapon: 'fists' },
+  cannoneer: { hp: 20, move: 1, damage: 7, range: 8, weapon: 'fists', heavy: true, loot: true },
+  burrower: { hp: 9, move: 4, damage: 5, weapon: 'claws', loot: true },
+  miner: { hp: 10, move: 2, damage: 4, range: 4, weapon: 'fists' },
+  yeti: { hp: 22, move: 2, damage: 6, range: 5, weapon: 'fists', heavy: true, loot: true },
+  ghost: { hp: 8, move: 3, damage: 4, weapon: 'claws', loot: true },
+  knight: { hp: 12, move: 2, damage: 5, weapon: 'fists' },
+  armour: { hp: 20, move: 2, damage: 8, weapon: 'fists', heavy: true, loot: true },
+  beetle: { hp: 8, move: 2, damage: 5, weapon: 'claws', loot: true },
+  wasp: { hp: 5, move: 3, damage: 3, weapon: 'claws', loot: true },
+  snapper: { hp: 14, move: 0, damage: 6, range: 4, weapon: 'claws', heavy: true, loot: true },
+  cinder: { hp: 5, move: 3, damage: 5, weapon: 'claws' },
+  stoker: { hp: 13, move: 2, damage: 4, range: 3, weapon: 'fists', loot: true },
+  hammerer: { hp: 24, move: 2, damage: 6, weapon: 'fists', heavy: true, loot: true },
+  thug: { hp: 9, move: 3, damage: 4, range: 4, weapon: 'fists' },
+  drone: { hp: 4, move: 3, damage: 1, range: 6, weapon: 'fists' },
+  bouncer: { hp: 22, move: 2, damage: 3, weapon: 'fists', heavy: true, loot: true },
+  queen: { hp: 50, move: 3, damage: 4, range: 5, weapon: 'claws', heavy: true, boss: true },
+  commander: { hp: 40, move: 2, damage: 4, range: 6, weapon: 'gun', heavy: true, boss: true },
+  warden: { hp: 44, move: 2, damage: 6, range: 5, weapon: 'fists', heavy: true, boss: true },
+  twin: { hp: 26, move: 2, damage: 4, range: 5, weapon: 'fists', heavy: true, boss: true },
+  foreman: { hp: 46, move: 2, damage: 6, range: 5, weapon: 'fists', heavy: true, boss: true },
 };
 
 /** Damage of a shot fired when ready. More than a normal shot, as the reward for guessing right: it kills a healthy crawler. */
@@ -86,6 +124,9 @@ export const MED_CELL = 3;
 
 /** How far a brute can charge in a straight line. */
 export const CHARGE = 5;
+
+/** Boss health multiplier, in the same way. Nobody can shove or outnumber a boss, so it has to last longer against a team. */
+export const BOSS_HEALTH = [1, 1.8, 2.5, 3.2] as const;
 
 /** Enemy count multiplier, indexed by number of players minus one. */
 export const ENEMY_COUNT = [1, 1.5, 2, 2.5] as const;

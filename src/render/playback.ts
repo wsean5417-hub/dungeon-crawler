@@ -276,7 +276,7 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
 async function attack(
   view: View,
   id: string,
-  style: 'sword' | 'gun' | 'bite',
+  style: 'sword' | 'gun' | 'bite' | 'throw',
   hit: Hit,
   maxHp: Map<string, number>,
   onHit: (h: Hit) => void,
@@ -290,13 +290,14 @@ async function attack(
   const dz = to.body.position.z - z;
   const length = Math.hypot(dx, dz) || 1;
   // Blades and bites lunge forward. Guns kick back, then the shot lands.
-  const reach = style === 'gun' ? -0.14 : 0.45;
+  const far = style === 'gun' || style === 'throw';
+  const reach = far ? -0.14 : 0.45;
   const lunge = (t: number) => {
     const k = Math.sin(t * Math.PI) * reach;
     from.body.position.x = x + (dx / length) * k;
     from.body.position.z = z + (dz / length) * k;
   };
-  if (style === 'gun') {
+  if (far) {
     await Promise.all([view.tween(140, lunge), view.shot(from, { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 })]);
     await impact(view, hit, maxHp, onHit);
   } else {

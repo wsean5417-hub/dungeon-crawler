@@ -24,10 +24,68 @@ const GRAND = [
   'Tim the Utterly Horrifying',
 ];
 
+const ordinary = (title: string) => ({ title: `${title} `, names: EVERYDAY });
+const absurd = (...names: string[]) => ({ title: '', names });
+
+/** Bosses have their own, a prime count of each. */
 const NAMES: Record<EnemyKind, { title: string; names: string[] }> = {
   crawler: { title: 'Crawler ', names: EVERYDAY },
   trooper: { title: 'Space trooper ', names: EVERYDAY },
   brute: { title: '', names: GRAND },
+  spitter: ordinary('Spitter'),
+  crab: ordinary('Crab'),
+  pirate: ordinary('Pirate'),
+  cannoneer: ordinary('Cannoneer'),
+  burrower: ordinary('Burrower'),
+  miner: ordinary('Miner'),
+  yeti: ordinary('Yeti'),
+  ghost: ordinary('Ghost of'),
+  knight: ordinary('Sir'),
+  armour: ordinary('Armour of'),
+  beetle: ordinary('Beetle'),
+  wasp: ordinary('Wasp'),
+  snapper: ordinary('Snapper'),
+  cinder: ordinary('Cinder'),
+  stoker: ordinary('Stoker'),
+  hammerer: ordinary('Hammerer'),
+  thug: ordinary('Big'),
+  drone: ordinary('Drone'),
+  bouncer: ordinary('Bouncer'),
+  queen: absurd(
+    'Her Royal Stickiness, Beatrix the Eternally Peeved',
+    'Queen Barbara, Drinker of a Thousand Gardens',
+    'Empress Buzzilla the Uncontainable',
+    'Majesty Philippa Sting-Hyphen-Doom',
+    'Queen Mildred, Mother of Far Too Many',
+  ),
+  commander: absurd(
+    'Commander Percival Starch-Collar the Immaculate',
+    'Brigadier Sir Reginald Pomp of the Pressed Trousers',
+    'Field Marshal Crispin Teatime-Smythe',
+    'Commander Archibald Polish, Terror of Dust',
+    'General Hortensia Buttonhole the Unwrinkled',
+  ),
+  warden: absurd(
+    'Ankh-Morbid, Who Has Been Standing Here for Ages',
+    'Tutan-Gary, Keeper of the Do Not Touch Sign',
+    'Grimhotep the Extremely Patient',
+    'The Everlasting Bernard, Warden of Nothing in Particular',
+    'Dustferatu, Last Awake at the Longest Funeral',
+  ),
+  twin: absurd(
+    'Ronnie Thunderknuckle, the Pretty One',
+    'Donnie Thunderknuckle, the Other Pretty One',
+    'Lonnie Thunderknuckle, Born First and Never Quiet About It',
+    'Connie Thunderknuckle, Born Second and Furious',
+    'Johnnie Thunderknuckle, Technically a Cousin',
+  ),
+  foreman: absurd(
+    'Big Trev Anvilbreath, Employee of the Century',
+    'Foreman Hank Molten-Britches',
+    'Gaffer Doug the Unpaid Overtime',
+    'Barrelthrower Bert, Banned from Six Forges',
+    'Iron Maureen, Health and Safety’s Worst Nightmare',
+  ),
 };
 
 /** `nth` counts enemies through the whole fight, so names do not repeat within it. */

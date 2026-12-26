@@ -37,13 +37,14 @@ function report(file: string, compare: boolean) {
     const list = [...rows.values()];
     const won = list.map((r) => +r.won);
     const lost = list.map((r) => r.lost);
+    const hurts = list.map((r) => r.hurt / r.fights);
     const fights = mean(list.map((r) => r.fights));
     // Paired: only seeds that both have played.
     const base = all.get(key.split(' ').slice(0, 2).join(' ') + ' ' + ((key.split(' ')[2]!.match(/^((axe|dagger|shotgun|grenades)\+)*/)![0].slice(0, -1)) || 'none'));
     const both = list.filter((r) => base?.has(r.seed));
     const less = both.map((r) => base!.get(r.seed)!.lost - r.lost);
     const more = both.map((r) => +r.won - +base!.get(r.seed)!.won);
-    const text = `${key.padEnd(56)} n ${String(list.length).padStart(4)}  won ${pc(mean(won), error(won))}  clean ${pc(mean(list.map((r) => +r.clean)), error(list.map((r) => +r.clean)))}  lives lost ${mean(lost).toFixed(2)}±${error(lost).toFixed(2)}  hurt/fight ${((100 * mean(list.map((r) => r.hurt))) / fights).toFixed(0).padStart(3)}%  rounds ${(mean(list.map((r) => r.rounds)) / fights).toFixed(1).padStart(4)}  stuck ${mean(list.map((r) => r.stuck)).toFixed(2)}${both.length > 1 ? `  | saves ${mean(less).toFixed(2)}±${error(less).toFixed(2)} lives, wins ${mean(more) >= 0 ? '+' : ''}${pc(mean(more), error(more)).trim()}` : ''}`;
+    const text = `${key.padEnd(56)} n ${String(list.length).padStart(4)}  won ${pc(mean(won), error(won))}  clean ${pc(mean(list.map((r) => +r.clean)), error(list.map((r) => +r.clean)))}  lives lost ${mean(lost).toFixed(2)}±${error(lost).toFixed(2)}  hurt/fight ${pc(mean(hurts), error(hurts))}  rounds ${(mean(list.map((r) => r.rounds)) / fights).toFixed(1).padStart(4)}  stuck ${mean(list.map((r) => r.stuck)).toFixed(2)}${both.length > 1 ? `  | saves ${mean(less).toFixed(2)}±${error(less).toFixed(2)} lives, wins ${mean(more) >= 0 ? '+' : ''}${pc(mean(more), error(more)).trim()}` : ''}`;
     return { text, sort: compare && less.length ? mean(less) : 0, key };
   });
   lines.sort((a, b) => b.sort - a.sort || (a.key < b.key ? -1 : 1));

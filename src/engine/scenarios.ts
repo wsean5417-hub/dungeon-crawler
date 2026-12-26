@@ -1,8 +1,10 @@
-import { ENEMY, ENEMY_COUNT, GUNS, MAX_PLAYERS, PLAYER } from './balance';
+import { BOSS_HEALTH, ENEMY, ENEMY_COUNT, GUNS, MAX_PLAYERS, PLAYER } from './balance';
+import { newcomer } from './foes';
 import type { Scale } from './scaling';
 import { statsFor } from './upgrades';
 import { enemyName } from './names';
-import type { Barrel, Crate, Enemy, EnemyKind, Exit, FightState, Nature, Player, Recruit, ScenarioId, Vec } from './types';
+import { isBoss } from './worlds';
+import type { Barrel, Crate, Enemy, EnemyKind, Exit, FightState, Nature, Player, Recruit, ScenarioId, Vec, WorldId } from './types';
 
 interface Scenario {
   title: string;
@@ -44,12 +46,37 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
 };
 
 const STARTS = '0123456789ABCDE';
-const KINDS: EnemyKind[] = ['crawler', 'trooper', 'brute'];
-const NATURES: Record<EnemyKind, Nature[]> = {
+export const NATURES: Record<EnemyKind, Nature[]> = {
   crawler: ['charger', 'flanker'],
   trooper: ['marksman', 'hunter'],
   brute: ['smasher'],
+  spitter: ['soaker', 'herder'],
+  crab: ['pincher', 'sidler'],
+  pirate: ['boarder', 'duellist'],
+  cannoneer: ['bombardier', 'gambler'],
+  burrower: ['digger'],
+  miner: ['picker', 'blaster'],
+  yeti: ['leaper'],
+  ghost: ['haunter', 'clinger'],
+  knight: ['sentinel', 'lancer'],
+  armour: ['sleeper'],
+  beetle: ['roller'],
+  wasp: ['darter', 'pest'],
+  snapper: ['grabber'],
+  cinder: ['sparker', 'trailer'],
+  stoker: ['burner'],
+  hammerer: ['pounder'],
+  thug: ['batter', 'bottler'],
+  drone: ['spotter'],
+  bouncer: ['bruiser', 'doorman'],
+  queen: ['mother'],
+  commander: ['officer'],
+  warden: ['guardian'],
+  twin: ['heads', 'tails'],
+  foreman: ['gaffer'],
 };
+/** The order decides which bit of the seed picks each kind's natures. */
+const KINDS = Object.keys(NATURES) as EnemyKind[];
 
 export function isScenarioId(value: unknown): value is ScenarioId {
   return typeof value === 'string' && Object.hasOwn(SCENARIOS, value);
@@ -97,6 +124,8 @@ export interface Layout {
   pickups?: Vec[];
   /** True if the enemies have not noticed the players yet. */
   quiet: boolean;
+  /** Whose enemies a boss calls. */
+  world?: WorldId;
 }
 
 /**
@@ -105,7 +134,7 @@ export interface Layout {
  */
 export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: Scale): FightState {
   if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error('Player ids must be unique');
-  const made: Record<EnemyKind, number> = { crawler: 0, trooper: 0, brute: 0 };
+  const made = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<EnemyKind, number>;
   return {
     w: layout.w,
     h: layout.h,
@@ -146,9 +175,9 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
     enemies: layout.enemies.map(({ kind, x, y }, i): Enemy => {
       const nth = made[kind]++;
       const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + nth) % NATURES[kind].length]!;
-      const hp = Math.round(ENEMY[kind].hp * (scale?.hp ?? 1));
+      const hp = Math.round(ENEMY[kind].hp * (scale?.hp ?? 1) * (isBoss(kind) ? BOSS_HEALTH[players.length - 1]! : 1));
       // The colon keeps enemy ids from ever matching a player id.
-      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false, ...(scale?.might && { might: scale.might }) };
+      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false, ...newcomer(kind, nth), ...(scale?.might && { might: scale.might }) };
     }),
     round: 1,
     alertedAt: layout.quiet ? null : 1,
@@ -157,5 +186,6 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
     goal: null,
     puzzle: null,
     undo: [],
+    ...(layout.world && { world: layout.world }),
   };
 }

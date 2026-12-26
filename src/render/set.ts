@@ -11,6 +11,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  type MeshStandardMaterial,
   PlaneGeometry,
   PMREMGenerator,
   PointLight,
@@ -25,8 +26,11 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GRID_H, GRID_W } from '../engine/balance';
 import type { GunKind, MeleeKind, Vec } from '../engine/types';
+import type { WorldId } from '../engine/worlds';
 import { Effects } from './effects';
-import { floorGeometry, floorMaterial, FLOORS, haloMaterial, lampsOf, type Look, moodOf, pick, type Prop, realMaterial, realProp, realRoom, realWeapon, SECTION, sectionsOf, shaftGeometry, spot } from './real';
+import { Backdrop } from './outside';
+import { haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
+import { type Floor, floorGeometry, floorMaterial, lampsOf, type Look, moodOf, pick, propOf, realRoom, SECTION, sectionsOf, THEMES } from './theme';
 
 const TILES = GRID_W * GRID_H;
 const LAMPS = Math.ceil(GRID_W / SECTION);
@@ -48,7 +52,9 @@ export class StageSet {
   /** Fire, smoke, water and ice. */
   readonly effects: Effects;
   private readonly group = new Group();
-  private readonly floors: InstancedMesh[];
+  /** One for each kind of floor in this world, made when it is first walked on. */
+  private readonly floors = new Map<Floor, InstancedMesh<BufferGeometry, MeshStandardMaterial>>();
+  private readonly backdrop = new Backdrop();
   private readonly halo = this.many(new PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2), haloMaterial(), TILES);
   private readonly contacts = this.many(flat, this.shade, 2 * TILES);
   private readonly shafts = this.many(shaftGeometry(), new MeshBasicMaterial({ vertexColors: true, blending: AdditiveBlending, transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }), LAMPS);
@@ -60,6 +66,7 @@ export class StageSet {
   private readonly exhibits = new Group();
   private room: Mesh | null = null;
   private key = '';
+  private world: WorldId | null = null;
 
   constructor(
     private readonly scene: Scene,
@@ -68,11 +75,6 @@ export class StageSet {
   ) {
     this.effects = new Effects(still);
     this.surround(renderer);
-    this.floors = FLOORS.map((_, i) => {
-      const m = this.many(floorGeometry(i), floorMaterial(i), TILES);
-      m.receiveShadow = true;
-      return m;
-    });
     const flare = spot('rgba(255,255,255,1)');
     for (let i = 0; i < LAMPS; i++) this.flares.push(new Sprite(new SpriteMaterial({ map: flare, blending: AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.5 })));
     const { shadow } = this.sun;
@@ -85,7 +87,9 @@ export class StageSet {
     this.contacts.renderOrder = 1;
     this.halo.renderOrder = 5;
     this.shafts.renderOrder = 6;
-    this.group.add(...this.floors, this.contacts, this.halo, this.effects.group, this.shafts, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits);
+    this.group.add(this.backdrop.mesh, this.contacts, this.halo, this.effects.group, this.shafts, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits);
+    scene.add(this.group);
+    scene.environment = this.environment.texture;
   }
 
   /** Makes the light that comes from all sides. It only exists on the graphics card, so it is needed again if that forgets everything. */
@@ -95,7 +99,7 @@ export class StageSet {
     this.environment = maker.fromScene(room, 0.04);
     room.dispose();
     maker.dispose();
-    if (this.scene.environment) this.scene.environment = this.environment.texture;
+    this.scene.environment = this.environment.texture;
   }
 
   private many(geometry: BufferGeometry, material: Material, count: number): InstancedMesh {
@@ -105,16 +109,40 @@ export class StageSet {
     return m;
   }
 
-  hide(): void {
-    this.scene.remove(this.group);
-    this.scene.environment = null;
+  private floorOf(floor: Floor): InstancedMesh {
+    let m = this.floors.get(floor);
+    if (!m) {
+      const { floors } = THEMES[this.world!];
+      m = new InstancedMesh(floorGeometry(floor), floorMaterial(floor, floors.indexOf(floor)), TILES);
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      m.count = 0;
+      this.floors.set(floor, m);
+      this.group.add(m);
+    }
+    return m;
+  }
+
+  /** Lets go of the last world's floors, whose pictures take up memory. */
+  private enter(world: WorldId): void {
+    if (world === this.world) return;
+    this.world = world;
+    for (const m of this.floors.values()) {
+      this.group.remove(m);
+      const { map, bumpMap, roughnessMap, emissiveMap } = m.material;
+      for (const t of [map, bumpMap, roughnessMap, emissiveMap]) t?.dispose();
+      m.material.dispose();
+      m.geometry.dispose();
+      m.dispose();
+    }
+    this.floors.clear();
+    this.backdrop.show(THEMES[world].outside);
   }
 
   /** `standing` is where crates and barrels are, for the dark patch under each. */
   show(look: Look, w: number, h: number, doors: number[], standing: (Vec & { height: number })[], exhibits: Exhibit[]): void {
-    this.scene.add(this.group);
-    this.scene.environment = this.environment.texture;
-    const key = JSON.stringify([look.wall, look.light, w, h, doors]);
+    this.enter(look.world);
+    const key = JSON.stringify([look.world, look.wall, look.light, w, h, doors]);
     if (key !== this.key) {
       this.key = key;
       this.room?.geometry.dispose();
@@ -124,18 +152,22 @@ export class StageSet {
       this.group.add(this.room);
     }
 
-    for (const f of this.floors) f.count = 0;
+    const { floors } = THEMES[look.world];
+    for (const f of this.floors.values()) f.count = 0;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const kind = pick(look.floor, Math.floor(x / SECTION), FLOORS.length);
-        const f = this.floors[kind]!;
-        // Turned at random, so that the same marks do not repeat in rows. Gratings and hazard stripes all lie one way.
-        const quarter = kind === 1 || kind === 5 ? 0 : (x * 7 + y * 13 + x * y) % 4;
+        const kind = pick(look.floor, Math.floor(x / SECTION), floors);
+        const f = this.floorOf(kind);
+        // Turned at random, so that the same marks do not repeat in rows.
+        const quarter = kind.fixed ? 0 : (x * 7 + y * 13 + x * y) % 4;
+        const much = 0.86 + ((x * 31 + y * 17 + x * y * 7) % 9) * 0.025;
+        f.setColorAt(f.count, kind.tint ? new Color(kind.tint(x, y)) : new Color(much, much, much));
         f.setMatrixAt(f.count++, matrix.makeRotationY((quarter * Math.PI) / 2).setPosition(x + 0.5, 0, y + 0.5));
       }
     }
-    for (const f of this.floors) {
+    for (const f of this.floors.values()) {
       f.instanceMatrix.needsUpdate = true;
+      if (f.instanceColor) f.instanceColor.needsUpdate = true;
       f.visible = f.count > 0;
     }
 
@@ -160,6 +192,7 @@ export class StageSet {
       this.shafts.setMatrixAt(n, matrix.compose(new Vector3(x, 1.12, 0.05), new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.75), new Vector3(0.95, 1.5, 0.45)));
       this.shafts.setColorAt(n, new Color(m!.lamp));
     });
+    this.dim();
     this.shafts.instanceMatrix.needsUpdate = true;
     if (this.shafts.instanceColor) this.shafts.instanceColor.needsUpdate = true;
     this.sun.color.set(mood.sky);
@@ -176,16 +209,19 @@ export class StageSet {
     for (const t of [...standing, ...exhibits]) this.contacts.setMatrixAt(this.contacts.count++, matrix.makeScale(1.55, 1, 1.55).setPosition(t.x + 0.5, 0.006, t.y + 0.5));
     this.contacts.instanceMatrix.needsUpdate = true;
 
+    for (const o of this.exhibits.children) if (o instanceof InstancedMesh) o.dispose();
     this.exhibits.clear();
     for (const { what, x, y } of exhibits) {
-      const o = new Mesh(isWeapon(what) ? realWeapon(what) : realProp(what), this.solid);
+      const o = new InstancedMesh(isWeapon(what) ? realWeapon(what) : propOf(look.world, what), this.solid, 1);
+      o.setMatrixAt(0, matrix.identity());
+      o.setColorAt(0, new Color(what === 'plate' || what === 'lamp' ? 0xff9a3d : 0xffffff));
       o.position.set(x + 0.5, 0, y + 0.5);
       o.castShadow = o.receiveShadow = true;
       this.exhibits.add(o);
       if (what === 'mirror') o.rotation.y = -0.4;
       if (!isWeapon(what)) continue;
       // Held up over a stand, larger than life.
-      const stand = new Mesh(realProp('stand'), this.solid);
+      const stand = new Mesh(propOf(look.world, 'stand'), this.solid);
       stand.position.copy(o.position);
       stand.receiveShadow = true;
       this.exhibits.add(stand);
@@ -194,6 +230,24 @@ export class StageSet {
       o.position.add(new Vector3(what === 'grenade' ? 0 : what === 'handgun' ? -0.15 : what === 'axe' ? -0.05 : long ? -0.32 : -0.2, what === 'grenade' ? 0.14 : 0.42, 0));
       o.rotation.z = what === 'grenade' ? 0 : long ? 0.5 : 0.35;
     }
+  }
+
+  /** For devices that cannot keep up even at the lowest resolution: no shadows, and one lamp in two. `dark` is only for the playtest: no lamps at all. */
+  simplify(dark = false): void {
+    this.sun.castShadow = false;
+    this.simple = true;
+    if (dark) for (const l of this.lamps) l.visible = false;
+    this.dim();
+  }
+  private simple = false;
+  private dim(): void {
+    if (this.simple) this.lamps.forEach((l, i) => (i % 2 ? (l.visible = false) : (l.intensity *= 1.7)));
+  }
+
+  /** Whatever moves by itself. */
+  tick(now: number, movers: Parameters<Effects['tick']>[1]): boolean {
+    this.backdrop.tick(now);
+    return this.effects.tick(now, movers);
   }
 
   /** Lights up the tiles that are not black in `colours`. */

@@ -25,7 +25,8 @@ export interface Stats {
   magnet: number;
   /** Damage armour takes off. */
   armour: Armour;
-  parry: boolean;
+  /** 1 stops the first close attack while defending, 2 strikes back as well. */
+  parry: number;
   vault: boolean;
   /** Neither fire nor ice on the floor bothers them. */
   boots: boolean;
@@ -74,7 +75,7 @@ const list = {
   move: { name: 'Light feet', about: 'Move 1 tile further', max: 2, apply: (s, n) => (s.move += n) },
   range: { name: 'Long barrel', about: 'Your gun reaches 1 tile further', max: 2, apply: (s, n) => (s.range += n) },
   clip: { name: 'Bigger clip', about: '+1 shot before reloading', max: 2, apply: (s, n) => (s.clip += n) },
-  parry: { name: 'Parry', about: 'While you defend, the first close attack does nothing and stuns the attacker', max: 1, apply: (s) => (s.parry = true) },
+  parry: { name: 'Parry', about: 'While you defend, the first close attack does nothing and stuns the attacker. At level 2 you also strike back', max: 2, apply: (s, n) => (s.parry = n) },
   vault: { name: 'Vault', about: 'Climb over low crates. Each one takes 2 steps', max: 1, apply: (s) => (s.vault = true) },
   boots: { name: 'Good boots', about: 'Fire on the floor cannot burn you, and ice does not slow you', max: 1, apply: (s) => (s.boots = true) },
   shove: { name: 'Strong arm', about: 'Shoves send enemies 1 tile further and hurt 2 more', max: 2, apply: (s, n) => ((s.throws += n), (s.shove += 2 * n)) },
@@ -135,7 +136,7 @@ export function statsFor(levels: Levels = {}): Stats {
     medCell: MED_CELL,
     magnet: 0,
     armour: { flat: 0, first: 0, plates: 0 },
-    parry: false,
+    parry: 0,
     vault: false,
     boots: false,
     reload: false,

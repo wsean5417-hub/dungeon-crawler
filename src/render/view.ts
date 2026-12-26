@@ -1,46 +1,40 @@
 import {
   ACESFilmicToneMapping,
-  AmbientLight,
-  BackSide,
   BoxGeometry,
-  type BufferGeometry,
+  BufferGeometry,
   CircleGeometry,
   Color,
-  DataTexture,
-  DirectionalLight,
   InstancedMesh,
-  type Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   type MeshStandardMaterial,
-  MeshToonMaterial,
-  NearestFilter,
-  NoToneMapping,
   Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
   Raycaster,
-  RedFormat,
+  RingGeometry,
   Scene,
   SphereGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
-import { barrelGeometry, crateGeometry, eyeGeometry, flameGeometry, tallCrateGeometry, doorGeometry, lampGeometry, looseCrateGeometry, mirrorGeometry, plateGeometry, HEIGHT, medCellGeometry, roomGeometry, unitGeometry } from './models';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
-import { type Look, realProp, realUnit } from './real';
+import { NATURES } from '../engine/scenarios';
+import { buildOf, bulkOf, FOE_KINDS, realFoe } from './foes';
+import { type Prop, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
+import { type Look, propOf } from './theme';
 
 const TILES = GRID_W * GRID_H;
-const FLOOR = [new Color(0x3f7276), new Color(0x386a6e)];
 const DANGER = new Color(0xe5484d);
 const RANGE = { gun: new Color(0xffd166), sword: new Color(0xff7a3d) };
 const THREAT = new Color(0xb478f0);
@@ -48,8 +42,7 @@ const HOVER = new Color(0xf3efe2);
 /** Tiles that give you away now, and those that might after the enemies' next step. */
 const EYE = { now: new Color(0xf3efe2), soon: new Color(0x6f9a9b) };
 
-const SPILL: Record<FloorKind, Color> = { fire: new Color(0x8a3a16), ice: new Color(0xcdeeff), water: new Color(0x2f7fd6) };
-const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0) };
+const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0), acid: new Color(0xa6d93a) };
 const BARREL_HEIGHT = 0.8;
 /** Tints a whole model: greyed out while it has not noticed anyone, orange while it burns. */
 const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };
@@ -71,12 +64,14 @@ export interface UnitView {
   id: string;
   kind: Player['kind'] | Enemy['kind'];
   body: Object3D;
-  material: MeshToonMaterial | MeshStandardMaterial;
+  material: MeshStandardMaterial;
   shadow: Mesh;
   label: HTMLElement;
   burning: boolean;
-  /** How it breathes and walks, in the gritty look. */
-  pose: Pose | null;
+  /** How it breathes and walks. */
+  pose: Pose;
+  /** In tiles. */
+  height: number;
 }
 
 /** Two doors at most. The slab, the lit strip on the floor in front, and the sign above. */
@@ -103,13 +98,10 @@ export class View {
   private readonly baseProjection = new Matrix4();
   private readonly ray = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
-  private readonly floor: InstancedMesh;
-  private room: Mesh | null = null;
   private readonly crates: InstancedMesh;
   private readonly tall: InstancedMesh;
   private readonly medCells: InstancedMesh;
   private readonly barrels: InstancedMesh;
-  private readonly flames: InstancedMesh;
   private readonly eyes: InstancedMesh;
   private readonly boom = new Mesh(new SphereGeometry(1, 16, 10), new MeshBasicMaterial({ color: 0xffd166, transparent: true, depthWrite: false }));
   private readonly loose: InstancedMesh;
@@ -122,12 +114,9 @@ export class View {
   private readonly outlined = new Outline(0x8fe8d6);
   private readonly grenades = new InstancedMesh(new SphereGeometry(0.11, 12, 8), new MeshBasicMaterial({ color: 0xff5a3c }), 8);
   private grenadeList: Vec[] = [];
-  /** The gritty look, or null for the cartoon one. Its stage is made when first needed. */
-  private look: Look | null = null;
-  private set: StageSet | null = null;
-  private readonly cartoonLights: Object3D[];
-  /** What each mesh looks like in the cartoon, to go back to. */
-  private readonly cartoon: { mesh: InstancedMesh | Mesh; geometry: BufferGeometry; material: Material | Material[]; prop: Parameters<typeof realProp>[0] }[];
+  private readonly set: StageSet;
+  /** Everything that looks different in every world. */
+  private readonly props: { mesh: InstancedMesh | Mesh; prop: Prop }[];
   /** Where the camera is in the showroom: angles, how far, and what it looks at. Null in a fight. */
   orbit: { yaw: number; pitch: number; far: number; x: number; y: number; z: number } | null = null;
   private pins: { el: HTMLElement; x: number; y: number; up: number }[] = [];
@@ -139,10 +128,6 @@ export class View {
   /** Where the middle of each door is along the right wall. */
   private doorAt: number[] = [];
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
-  private readonly toon: DataTexture;
-  private readonly outline: MeshBasicMaterial;
-  private readonly shadowGeometry = new CircleGeometry(0.36, 20).rotateX(-Math.PI / 2);
-  private readonly shadowMaterial = new MeshBasicMaterial({ color: 0x0b181b, transparent: true, opacity: 0.35, depthWrite: false });
   private readonly tweens = new Set<Tween>();
   private frame = 0;
   /** Size of the current room in tiles. */
@@ -158,6 +143,7 @@ export class View {
   private maxRatio = Math.min(window.devicePixelRatio || 1, 2);
   private lastFrame = 0;
   private slowFrames = 0;
+  private simple = false;
   readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(
@@ -165,137 +151,87 @@ export class View {
     private readonly labels: HTMLElement,
   ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-    this.setBackground();
-    this.toon = new DataTexture(new Uint8Array([120, 190, 255]), 3, 1, RedFormat);
-    this.toon.minFilter = this.toon.magFilter = NearestFilter;
-    this.toon.needsUpdate = true;
-
-    // Cartoon outline: the same model again, pushed outwards and drawn inside out.
-    this.outline = new MeshBasicMaterial({ color: 0x0b181b, side: BackSide });
-    this.outline.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        'vec3 transformed = position + normal * 0.028;',
-      );
-    };
-
-    const sun = new DirectionalLight(0xfff3dc, 2.2);
-    sun.position.set(-3.5, 8, 6.5);
-    this.cartoonLights = [new AmbientLight(0xbfe3e6, 1.5), sun];
-    this.scene.add(...this.cartoonLights, this.grenades, this.outlined.mesh);
+    this.renderer.setClearColor(0x030406);
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.2;
+    this.set = new StageSet(this.scene, this.renderer, this.reducedMotion);
+    this.scene.add(this.grenades, this.outlined.mesh);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.grenades.frustumCulled = false;
     this.grenades.count = 0;
 
-    this.floor = new InstancedMesh(new PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2), new MeshBasicMaterial(), TILES);
-    for (let i = 0; i < TILES; i++) this.floor.setColorAt(i, FLOOR[0]!);
-    this.floor.frustumCulled = false;
-    this.crates = new InstancedMesh(crateGeometry(), this.toonMaterial(), TILES);
-    this.crates.frustumCulled = false;
-    const glassy = this.toonMaterial();
-    glassy.transparent = true;
-    glassy.opacity = 0.88;
-    this.tall = new InstancedMesh(tallCrateGeometry(), glassy, TILES);
-    this.tall.frustumCulled = false;
-    this.medCells = new InstancedMesh(medCellGeometry(), this.toonMaterial(), TILES);
-    this.medCells.frustumCulled = false;
-    this.barrels = new InstancedMesh(barrelGeometry(), this.toonMaterial(), TILES);
-    this.flames = new InstancedMesh(flameGeometry(), new MeshBasicMaterial({ vertexColors: true }), TILES);
-    this.barrels.frustumCulled = this.flames.frustumCulled = false;
+    const { solid, glassy } = this.set;
+    /** Its shape comes with the world. */
+    const many = (count: number, material = solid) => {
+      const m = new InstancedMesh(new BufferGeometry(), material, count);
+      m.frustumCulled = false;
+      m.castShadow = m.receiveShadow = true;
+      this.scene.add(m);
+      return m;
+    };
+    this.crates = many(TILES);
+    this.tall = many(TILES, glassy);
+    this.medCells = many(TILES);
+    this.barrels = many(TILES);
     this.boom.visible = false;
-    this.eyes = new InstancedMesh(eyeGeometry(), new MeshBasicMaterial(), TILES);
+    this.eyes = new InstancedMesh(mergeGeometries([new RingGeometry(0.15, 0.2, 20), new CircleGeometry(0.07, 12)].map((g) => g.scale(1.25, 0.85, 1).rotateX(-Math.PI / 2))), new MeshBasicMaterial({ toneMapped: false }), TILES);
     this.eyes.frustumCulled = false;
     this.eyes.visible = false;
-    this.scene.add(this.barrels, this.flames, this.eyes, this.boom);
-    this.scene.add(this.floor, this.crates, this.tall, this.medCells, this.bolt);
+    this.scene.add(this.eyes, this.boom, this.bolt);
     this.bolt.visible = false;
-    this.loose = new InstancedMesh(looseCrateGeometry(), this.toonMaterial(), PIECES);
-    this.mirrors = new InstancedMesh(mirrorGeometry(), this.toonMaterial(), PIECES);
-    this.plates = new InstancedMesh(plateGeometry(), new MeshBasicMaterial({ vertexColors: true }), PIECES);
-    this.lamps = new InstancedMesh(lampGeometry(), new MeshBasicMaterial({ vertexColors: true }), 2);
-    this.beam = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xff5a4d }), 2 * TILES);
-    for (const m of this.puzzleMeshes) {
-      m.frustumCulled = false;
-      this.scene.add(m);
-    }
-    const slab = doorGeometry();
+    this.loose = many(PIECES);
+    this.mirrors = many(PIECES);
+    this.plates = many(PIECES);
+    this.lamps = many(2);
+    this.beam = many(2 * TILES);
+    this.beam.geometry = new BoxGeometry(1, 1, 1);
+    this.beam.material = new MeshBasicMaterial({ color: 0xff5a4d });
+    this.beam.castShadow = false;
     const strip = new PlaneGeometry(0.62, 1.96).rotateX(-Math.PI / 2);
     for (let i = 0; i < 2; i++) {
       const label = document.createElement('div');
       label.className = 'sign';
       labels.append(label);
-      const door: DoorView = { slab: new Mesh(slab, this.toonMaterial()), strip: new Mesh(strip, new MeshBasicMaterial()), label, sign: null, size: null };
+      const door: DoorView = { slab: new Mesh(new BufferGeometry(), solid), strip: new Mesh(strip, new MeshBasicMaterial()), label, sign: null, size: null };
+      door.slab.castShadow = door.slab.receiveShadow = true;
       this.scene.add(door.slab, door.strip);
       this.doors.push(door);
     }
 
-    this.cartoon = ([[this.crates, 'crate'], [this.tall, 'tall'], [this.barrels, 'barrel'], [this.medCells, 'medCell'], ...this.doors.map((d) => [d.slab, 'door'] as const)] as const).map(([mesh, prop]) => ({ mesh, geometry: mesh.geometry, material: mesh.material, prop }));
+    this.props = [
+      ...([[this.crates, 'crate'], [this.tall, 'tall'], [this.barrels, 'barrel'], [this.medCells, 'medCell'], [this.loose, 'loose'], [this.mirrors, 'mirror'], [this.plates, 'plate'], [this.lamps, 'lamp']] as const).map(([mesh, prop]) => ({ mesh, prop })),
+      ...this.doors.map((d) => ({ mesh: d.slab, prop: 'door' as const })),
+    ];
     this.baseProjection.copy(this.camera.projectionMatrix);
     this.setRoom(10, 8, [4]);
 
     this.sizes.observe(canvas.parentElement!);
     canvas.addEventListener('webglcontextrestored', () => {
-      this.setBackground();
-      this.set?.surround(this.renderer);
+      this.set.surround(this.renderer);
       this.renderer.shadowMap.needsUpdate = true;
       this.invalidate();
     });
     this.resize();
   }
 
-  private setBackground(): void {
-    this.renderer.setClearColor(this.look ? 0x05080a : 0x14282c);
-  }
-
-  private toonMaterial() {
-    return new MeshToonMaterial({ vertexColors: true, gradientMap: this.toon });
-  }
-
-  /** Builds the floor and walls, and points the camera at them. */
+  /** Points the camera at a room of this size. */
   private setRoom(w: number, h: number, doors: number[]): void {
-    if (w === this.w && h === this.h && doors.join() === this.doorAt.join()) return;
     this.doorAt = doors;
     this.w = w;
     this.h = h;
-    if (this.room) {
-      this.scene.remove(this.room);
-      this.room.geometry.dispose();
-      (this.room.material as MeshToonMaterial).dispose();
-    }
-    this.room = new Mesh(roomGeometry(w, h, doors), this.toonMaterial());
-    this.scene.add(this.room);
-    for (let i = 0; i < TILES; i++) {
-      const x = i % GRID_W;
-      const y = Math.floor(i / GRID_W);
-      // Tiles outside the room shrink to nothing.
-      const size = x < w && y < h ? 1 : 0;
-      this.floor.setMatrixAt(i, matrix.makeScale(size, size, size).setPosition(x + 0.5, 0, y + 0.5));
-    }
-    this.floor.instanceMatrix.needsUpdate = true;
     this.placeCamera();
   }
 
   private get effects() {
-    return this.look && this.set ? this.set.effects : null;
+    return this.set.effects;
   }
 
-  /** Swaps between the cartoon and the gritty look. */
-  private dress(state: FightState, exhibits: Exhibit[]): void {
-    const { look } = this;
-    if (look) this.set ??= new StageSet(this.scene, this.renderer, this.reducedMotion);
-    for (const { mesh, geometry, material, prop } of this.cartoon) {
-      mesh.geometry = look ? realProp(prop) : geometry;
-      mesh.material = look ? (prop === 'tall' ? this.set!.glassy : this.set!.solid) : material;
-      mesh.castShadow = mesh.receiveShadow = look !== null;
-    }
-    for (const l of this.cartoonLights) l.visible = !look;
-    this.floor.visible = this.room!.visible = !look;
-    this.renderer.toneMapping = look ? ACESFilmicToneMapping : NoToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
-    this.setBackground();
-    if (look) this.set!.show(look, state.w, state.h, this.doorAt, [...state.crates.map((c) => ({ x: c.x, y: c.y, height: c.tall ? 1.4 : 0.75 })), ...state.barrels.map((b) => ({ x: b.x, y: b.y, height: BARREL_HEIGHT }))], exhibits);
-    else this.set?.hide();
+  /** Puts everything into the look of its world. */
+  private dress(state: FightState, look: Look, exhibits: Exhibit[]): void {
+    for (const { mesh, prop } of this.props) mesh.geometry = propOf(look.world, prop);
+    const standing = [...state.crates.map((c) => ({ x: c.x, y: c.y, height: c.tall ? 1.4 : 0.75 })), ...state.barrels.map((b) => ({ x: b.x, y: b.y, height: BARREL_HEIGHT }))];
+    this.set.show(look, state.w, state.h, this.doorAt, standing, exhibits);
   }
 
   /** Moves the showroom's camera. */
@@ -416,11 +352,11 @@ export class View {
         t.done();
       }
     }
-    const airy = this.effects?.tick(now, this.movers()) ?? false;
-    const alive = airy || (this.look !== null && !this.reducedMotion && this.units.size > 0);
+    const airy = this.set.tick(now, this.movers());
+    const alive = airy || (!this.reducedMotion && this.units.size > 0);
     // Enough for smoke, or just for the poses of those standing about.
     this.calm = Math.max(airy ? 30 : 78, this.rest);
-    if (!this.reducedMotion) for (const { pose, body } of this.units.values()) pose?.update(now, Math.min(0.1, (now - this.posed) / 1000), body.position.x, body.position.z);
+    if (!this.reducedMotion) for (const { pose, body } of this.units.values()) pose.update(now, Math.min(0.1, (now - this.posed) / 1000), body.position.x, body.position.z);
     this.posed = now;
     // Nobody moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
     this.renderer.shadowMap.autoUpdate = this.stale && !this.orbit;
@@ -446,6 +382,11 @@ export class View {
     this.lastFrame = now;
     if (gap > 250) return;
     this.slowFrames = Math.max(0, this.slowFrames + (gap > slow ? 1 : -1));
+    if (this.slowFrames > 20 && this.maxRatio <= 0.75 && !this.simple) {
+      this.slowFrames = 0;
+      this.simple = true;
+      this.set.simplify();
+    }
     if (this.slowFrames > 20 && this.maxRatio > 0.75) {
       this.slowFrames = 0;
       this.maxRatio = Math.max(0.75, this.maxRatio * 0.75);
@@ -462,7 +403,8 @@ export class View {
 
   /** Also only for the playtest: draws at a low resolution, for machines without a graphics card. */
   rough(): void {
-    this.maxRatio = 0.4;
+    this.maxRatio = 0.25;
+    this.set.simplify(true);
     this.resize();
   }
 
@@ -476,9 +418,8 @@ export class View {
   wait = (ms: number) => this.tween(ms, () => {});
 
   /** Clears the last fight and sets up a new one. */
-  load(state: FightState, look: Look | null = null, exhibits: Exhibit[] = []): void {
+  load(state: FightState, look: Look, exhibits: Exhibit[] = []): void {
     for (const id of [...this.units.keys()]) this.remove(id);
-    this.look = look;
     if (!exhibits.length) {
       this.orbit = null;
       this.pin([]);
@@ -499,7 +440,7 @@ export class View {
       d.slab.position.set(state.w + 0.25, 0, at ?? 0);
       d.strip.position.set(state.w + 0.33, 0.006, at ?? 0);
     });
-    this.dress(state, exhibits);
+    this.dress(state, look, exhibits);
     this.setGrenades(state.grenades);
     this.puzzle = state.puzzle;
     this.setPieces(state.crates);
@@ -525,17 +466,21 @@ export class View {
   }
 
   private add(u: Player | Enemy): void {
-    const shapeOf = this.look ? realUnit : unitGeometry;
-    const geometry: BufferGeometry = u.kind === 'player' ? shapeOf('player', u.melee, u.gun) : shapeOf(u.nature);
-    const pose = this.look ? this.poseFor(u.kind === 'player' || u.kind === 'trooper' ? 'person' : u.kind) : null;
-    const material = pose?.material ?? this.toonMaterial();
+    const own = FOE_KINDS.includes(u.kind);
+    const variant = u.kind === 'player' ? 0 : Math.max(0, NATURES[u.kind].indexOf(u.nature));
+    const old = u.kind === 'crawler' || u.kind === 'brute' ? u.kind : 'person';
+    // Those without a model yet are never put in a room.
+    const geometry = own ? realFoe(u.kind, variant) : u.kind === 'player' ? realUnit('player', u.melee, u.gun) : realUnit(u.nature);
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const height = geometry.boundingBox!.max.y;
+    const pose = this.poseFor(own ? buildOf(u.kind, variant) : old);
+    const { material } = pose;
     const body = new Object3D();
     const model = new Mesh(geometry, material);
     body.add(model);
-    if (this.look) model.castShadow = model.receiveShadow = true;
-    else body.add(new Mesh(geometry, this.outline));
-    const shadow = this.look ? new Mesh(this.set!.shadeGeometry, this.set!.shade) : new Mesh(this.shadowGeometry, this.shadowMaterial);
-    if (u.kind === 'brute') shadow.scale.setScalar(1.35);
+    model.castShadow = model.receiveShadow = true;
+    const shadow = new Mesh(this.set.shadeGeometry, this.set.shade);
+    shadow.scale.setScalar(own ? bulkOf(u.kind) : u.kind === 'brute' ? 1.35 : 1);
     // Everyone starts turned towards the middle, and a little towards the camera.
     body.rotation.y = u.kind === 'player' ? -0.35 : Math.PI + 0.35;
     const label = document.createElement('div');
@@ -559,7 +504,7 @@ export class View {
     label.append(status, row);
     this.labels.append(label);
     this.scene.add(body, shadow);
-    const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label, burning: false, pose };
+    const view: UnitView = { id: u.id, kind: u.kind, body, material, shadow, label, burning: false, pose, height };
     this.units.set(u.id, view);
     this.place(view, u.x, u.y);
     this.setHealth(u.id, u.hp / u.maxHp);
@@ -569,10 +514,8 @@ export class View {
     const u = this.units.get(id);
     if (!u) return;
     this.scene.remove(u.body, u.shadow);
-    if (u.pose) {
-      u.pose.reset();
-      this.spare.push(u.pose);
-    } else u.material.dispose();
+    u.pose.reset();
+    this.spare.push(u.pose);
     u.label.remove();
     this.units.delete(id);
     this.invalidate();
@@ -679,12 +622,7 @@ export class View {
   setFloor(floor: FloorTile[]): void {
     this.spills.clear();
     for (const f of floor) this.spills.set(f.y * GRID_W + f.x, f.kind);
-    const fires = floor.filter((f) => f.kind === 'fire');
-    fires.forEach((f, i) => this.flames.setMatrixAt(i, matrix.makeTranslation(f.x + 0.5, 0, f.y + 0.5)));
-    this.flames.count = fires.length;
-    this.flames.visible = fires.length > 0 && !this.look;
-    this.effects?.setFloor(floor);
-    this.flames.instanceMatrix.needsUpdate = true;
+    this.effects.setFloor(floor);
     this.repaint();
   }
 
@@ -739,17 +677,17 @@ export class View {
   async blast(x: number, y: number, floor: FloorTile[]): Promise<void> {
     const leaves = this.barrelList.find((b) => b.x === x && b.y === y)?.leaves ?? 'fire';
     this.setBarrels(this.barrelList.filter((b) => b.x !== x || b.y !== y));
-    this.effects?.unblock({ x, y });
+    this.effects.unblock({ x, y });
     await this.bang(x, y, leaves);
     this.setFloor(floor);
   }
 
   async bang(x: number, y: number, leaves: FloorKind | null = null): Promise<void> {
     this.setGrenades(this.grenadeList.filter((g) => g.x !== x || g.y !== y));
-    this.effects?.bang(x, y, leaves);
+    this.effects.bang(x, y, leaves);
     this.boom.position.set(x + 0.5, 0.35, y + 0.5);
-    // The gritty look has real flames and smoke instead.
-    this.boom.visible = !this.look || this.reducedMotion;
+    // Without moving smoke there has to be something else to see.
+    this.boom.visible = this.reducedMotion;
     await this.tween(240, (t) => {
       this.boom.scale.setScalar(0.3 + 1.25 * t * (2 - t));
       (this.boom.material as MeshBasicMaterial).opacity = 0.85 * (1 - t);
@@ -800,29 +738,7 @@ export class View {
     let any = false;
     for (let i = 0; i < TILES && !any; i++) any = reachable(i);
     this.outlined.draw(this.w, this.h, (x, y) => any && (reachable(y * GRID_W + x) || own.has(y * GRID_W + x)));
-    if (this.look) return this.relight();
-    const color = new Color();
-    for (let i = 0; i < TILES; i++) {
-      color.copy(FLOOR[(i + Math.floor(i / GRID_W)) % 2]!);
-      const spill = this.spills.get(i);
-      if (spill) color.copy(SPILL[spill]);
-      const weapon = inRange(i);
-      if (weapon === 'threat') color.lerp(THREAT, 0.55);
-      else if (weapon === 'blast') color.lerp(DANGER, 0.5);
-      else if (weapon === 'aim') color.lerp(RANGE.gun, 0.65);
-      else if (weapon) color.lerp(RANGE[weapon], weapon === 'sword' ? 0.7 : 0.4);
-      if (danger.some((d) => d.y * GRID_W + d.x === i)) color.lerp(DANGER, 0.8);
-      if (i === hover) color.lerp(HOVER, 0.55);
-      this.floor.setColorAt(i, color);
-    }
-    this.floor.instanceColor!.needsUpdate = true;
-    this.invalidate();
-  }
-
-  /** The same in the gritty look, where tiles glow instead of changing colour. */
-  private relight(): void {
-    const [, inRange, danger, hover] = this.painted!;
-    this.set!.light(
+    this.set.light(
       Array.from({ length: TILES }, (_, i) => {
         const color = new Color(0);
         if (i % GRID_W >= this.w || i >= this.h * GRID_W) return color;
@@ -847,10 +763,10 @@ export class View {
     this.bolt.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
     const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     const [dx, dz] = [(b.x - a.x) / length, (b.z - a.z) / length];
-    this.effects?.muzzle(a.x, a.y, a.z, dx, dz);
+    this.effects.muzzle(a.x, a.y, a.z, dx, dz);
     await this.tween(60 + a.distanceTo(b) * 28, (t) => {
       const { x, y, z } = this.bolt.position.lerpVectors(a, b, t);
-      this.effects?.whoosh(x, y, z, dx, dz);
+      this.effects.whoosh(x, y, z, dx, dz);
     });
     this.bolt.visible = false;
   }
@@ -868,7 +784,7 @@ export class View {
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
     }
     for (const u of this.units.values()) {
-      const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, HEIGHT[u.kind] + 0.1);
+      const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, u.height + 0.1);
       u.label.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translateY(-100%)`;
     }
     this.doorAt.forEach((at, i) => {
@@ -889,7 +805,7 @@ export class View {
   floatText(id: string, text: string, color: string): void {
     const u = this.units.get(id);
     if (!u) return;
-    const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, HEIGHT[u.kind] * 0.8);
+    const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, u.height * 0.8);
     const el = document.createElement('div');
     el.className = 'float';
     el.style.transform = `translate(${p.x}px, ${p.y}px)`;
@@ -974,7 +890,7 @@ export class View {
     let nearest = Infinity;
     for (const e of enemies) {
       const foot = this.toScreen(e.x, e.y, 0);
-      const head = this.toScreen(e.x, e.y, ('kind' in e ? HEIGHT[e.kind] : BARREL_HEIGHT) * 0.75);
+      const head = this.toScreen(e.x, e.y, ('kind' in e ? (this.units.get(e.id)?.height ?? 1) : BARREL_HEIGHT) * 0.75);
       const half = Math.max(...[[0.3, 0], [0, 0.3]].map(([dx, dy]) => Math.abs(this.toScreen(e.x + dx!, e.y + dy!, 0).x - foot.x)));
       const onBody = Math.abs(px - foot.x) < half && py > head.y && py < foot.y;
       if (!onBody && (e.x !== tile?.x || e.y !== tile.y)) continue;

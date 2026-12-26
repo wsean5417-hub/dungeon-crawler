@@ -38,7 +38,7 @@ const gauss = (next: () => number) => () => Math.sqrt(-2 * Math.log(next() + 1e-
 
 const AIMS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
 const NEXT = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-const isHeavy = (e: Enemy) => e.kind === 'brute';
+const isHeavy = (e: Enemy) => ENEMY[e.kind].heavy === true;
 const shoots = (e: Enemy) => WEAPONS[ENEMY[e.kind].weapon].melee === false;
 
 /** Whether being ready to fire that way could catch this enemy as it comes closer. */
@@ -79,8 +79,10 @@ function* walks(s: FightState): Generator<FightState> {
   const p = s.players[0]!;
   if (p.ap < 1) return;
   const field = moveField(s, p);
-  const calm = p.burning === 0 && !s.pickups.length && !s.floor.some((f) => f.kind === 'fire');
-  const safe = !calm ? null : s.alertedAt === null ? carefulField(s, p) : field;
+  const cells = p.hp < p.maxHp ? s.pickups : [];
+  const calm = !cells.length && s.alertedAt !== null && !s.floor.some((f) => f.left !== null);
+  // Med cells count as in the way here, as walking over one changes things.
+  const safe = p.burning ? null : calm ? field : carefulField(cells.length ? { ...s, crates: [...s.crates, ...cells.map(({ x, y }) => ({ x, y, tall: true }))] } : s, p);
   if (safe === field) {
     // Walking twice in a row was already covered from where the first walk began.
     if (s.undo.length) return;
@@ -114,7 +116,7 @@ function threat(s: FightState, crates: Uint8Array, unseen: Set<string>): number 
   const me = s.players[0]!;
   const { stats } = me;
   let total = 0;
-  let parry = me.defending && stats.parry;
+  let parry = me.defending && stats.parry > 0;
   let fresh = true;
   const hit = (base: number, cover: boolean, shot: boolean) => {
     if (!shot && parry) return void (parry = false);
@@ -158,6 +160,12 @@ export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): num
     const { range } = gunOf(me);
     const caught = s.enemies.filter((e) => catches(s, me, me.aiming!, range, e)).length;
     ready = caught ? 6 + 4 * (Math.min(caught + s.enemies.filter(isHeavy).length, me.snaps, me.ammo) > 1 ? 1 : 0) : 0;
+  }
+  // A parry is worth more than the health it saves.
+  if (me.defending && me.stats.parry && !me.parried) {
+    const near = s.enemies.filter((e) => !shoots(e) && !isHeavy(e) && !e.stunned && distance(e, me) <= ENEMY[e.kind].move + 2);
+    const back = me.stats.parry > 1 ? me.stats.damage[me.melee] : 0;
+    if (near.length) ready += 3 + 1.2 * Math.min(...near.map((e) => Math.min(back, e.hp) + (back >= e.hp ? 6 : 0)));
   }
   const deadly = damage >= me.hp ? (me.stats.secondWind && !me.saved ? 12 : 1000) : 0;
   return me.hp * 0.8 - left * 1.2 - damage * k.care - deadly + (gun ? me.ammo * 0.5 : 0) + me.grenades * 5 + ready - nearest * (k.kite ? -0.3 : gun ? 0.05 : 0.4);

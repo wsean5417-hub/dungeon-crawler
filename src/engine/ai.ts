@@ -219,18 +219,25 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
     if (enemy.windup) events.push({ type: 'windup', id: enemy.id, tiles: enemy.windup });
     return;
   }
-  if (victim) events.push({ type: 'attack', id: enemy.id, style: 'bite', hit: bite(enemy, victim) });
+  if (victim) bite(state, enemy, victim, events);
 }
 
 /** Damage an enemy does. More in later worlds. */
 export const mightOf = (enemy: Enemy) => ENEMY[enemy.kind].damage + (enemy.might ?? 0);
 
 /** A close attack, unless the player is defending and knows how to parry the first one. */
-function bite(enemy: Enemy, victim: Player): Hit {
-  if (!victim.defending || !victim.stats.parry || victim.parried) return hurt(victim, mightOf(enemy), false);
+function bite(state: FightState, enemy: Enemy, victim: Player, events: GameEvent[]): void {
+  const { parry, damage } = victim.stats;
+  const parried = victim.defending && parry > 0 && !victim.parried;
+  const hit: Hit = parried ? { target: victim.id, damage: 0, hp: victim.hp, cover: false, defended: true, parried } : hurt(victim, mightOf(enemy), false);
+  events.push({ type: 'attack', id: enemy.id, style: 'bite', hit });
+  if (!parried) return;
   victim.parried = true;
   enemy.stunned = true;
-  return { target: victim.id, damage: 0, hp: victim.hp, cover: false, defended: true, parried: true };
+  if (parry < 2) return;
+  events.push({ type: 'attack', id: victim.id, style: 'sword', hit: hurt(enemy, damage[victim.melee], false) });
+  if (enemy.hp <= 0) topUp(victim);
+  clearFallen(state, events);
 }
 
 /** Walks a path one tile at a time, past anyone who is ready to fire. Returns false if a shot ended the enemy's turn. */

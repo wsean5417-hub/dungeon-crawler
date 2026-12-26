@@ -1,4 +1,4 @@
-import { type Scale, STAGES } from '../src/engine/scaling';
+import { type Scale, LEVELS } from '../src/engine/scaling';
 
 /** Ways for enemies to grow that were compared, one line for each world after the first: health, damage, rooms ahead, extra enemies. */
 const TRIED: Record<string, [number, number, number, number][]> = {
@@ -11,5 +11,5 @@ const TRIED: Record<string, [number, number, number, number][]> = {
   mixed: [[1.25, 1, 1, 0], [1.5, 2, 1, 0], [1.75, 2, 2, 0], [2, 3, 2, 1]],
 };
 export const SCALES: Record<string, () => void> = Object.fromEntries(
-  Object.entries(TRIED).map(([name, rows]) => [name, () => STAGES.splice(1, 9, ...rows.map(([hp, might, ahead, extra]): Scale => ({ hp, might, ahead, extra })))]),
+  Object.entries(TRIED).map(([name, rows]) => [name, () => LEVELS.splice(1, 9, ...rows.map(([hp, might, ahead, extra]): Scale => ({ hp, might, ahead, extra })))]),
 );
