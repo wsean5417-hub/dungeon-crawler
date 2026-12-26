@@ -57,7 +57,6 @@ export interface Upgrade {
   apply: (stats: Stats, level: number) => void;
 }
 
-/** How far one grenade upgrade, or being ready for one more, goes. Everything else about upgrades is in the list below. */
 const list = {
   sword: { name: 'Sharper sword', about: '+2 sword damage', max: 3, perWorld: true, needs: ['sword'], apply: (s, n) => (s.damage.sword += 2 * n) },
   dagger: { name: 'Sharper dagger', about: '+1 dagger damage', max: 3, perWorld: true, needs: ['dagger'], apply: (s, n) => (s.damage.dagger += n) },
@@ -117,6 +116,7 @@ export function open(recruit: Omit<Recruit, 'id' | 'name'>, level: number): Upgr
   return UPGRADE_IDS.filter((id) => (has[id] ?? 0) < (UPGRADES[id].perWorld ? Math.min(level - 1, UPGRADES[id].max) : UPGRADES[id].max) && suits(id, recruit));
 }
 
+/** What a player with these upgrades can do. */
 export function statsFor(levels: Levels = {}): Stats {
   const wrong = wrongUpgrades(levels);
   if (wrong) throw new Error(wrong);
