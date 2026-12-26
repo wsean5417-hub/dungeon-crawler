@@ -25,6 +25,13 @@ async function lean(view: View, u: UnitView, to: Vec, by = 0.4): Promise<void> {
   u.body.position.set(x, 0, z);
 }
 
+/** Turned about its middle, not its feet. A whole turn leaves it standing. */
+function tumble(u: UnitView, a: number): void {
+  const lift = u.height * 0.45;
+  u.model.rotation.z = a;
+  u.model.position.set(Math.sin(a) * lift, lift - Math.cos(a) * lift, 0);
+}
+
 /** Everything up to the moment it hits. Whoever is hurt is shown afterwards. */
 export async function strike(view: View, e: Strike): Promise<void> {
   const u = view.units.get(e.id);
@@ -79,6 +86,8 @@ export async function strike(view: View, e: Strike): Promise<void> {
     case 'dive':
     case 'fastball':
       turnTo(u, e.to);
+      // An egg that is thrown goes end over end.
+      if (e.trick === 'fastball') void view.tween(440, (t) => tumble(u, -t * Math.PI * 2));
       await view.hop(u, e.to, e.trick === 'fastball' ? 0.9 : e.trick === 'dive' ? 2.6 : 1.9, 440);
       dust(e.trick === 'leap' ? 0.7 : 0.9);
       void view.shake(0.8);
@@ -88,16 +97,10 @@ export async function strike(view: View, e: Strike): Promise<void> {
       turnTo(u, middle);
       const far = Math.hypot(e.to.x - from.x, e.to.y - from.y);
       if (far > 0.1) {
-        const lift = u.height * 0.45;
         await view.tween(90 + far * 70, (t) => {
           view.place(u, from.x + (e.to.x - from.x) * t, from.y + (e.to.y - from.y) * t);
-          // Turns about its middle, not its feet.
-          const a = -t * Math.max(1, Math.round(far / 2)) * Math.PI * 2;
-          u.model.rotation.z = a;
-          u.model.position.set(Math.sin(a) * lift, lift - Math.cos(a) * lift, 0);
+          tumble(u, -t * Math.max(1, Math.round(far / 2)) * Math.PI * 2);
         });
-        u.model.rotation.z = 0;
-        u.model.position.set(0, 0, 0);
       }
       view.place(u, e.to.x, e.to.y);
       effects.dust(e.to.x, e.to.y, 0.6);

@@ -52,7 +52,7 @@ const corner = new Vector3();
 const shade = new Color();
 const some = (much: number) => (Math.random() * 2 - 1) * much;
 
-type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost' | 'acid' | 'dirt';
+type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost' | 'acid' | 'dirt' | 'shell' | 'yolk';
 /** Colour, how solid, size in tiles, seconds it lasts, how hard it falls, and how much the air carries it. */
 const SPECK: Record<SpeckKind, { color: [number, number, number]; solid: number; size: number; life: number; falls: number; drifts: number }> = {
   spark: { color: [2.6, 0.62, 0.06], solid: 0, size: 0.045, life: 1.5, falls: -0.5, drifts: 0.9 },
@@ -61,6 +61,8 @@ const SPECK: Record<SpeckKind, { color: [number, number, number]; solid: number;
   chip: { color: [0.85, 1, 1.1], solid: 0.85, size: 0.065, life: 0.9, falls: 6, drifts: 0 },
   acid: { color: [0.55, 1.15, 0.08], solid: 0.7, size: 0.06, life: 0.9, falls: 6, drifts: 0 },
   dirt: { color: [0.2, 0.15, 0.11], solid: 0.95, size: 0.07, life: 0.9, falls: 7, drifts: 0 },
+  shell: { color: [0.8, 0.72, 0.6], solid: 1, size: 0.12, life: 2.2, falls: 7, drifts: 0 },
+  yolk: { color: [1.3, 0.62, 0.05], solid: 0.9, size: 0.09, life: 1.4, falls: 7, drifts: 0 },
   frost: { color: [1.1, 1.5, 1.8], solid: 0.1, size: 0.035, life: 2.4, falls: 0.1, drifts: 0.8 },
 };
 
@@ -323,6 +325,14 @@ export class Effects {
     if (this.still) return;
     for (let i = 0; i < 4; i++) this.air.puff(x + 0.5 + some(0.35), 0.3 + Math.random() * 0.4, y + 0.5 + some(0.35), 0.35, { smoke: 0.5, warmth: 2.2 });
     this.throwUp('spark', 14, x + 0.5, 0.4, y + 0.5, 1.4, 1.6);
+  }
+
+  /** An egg the size of a wardrobe breaks. In places, not tiles. */
+  crack(x: number, z: number): void {
+    if (this.still) return;
+    this.throwUp('shell', 70, x, 0.35, z, 2.4, 3);
+    this.throwUp('yolk', 80, x, 0.3, z, 1.7, 2.2);
+    this.air.puff(x, 0.3, z, 0.6, { mist: 0.4 });
   }
 
   splash(x: number, y: number, kind: 'acid' | 'drop'): void {

@@ -7,7 +7,7 @@ import { NOISE, realMaterial } from './real';
  */
 const POSES_A_SECOND = 12;
 
-export type Build = 'person' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue';
+export type Build = 'person' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg';
 /** How many times larger than a person these are. They move the same way. */
 export const TALLER: Partial<Record<Build, number>> = { big: 1.18, huge: 1.36 };
 
@@ -100,6 +100,20 @@ p.z += high * (sin(beat * .7 + p.y * 1.5) * .07 + glance * .09);
 float arms = smoothstep(.3, .5, length(p.xz)) * (1. - smoothstep(.7, .9, p.y));
 p.y += arms * (sin(beat * 1.6 + p.x * 5. + p.z * 7.) * .5 + .5) * .05;`,
   statue: '',
+  // Too round to walk, so it rocks from one short leg to the other. The face is the body, so all of it looks about.
+  egg: `
+if (p.y < .34 && abs(p.z) < .33) {
+  p.xy = turn(p.xy, vec2(0., .4), sin(stride) * side * .6 * walk);
+  p.y += max(0., cos(stride) * side) * walk * .09;
+}
+float top = smoothstep(.28, .5, p.y);
+float tip = sin(beat * 1.1) * .035 + walk * sin(stride) * .17;
+p.yz = turn(p.yz, vec2(.2, 0.), top * tip);
+p.xy = turn(p.xy, vec2(0., .2), top * (sin(beat * .8) * .03 - walk * .07));
+p.y += top * (sin(beat * 1.9) * .012 + walk * abs(cos(stride)) * .04);
+p.xz = turn(p.xz, vec2(0.), top * (glance * .3 + walk * sin(stride) * .12));
+float arms = smoothstep(.5, .6, abs(p.z)) * (1. - smoothstep(1.3, 1.5, p.y));
+p.y += arms * sin(beat * 1.9 - 1.) * .025;`,
   crawler: `
 float legs = smoothstep(.15, .34, abs(p.z)) * step(p.x, .34);
 float when = stride + p.x * 9. + side * 1.57;
@@ -181,7 +195,7 @@ vec3 bend(vec3 p, float loose) {
     this.last = { x, z };
     // A long jump is an undo or a shove, not a step.
     const walking = far > 0.001 && far < 0.8;
-    if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
+    if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : this.build === 'egg' ? 2 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
     this.walk.value += ((walking ? 1 : 0) - this.walk.value) * Math.min(1, dt * 14);
     this.beat.value = Math.floor((now / 1000 + this.own) * POSES_A_SECOND) / POSES_A_SECOND % 3600;
   }

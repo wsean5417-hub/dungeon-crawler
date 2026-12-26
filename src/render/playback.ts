@@ -397,6 +397,14 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
     u.body.scale.set(1 + (1 - t) * 0.15, 1 - (1 - t) * 0.15, 1 + (1 - t) * 0.15);
   });
   if (hit.hp > 0) return;
+  if (u.kind === 'twin') {
+    // All the king's horses will not be needed. It topples, and breaks.
+    await view.tween(420, (t) => (u.model.rotation.z = -(t ** 2) * 1.5));
+    view.effects.crack(u.body.position.x + Math.cos(u.body.rotation.y) * 0.7, u.body.position.z - Math.sin(u.body.rotation.y) * 0.7);
+    void view.shake(0.9);
+    view.remove(hit.target);
+    return;
+  }
   await view.tween(260, (t) => {
     u.body.scale.setScalar(Math.max(0.001, 1 - ease(t)));
     u.body.rotation.y += 0.25;

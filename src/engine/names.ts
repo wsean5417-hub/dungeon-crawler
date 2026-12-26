@@ -73,11 +73,11 @@ const NAMES: Record<EnemyKind, { title: string; names: string[] }> = {
     'Dustferatu, Last Awake at the Longest Funeral',
   ),
   twin: absurd(
-    'Ronnie Thunderknuckle, the Pretty One',
-    'Donnie Thunderknuckle, the Other Pretty One',
-    'Lonnie Thunderknuckle, Born First and Never Quiet About It',
-    'Connie Thunderknuckle, Born Second and Furious',
-    'Johnnie Thunderknuckle, Technically a Cousin',
+    'Humphrey Thunderyolk, the Good Egg',
+    'Dumphrey Thunderyolk, the Other Good Egg',
+    'Sir Benedict Thunderyolk, Who Never Fell Off Anything',
+    'Meg Thunderyolk, Laid First and Never Quiet About It',
+    'Greg Thunderyolk, Hard-Boiled and Hurt By It',
   ),
   foreman: absurd(
     'Big Trev Anvilbreath, Employee of the Century',
