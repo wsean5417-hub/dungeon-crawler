@@ -36,7 +36,7 @@ import { isBoss } from '../engine/worlds';
 import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound } from './foes';
 import { type Prop, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
-import { type Look, propOf } from './theme';
+import { HALL, LEFT, type Look, propOf, RIGHT } from './theme';
 
 const TILES = GRID_W * GRID_H;
 const DANGER = new Color(0xe5484d);
@@ -281,7 +281,7 @@ void main() {
   private dress(state: FightState, look: Look, exhibits: Exhibit[]): void {
     for (const { mesh, prop } of this.props) mesh.geometry = propOf(look.world, prop);
     const standing = [...state.crates.map((c) => ({ x: c.x, y: c.y, height: c.tall ? 1.4 : 0.75 })), ...state.barrels.map((b) => ({ x: b.x, y: b.y, height: BARREL_HEIGHT }))];
-    this.set.show(look, state.w, state.h, this.doorAt, standing, exhibits);
+    this.set.show(look, state.w, state.h, this.doorAt, exhibits.length ? null : state.h / 2, standing, exhibits);
   }
 
   /** Moves the showroom's camera. */
@@ -329,6 +329,7 @@ void main() {
   /** Crops the picture to the room, or in the showroom just fits the screen. */
   private frameUp(): void {
     const { width: w, height: h } = this;
+    if (this.pan) this.placeCamera();
     if (this.orbit) {
       this.placeCamera();
       // As much is seen from side to side on a tall screen as on a wide one.
@@ -354,6 +355,7 @@ void main() {
     matrix.makeScale(sx, k, 1).setPosition((-sx * (x0 + x1)) / 2, (-k * (y0 + y1)) / 2, 0);
     this.camera.projectionMatrix.multiplyMatrices(matrix, this.baseProjection);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+    this.pan?.();
   }
 
   private draw(): void {
@@ -484,6 +486,71 @@ void main() {
   private low = new Set<number>();
 
   wait = (ms: number) => this.tween(ms, () => {});
+
+  /** What the camera does on the way to the next room, on top of where it belongs. */
+  private pan: (() => void) | null = null;
+
+  /** Follows the players through a door into the next room, which is built at the far end of the way there. */
+  async travel(state: FightState, look: Look, exit: number): Promise<void> {
+    if (this.reducedMotion) return this.load(state, look);
+    const { camera } = this;
+    const door = this.doorAt[exit] ?? this.h / 2;
+    const shift = new Vector3(-(this.w + RIGHT + HALL + LEFT), 0, state.h / 2 - door);
+    const from = camera.position.clone().add(shift);
+    const lens = camera.projectionMatrix.clone();
+    const walkers = new Map([...this.units.values()].filter((u) => u.kind === 'player').map((u) => [u.id, u.body.position.clone().add(shift)]));
+    const glide = this.set.glide();
+    const old = this.set.leave(exit);
+    old.add(...this.props.flatMap(({ mesh }) => (mesh instanceof InstancedMesh && mesh.count && mesh.visible ? [StageSet.copy(mesh)] : [])));
+    old.position.copy(shift);
+    this.load(state, look);
+    this.scene.add(old);
+    const lights = glide(shift);
+    let t = 0;
+    const [to, final] = [new Vector3(), new Matrix4()];
+    this.pan = () => {
+      const k = t * t * (3 - 2 * t);
+      to.copy(camera.position);
+      final.copy(camera.projectionMatrix);
+      camera.position.lerpVectors(from, to, k);
+      final.elements.forEach((n, i) => (camera.projectionMatrix.elements[i] = lens.elements[i]! + (n - lens.elements[i]!) * k));
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      camera.updateMatrixWorld();
+      lights(k);
+    };
+    const paths = [...walkers].flatMap(([id, a]) => {
+      const u = this.units.get(id);
+      return u ? [{ u, a, b: u.body.position.clone() }] : [];
+    });
+    const step = (now: number) => {
+      t = now;
+      const k = Math.min(1, t / 0.94);
+      for (const { u, a, b } of paths) {
+        // Straight along the way between the rooms first, and to their own place once inside.
+        const x = a.x + (b.x - a.x) * k;
+        const inside = Math.max(0, Math.min(1, (k - 0.6) / 0.4));
+        u.body.rotation.y = 0;
+        this.place(u, x - 0.5, a.z + (b.z - a.z) * inside - 0.5);
+      }
+      this.frameUp();
+    };
+    step(0);
+    try {
+      await this.tween(2600, step);
+    } finally {
+      t = 1;
+      this.pan = null;
+      lights(1);
+      this.placeCamera();
+      this.frameUp();
+      this.scene.remove(old);
+      old.traverse((o) => {
+        if (o instanceof InstancedMesh) o.dispose();
+        else if (o instanceof Mesh) o.geometry.dispose();
+      });
+      this.invalidate();
+    }
+  }
 
   /** Clears the last fight and sets up a new one. */
   load(state: FightState, look: Look, exhibits: Exhibit[] = []): void {

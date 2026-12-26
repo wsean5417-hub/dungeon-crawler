@@ -314,7 +314,7 @@ function startPractice(scenario: ScenarioId) {
 }
 
 /** Puts a fight on screen and hands over the controls. */
-function begin(fight: FightState) {
+async function begin(fight: FightState, through?: number) {
   if (busy) return;
   if (run) look = lookFor('station', run.seed, run.room, run.path[run.room]!);
   state = fight;
@@ -328,10 +328,23 @@ function begin(fight: FightState) {
   showAiming();
   $('banner').hidden = true;
   named = '';
-  view.load(state, look);
+  const walking = through === undefined ? view.load(state, look) : view.travel(state, look, through);
   $('overlay').hidden = true;
   view.covered = false;
   $('app').inert = false;
+  if (run && through !== undefined) showTitle(run);
+  if (walking) {
+    busy = true;
+    refresh();
+    lock();
+    view.paint(() => false, () => null, [], -1);
+    try {
+      await walking;
+    } finally {
+      busy = false;
+      enteredAt = performance.now();
+    }
+  }
   refresh();
 }
 
@@ -342,6 +355,11 @@ const targets = (s: FightState): Target[] => [...s.enemies, ...s.barrels];
 /** Crates to push and mirrors to turn, while the door is locked. */
 const pieces = (s: FightState): Crate[] => (locked(s) ? s.crates.filter((c) => c.loose || c.mirror) : []);
 const cannotUse = (s: FightState, c: Crate) => (c.loose ? cannotPush(s, me(s), c) : cannotTurn(me(s), c));
+
+/** Nothing can be pressed until this is over. */
+const lock = () => {
+  for (const id of ['undo', 'reload', 'defend', 'aim', 'throw', 'end', 'restart', 'quit']) button(id).disabled = true;
+};
 
 /** Asks once more if there are actions left. */
 function endTurn() {
@@ -482,7 +500,7 @@ async function act(action: Action) {
   if (document.activeElement instanceof HTMLButtonElement) $('view').focus({ preventScroll: true });
   $('target').hidden = true;
   reach = null;
-  for (const id of ['undo', 'reload', 'defend', 'aim', 'throw', 'end', 'restart', 'quit']) button(id).disabled = true;
+  lock();
   if (action.type === 'end') {
     bonus = false;
     $('turn').textContent = 'Enemy turn';
@@ -534,7 +552,7 @@ async function act(action: Action) {
 }
 
 /** Through the door: on to the next room, or the end of the run. */
-function moveOn(fight: FightState) {
+async function moveOn(fight: FightState) {
   if (!run) {
     showPanel('Room cleared', `You left with ${me(fight).hp} of ${me(fight).maxHp} health.`, test ? 'test' : 'practice');
     return;
@@ -546,9 +564,9 @@ function moveOn(fight: FightState) {
   }
   const healed = run.players[0]!.hp - me(fight).hp;
   const next = enterRoom(run);
-  begin(next);
-  enteredAt = performance.now();
-  showTitle(run);
+  const tile = me(fight);
+  const door = fight.exits.findIndex((e) => e.tiles.some((t) => t.x === tile.x && t.y === tile.y));
+  await begin(next, Math.max(0, door));
   if (healed > 0) view.floatText(ME, `+${healed}`, '#8fe07a');
 }
 
@@ -938,6 +956,8 @@ if (import.meta.env.MODE === 'e2e') {
       },
       /** As if the room had been entered just now. */
       arrive: () => (enteredAt = performance.now()),
+      /** From this room into another just like it. */
+      travel: () => begin(structuredClone(state!), 0),
       /** Shows made-up events. */
       play: (events: GameEvent[]) => void playEvents(view, events, [], new Map(), { hit() {}, turn() {}, bonus() {}, snap() {}, goal() {} }),
       /** The room on screen again, in another look. */

@@ -1,7 +1,7 @@
 /** The gritty look's stage: floor, walls, lamps, and everything lying on the ground. Built the first time it is used. */
 import {
   AdditiveBlending,
-  type BufferGeometry,
+  BufferGeometry,
   Color,
   DirectionalLight,
   DoubleSide,
@@ -12,6 +12,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   type MeshStandardMaterial,
+  type Object3D,
   PlaneGeometry,
   PMREMGenerator,
   PointLight,
@@ -30,7 +31,7 @@ import type { WorldId } from '../engine/worlds';
 import { Effects } from './effects';
 import { Backdrop } from './outside';
 import { haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
-import { type Floor, floorGeometry, floorMaterial, lampsOf, type Look, moodOf, pick, propOf, realRoom, SECTION, sectionsOf, THEMES } from './theme';
+import { type Floor, floorGeometry, floorMaterial, HALL, lampsOf, LEFT, type Look, moodOf, pick, propOf, realHall, realRoom, RIGHT, SECTION, sectionsOf, THEMES } from './theme';
 
 const TILES = GRID_W * GRID_H;
 const LAMPS = Math.ceil(GRID_W / SECTION);
@@ -42,6 +43,14 @@ export interface Exhibit extends Vec {
   what: Prop | MeleeKind | GunKind | 'grenade';
 }
 const isWeapon = (what: Exhibit['what']): what is MeleeKind | GunKind | 'grenade' => ['sword', 'dagger', 'axe', 'handgun', 'shotgun', 'grenade'].includes(what);
+
+const WHITE = new Color(1, 1, 1);
+interface Bearing {
+  o: Object3D | PointLight | DirectionalLight;
+  at: Vector3;
+  power?: number;
+  color?: Color;
+}
 
 export class StageSet {
   readonly solid = realMaterial();
@@ -64,6 +73,10 @@ export class StageSet {
   private readonly rim = new DirectionalLight(0xa9d4ff, 2.6);
   private environment!: WebGLRenderTarget;
   private readonly exhibits = new Group();
+  /** The ways in and out, what closes them at the far end, and the door that shut behind the players. */
+  private readonly halls = this.many(new BufferGeometry(), this.solid, 3);
+  private readonly ends = this.many(new BufferGeometry(), this.solid, 3);
+  readonly gate = new Mesh(new BufferGeometry(), this.solid);
   private room: Mesh | null = null;
   private key = '';
   private world: WorldId | null = null;
@@ -88,7 +101,8 @@ export class StageSet {
     this.contacts.renderOrder = 1;
     this.halo.renderOrder = 5;
     this.shafts.renderOrder = 6;
-    this.group.add(this.backdrop.mesh, this.contacts, this.halo, this.effects.group, this.shafts, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits);
+    this.group.add(this.backdrop.mesh, this.contacts, this.halo, this.effects.group, this.shafts, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits, this.halls, this.ends, this.gate);
+    for (const m of [this.halls, this.ends, this.gate]) m.castShadow = m.receiveShadow = true;
     scene.add(this.group);
     scene.environment = this.environment.texture;
   }
@@ -141,17 +155,31 @@ export class StageSet {
   }
 
   /** `standing` is where crates and barrels are, for the dark patch under each. */
-  show(look: Look, w: number, h: number, doors: number[], standing: (Vec & { height: number })[], exhibits: Exhibit[]): void {
+  show(look: Look, w: number, h: number, doors: number[], entry: number | null, standing: (Vec & { height: number })[], exhibits: Exhibit[]): void {
     this.enter(look.world);
-    const key = JSON.stringify([look.world, look.wall, look.light, w, h, doors]);
+    const key = JSON.stringify([look.world, look.wall, look.light, w, h, doors, entry]);
     if (key !== this.key) {
       this.key = key;
       this.room?.geometry.dispose();
       if (this.room) this.group.remove(this.room);
-      this.room = new Mesh(realRoom(w, h, doors, look), this.solid);
+      this.room = new Mesh(realRoom(w, h, doors, look, entry), this.solid);
       this.room.castShadow = this.room.receiveShadow = true;
       this.group.add(this.room);
     }
+
+    this.halls.geometry = realHall(look.world);
+    this.ends.geometry = this.gate.geometry = propOf(look.world, 'door');
+    this.halls.count = this.ends.count = 0;
+    const hall = (x: number, z: number, end: number) => {
+      this.halls.setMatrixAt(this.halls.count++, matrix.makeTranslation(x, 0, z));
+      this.ends.setMatrixAt(this.ends.count++, matrix.makeTranslation(end, 0, z));
+    };
+    for (const d of doors) hall(w + RIGHT, d, w + RIGHT + HALL);
+    // Last, so that it can be left out while the players are still on their way.
+    if (entry !== null) hall(-LEFT - HALL, entry, -LEFT - HALL);
+    this.halls.instanceMatrix.needsUpdate = this.ends.instanceMatrix.needsUpdate = true;
+    this.gate.visible = entry !== null;
+    this.gate.position.set(-0.22, 0, entry ?? 0);
 
     const { floors } = THEMES[look.world];
     for (const f of this.floors.values()) f.count = 0;
@@ -231,6 +259,65 @@ export class StageSet {
       o.position.add(new Vector3(what === 'grenade' ? 0 : what === 'handgun' ? -0.15 : what === 'axe' ? -0.05 : long ? -0.32 : -0.2, what === 'grenade' ? 0.14 : 0.42, 0));
       o.rotation.z = what === 'grenade' ? 0 : long ? 0.5 : 0.35;
     }
+  }
+
+  /** A copy that stays as it is while the real one is used for the next room. */
+  static copy(m: InstancedMesh): InstancedMesh {
+    const c = new InstancedMesh(m.geometry, m.material, Math.max(1, m.count));
+    c.count = m.count;
+    c.instanceMatrix.array.set(m.instanceMatrix.array.subarray(0, m.count * 16));
+    if (m.instanceColor) {
+      for (let i = 0; i < m.count; i++) c.setColorAt(i, WHITE);
+      c.instanceColor?.array.set(m.instanceColor.array.subarray(0, m.count * 3));
+    }
+    [c.castShadow, c.receiveShadow, c.renderOrder, c.frustumCulled] = [m.castShadow, m.receiveShadow, m.renderOrder, false];
+    return c;
+  }
+
+  /** Hands over the room as it stands, without the way out that was taken: `load` makes a new one. */
+  leave(exit: number): Group {
+    const old = new Group();
+    const halls = StageSet.copy(this.halls);
+    const ends = StageSet.copy(this.ends);
+    for (const m of [halls, ends]) m.setMatrixAt(exit, matrix.makeScale(0, 0, 0));
+    old.add(halls, ends, ...[...this.floors.values(), this.contacts, this.shafts, ...this.effects.marks()].filter((m) => m.count).map(StageSet.copy));
+    for (const f of this.flares) if (f.visible) old.add(f.clone());
+    if (this.room) old.add(this.room);
+    this.room = null;
+    this.key = '';
+    return old;
+  }
+
+  private bearings(): Bearing[] {
+    const lights = [...this.lamps, this.sun, this.rim];
+    return [
+      ...lights.map((o) => ({ o, at: o.position.clone(), power: o.intensity, color: o.color.clone() })),
+      ...[this.sun.target, this.rim.target, this.backdrop.mesh].map((o) => ({ o, at: o.position.clone() })),
+    ];
+  }
+
+  /** Notes where the lights are now. The function it returns, once the next room is there, takes them from here to there. */
+  glide(): (shift: Vector3) => (t: number) => void {
+    const from = this.bearings();
+    const air = this.scene.environmentIntensity;
+    return (shift) => {
+      const to = this.bearings();
+      const calm = this.scene.environmentIntensity;
+      const ends = this.ends.count;
+      const start = from.map((f) => f.at.clone().add(shift));
+      return (t) => {
+        to.forEach(({ o, at, power, color }, i) => {
+          o.position.lerpVectors(start[i]!, at, t);
+          if (!('intensity' in o)) return;
+          o.intensity = from[i]!.power! + (power! - from[i]!.power!) * t;
+          o.color.lerpColors(from[i]!.color!, color!, t);
+        });
+        this.scene.environmentIntensity = air + (calm - air) * t;
+        // The far end of the way in is open until they are through.
+        this.ends.count = t < 1 ? ends - 1 : ends;
+        this.gate.position.y = -1.2 * Math.min(1, (1 - t) * 6);
+      };
+    };
   }
 
   /** For devices that cannot keep up even at the lowest resolution: no shadows, and one lamp in two. `dark` is only for the playtest: no lamps at all. */

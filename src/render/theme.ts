@@ -101,8 +101,25 @@ const hood = (x: number, color: string): Part[] => [
   ...[-1, 1].map((s): Part => [slab(0.05, 0.12, 0.14, x + s * 0.5, 1.12, 0.03, 0.015), GUNMETAL]),
 ];
 
-/** Everything solid round the room. `doors` are the middles of the gaps in the right wall. */
-export function realRoom(w: number, h: number, doors: number[], look: Look): BufferGeometry {
+/** How far it is from one room to the next, and how far out a room's own walls stand on the left and right. */
+export const HALL = 4;
+export const [LEFT, RIGHT] = [0.36, 0.38];
+/** The way between two rooms, along x from 0, with its middle at z = 0. Cut open towards the camera, like the rooms. */
+export const realHall = (world: WorldId): BufferGeometry =>
+  kept(`${world} hall`, () => {
+    const { walls, lip, posts, lights } = THEMES[world];
+    const parts: Part[] = [[plain(HALL, 0.4, 2.7, HALL / 2, -0.26, 0), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
+    for (let i = 0; i < HALL; i++) parts.push([slab(0.97, 0.08, 2.3, i + 0.5, -0.044, 0, 0.015), i % 2 ? lip : posts]);
+    for (let x = 0; x < HALL; x += SECTION) parts.push(...move(walls[0]!.parts(0, SECTION), new Matrix4().makeTranslation(x, 0, -1.12)));
+    parts.push([slab(HALL, 0.14, 0.5, HALL / 2, 1.54, -1.32, 0.04), lip], [slab(HALL, 0.34, 0.24, HALL / 2, 0.05, 1.22, 0.05), lip]);
+    for (const x of [0.9, HALL - 0.9]) {
+      parts.push([slab(0.2, 1.5, 0.2, x, 0.72, -1.04, 0.03), posts], [slab(0.2, 1.42, 0.2, x, 0.68, 1.2, 0.03), posts], [slab(0.24, 0.13, 2.6, x, 1.42, 0.06, 0.03), posts], [plain(0.1, 0.03, 1.5, x, 1.342, 0), glow(lights[0]!.lamp, 4)]);
+    }
+    return parts;
+  });
+
+/** Everything solid round the room. `doors` are the middles of the gaps in the right wall, and `entry` of the one in the left wall, if there is one. */
+export function realRoom(w: number, h: number, doors: number[], look: Look, entry: number | null): BufferGeometry {
   const { walls, lip, posts, lamp = hood } = THEMES[look.world];
   const parts: Part[] = [[plain(w + 0.9, 0.5, h + 0.9, w / 2, -0.3, h / 2), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
   const lights = lampsOf(look, sectionsOf(w));
@@ -116,9 +133,12 @@ export function realRoom(w: number, h: number, doors: number[], look: Look): Buf
     parts.push(...lamp(x + wide / 2, lights[i]!.lamp));
   }
   parts.push([slab(w + 0.86, 0.14, 0.5, w / 2, 1.54, -0.2, 0.04), lip], [slab(w + 0.4, 0.09, 0.08, w / 2, 0.045, -0.01, 0.02), lip]);
-  parts.push([slab(0.32, 0.34, h + 0.86, -0.2, 0.05, h / 2, 0.05), lip], [slab(w + 0.86, 0.2, 0.3, w / 2, -0.06, h + 0.18, 0.05), lip]);
+  parts.push([slab(w + 0.86, 0.2, 0.3, w / 2, -0.06, h + 0.18, 0.05), lip]);
   const edges = [-0.4, ...doors.flatMap((d) => [d - 1, d + 1]), h + 0.3];
   for (let i = 0; i < edges.length; i += 2) parts.push([slab(0.32, 0.34, edges[i + 1]! - edges[i]!, w + 0.22, 0.05, (edges[i]! + edges[i + 1]!) / 2, 0.05), lip]);
+  const sides = [-0.38, ...(entry === null ? [] : [entry - 1, entry + 1]), h + 0.43];
+  for (let i = 0; i < sides.length; i += 2) parts.push([slab(0.32, 0.34, sides[i + 1]! - sides[i]!, -0.2, 0.05, (sides[i]! + sides[i + 1]!) / 2, 0.05), lip]);
+  if (entry !== null) for (const s of [-1.1, 1.1]) parts.push([slab(0.32, 1.35, 0.24, -0.2, 0.66, entry + s, 0.04), posts], [plain(0.02, 0.4, 0.05, -0.035, 0.85, entry + s), glow('#ff9a2e', 3)]);
   for (const d of doors) for (const s of [-1.1, 1.1]) parts.push([slab(0.36, 1.35, 0.24, w + 0.24, 0.66, d + s, 0.04), posts], [plain(0.02, 0.4, 0.05, w + 0.055, 0.85, d + s), glow('#ff9a2e', 3)]);
   return forge(parts);
 }

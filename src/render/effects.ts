@@ -162,6 +162,11 @@ export class Effects {
     this.group.add(this.pools, this.blasted, this.scorch, this.glow, this.fires, this.blaze, this.smoke, this.specks);
   }
 
+  /** What is on the floor and stays there. */
+  marks(): InstancedMesh[] {
+    return [this.blasted, this.scorch];
+  }
+
   /** A new room: clear air, and nothing scorched. `standing` is what the air has to go round. */
   reset(w: number, h: number, standing: (Vec & { height: number })[], lamps: Color[]): void {
     this.air = new Air(w, h);
