@@ -9,7 +9,7 @@ Made from `PICKS.md`, which has the user's own words and wins if the two differ.
 - **Things leave the hand they were in.** The miner's own pickaxe, and dynamite that moves with the hand before it is let go.
 - **Under the ribs.** Your dagger and the boarder's: the arm clips into the chest.
 - **Rears up and spits.** Spitter and Hive Queen are the same.
-- **Your sword** (run through) is also the energy sword. The knight has "Down from the shoulder" with the note "same as player sword": ask which of the two is meant.
+- **One sword move for everyone: down from the shoulder.** You, the knight, the duellist and the energy sword. This replaces "Run through", which was picked for you first.
 - **Shotgun** (loaded with one hand) is also the machine gun and laser rifle. The other weapon crosses underneath so that the left arm supports the barrel, and stays by the side at all other times.
 - **Dying does not grow the body.** Crawlers and the plant.
 - **Stunned lasts.** On one knee, or shaking its head, until the stun is over, not just once.
@@ -44,10 +44,12 @@ Made from `PICKS.md`, which has the user's own words and wins if the two differ.
 - Knight: falls apart standing, without going down on a knee.
 - A flying one dies: the blades fly off, but look odd doing it.
 
-## Still to ask
+## The dead stay
 
-- Do the dead smoulder away, or stay on the floor until the fight is over?
-- Which sword move is the knight's (see above)?
+- Bodies lie there until you leave the room. None of the new deaths smoulder away. Except those that leave nothing: the ghost sinks through the floor, and the cinder blows up.
+- A body is scorched if fire or an explosion killed it, or if either reaches it later.
+- Med cells must be easy to see among the bodies.
+- Bodies are only for show: they block nobody, and must not hide red tiles or the pointer. Watch the draw calls with a room full of them.
 
 ## When it goes in
 

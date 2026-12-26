@@ -137,3 +137,10 @@ Word for word, from the page, 26 December 2026. The work is parked again until t
 - Machine gun: none of these (note: same as the shotgun)
 - Laser rifle: none of these (note: same as the shotgun)
 - Acid gun: One big glob
+
+## Afterwards, in the chat
+
+Asked which sword move the knight should use, and whether the dead smoulder away or stay:
+
+- "down from shoulder I think is best and is best for making it universal"
+- "I like the idea that the bodies stay until you leave the room, will need to look at the med cell drops so they are visiable in amoungst the bodies although I want to note I want to change their model, drop rate and what mobs drop them. Also note the bodies should be scorched if they die by fire or if fire/explsions happen on their body after death"
