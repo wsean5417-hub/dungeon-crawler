@@ -39,7 +39,7 @@ export function trackGoal(state: FightState, events: GameEvent[]): void {
   let hurt = false;
   for (const e of events) {
     const hits: Hit[] = 'hits' in e ? e.hits : 'hit' in e ? [e.hit] : [];
-    hurt ||= hits.some((h) => isPlayer(h.target));
+    hurt ||= hits.some((h) => isPlayer(h.target) && h.damage > 0);
     const enemies = hits.filter((h) => !isPlayer(h.target));
     const kills = enemies.filter((h) => h.hp <= 0).length;
     if (goal.kind === 'barrel' && e.type === 'blast') done += kills;

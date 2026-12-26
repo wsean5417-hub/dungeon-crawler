@@ -1,3 +1,5 @@
+import type { Levels, Stats } from './upgrades';
+
 export interface Vec {
   x: number;
   y: number;
@@ -106,6 +108,8 @@ export interface Recruit {
   melee?: MeleeKind;
   gun?: GunKind;
   grenades?: number;
+  /** How many levels of each upgrade. */
+  upgrades?: Levels;
 }
 
 export interface Unit {
@@ -137,6 +141,19 @@ export interface Player extends Unit {
   ended: boolean;
   /** The exit this player is waiting at, or null. The team leaves once everyone standing has picked the same one. */
   leaving: string | null;
+  stats: Stats;
+  /** Shots left this turn for being ready to fire. */
+  snaps: number;
+  /** Damage their armour can still soak up in this room. */
+  plates: number;
+  /** Has been hit since their last turn. */
+  hit: boolean;
+  /** Has used this round's parry. */
+  parried: boolean;
+  /** Their second wind has been used up. */
+  saved: boolean;
+  /** Where they stood when their turn began. */
+  from: Vec;
 }
 
 export interface Enemy extends Unit {
@@ -155,6 +172,15 @@ export interface Enemy extends Unit {
   post: Vec;
   /** Got nowhere last turn, because of fire, a player's aim or its own side. It does not put up with that twice running. */
   waited: boolean;
+  /** Added to all its damage. Only in later worlds. */
+  might?: number;
+}
+
+/** A grenade that has landed. */
+export interface Thrown extends Vec {
+  damage: number;
+  flash?: true;
+  napalm?: true;
 }
 
 /** Plain JSON, so it can be saved or sent over the network as is. */
@@ -169,7 +195,7 @@ export interface FightState {
   /** Med cells dropped by fallen enemies. */
   pickups: Vec[];
   /** Thrown grenades that have not gone off yet. */
-  grenades: Vec[];
+  grenades: Thrown[];
   players: Player[];
   enemies: Enemy[];
   round: number;
@@ -216,6 +242,10 @@ export interface Hit {
   hp: number;
   cover: boolean;
   defended: boolean;
+  /** A parry stopped it. */
+  parried?: true;
+  /** It would have put a player down, but for their second wind. */
+  saved?: true;
 }
 
 /** What happened, in order. The renderer plays these back; it never works out rules itself. */

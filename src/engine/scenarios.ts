@@ -1,4 +1,6 @@
 import { ENEMY, ENEMY_COUNT, GUNS, MAX_PLAYERS, PLAYER } from './balance';
+import type { Scale } from './scaling';
+import { statsFor } from './upgrades';
 import { enemyName } from './names';
 import type { Barrel, Crate, Enemy, EnemyKind, Exit, FightState, Nature, Player, Recruit, ScenarioId, Vec } from './types';
 
@@ -101,7 +103,7 @@ export interface Layout {
  * Puts everyone in place. `seed` decides which enemies get which nature and name. Enemies of the same
  * kind take turns through the natures, so a pair always differs.
  */
-export function setUp(layout: Layout, players: Recruit[], seed: number): FightState {
+export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: Scale): FightState {
   if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error('Player ids must be unique');
   const made: Record<EnemyKind, number> = { crawler: 0, trooper: 0, brute: 0 };
   return {
@@ -112,33 +114,41 @@ export function setUp(layout: Layout, players: Recruit[], seed: number): FightSt
     floor: [],
     pickups: layout.pickups ?? [],
     grenades: [],
-    players: players.map(
-      (p, i): Player => ({
+    players: players.map((p, i): Player => {
+      const stats = statsFor(p.upgrades);
+      return {
         id: p.id,
         name: p.name,
         kind: 'player',
         ...layout.starts[i]!,
-        hp: PLAYER.hp,
-        maxHp: PLAYER.hp,
+        hp: stats.hp,
+        maxHp: stats.hp,
         burning: 0,
         ap: PLAYER.ap,
-        ammo: GUNS[p.gun ?? 'handgun'].clip,
+        ammo: GUNS[p.gun ?? 'handgun'].clip + stats.clip,
         melee: p.melee ?? 'sword',
         gun: p.gun ?? 'handgun',
-        grenades: p.grenades ?? 0,
+        grenades: (p.grenades ?? 0) + stats.grenades,
         struck: false,
         defending: false,
         aiming: null,
         ended: false,
         leaving: null,
-      }),
-    ),
+        stats,
+        snaps: 0,
+        plates: stats.armour.plates,
+        hit: false,
+        parried: false,
+        saved: false,
+        from: { ...layout.starts[i]! },
+      };
+    }),
     enemies: layout.enemies.map(({ kind, x, y }, i): Enemy => {
       const nth = made[kind]++;
       const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + nth) % NATURES[kind].length]!;
-      const { hp } = ENEMY[kind];
+      const hp = scale?.hp[kind] ?? ENEMY[kind].hp;
       // The colon keeps enemy ids from ever matching a player id.
-      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false };
+      return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false, ...(scale?.might && { might: scale.might }) };
     }),
     round: 1,
     alertedAt: layout.quiet ? null : 1,
