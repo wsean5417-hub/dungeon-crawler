@@ -146,7 +146,7 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
     enemies: layout.enemies.map(({ kind, x, y }, i): Enemy => {
       const nth = made[kind]++;
       const nature = NATURES[kind][((seed >>> KINDS.indexOf(kind)) + nth) % NATURES[kind].length]!;
-      const hp = scale?.hp[kind] ?? ENEMY[kind].hp;
+      const hp = Math.round(ENEMY[kind].hp * (scale?.hp ?? 1));
       // The colon keeps enemy ids from ever matching a player id.
       return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false, ...(scale?.might && { might: scale.might }) };
     }),

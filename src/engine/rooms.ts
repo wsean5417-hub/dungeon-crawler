@@ -64,17 +64,19 @@ export interface Door {
 /**
  * Lays out a room at random. The same seed always gives the same room. Layouts are thrown away until one
  * is fair: everything can be reached, there is space around the players, and danger is spread evenly.
- * `lineup` replaces the usual enemies. `world` makes them tougher in the way worlds after the first are.
+ * `lineup` replaces the usual enemies. `stage` counts the worlds from 1, and makes enemies tougher the further it gets.
  */
-export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], world = 1): FightState {
+export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], stage = 1): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
   if (kind === 'crates' || kind === 'mirrors') return makePuzzle(room, kind, seed, players, doors);
   const roll = dice(seed);
   const quiet = kind === 'quiet';
   const hard = kind === 'nest' || kind === 'guards' || kind === 'lair';
   const { w, h } = quiet ? LARGE : SMALL[roll(SMALL.length)]!;
-  const usual = hard && room > 0 ? HARD[kind][room - 1]! : LINEUPS[room]![roll(LINEUPS[room]!.length)]!;
-  const count = lineup?.length ?? Math.round(usual.length * ENEMY_COUNT[players.length - 1]!);
+  const scale = scaleFor(stage);
+  const like = Math.min(room + scale.ahead, ROOMS - 1);
+  const usual = hard && like > 0 ? HARD[kind][like - 1]! : LINEUPS[like]![roll(LINEUPS[like]!.length)]!;
+  const count = lineup?.length ?? Math.round((usual.length + scale.extra) * ENEMY_COUNT[players.length - 1]!);
   const kinds = lineup ?? Array.from({ length: count }, (_, i) => usual[i % usual.length]!);
 
   for (;;) {
@@ -135,7 +137,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       if (at) pickups.push(at);
     }
 
-    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, quiet }, players, seed, scaleFor(world));
+    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, quiet }, players, seed, scale);
     if (!isFair(state)) continue;
     // The first room has a goal too, so that an easy start still gives something to think about. So have some plain ones.
     if (hard || room === 0 || (kind === 'plain' && room < ROOMS - 1 && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
@@ -147,9 +149,9 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
 export const MOST = 6;
 
 /** A room for trying things out, with whichever enemies are asked for and no goal. */
-export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: EnemyKind[], seed: number, player: Recruit, world = 1): FightState {
+export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: EnemyKind[], seed: number, player: Recruit, { stage }: { stage?: number } = {}): FightState {
   if (enemies.length < 1 || enemies.length > MOST) throw new Error(`A test needs 1 to ${MOST} enemies`);
-  return { ...makeRoom(3, kind, seed, [player], undefined, enemies, world), goal: null };
+  return { ...makeRoom(3, kind, seed, [player], undefined, enemies, stage), goal: null };
 }
 
 const startTiles = (middle: number, count: number) => [0, -2, 2, -3].map((dy, i): Vec => ({ x: i % 2, y: middle + dy })).slice(0, count);

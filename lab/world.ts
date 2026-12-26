@@ -2,6 +2,7 @@ import { mix } from '../src/engine/random';
 import { ROOMS } from '../src/engine/rooms';
 import { behind, enterRoom, isHarder, loseLife, nextRoom, offer, startRun } from '../src/engine/run';
 import type { Recruit, RoomKind } from '../src/engine/types';
+import { statsFor } from '../src/engine/upgrades';
 import { fight, type Skill, TOO_LONG } from './player';
 
 export interface WorldResult {
@@ -57,8 +58,8 @@ export function playWorld(seed: number, me: Omit<Recruit, 'id' | 'name'>, skill:
   }
   out.won = run.status === 'cleared';
   out.clean = out.won && out.lost === 0;
-  out.hp = out.won ? run.players[0]!.hp / s_hp(me) : 0;
+  out.hp = out.won ? run.players[0]!.hp / statsFor(me.upgrades).hp : 0;
   return out;
 }
-import { statsFor } from '../src/engine/upgrades';
-const s_hp = (me: Omit<Recruit, 'id' | 'name'>) => statsFor(me.upgrades).hp;
+
+

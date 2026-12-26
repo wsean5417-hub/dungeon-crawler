@@ -1,0 +1,55 @@
+import { dice, mix } from '../src/engine/random';
+import type { Recruit } from '../src/engine/types';
+import { type Levels, suits, UPGRADE_IDS, UPGRADES, type Upgrade, type UpgradeId } from '../src/engine/upgrades';
+
+/** What someone with a plan would buy, in order. For example tank@8 is the first 8 of these. */
+const PLANS: Record<string, UpgradeId[]> = {
+  balanced: ['sword', 'health', 'handgun', 'armour', 'move', 'sword', 'handgun', 'health', 'secondwind', 'clip', 'range', 'sword', 'health', 'handgun', 'armour', 'reload', 'parry', 'move', 'cells', 'double'],
+  damage: ['sword', 'handgun', 'sword', 'handgun', 'sword', 'handgun', 'reload', 'clip', 'double', 'clip', 'pierce', 'lunge', 'shove', 'shove', 'pouch', 'pouch', 'grenade', 'grenade', 'grenade', 'flash'],
+  tank: ['health', 'armour', 'health', 'secondwind', 'armour', 'health', 'cells', 'parry', 'rest', 'cells', 'salvage', 'padding', 'dodge', 'magnet', 'boots'],
+  shooter: ['handgun', 'move', 'range', 'handgun', 'clip', 'move', 'handgun', 'range', 'reload', 'clip', 'double', 'pierce', 'dodge', 'vault', 'quiet', 'quiet'],
+  bomber: ['pouch', 'grenade', 'pouch', 'flash', 'grenade', 'padding', 'grenade', 'napalm', 'health', 'health', 'move', 'armour', 'secondwind', 'health', 'armour', 'move'],
+};
+/** Roughly how much each is worth, for someone who picks the best of three. Taken from the first measurements. */
+const WORTH: Partial<Record<UpgradeId, number>> = {};
+export const value = (id: UpgradeId) => WORTH[id] ?? 1;
+
+/** Other ways an upgrade could work, only to compare them. */
+const IDEAS: Record<string, Omit<Upgrade, 'name' | 'about'>> = {
+  flat: { max: 9, apply: (s, n) => (s.armour.flat += n) },
+  first: { max: 9, apply: (s, n) => (s.armour.first += n) },
+  plates: { max: 20, apply: (s, n) => (s.armour.plates += n) },
+  sword1: { max: 9, apply: (s, n) => (s.damage.sword += n) },
+};
+const REAL = UPGRADE_IDS.slice();
+for (const [id, idea] of Object.entries(IDEAS)) {
+  (UPGRADES as Record<string, Upgrade>)[id] = { name: id, about: '', ...idea };
+  UPGRADE_IDS.push(id as UpgradeId);
+}
+
+export type Kit = Omit<Recruit, 'id' | 'name'>;
+
+/** `any@8` is 8 levels at random, and `pick@8` is the best of three on offer, 8 times. Both differ from seed to seed. */
+export function parse(build: string, seed: number): Kit {
+  const kit: Kit = {};
+  const levels: Levels = {};
+  const add = (id: UpgradeId, n = 1) => (levels[id] = (levels[id] ?? 0) + n);
+  const roll = dice(mix(seed, 77));
+  for (const part of build.split('+')) {
+    const [id, level] = part.split(':') as [string, string?];
+    const [plan, count] = part.split('@') as [string, string?];
+    if (level) add(id as UpgradeId, +level);
+    else if (count && PLANS[plan]) for (const u of PLANS[plan].slice(0, +count)) add(u);
+    else if (count) {
+      for (let i = 0; i < +count; i++) {
+        const open = REAL.filter((u) => (levels[u] ?? 0) < UPGRADES[u].max && suits(u, { ...kit, upgrades: levels }));
+        const offer = Array.from({ length: plan === 'pick' ? 3 : 1 }, () => open.splice(roll(open.length), 1)[0]!);
+        add(offer.reduce((a, b) => (value(b) > value(a) ? b : a)));
+      }
+    } else if (id === 'grenades') kit.grenades = 2;
+    else if (id === 'dagger' || id === 'axe') kit.melee = id;
+    else if (id === 'shotgun') kit.gun = id;
+    else if (id !== 'none') throw new Error(`Unknown: ${id}`);
+  }
+  return { ...kit, upgrades: levels };
+}

@@ -81,6 +81,14 @@ function* walks(s: FightState): Generator<FightState> {
   const field = moveField(s, p);
   const calm = p.burning === 0 && !s.pickups.length && !s.floor.some((f) => f.kind === 'fire');
   const safe = !calm ? null : s.alertedAt === null ? carefulField(s, p) : field;
+  if (safe === field) {
+    // Walking twice in a row was already covered from where the first walk began.
+    if (s.undo.length) return;
+    if (p.ap === 2) {
+      const far = moveField(s, { ...p, stats: { ...p.stats, move: p.stats.move * 2 } });
+      for (let i = 0; i < far.length; i++) if (far[i] !== UNREACHED && far[i]! > p.stats.move) yield { ...s, players: [{ ...p, x: i % GRID_W, y: Math.floor(i / GRID_W), ap: 0 }] };
+    }
+  }
   for (let i = 0; i < field.length; i++) {
     if (field[i] === UNREACHED || field[i] === 0) continue;
     const to = { x: i % GRID_W, y: Math.floor(i / GRID_W) };

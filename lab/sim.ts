@@ -1,43 +1,71 @@
 /**
- * Whole worlds, many times over. Usage: lab/run.sh sim <seconds> <skill> <world> <build...>
+ * Whole worlds, many times over, kept in a file so that it can be stopped and carried on.
+ * Usage: lab/run.sh sim <seconds> <file> <skill> <world> <build...>   plays the next seeds, for the builds that have the fewest first
+ *        MOST=300 stops at that many each, with exit code 9 once there is nothing left to do.
+ *        lab/run.sh sim report <file> [compare]                      shows what is there. `compare` sorts by difference to `none`
  * A build is a list such as sword:2+health:1, with kit words first if wanted: axe+shotgun+grenades+armour:1. `none` has nothing.
- * Every build plays the same seeds in turn, so that luck of the rooms is shared. ± is one standard error.
+ * Every build plays the same seeds, so that luck of the rooms is shared. ± is one standard error: twice that is noise.
  */
-import type { Recruit } from '../src/engine/types';
-import type { UpgradeId } from '../src/engine/upgrades';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { SCALES } from './scales';
+import { parse } from './builds';
 import { SKILLS, type SkillName } from './player';
 import { playWorld, type WorldResult } from './world';
 
-export type Kit = Omit<Recruit, 'id' | 'name'>;
-export function parse(build: string): Kit {
-  const kit: Kit = { upgrades: {} };
-  for (const part of build.split('+')) {
-    const [id, level] = part.split(':') as [string, string?];
-    if (level) kit.upgrades![id as UpgradeId] = +level;
-    else if (id === 'grenades') kit.grenades = 2;
-    else if (id === 'dagger' || id === 'axe') kit.melee = id;
-    else if (id === 'shotgun') kit.gun = id;
+type Row = WorldResult & { key: string; seed: number };
+const FIELDS = ['won', 'clean', 'lost', 'fights', 'rounds', 'hurt', 'stuck', 'hp'] as const;
+
+const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+const error = (list: number[]) => { const m = mean(list); return Math.sqrt(mean(list.map((x) => (x - m) ** 2)) / Math.max(1, list.length - 1)); };
+const pc = (x: number, e: number) => `${(100 * x).toFixed(0).padStart(3)}±${(100 * e).toFixed(0)}%`;
+
+function load(file: string): Map<string, Map<number, Row>> {
+  const all = new Map<string, Map<number, Row>>();
+  if (!existsSync(file)) return all;
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (!line) continue;
+    const [key, seed, ...v] = JSON.parse(line) as [string, number, ...number[]];
+    if (!all.has(key)) all.set(key, new Map());
+    all.get(key)!.set(seed, { key, seed, ...Object.fromEntries(FIELDS.map((f, i) => [f, v[i]])) } as unknown as Row);
   }
-  return kit;
+  return all;
 }
 
-export function summary(list: WorldResult[]) {
-  const n = list.length;
-  const mean = (f: (r: WorldResult) => number) => list.reduce((a, r) => a + f(r), 0) / n;
-  const se = (f: (r: WorldResult) => number) => { const m = mean(f); return Math.sqrt(mean((r) => (f(r) - m) ** 2) / Math.max(1, n - 1)); };
-  const fights = list.reduce((a, r) => a + r.fights, 0);
-  return { n, won: mean((r) => +r.won), wonE: se((r) => +r.won), clean: mean((r) => +r.clean), cleanE: se((r) => +r.clean), lost: mean((r) => r.lost), lostE: se((r) => r.lost), hurt: list.reduce((a, r) => a + r.hurt, 0) / fights, rounds: list.reduce((a, r) => a + r.rounds, 0) / fights, stuck: list.reduce((a, r) => a + r.stuck, 0) };
+function report(file: string, compare: boolean) {
+  const all = load(file);
+  const lines = [...all].map(([key, rows]) => {
+    const list = [...rows.values()];
+    const won = list.map((r) => +r.won);
+    const lost = list.map((r) => r.lost);
+    const fights = mean(list.map((r) => r.fights));
+    // Paired: only seeds that both have played.
+    const base = all.get(key.split(' ').slice(0, 2).join(' ') + ' ' + ((key.split(' ')[2]!.match(/^((axe|dagger|shotgun|grenades)\+)*/)![0].slice(0, -1)) || 'none'));
+    const both = list.filter((r) => base?.has(r.seed));
+    const less = both.map((r) => base!.get(r.seed)!.lost - r.lost);
+    const more = both.map((r) => +r.won - +base!.get(r.seed)!.won);
+    const text = `${key.padEnd(56)} n ${String(list.length).padStart(4)}  won ${pc(mean(won), error(won))}  clean ${pc(mean(list.map((r) => +r.clean)), error(list.map((r) => +r.clean)))}  lives lost ${mean(lost).toFixed(2)}±${error(lost).toFixed(2)}  hurt/fight ${((100 * mean(list.map((r) => r.hurt))) / fights).toFixed(0).padStart(3)}%  rounds ${(mean(list.map((r) => r.rounds)) / fights).toFixed(1).padStart(4)}  stuck ${mean(list.map((r) => r.stuck)).toFixed(2)}${both.length > 1 ? `  | saves ${mean(less).toFixed(2)}±${error(less).toFixed(2)} lives, wins ${mean(more) >= 0 ? '+' : ''}${pc(mean(more), error(more)).trim()}` : ''}`;
+    return { text, sort: compare && less.length ? mean(less) : 0, key };
+  });
+  lines.sort((a, b) => b.sort - a.sort || (a.key < b.key ? -1 : 1));
+  for (const l of lines) console.log(l.text);
 }
-const pc = (x: number) => (100 * x).toFixed(0).padStart(3);
-export const line = (name: string, r: WorldResult[]) => {
-  const s = summary(r);
-  return `${name.padEnd(44)} n ${String(s.n).padStart(4)}  won ${pc(s.won)}±${(100 * s.wonE).toFixed(1)}%  clean ${pc(s.clean)}±${(100 * s.cleanE).toFixed(1)}%  lives lost ${s.lost.toFixed(2)}±${s.lostE.toFixed(2)}  hurt/fight ${pc(s.hurt)}%  rounds ${s.rounds.toFixed(1)}${s.stuck ? `  stuck ${s.stuck}` : ''}`;
-};
 
-const [secs, skill, world, ...builds] = process.argv.slice(2) as [string, SkillName, string, ...string[]];
-if (builds.length) {
-  const kits = builds.map((b) => ({ b, kit: parse(b), r: [] as WorldResult[] }));
+const [secs, file, ...rest] = process.argv.slice(2) as [string, string, ...string[]];
+if (secs === 'report') report(file, rest[0] === 'compare');
+else {
+  const [skill, world, ...builds] = rest as [SkillName, string, ...string[]];
+  const name = (b: string) => `${skill} w${world}${process.env.SCALE ? `/${process.env.SCALE}` : ''} ${b}`;
+  if (process.env.SCALE) SCALES[process.env.SCALE]!();
+  const old = load(file);
+  const at = new Map(builds.map((b) => [b, old.get(name(b))?.size ?? 0]));
   const end = Date.now() + +secs * 1000;
-  for (let seed = 1; Date.now() < end; seed++) for (const k of kits) k.r.push(playWorld(seed * 7919, k.kit, SKILLS[skill], +world));
-  for (const { b, r } of kits) console.log(line(`w${world} ${skill} ${b}`, r));
+  const most = +(process.env.MOST ?? 1e9);
+  while (Date.now() < end) {
+    const b = builds.reduce((x, y) => (at.get(y)! < at.get(x)! ? y : x));
+    const n = at.get(b)! + 1;
+    if (n > most) process.exit(9);
+    const r = playWorld(n * 7919, parse(b, n * 7919), SKILLS[skill], +world);
+    appendFileSync(file, JSON.stringify([name(b), n, ...FIELDS.map((f) => +(+r[f]).toFixed(3))]) + '\n');
+    at.set(b, n);
+  }
 }
