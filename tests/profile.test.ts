@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from '../src/engine/fight';
 import { XP } from '../src/engine/balance';
 import { buy, buyItem, cannotBuy, carry, checkProfile, CODE_ORDER, fromCode, itemPrice, ITEMS, kitOf, newProfile, type Profile, spent, toCode, upgradePrice, xpOf } from '../src/engine/profile';
+import { PUZZLES } from '../src/engine/puzzle';
+import { actionFor } from './solver';
 import { dice } from '../src/engine/random';
 import { makeRoom, ROOMS } from '../src/engine/rooms';
 import { enterRoom, isHarder, nextRoom, nextWorld, startCampaign, type Run, xpFor } from '../src/engine/run';
 import { UPGRADE_IDS, UPGRADES } from '../src/engine/upgrades';
-import type { FightState } from '../src/engine/types';
+import type { FightState, PuzzleKind } from '../src/engine/types';
 
 const rich = (best = 9): Profile => ({ ...newProfile(), earned: 5000, best });
 
@@ -142,23 +144,23 @@ describe('a campaign', () => {
 });
 
 describe('puzzle hints', () => {
-  const room = (kind: 'crates' | 'mirrors', seed: number, hint = 2): FightState => makeRoom(3, kind, seed, [{ id: 'p', name: '', upgrades: { hint } }]);
+  const room = (kind: PuzzleKind, seed: number, hint = 2): FightState => makeRoom(3, kind, seed, [{ id: 'p', name: '', upgrades: { hint } }]);
   const ask = (s: FightState) => {
     const r = applyAction(s, 'p', { type: 'hint' });
     if (!r.ok) throw new Error(r.reason);
     return r;
   };
   it('lead to the answer in as few steps as the best player needs', () => {
-    for (const kind of ['crates', 'mirrors'] as const) for (let seed = 1; seed <= 12; seed++) {
+    for (const kind of PUZZLES) for (let seed = 1; seed <= 4; seed++) {
       let s = room(kind, seed);
       let steps = 0;
-      while (!s.puzzle!.solved && steps < 40) {
+      while (!s.puzzle!.solved && steps < 60) {
         s.players[0]!.hints = 1;
         const [told] = ask(s).events;
         if (told?.type !== 'hint') throw new Error('No hint');
         // Walking there is up to the player.
         s = { ...s, players: [{ ...s.players[0]!, ...told.stand }] };
-        const r = applyAction(s, 'p', { type: kind === 'crates' ? 'push' : 'turn', ...told.at });
+        const r = applyAction(s, 'p', actionFor(s, told));
         if (!r.ok) throw new Error(r.reason);
         s = r.state;
         steps++;

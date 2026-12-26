@@ -4,7 +4,7 @@ import { caught } from './engine/hazards';
 import { applyAction, cannotShove, cannotThrow, carefulField, inBang, intoPassage, lunges, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
 import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, UNREACHED } from './engine/grid';
 import { makeTest, ROOMS } from './engine/rooms';
-import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/puzzle';
+import { cannotPush, cannotTurn, canReset, locked, resetCost, ways, wired } from './engine/puzzle';
 import { gunOf } from './engine/upgrades';
 import { bossOf, enterRoom, loseLife, nextRoom, nextWorld, startCampaign, startRun, type Run, behind, xpFor } from './engine/run';
 import { fromCode, kitOf, newProfile, type Profile, toCode, xpOf } from './engine/profile';
@@ -14,6 +14,7 @@ import { barrelName, THEMES } from './render/theme';
 import type { Action, Barrel, BossKind, Crate, Enemy, EnemyKind, FightState, GameEvent, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, puzzleHint, roomName, SIGNS } from './ui/doors';
 import { keeps, load, type Save, store, watchOthers } from './ui/save';
+import type { PuzzleKind } from './engine/types';
 import { Shop } from './ui/shop';
 import { nextTip } from './ui/tips';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
@@ -365,7 +366,15 @@ function play() {
   }
   run = next;
   test = false;
-  begin(fight ?? enterRoom(next));
+  try {
+    begin(fight ?? enterRoom(next));
+  } catch (e) {
+    // Better to lose what was done in the room than to be shut out of the run for good.
+    if (!fight) throw e;
+    console.warn(e);
+    fight = null;
+    begin(enterRoom(next));
+  }
   if (!fight) showTitle(next);
 }
 
@@ -494,7 +503,11 @@ const isBarrel = (t: Target): t is Barrel => 'leaves' in t;
 /** Everything that can be attacked. */
 const targets = (s: FightState): Target[] => [...s.enemies, ...s.barrels];
 /** Crates to push and mirrors to turn, while the door is locked. */
-const pieces = (s: FightState): Crate[] => (locked(s) ? s.crates.filter((c) => c.loose || c.mirror) : []);
+const pieces = (s: FightState): Crate[] => (locked(s) ? s.crates.filter((c) => c.loose || c.mirror || c.lamp !== undefined) : []);
+/** Where the player can slide or step to next, in rooms where they cannot simply walk. */
+const landings = (s: FightState): Vec[] => ways(s, me(s)).map((path) => path.at(-1)!);
+/** What each kind of puzzle asks for, once a hint shows where. */
+const TOLD: Record<PuzzleKind, string> = { crates: 'then push the crate', mirrors: 'then turn the mirror', ice: 'then slide to the tile', circuit: 'then step on the plate', lamps: 'then press the lamp' };
 const cannotUse = (s: FightState, c: Crate) => (c.loose ? cannotPush(s, me(s), c) : cannotTurn(me(s), c));
 
 /** Nothing can be pressed until this is over. */
@@ -598,6 +611,7 @@ function choose(tile: Vec | null, enemy: Target | Crate | null) {
   if (enemy && !('id' in enemy)) void act({ type: enemy.loose ? 'push' : 'turn', x: enemy.x, y: enemy.y });
   else if (enemy) select(enemy.id === selected ? null : enemy.id);
   else if (selected) select(null);
+  else if (tile && state && !canReach(tile) && landings(state).some((t) => t.x === tile.x && t.y === tile.y)) void act({ type: 'step', x: tile.x, y: tile.y });
   else if (tile && canReach(tile)) void act({ type: 'move', x: tile.x, y: tile.y });
 }
 
@@ -876,7 +890,7 @@ const describeDoor = (i: number) => {
 
 const PRESS = matchMedia('(hover: none)').matches ? 'Tap' : 'Click';
 const restingHint = () => {
-  if (state && locked(state)) return told ? `Stand on the gold tile, then ${state.puzzle!.kind === 'mirrors' ? 'turn the mirror' : 'push the crate'} that is lit up` : goalNote;
+  if (state && locked(state)) return told ? `Stand on the gold tile, ${TOLD[state.puzzle!.kind]} that is lit up` : goalNote;
   if (state?.status === 'exploring') {
     const two = state.exits.length > 1;
     if (doorSteps(state).every((n) => n === Infinity)) return two ? 'Walk to a lit passage. The ordinary one, or the one with a sign?' : 'Room clear. Walk to the lit passage to leave';
@@ -984,7 +998,9 @@ function paint(s = state) {
   const stuck = piece && cannotUse(s, piece);
   // Where a crate would go.
   const to = piece?.loose && !stuck ? tileIndex(2 * piece.x - me(s).x, 2 * piece.y - me(s).y) : -1;
-  if (!busy && !over(s)) hint(piece ? (stuck ?? (piece.loose ? 'Push it away from you' : 'Turn this mirror')) : spot ? describeDoor(spot.door) : barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
+  /** Lamps that would change, and tiles that can be slid or stepped to. */
+  const steps = new Set(busy || !locked(s) ? [] : (piece?.lamp !== undefined ? s.crates.filter((c) => c.lamp !== undefined && wired(piece, c)) : landings(s).filter((t) => !canReach(t))).map((t) => tileIndex(t.x, t.y)));
+  if (!busy && !over(s)) hint(piece ? (stuck ?? (piece.loose ? 'Push it away from you' : piece.mirror ? 'Turn this mirror' : 'Press it to switch every lamp marked')) : steps.has(lit) ? (s.puzzle!.kind === 'ice' ? 'Slide to here' : 'Step on it') : spot ? describeDoor(spot.door) : barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
   const usable = doorSteps(s).map((n) => n < Infinity);
   const walking = !!reach && !target && !under && !aiming;
   const into = s.exits.map((e) => (walking ? intoPassage(s, me(s), e) : []));
@@ -998,7 +1014,7 @@ function paint(s = state) {
       : barrel ? (caught(s, barrel, at(i)) ? 'blast' : null)
       : told && i === tileIndex(told.stand.x, told.stand.y) ? 'gun'
       : told && i === tileIndex(told.at.x, told.at.y) ? 'aim'
-      : (watched.has(i) && !from) || i === to ? 'aim'
+      : (watched.has(i) && !from) || i === to || steps.has(i) ? 'aim'
       : throwing ? (aimTile && cannotThrow(s, me(s), aimTile) === null ? (inBang(aimTile, at(i)) ? 'blast' : null) : cannotThrow(s, me(s), at(i)) === null && i % GRID_W < s.w && i < s.h * GRID_W ? 'gun' : null)
       : aiming ? (!aimTile && distance(me(s), at(i)) > 0 && distance(me(s), at(i)) <= range && sees(s, me(s), at(i)) ? 'gun' : null)
       : !from ? null

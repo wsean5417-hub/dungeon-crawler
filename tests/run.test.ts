@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_HEALTH, LIVES } from '../src/engine/balance';
+import { isPuzzle, PUZZLES } from '../src/engine/puzzle';
 import { ROOMS } from '../src/engine/rooms';
 import type { WorldId } from '../src/engine/types';
 import { bossOf, enterRoom, behind, isHarder, loseLife, meanings, nextRoom, offer, startRun, type Run } from '../src/engine/run';
@@ -118,12 +119,15 @@ describe('choosing a door', () => {
       expect(special.at(-1)).toBe(special[0]);
       if (special.length === 3) expect(isHarder(special[1]!)).toBe(!isHarder(special[0]!));
       if (isHarder(special[0]!)) count.harder++;
-      for (const kind of ['quiet', 'crates', 'mirrors']) expect(rooms.filter((room) => offer(seed, room).usual === kind)).toHaveLength(1);
+      expect(rooms.filter((room) => offer(seed, room).usual === 'quiet')).toHaveLength(1);
+      const puzzles = rooms.map((room) => offer(seed, room).usual).filter(isPuzzle);
+      expect(new Set(puzzles).size).toBe(2);
+      expect(puzzles).toHaveLength(2);
       for (const room of rooms) {
         const o = offer(seed, room);
-        expect(['plain', 'quiet', 'crates', 'mirrors']).toContain(o.usual);
+        expect(['plain', 'quiet', ...PUZZLES]).toContain(o.usual);
         // Puzzles are never beside a special door, or that would be a way round them.
-        if (o.usual === 'crates' || o.usual === 'mirrors') expect(o.special).toBeNull();
+        if (isPuzzle(o.usual)) expect(o.special).toBeNull();
         expect(behind(seed, room)).toHaveLength(o.special ? 2 : 1);
         if (o.special) count.all++;
         if (o.special && o.first) count.first++;

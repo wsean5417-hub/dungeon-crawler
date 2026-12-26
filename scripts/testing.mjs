@@ -164,6 +164,7 @@ async function playOn([name, options, kit]) {
   await (end.status === 'lost' ? press('#play-testing') : press('#quit'));
   await page.waitForSelector('#testing:not([hidden])');
   await press('#testing-back');
+  if (await page.isVisible('#play-quit')) errors.push('The testing area left a run behind');
   await press('#play-run');
   await settle();
   if (await page.isVisible('#throw')) errors.push('The grenade button is still there in a run');

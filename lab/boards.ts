@@ -1,0 +1,275 @@
+/**
+ * Searches for puzzle layouts: node boards.js <kind> <early|late> <seconds> <seed>. Prints the best ones found, one a
+ * line, with a score first. lab/pick.py then writes src/engine/layouts.ts from all of them.
+ */
+import { INNER, readLayout } from '../src/engine/boards';
+import { GRID_W } from '../src/engine/balance';
+import { solution, type Step } from '../src/engine/hint';
+import { trace } from '../src/engine/puzzle';
+import type { Crate, FightState, Player, PuzzleKind, Vec } from '../src/engine/types';
+
+const [kind, when, seconds, seed] = process.argv.slice(2) as [PuzzleKind, 'early' | 'late', string, string];
+const late = when === 'late';
+const { w: W, h: H } = INNER;
+let s = Number(seed) * 2654435761;
+const rnd = () => {
+  s = (s + 0x6d2b79f5) | 0;
+  let t = Math.imul(s ^ (s >>> 15), 1 | s);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const roll = (n: number) => Math.floor(rnd() * n);
+const between = (a: number, b: number) => a + roll(b - a + 1);
+const blank = (c: string) => Array.from({ length: H }, () => Array<string>(W).fill(c));
+const join = (rows: string[][]) => rows.map((r) => r.join('')).join(' ');
+/** Puts a mark on so many tiles that still hold another. */
+const strew = (rows: string[][], on: string, mark: string, count: number) => {
+  const put: Vec[] = [];
+  for (let tries = 0; put.length < count && tries < 500; tries++) {
+    const [x, y] = [roll(W), roll(H)];
+    if (rows[y]![x] !== on) continue;
+    rows[y]![x] = mark;
+    put.push({ x, y });
+  }
+  return put;
+};
+const me = { x: 0, y: 0 } as Player;
+const solve = (layout: string) => {
+  const b = readLayout(kind, layout);
+  return solution({ w: 12, h: 10, ...b, puzzle: { ...b.puzzle, solved: false } } as unknown as FightState, me);
+};
+/** Times the solver has to leave one crate for another. */
+const switches = (steps: Step[]) => steps.filter((s, i) => i && !(s.stand.x === steps[i - 1]!.at.x && s.stand.y === steps[i - 1]!.at.y)).length;
+
+const SIZE = 120;
+const at = (x: number, y: number) => y * GRID_W + x;
+const DIRS = [1, -1, GRID_W, -GRID_W];
+const ok = (from: number, d: number) => {
+  const to = from + d;
+  return to >= 0 && to < SIZE && (Math.abs(d) > 1 || Math.floor(to / GRID_W) === Math.floor(from / GRID_W)) ? to : -1;
+};
+
+/** Pulls three crates back from their plates, as far as it goes. */
+function crates(): [number, string] | null {
+  const rows = blank('.');
+  strew(rows, '.', '#', between(15, 23));
+  const plates = strew(rows, '.', 'x', 3).map((p) => at(p.x + INNER.x, p.y + INNER.y));
+  if (plates.length < 3) return null;
+  const walls = new Uint8Array(SIZE);
+  rows.forEach((r, y) => r.forEach((c, x) => c === '#' && (walls[at(x + INNER.x, y + INNER.y)] = 1)));
+  const [least, most] = late ? [12, 18] : [8, 11];
+  const solid = new Uint8Array(SIZE);
+  const reach = new Uint8Array(SIZE);
+  const q = new Int16Array(SIZE);
+  const flood = (from: number, loose: number[]) => {
+    solid.set(walls);
+    for (const i of loose) solid[i] = 1;
+    reach.fill(0);
+    reach[from] = 1;
+    let [name, tail] = [from, 1];
+    q[0] = from;
+    for (let head = 0; head < tail; head++) {
+      const i = q[head]!;
+      if (i < name) name = i;
+      for (const d of DIRS) {
+        const n = ok(i, d);
+        if (n < 0 || solid[n] || reach[n]) continue;
+        reach[n] = 1;
+        q[tail++] = n;
+      }
+    }
+    return name;
+  };
+  type Node = { loose: number[]; from: number; depth: number; last: number; turns: number };
+  const seen = new Set<number>();
+  const list: Node[] = [{ loose: plates, from: 0, depth: 0, last: -1, turns: 0 }];
+  let best: Node | null = null;
+  let score = -1;
+  for (const n of list) {
+    let key = flood(n.from, n.loose);
+    for (const i of n.loose.slice().sort((a, b) => a - b)) key = key * SIZE + i;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (seen.size > 60_000) break;
+    if (n.depth >= least && reach[0] && !n.loose.some((i) => plates.includes(i) || i % GRID_W < INNER.x || i % GRID_W >= INNER.x + W)) {
+      const value = n.turns * 2 + n.depth;
+      if (value > score) [best, score] = [n, value];
+    }
+    if (n.depth === most) continue;
+    n.loose.forEach((crate, c) => {
+      for (const d of DIRS) {
+        const near = ok(crate, d);
+        const far = near < 0 ? -1 : ok(near, d);
+        if (far < 0 || !reach[near] || solid[far]) continue;
+        const loose = n.loose.slice();
+        loose[c] = near;
+        list.push({ loose, from: far, depth: n.depth + 1, last: c, turns: n.turns + (c === n.last ? 0 : 1) });
+      }
+    });
+  }
+  if (!best) return null;
+  for (const i of best.loose) rows[Math.floor(i / GRID_W) - INNER.y]![(i % GRID_W) - INNER.x] = 'o';
+  const layout = join(rows);
+  const steps = solve(`${layout} 0`);
+  if (!steps || steps.length < least) return null;
+  return [switches(steps) * 2 + steps.length * 0.5, `${layout} ${steps.length}`];
+}
+
+/** One beam, or two that share some of their mirrors. */
+function mirrors(): [number, string] | null {
+  const rows = blank('.');
+  strew(rows, '.', '#', between(4, 8));
+  const count = late ? 11 : 8;
+  const spots = strew(rows, '.', '/', count);
+  const w = 12;
+  const h = 10;
+  const blocks: Crate[] = [];
+  rows.forEach((r, y) => r.forEach((c, x) => c === '#' && blocks.push({ x: x + INNER.x, y: y + INNER.y })));
+  const set = (bits: number): Crate[] => [...blocks, ...spots.map((t, i): Crate => ({ x: t.x + INNER.x, y: t.y + INNER.y, mirror: (bits >> i) & 1 ? '\\' : '/' }))];
+  const froms: Vec[] = [];
+  while (froms.length < (late ? 2 : 1)) {
+    const f = { x: INNER.x + roll(W), y: roll(2) ? -1 : h };
+    if (!froms.some((o) => o.x === f.x)) froms.push(f);
+  }
+  const through = (t: Vec) => t.y < 0 || t.y >= h;
+  const all = Array.from({ length: 1 << count }, (_, bits) => {
+    const crates = set(bits);
+    return froms.map((from) => {
+      const path = trace(crates, w, h, from, { x: 0, y: from.y < 0 ? 1 : -1 });
+      const used = spots.reduce((n, t, i) => (path.some((p) => p.x === t.x + INNER.x && p.y === t.y + INNER.y) ? n | (1 << i) : n), 0);
+      return { end: path.at(-1)!, used };
+    });
+  });
+  const ones = (n: number) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
+  // Where everything can end at once, inside the columns a layout covers, and by which settings.
+  const ends = new Map<string, number[]>();
+  all.forEach((beams, bits) => {
+    if (!beams.every(({ end }) => through(end) && end.x >= INNER.x && end.x < INNER.x + W)) return;
+    const spotsUsed = [...froms, ...beams.map((b) => b.end)].map((t) => `${t.x},${t.y}`);
+    if (new Set(spotsUsed).size < spotsUsed.length) return;
+    const key = beams.map(({ end }) => `${end.x},${end.y}`).join();
+    ends.set(key, [...(ends.get(key) ?? []), bits]);
+  });
+  let found: [number, string] | null = null;
+  const least = late ? 5 : 4;
+  for (const bits of ends.values()) {
+    // Few ways to do it, and all of them over many mirrors.
+    const used = Math.min(...bits.map((b) => ones(all[b]!.reduce((n, beam) => n | beam.used, 0))));
+    if (used < (late ? 8 : 6)) continue;
+    // Beams that cross and share make the best ones.
+    const shared = late ? Math.min(...bits.map((b) => ones(all[b]![0]!.used & all[b]![1]!.used))) : 0;
+    for (let tries = 0; tries < 60; tries++) {
+      const start = roll(1 << count);
+      const turns = Math.min(...bits.map((b) => ones(b ^ start)));
+      if (turns < least || turns > least + 2) continue;
+      // Where beams begin and end is never a doorway: those are in the walls left and right.
+      if (all[start]!.some(({ end }) => end.x < 0 || end.x >= w)) continue;
+      const score = used * 2 + shared * 3 + turns - bits.length / 8;
+      if (found && found[0] >= score) continue;
+      const lay = rows.map((r) => r.slice());
+      spots.forEach((t, i) => (lay[t.y]![t.x] = (start >> i) & 1 ? '\\' : '/'));
+      const name = (t: Vec) => `${t.y < 0 ? 't' : 'b'}${t.x - INNER.x}`;
+      found = [score, `${join(lay)} ${turns} ${froms.map((f, i) => name(f) + name(all[bits[0]!]![i]!.end)).join(' ')}`];
+    }
+  }
+  if (!found) return null;
+  // Everything can be walked to, and it is as many turns as promised.
+  return solve(found[1])?.length === Number(found[1].split(' ')[H]) ? found : null;
+}
+
+function ice(): [number, string] | null {
+  const rows = blank('-');
+  strew(rows, '-', '#', late ? between(14, 24) : between(10, 20));
+  strew(rows, '-', '+', late ? 3 : 2);
+  const steps = solve(`${join(rows)} 0`);
+  if (!steps || steps.length < (late ? 9 : 6) || steps.length > (late ? 15 : 8)) return null;
+  // Time spent on the ice, rather than walking round it.
+  const onIce = steps.filter((s) => rows[s.at.y - INNER.y]?.[s.at.x - INNER.x]).length;
+  // Nobody may be trapped for good, going round in circles on the ice.
+  const layout = `${join(rows)} ${steps.length}`;
+  const b = readLayout('ice', layout);
+  const state = { w: 12, h: 10, ...b, puzzle: { ...b.puzzle, solved: false } } as unknown as FightState;
+  const free = b.floor.every((f) => solution(state, { x: f.x, y: f.y } as Player));
+  return free ? [onIce * 2 + steps.length, layout] : null;
+}
+
+/** A long line that keeps to itself, over as few tiles as possible, with little choice of where to begin. */
+function circuit(): [number, string] | null {
+  const rows = blank('.');
+  const length = late ? between(32, 40) : between(20, 25);
+  let [x, y] = [roll(W), roll(H)];
+  const path: Vec[] = [];
+  while (path.length < length) {
+    rows[y]![x] = 'x';
+    path.push({ x, y });
+    // Towards tiles with little room left, which packs the line together.
+    const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: x + dx!, y: y + dy! })).filter((t) => rows[t.y]?.[t.x] === '.');
+    if (!next.length) break;
+    const room = (t: Vec) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => rows[t.y + dy!]?.[t.x + dx!] === '.').length + rnd() * 1.6;
+    ({ x, y } = next.reduce((a, b) => (room(b) < room(a) ? b : a)));
+  }
+  if (path.length < length) return null;
+  strew(rows, '.', '#', between(3, 6));
+  const layout = `${join(rows)} ${length}`;
+  if (solve(layout)?.length !== length) return null;
+  // How often someone fails who only avoids walking into a dead end they can see.
+  const tiles = path;
+  const open = (t: Vec, left: Set<number>) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => (t.y + dy!) * 20 + t.x + dx!).filter((i) => left.has(i));
+  let wins = 0;
+  const TRIES = 300;
+  for (let n = 0; n < TRIES; n++) {
+    const left = new Set(tiles.map((t) => t.y * 20 + t.x));
+    let here = tiles[roll(tiles.length)]!;
+    left.delete(here.y * 20 + here.x);
+    while (left.size) {
+      const next = open(here, left);
+      if (!next.length) break;
+      const count = (i: number) => open({ x: i % 20, y: Math.floor(i / 20) }, left).length + rnd() * 1.2;
+      const go = next.reduce((a, b) => (count(b) < count(a) ? b : a));
+      left.delete(go);
+      here = { x: go % 20, y: Math.floor(go / 20) };
+    }
+    if (!left.size) wins++;
+  }
+  // Long corridors leave nothing to think about.
+  const wide = tiles.filter((t) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => rows[t.y + dy!]?.[t.x + dx!] === 'x').length > 2).length / tiles.length;
+  return [(100 - (100 * wins) / TRIES) * wide, layout];
+}
+
+/** Lamps two tiles apart, of which some are missing. */
+function lamps(): [number, string] | null {
+  const rows = blank('.');
+  const count = late ? between(12, 14) : between(8, 10);
+  const spots: Vec[] = [];
+  while (spots.length < count) {
+    const t = { x: 2 * roll(4), y: 2 * roll(4) };
+    if (!spots.some((o) => o.x === t.x && o.y === t.y)) spots.push(t);
+  }
+  for (const { x, y } of spots) rows[y]![x] = roll(3) ? '0' : '1';
+  // Every lamp is wired to another.
+  if (spots.some((a) => !spots.some((b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 2))) return null;
+  // Crates between lamps, where they cannot shut anything in.
+  const free = spots.filter(({ x, y }) => x < 6 && rows[y]![x + 2] !== '.' && !roll(5));
+  for (const { x, y } of free.slice(0, 3)) rows[y]![x + 1] = '#';
+  const steps = solve(`${join(rows)} 0`);
+  if (!steps || steps.length < (late ? 6 : 4) || steps.length > (late ? 8 : 5)) return null;
+  const off = rows.flat().filter((c) => c === '0').length;
+  // Not simply every lamp that is off.
+  const pressedOn = steps.filter(({ at }) => rows[at.y - INNER.y]![at.x - INNER.x] === '1').length;
+  return [steps.length * 3 + pressedOn * 2 - off / 2 + rnd(), `${join(rows)} ${steps.length}`];
+}
+
+const make = { crates, mirrors, ice, circuit, lamps }[kind];
+const best: [number, string][] = [];
+const until = Date.now() + Number(seconds) * 1000;
+let tried = 0;
+while (Date.now() < until) {
+  tried++;
+  const found = make();
+  if (!found) continue;
+  best.push(found);
+  if (best.length > 400) best.sort((a, b) => b[0] - a[0]).splice(120);
+}
+best.sort((a, b) => b[0] - a[0]);
+console.error(`${kind} ${when}: ${tried} tried, ${best.length} kept`);
+for (const [score, layout] of best.slice(0, 120)) console.log(`${score.toFixed(1)}\t${layout}`);

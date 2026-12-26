@@ -32,7 +32,7 @@ import {
 import { markOf, spill, type Symbol, wayOut } from './emblem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
-import { flipped, trace } from '../engine/puzzle';
+import { litOf, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
@@ -56,6 +56,7 @@ const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };
 
 /** What a plate or lamp looks like before and after it has what it needs. */
 const WAITING = new Color(0xff9a3d);
+const OFF = new Color(0x39424c);
 /** A tile in the passage behind a door. */
 export interface Spot {
   door: number;
@@ -65,9 +66,12 @@ export interface Spot {
 /** The light in an open doorway: out of reach, and close enough to use. */
 const DOORWAY = { far: new Color(0x36a578), near: new Color(0x5ff0b0) };
 const DONE = new Color(0x6fe08a);
-const BEAM = new Color(0xff5a4d);
+/** One for each beam. What it still has to reach glows faintly in the same colour. */
+const BEAMS = [new Color(0xff4a3d), new Color(0x3da5ff)];
+const FAINT = BEAMS.map((c) => c.clone().multiplyScalar(0.45));
+const LAST = new Color(0xffe066);
 /** More than any puzzle uses. */
-const PIECES = 12;
+const PIECES = 64;
 
 const matrix = new Matrix4();
 const add = (to: Color, c: Color, much: number) => to.setRGB(to.r + c.r * much, to.g + c.g * much, to.b + c.b * much);
@@ -203,6 +207,8 @@ export class View {
   orbit: { yaw: number; pitch: number; far: number; x: number; y: number; z: number } | null = null;
   private pins: { el: HTMLElement; x: number; y: number; up: number; size: { w: number; h: number } | null }[] = [];
   private puzzle: Puzzle | null = null;
+  /** The plates that are lit, in the order they were. */
+  private lit: number[] = [];
   private world: WorldId = 'station';
   private crateList: Crate[] = [];
   private cellList: Vec[] = [];
@@ -296,10 +302,10 @@ void main() {
     this.loose = many(PIECES);
     this.mirrors = many(PIECES);
     this.plates = many(PIECES);
-    this.lamps = many(2);
+    this.lamps = many(PIECES);
     this.beam = many(2 * TILES);
     this.beam.geometry = new BoxGeometry(1, 1, 1);
-    this.beam.material = new MeshBasicMaterial({ color: 0xff5a4d });
+    this.beam.material = new MeshBasicMaterial();
     this.beam.castShadow = false;
     const strip = new PlaneGeometry(1.5, 1.98).rotateX(-Math.PI / 2);
     const glowing = spill();
@@ -701,7 +707,7 @@ void main() {
     this.clear.array.fill(0);
     this.setGrenades(state.grenades);
     this.puzzle = state.puzzle;
-    this.setPieces(state.crates);
+    this.setPieces(state.crates, litOf(state.puzzle));
     this.setMedCells(state.pickups);
     this.setDropped(state.enemies);
     this.setBarrels(state.barrels);
@@ -860,8 +866,9 @@ void main() {
   }
 
   /** Shows where the parts of the puzzle are, and what the beam and plates make of it. */
-  setPieces(crates: Crate[]): void {
+  setPieces(crates: Crate[], lit = this.lit): void {
     this.crateList = crates;
+    this.lit = lit;
     const { puzzle } = this;
     for (const m of this.puzzleMeshes) m.count = 0;
     if (puzzle) {
@@ -877,31 +884,43 @@ void main() {
         if (c.loose) put((matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5), this.loose));
         if (c.mirror) put((matrix.makeRotationY(c.mirror === '/' ? Math.PI / 4 : -Math.PI / 4).setPosition(c.x + 0.5, 0, c.y + 0.5), this.mirrors));
       }
-      if (puzzle.kind === 'crates') {
+      for (const c of crates) if (c.lamp !== undefined) {
+        put((matrix.makeScale(1.35, 1.35, 1.35).setPosition(c.x + 0.5, 0, c.y + 0.5), this.lamps));
+        tint(this.lamps, this.lamps.count - 1, c.lamp ? DONE : OFF);
+      }
+      if ('plates' in puzzle) {
         puzzle.plates.forEach((p, i) => {
           put((matrix.makeTranslation(p.x + 0.5, 0.01, p.y + 0.5), this.plates));
-          tint(this.plates, i, crates.some((c) => c.loose && c.x === p.x && c.y === p.y) ? DONE : WAITING);
+          // The end of a line stands out, as that is where it goes on.
+          tint(this.plates, i, i === lit.at(-1) && puzzle.kind === 'circuit' && lit.length < puzzle.plates.length ? LAST : lit.includes(i) || crates.some((c) => c.loose && c.x === p.x && c.y === p.y) ? DONE : WAITING);
         });
-      } else {
-        const path = trace(crates, this.w, this.h, puzzle.from, puzzle.dir);
+      }
+      for (const [nth, { from, dir, to }] of puzzle.kind === 'mirrors' ? puzzle.beams.entries() : []) {
+        const path = trace(crates, this.w, this.h, from, dir);
         // Points outside the room move to the wall.
         const spots = path.map((t) => ({ x: Math.max(0.08, Math.min(this.w - 0.06, t.x + 0.5)), y: Math.max(0.06, Math.min(this.h + 0.1, t.y + 0.5)) }));
         for (let i = 1; i < spots.length; i++) {
           const [a, b] = [spots[i - 1]!, spots[i]!];
           const thick = 0.09;
           put((matrix.makeScale(Math.abs(b.x - a.x) + thick, thick, Math.abs(b.y - a.y) + thick).setPosition((a.x + b.x) / 2, 0.45, (a.y + b.y) / 2), this.beam));
+          tint(this.beam, this.beam.count - 1, BEAMS[nth]!);
         }
         const end = path.at(-1)!;
-        [puzzle.from, puzzle.to].forEach((t, i) => {
+        [from, to].forEach((t, i) => {
           const across = t.x < 0 || t.x >= this.w;
           matrix.makeRotationY(across ? Math.PI / 2 : 0).setPosition(Math.max(0.08, Math.min(this.w - 0.06, t.x + 0.5)), 0, Math.max(0.06, Math.min(this.h + 0.1, t.y + 0.5)));
           put(this.lamps);
-          tint(this.lamps, i, i === 0 ? BEAM : end.x === t.x && end.y === t.y ? DONE : WAITING);
+          tint(this.lamps, this.lamps.count - 1, i === 0 ? BEAMS[nth]! : end.x === t.x && end.y === t.y ? DONE : FAINT[nth]!);
         });
       }
     }
     for (const m of this.puzzleMeshes) m.visible = m.count > 0;
     this.invalidate();
+  }
+
+  /** Lights plates. */
+  setLit(lit: number[]): void {
+    this.setPieces(this.crateList, lit);
   }
 
   /** Slides a crate, one step at a time as the pusher walks. */
@@ -915,16 +934,17 @@ void main() {
     this.setPieces(this.crateList.map((c, i) => (i === index ? { ...c, x: to.x, y: to.y } : c)));
   }
 
-  /** Swings a mirror round, and then shows where the beam goes. */
-  async swing(index: number): Promise<void> {
+  /** Swings a mirror round, and then shows where the beam goes. Lamps just change. */
+  async swing(index: number, after: Crate[]): Promise<void> {
     const crate = this.crateList[index]!;
+    if (!crate.mirror) return this.setPieces(after);
     const nth = this.crateList.slice(0, index).filter((c) => c.mirror).length;
     const from = crate.mirror === '/' ? Math.PI / 4 : -Math.PI / 4;
     await this.tween(180, (t) => {
       this.mirrors.setMatrixAt(nth, matrix.makeRotationY(from + (t * Math.PI) / 2).setPosition(crate.x + 0.5, 0, crate.y + 0.5));
       this.mirrors.instanceMatrix.needsUpdate = true;
     });
-    this.setPieces(this.crateList.map((c, i) => (i === index ? flipped(c) : c)));
+    this.setPieces(after);
   }
 
   setMedCells(cells: Pickup[]): void {
@@ -944,7 +964,7 @@ void main() {
   private setCrates(crates: Crate[], wrecks: Vec[]): void {
     // Furthest first, because they can be see-through.
     this.tallList = crates.filter((c) => c.tall).sort(this.turned ? (a, b) => b.x - a.x : (a, b) => a.y - b.y);
-    const low = crates.filter((c) => !c.tall && !c.loose && !c.mirror);
+    const low = crates.filter((c) => !c.tall && !c.loose && !c.mirror && c.lamp === undefined);
     for (const [mesh, list] of [[this.crates, low.filter((c) => !c.broken)], [this.broken, low.filter((c) => c.broken)], [this.tall, this.tallList], [this.wrecks, wrecks]] as [InstancedMesh, Vec[]][]) {
       // What is broken is turned a different way each time.
       const turned = mesh === this.broken || mesh === this.wrecks;

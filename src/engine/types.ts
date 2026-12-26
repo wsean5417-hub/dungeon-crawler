@@ -14,7 +14,8 @@ export interface Exit {
 }
 
 /** What a room is like. Three are safer than usual, and three are harder but come with a goal. */
-export type RoomKind = 'plain' | 'quiet' | 'medbay' | 'store' | 'nest' | 'guards' | 'lair' | 'crates' | 'mirrors' | 'boss';
+export type PuzzleKind = 'crates' | 'mirrors' | 'ice' | 'circuit' | 'lamps';
+export type RoomKind = 'plain' | 'quiet' | 'medbay' | 'store' | 'nest' | 'guards' | 'lair' | PuzzleKind | 'boss';
 
 export type GoalKind =
   /** Clear the room without losing health. */
@@ -32,13 +33,26 @@ export type GoalKind =
   /** Open the door in at most `need` pushes. */
   | 'pushes'
   /** The same with turned mirrors. */
-  | 'turns';
+  | 'turns'
+  /** The same with slides over ice. */
+  | 'slides'
+  /** The same with lamps pressed. */
+  | 'presses'
+  /** Walk the circuit without taking a step back. */
+  | 'steps';
+
+/** Comes in at `from`, just outside the room, and has to leave it at `to`. */
+export interface Beam {
+  from: Vec;
+  dir: Vec;
+  to: Vec;
+}
 
 /** What keeps the door shut in a puzzle room. There are no enemies and no turns. */
 export type Puzzle = {
   solved: boolean;
-  /** The last push or turn, with where the player stood, unless it was undone. */
-  log: { crate: number; by: string; x: number; y: number }[];
+  /** The last step, with what was pushed or turned, or which plates were lit, and where the player stood. Empty once undone. */
+  log: { crate: number; by: string; x: number; y: number; lit?: number[] }[];
   /** Steps that can no longer be undone, or were. They still count for the goal. */
   dropped: number;
   /** How the room looked at first. */
@@ -46,8 +60,14 @@ export type Puzzle = {
 } & (
   /** Every plate needs a crate on it. */
   | { kind: 'crates'; plates: Vec[] }
-  /** The beam comes in at `from`, just outside the room, and has to leave it at `to`. */
-  | { kind: 'mirrors'; from: Vec; dir: Vec; to: Vec }
+  /** Every beam has to leave the room at its own lamp. */
+  | { kind: 'mirrors'; beams: Beam[] }
+  /** Whoever steps on the ice slides until something stops them. Stopping on a plate lights it. */
+  | { kind: 'ice'; plates: Vec[]; lit: number[] }
+  /** Plates are lit by walking over them, each only once, in one unbroken line. `lit` is in the order they were walked. */
+  | { kind: 'circuit'; plates: Vec[]; lit: number[] }
+  /** Every lamp has to be on. Pressing one also switches the closest ones, two tiles away. */
+  | { kind: 'lamps' }
 );
 
 /** Something extra to do in a room. It is never needed to get out. */
@@ -69,6 +89,8 @@ export interface Crate extends Vec {
   loose?: boolean;
   /** A mirror on a stand, and which way it leans seen from above. */
   mirror?: '/' | '\\';
+  /** A lamp to press, and whether it is on. */
+  lamp?: boolean;
 }
 
 /** Fire burns, ice takes two steps to cross, water puts out anyone burning, and acid hurts whoever steps in it or stays in it. */
@@ -349,9 +371,10 @@ export type Action =
   /** Throw a grenade onto a tile. */
   | { type: 'throw'; x: number; y: number }
   | { type: 'undo' }
-  /** In puzzle rooms: push the crate, or turn the mirror, on a tile. */
+  /** In puzzle rooms: push the crate, or turn the mirror or press the lamp, on a tile, or slide or step to it. */
   | { type: 'push'; x: number; y: number }
   | { type: 'turn'; x: number; y: number }
+  | { type: 'step'; x: number; y: number }
   /** Put the puzzle back to how it was at first. */
   | { type: 'reset' }
   /** Ask what to do next in a puzzle room. */
@@ -442,9 +465,10 @@ export type GameEvent =
   /** Stand there, and push or turn what is on that tile. */
   | { type: 'hint'; id: string; stand: Vec; at: Vec; left: number }
   | { type: 'push'; id: string; crate: number; x: number; y: number; to: Vec }
-  | { type: 'turn'; id: string; crate: number }
+  | { type: 'turn'; id: string; crate: number; crates: Crate[] }
+  | { type: 'step'; id: string; path: Vec[]; lit: number[] }
   /** Part or all of the puzzle was undone. */
-  | { type: 'rewind'; id: string; crates: Crate[]; players: { id: string; x: number; y: number }[] }
+  | { type: 'rewind'; id: string; crates: Crate[]; lit: number[]; players: { id: string; x: number; y: number }[] }
   | { type: 'enemyPhase' }
   | { type: 'round'; round: number }
   | { type: 'cleared' }

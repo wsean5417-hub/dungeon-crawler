@@ -4,6 +4,7 @@ import { checkProfile, newProfile, type Profile } from '../engine/profile';
 import { ROOMS } from '../engine/rooms';
 import { enterRoom, type Run } from '../engine/run';
 import type { FightState } from '../engine/types';
+import { ROOM_NAMES } from './doors';
 
 export interface Save {
   profile: Profile;
@@ -63,6 +64,7 @@ function checkRun(value: unknown): Run | null {
     if (!run || (run.status !== 'playing' && run.status !== 'cleared')) return null;
     const whole = [run.room, run.lives, run.level, run.earned, run.seed].every((n) => Number.isInteger(n) && n! >= 0);
     if (!whole || run.room > ROOMS || run.lives < 1 || run.lives > LIVES || run.path.length !== run.room + 1 || run.players.length !== 1) return null;
+    if (!run.path.every((kind) => Object.hasOwn(ROOM_NAMES, kind)) || (run.path[run.room] === 'boss') !== (run.room === ROOMS)) return null;
     // Throws if anything in it is unknown.
     return enterRoom(run).players[0]!.hp > 0 ? run : null;
   } catch {

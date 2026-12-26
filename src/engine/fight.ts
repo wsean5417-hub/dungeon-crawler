@@ -3,7 +3,7 @@ import { BACKSTAB, blastOf, GRENADE, MELEE, PASSAGE, PLAYER } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { trackGoal } from './goals';
 import { nextStep } from './hint';
-import { locked, solve } from './puzzle';
+import { closeOff, locked, solve } from './puzzle';
 import { burn, explode, fadeFires, harmful, soak, spill, touchFloor } from './hazards';
 import { jolt, soften, untouchable } from './foes';
 import { tidy } from './tricks';
@@ -87,6 +87,7 @@ function inWay(state: FightState, player: Player): Uint8Array {
   if (hazard) for (const f of state.floor) if (f.kind === 'ice' && tiles[tileIndex(f.x, f.y)] === SLOW) tiles[tileIndex(f.x, f.y)] = 0;
   // Not in puzzle rooms, or they would be too easy.
   if (vault && !state.puzzle) for (const c of state.crates) if (!c.tall) tiles[tileIndex(c.x, c.y)] = 0;
+  closeOff(state, player, tiles);
   return tiles;
 }
 
@@ -482,7 +483,7 @@ function explore(state: FightState, player: Player, a: Record<string, unknown>, 
     events.push({ type: 'hint', id: player.id, ...step, left: player.hints });
     return { ok: true, state, events };
   }
-  if (state.puzzle && (a.type === 'push' || a.type === 'turn' || a.type === 'undo' || a.type === 'reset')) {
+  if (state.puzzle && (a.type === 'push' || a.type === 'turn' || a.type === 'step' || a.type === 'undo' || a.type === 'reset')) {
     const reason = solve(state, player, a, events);
     return reason ? fail(reason) : { ok: true, state, events };
   }

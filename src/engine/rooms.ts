@@ -1,11 +1,12 @@
 import { ENEMY_COUNT, GRID_W, MAX_PLAYERS, NOTICE } from './balance';
 import { cratesOnly, distance, distanceField, ground, inCover, tileIndex, touching, UNREACHED } from './grid';
-import { crateBoard, mirrorBoard } from './boards';
+import { boardFor } from './boards';
+import { isPuzzle } from './puzzle';
 import { pickGoal } from './goals';
 import { dice, mix } from './random';
 import { scaleFor } from './scaling';
 import { setUp } from './scenarios';
-import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, Recruit, RoomKind, Vec, WorldId } from './types';
+import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, Recruit, PuzzleKind, RoomKind, Vec, WorldId } from './types';
 import { BOSSES, isBoss, isHeavy, WORLDS } from './worlds';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
@@ -83,7 +84,7 @@ export interface Door {
  */
 export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], { level = 1, world, side }: Place = {}): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
-  if (kind === 'crates' || kind === 'mirrors') return makePuzzle(room, kind, seed, players, doors, side);
+  if (isPuzzle(kind)) return makePuzzle(room, kind, seed, players, doors, side);
   const roll = dice(seed);
   const quiet = kind === 'quiet';
   const hard = kind === 'nest' || kind === 'guards' || kind === 'lair';
@@ -201,18 +202,16 @@ function placeDoors(doors: Door[], w: number, h: number, seed: number, side?: Si
 }
 
 /** A room without enemies, whose door opens once the puzzle is solved. Solving it in few steps is the bonus goal. */
-function makePuzzle(room: number, kind: 'crates' | 'mirrors', seed: number, players: Recruit[], doors: Door[], side?: Side): FightState {
-  const roll = dice(seed);
-  const { w, h } = SMALL[0]!;
+function makePuzzle(room: number, kind: PuzzleKind, seed: number, players: Recruit[], doors: Door[], side?: Side): FightState {
+  const { w, h } = LARGE;
   const { entry, exits } = placeDoors(doors, w, h, seed, side);
   const starts = startTiles(entry, h, players.length);
-  const late = room > 2;
-  const { crates, best, ...board } = (kind === 'crates' ? crateBoard : mirrorBoard)({ w, h, starts, doors: exits, entry, roll }, late);
+  const { crates, floor, puzzle, goal } = boardFor(kind, room > 2, dice(seed));
   const state = setUp({ w, h, crates, starts, enemies: [], doors: exits, entry, quiet: false }, players, seed);
   state.status = 'exploring';
-  state.puzzle = { ...board, solved: false, log: [], dropped: 0, start: { crates, players: starts } };
-  // Finding the very shortest way with crates is hard, so there is some room.
-  state.goal = { kind: kind === 'crates' ? 'pushes' : 'turns', done: 0, need: kind === 'crates' ? best + 2 : best, status: 'open' };
+  state.floor = floor;
+  state.puzzle = { ...puzzle, solved: false, log: [], dropped: 0, start: { crates, players: starts } };
+  state.goal = { ...goal, done: 0, status: 'open' };
   return state;
 }
 

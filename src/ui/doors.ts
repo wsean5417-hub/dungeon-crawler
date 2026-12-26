@@ -22,16 +22,19 @@ export const ROOM_NAMES: Record<RoomKind, string> = {
   lair: 'Brute room',
   crates: 'Loading bay',
   mirrors: 'Laser lab',
+  ice: 'Coolant leak',
+  circuit: 'Power relay',
+  lamps: 'Fuse room',
   boss: 'Boss room',
 };
 /** The same in other worlds. */
 const ELSEWHERE: Record<Exclude<WorldId, 'station'>, Record<Exclude<RoomKind, 'boss'>, string>> = {
-  pirate: { plain: 'Gun deck', quiet: 'Crew quarters', medbay: "Surgeon's cabin", store: 'Powder room', nest: 'Crab nest', guards: "Pirates' mess", lair: 'Cannon deck', crates: 'Cargo hold', mirrors: 'Lamp room' },
-  mine: { plain: 'Mine shaft', quiet: 'Frozen lake', medbay: 'First aid hut', store: 'Blasting store', nest: 'Burrows', guards: "Miners' camp", lair: 'Yeti den', crates: 'Ore depot', mirrors: 'Crystal cave' },
-  castle: { plain: 'Great hall', quiet: 'Dormitory', medbay: "Healer's room", store: 'Wine cellar', nest: 'Crypt', guards: "Knights' hall", lair: 'Armoury', crates: 'Pantry', mirrors: 'Hall of mirrors' },
-  jungle: { plain: 'Overgrown court', quiet: 'Sleeping garden', medbay: 'Herb garden', store: 'Offering room', nest: 'Beetle nest', guards: 'Wasp nest', lair: 'Snapper pit', crates: 'Stone works', mirrors: 'Sun temple' },
-  volcano: { plain: 'Furnace room', quiet: 'Cooling room', medbay: 'Burns ward', store: 'Fuel store', nest: 'Ember pit', guards: "Stokers' room", lair: 'Anvil hall', crates: 'Foundry', mirrors: 'Glassworks' },
-  neon: { plain: 'Dance floor', quiet: 'Chill-out room', medbay: 'First aid post', store: 'Bar cellar', nest: 'Back alley', guards: 'Drone bay', lair: 'VIP lounge', crates: 'Loading dock', mirrors: 'Light show' },
+  pirate: { plain: 'Gun deck', quiet: 'Crew quarters', medbay: "Surgeon's cabin", store: 'Powder room', nest: 'Crab nest', guards: "Pirates' mess", lair: 'Cannon deck', crates: 'Cargo hold', mirrors: 'Lamp room', ice: 'Flooded hold', circuit: 'Rope loft', lamps: 'Lantern deck' },
+  mine: { plain: 'Mine shaft', quiet: 'Frozen lake', medbay: 'First aid hut', store: 'Blasting store', nest: 'Burrows', guards: "Miners' camp", lair: 'Yeti den', crates: 'Ore depot', mirrors: 'Crystal cave', ice: 'Icy cavern', circuit: 'Minecart junction', lamps: 'Lamp store' },
+  castle: { plain: 'Great hall', quiet: 'Dormitory', medbay: "Healer's room", store: 'Wine cellar', nest: 'Crypt', guards: "Knights' hall", lair: 'Armoury', crates: 'Pantry', mirrors: 'Hall of mirrors', ice: 'Frozen moat', circuit: 'Rune floor', lamps: 'Chandelier hall' },
+  jungle: { plain: 'Overgrown court', quiet: 'Sleeping garden', medbay: 'Herb garden', store: 'Offering room', nest: 'Beetle nest', guards: 'Wasp nest', lair: 'Snapper pit', crates: 'Stone works', mirrors: 'Sun temple', ice: 'Slippery ruins', circuit: 'Stepping stones', lamps: 'Firefly shrine' },
+  volcano: { plain: 'Furnace room', quiet: 'Cooling room', medbay: 'Burns ward', store: 'Fuel store', nest: 'Ember pit', guards: "Stokers' room", lair: 'Anvil hall', crates: 'Foundry', mirrors: 'Glassworks', ice: 'Glass lake', circuit: 'Ember path', lamps: 'Beacon hall' },
+  neon: { plain: 'Dance floor', quiet: 'Chill-out room', medbay: 'First aid post', store: 'Bar cellar', nest: 'Back alley', guards: 'Drone bay', lair: 'VIP lounge', crates: 'Loading dock', mirrors: 'Light show', ice: 'Ice bar', circuit: 'Light-up floor', lamps: 'Sign workshop' },
 };
 export const roomName = (world: WorldId, kind: RoomKind) => (world === 'station' || kind === 'boss' ? ROOM_NAMES[kind] : ELSEWHERE[world][kind]);
 
@@ -45,12 +48,18 @@ const GOALS: Record<GoalKind, { short: string; long: string }> = {
   ready: { short: 'Aimed kill', long: 'Kill an enemy with an aimed shot' },
   pushes: { short: 'Pushes', long: 'pushes or fewer' },
   turns: { short: 'Turns', long: 'turns or fewer' },
+  slides: { short: 'Slides', long: 'slides or fewer' },
+  presses: { short: 'Presses', long: 'presses or fewer' },
+  steps: { short: 'Steps', long: 'steps, with none taken back' },
 };
 
 export const goalText = (g: Goal) => `${GOALS[g.kind].short}${g.need > 1 ? ` ${g.done}/${g.need}` : ''}`;
-export const goalHint = (g: Goal, melee: MeleeKind) => `☆ Bonus goal: ${GOALS[g.kind].long.replace('up close', melee === 'sword' ? 'by sword' : `with your ${melee}`)}`;
+export const goalHint = (g: Goal, melee: MeleeKind) => `☆ Bonus: ${GOALS[g.kind].long.replace('up close', melee === 'sword' ? 'by sword' : `with your ${melee}`)}`;
 const PUZZLES: Record<Puzzle['kind'], string> = {
   crates: 'Push the blue crates onto the plates.',
-  mirrors: 'Turn mirrors to light the lamp.',
+  mirrors: 'Turn mirrors to send every beam to its lamp.',
+  ice: 'You slide on ice until something stops you. Stop on every plate.',
+  circuit: 'Walk over every plate in one unbroken line, each only once.',
+  lamps: 'Turn every lamp on. Pressing one also switches those beside it.',
 };
 export const puzzleHint = (kind: Puzzle['kind'], g: Goal | null) => `${PUZZLES[kind]}${g ? ` ☆ ${g.need} ${GOALS[g.kind].long}` : ''}`;

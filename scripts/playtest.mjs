@@ -1,5 +1,5 @@
 // Plays the built game in a real browser with real clicks and taps, on several screen shapes.
-// Needs Playwright with Chromium. Run with: npm run playtest [-- screenshot-folder]
+// Puzzle rooms are in puzzles.mjs. Needs Playwright with Chromium. Run with: npm run playtest [-- screenshot-folder]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
@@ -12,12 +12,15 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 const server = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: PORT, strictPort: true, host: '127.0.0.1' } });
 const browser = await chromium.launch();
-const DEVICES = {
+const ONLY = process.env.ONLY?.split(',');
+const ALL = {
   desktop: { viewport: { width: 1280, height: 800 } },
   'phone-sideways': { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true },
   'phone-small-sideways': { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true },
   'phone-upright': { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
 };
+/** ONLY=desktop,phone-upright picks screens. */
+const DEVICES = Object.fromEntries(Object.entries(ALL).filter(([name]) => !ONLY || ONLY.includes(name)));
 let failed = false;
 
 // Smoothness is measured one device at a time, so the parallel games do not skew each other.
@@ -324,13 +327,67 @@ async function playOn([name, options]) {
   await shot('retry');
   await press('#play-run');
   if ((await run()).room !== 1 || (await game()).s.status !== 'fighting') errors.push('Could not try the room again');
-  // Quitting a run asks first.
+  // Quitting keeps the run, and so does closing the page, down to the action.
+  await mark();
+  await press('#defend');
+  await landed();
+  const kept = await page.evaluate(() => JSON.stringify([window.__game.state, window.__game.run]));
   await press('#quit');
   await shot('quit');
-  if (await page.evaluate(() => document.getElementById('quit').getBoundingClientRect().right > document.getElementById('status').getBoundingClientRect().right)) errors.push('The question before quitting is cut off');
-  if (!(await run()) || (await page.isVisible('#overlay'))) errors.push('Quit ended the run without asking');
+  if ((await run()) || !(await page.isVisible('#overlay'))) errors.push('Quit did not lead to the menu');
+  const reload = async () => {
+    await page.reload();
+    await page.waitForFunction(() => window.__game, null, { timeout: 40000 });
+  };
+  await reload();
+  if ((await page.textContent('#play-run')) !== 'Carry on') errors.push('The run is gone after closing the page');
+  await press('#play-run');
+  if ((await page.evaluate(() => JSON.stringify([window.__game.state, window.__game.run]))) !== kept) errors.push('The room is not as it was left');
+  // Only the second press ends it, and what was earned stays.
   await press('#quit');
-  if ((await run()) || !(await page.isVisible('#overlay'))) errors.push('A second press of Quit did not end the run');
+  await press('#play-quit');
+  if ((await page.textContent('#play-run')) !== 'Carry on') errors.push('Ending the run did not ask first');
+  await press('#play-quit');
+  if ((await page.textContent('#play-run')) !== 'Start a run') errors.push('The run did not end');
+  if (!/Shop: [1-9]/.test(await page.textContent('#play-shop'))) errors.push('The room that was cleared earned nothing');
+  // The shop: buy, take it back, and find the rest on you in the next run.
+  await press('#for-testing summary');
+  for (let i = 0; i < 2; i++) await press('#test-xp');
+  await press('#play-shop');
+  const xp = async () => parseInt(await page.textContent('#shop .xp'));
+  const purse = await xp();
+  await press('#buy-axe');
+  await press('#buy-health');
+  await shot('shop');
+  if ((await xp()) >= purse - 60) errors.push('Buying cost nothing');
+  await press('#shop-undo');
+  if ((await xp()) !== purse - 60) errors.push('Undo in the shop did not give the XP back');
+  const wide = await page.evaluate(() => [...document.querySelectorAll('#shop, .goods, .good, #shop header')].some((e) => e.scrollWidth > e.clientWidth + 1));
+  if (wide) errors.push('The shop does not fit');
+  await press('#shop-done');
+  // The code brings it all back.
+  await press('#progress summary');
+  const code = await page.textContent('#code');
+  await shot('menu');
+  await press('#test-wipe');
+  await press('#test-wipe');
+  if (await page.isVisible('#play-shop')) errors.push('Wiping left something behind');
+  await page.fill('#code-in', 'nonsense');
+  await press('#code-use');
+  if (!(await page.textContent('#restore-says')).startsWith('That is not')) errors.push('A wrong code is not explained');
+  await page.fill('#code-in', code.toLowerCase());
+  await press('#code-use');
+  if ((await page.textContent('#play-shop')) !== `Shop: ${purse - 60} XP`) errors.push('The code did not bring the progress back');
+  // On to another world, with what was bought.
+  await press('#test-world');
+  const next = await page.evaluate(() => ({ run: window.__game.run, player: window.__game.state.players[0] }));
+  if (next.run?.level !== 2 || next.run.world === 'station' || next.player.melee !== 'axe') errors.push(`The second world is wrong: ${JSON.stringify([next.run?.level, next.run?.world, next.player.melee])}`);
+  await page.waitForTimeout(shots ? 1500 : 0);
+  await shot('world2');
+  await press('#quit');
+  await press('#play-quit');
+  await press('#play-quit');
+  await press('#play-run');
   for (const [name, room, seed, kind] of [['tall', 5, 3, 'plain'], ['big', 4, 2, 'quiet'], ['lair', 3, 2, 'lair'], ['medbay', 2, 2, 'medbay'], ['boss', 6, 2, 'boss']]) {
     await page.evaluate(([room, seed, kind]) => window.__game.visit(room, seed, kind), [room, seed, kind]);
     await page.waitForTimeout(shots ? 1500 : 0);
@@ -387,49 +444,6 @@ async function playOn([name, options]) {
   if ((await run()).path.at(-1) !== behind) errors.push(`The special door led to ${(await run()).path.at(-1)}, not ${behind}`);
   if (cramped.length) errors.push(`Does not fit: ${cramped.join(', ')}`);
   await shot('crowd');
-  // Solve one puzzle of each kind, with real presses, and find the door open.
-  await page.evaluate(() => window.__game.hurry(6));
-  for (const kind of ['crates', 'mirrors']) {
-    await page.evaluate((kind) => window.__game.visit(3, 2, kind), kind);
-    await page.waitForTimeout(shots ? 1500 : 100);
-    await shot(kind);
-    const fits = await page.evaluate(() => ['hint', 'status'].every((id) => {
-      const el = document.getElementById(id);
-      return el.getBoundingClientRect().top >= 0 && el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
-    }));
-    if (!fits) errors.push(`The text in the ${kind} room is cut off`);
-    if (await page.isEnabled('#end')) errors.push(`The ${kind} room can be left at once`);
-    let undone = false;
-    for (let i = 0; i < 60 && !(await game()).s.puzzle.solved; i++) {
-      const a = await page.evaluate(() => window.__game.nextStep());
-      await mark();
-      await point(a.x, a.y, a.type === 'move' ? 0 : 0.3);
-      await landed();
-      if (a.type === 'move' || undone || (await game()).s.puzzle.solved) continue;
-      // Take the first step back, and do it again.
-      undone = true;
-      await shot(`${kind}-step`);
-      await mark();
-      await press('#undo');
-      await landed();
-      if ((await game()).s.puzzle.log.length) errors.push(`Undo did not work in the ${kind} room`);
-      // Starting over asks first, and costs 2 health.
-      const redo = await page.evaluate(() => window.__game.nextStep());
-      await mark();
-      await point(redo.x, redo.y, 0.3);
-      await landed();
-      await press('#reload');
-      await shot(`${kind}-sure`);
-      if ((await game()).s.players[0].hp !== 20) errors.push('Starting over did not ask first');
-      await mark();
-      await press('#reload');
-      await landed();
-      const reset = (await game()).s;
-      if (reset.puzzle.log.length || reset.players[0].hp !== 18) errors.push(`Starting over did not work in the ${kind} room`);
-    }
-    if ((await game()).s.goal.status !== 'won') errors.push(`The ${kind} puzzle was not solved the short way`);
-    await shot(`${kind}-done`);
-  }
   await page.evaluate(() => window.__game.hurry(1));
   // Nobody has noticed the player, until a barrel goes up.
   await page.evaluate(() => {

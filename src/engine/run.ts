@@ -1,3 +1,4 @@
+import { PUZZLES } from './puzzle';
 import { GOAL_HEALTH, LIVES, XP } from './balance';
 import { dice, mix } from './random';
 import { makeRoom, makeTest, ROOMS, type Door, type Side } from './rooms';
@@ -106,7 +107,8 @@ export function offer(seed: number, room: number): Offer {
   const specialIn = (r: number) => (r === start || r === end ? a! : r === 2 && between ? b! : null);
   const special = specialIn(room);
   // One early and one late puzzle, behind doors with nothing beside them, so that no run goes without.
-  const puzzles = shuffled<RoomKind>(['crates', 'mirrors'], roll);
+  // Dice of their own, so that more kinds do not change the rest of the run.
+  const puzzles = shuffled<RoomKind>(PUZZLES, dice(mix(seed, 107)));
   const puzzleIn = [1 - start, 7 - end];
   // Once a run, an ordinary door leads to enemies who have not noticed anyone, but never beside a special door that does too.
   const calm = [1, 2, 3, 4].filter((r) => specialIn(r) !== 'quiet' && !puzzleIn.includes(r));

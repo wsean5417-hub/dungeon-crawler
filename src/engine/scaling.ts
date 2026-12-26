@@ -10,14 +10,14 @@ export interface Scale {
   extra: number;
 }
 
-/** Health grows as fast as one more damage upgrade can keep up with, so that whoever buys it needs as many hits as before.
- *  One line for each world of a run. After the last, every world adds what the last one added. */
+/** Everyone gets tougher faster than upgrades alone can keep up with, so that a run comes to an end somewhere, further on the
+ *  more a player owns: see "Balance" in the README. One line for each world of a run. After the last, every world adds what the last one added. */
 export const LEVELS: Scale[] = [
   { hp: 1, might: 0, ahead: 0, extra: 0 },
-  { hp: 1.25, might: 1, ahead: 0, extra: 0 },
   { hp: 1.5, might: 2, ahead: 0, extra: 0 },
-  { hp: 1.75, might: 3, ahead: 0, extra: 0 },
-  { hp: 2, might: 4, ahead: 0, extra: 0 },
+  { hp: 2, might: 3, ahead: 0, extra: 0 },
+  { hp: 2.5, might: 5, ahead: 0, extra: 0 },
+  { hp: 3, might: 6, ahead: 0, extra: 0 },
 ];
 
 /** How enemies grow from world to world. `level` counts the worlds of a run from 1, which is the game as it always was.
@@ -39,7 +39,7 @@ export function scaleFor(level: number): Scale {
 /** Upgrades a player is expected to bring for each world already behind them. */
 export const PER_WORLD = 3;
 /** How much of any upgrades beyond that the enemies make up for. Less than all, so that upgrades always pay. */
-export const CATCH_UP = 0.5;
+export const CATCH_UP = 0.4;
 
 /** How tough enemies are in a world, for a team with this many upgrades each. Never less than the world itself asks for. */
 export function threatOf(world: number, upgrades: number): number {

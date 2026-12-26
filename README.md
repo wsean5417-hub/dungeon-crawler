@@ -17,6 +17,7 @@ npm run dev
 | `npm test` | Tests the combat rules, including teams of 4 |
 | `npm run build` | Type-checks and builds into `dist/` |
 | `npm run playtest` | Plays the built game in Chromium on four screen shapes (needs Playwright) |
+| `npm run playtest:puzzles` | Solves a puzzle room of every kind on the same screens |
 | `npm run playtest:testing` | The same for the testing area, with the new weapons and look |
 
 ## How it fits together
@@ -49,10 +50,11 @@ npm run dev
 - **Teams leave together.** Everyone standing must click the same exit. Walking off or cancelling takes you back out, so a teammate can go after a secret. Stage 4 adds the buttons, shows who is waiting, and gives a 3-second countdown anyone can cancel.
 - **Healing.** Leaving a room heals a third of missing health, on top of any med cells picked up.
 - **Special doors.** There is always an ordinary door. Two or three times a run a special one stands beside it, with a sign. It leads to a safer room (unaware enemies, a med bay with 2 med cells, or a barrel store with 3 barrels) or a harder one (crawler nest, guard post, or brute's lair) with a bonus goal. What signs mean is dealt out anew every run and never shown, not even after going in: remembering is the player's job. The room's name shows for a moment on entering. The last special door always repeats the first one's sign, so remembering pays off. Once a run an ordinary door leads to unaware enemies. In stage 4 the server must keep `meanings`, `offer` and the run's seed to itself, and use a separate secret for them, because a seed could be worked out from a room's layout.
-- **Puzzle rooms.** Every run has two, one early and one late: pushing crates onto plates, and turning mirrors until a beam lights a lamp. They are behind ordinary doors with no special door beside them, so they cannot be dodged. There are no enemies and no turns, and the door stays locked until the puzzle is solved. The last push or turn can be undone, once, for the sake of slips; it still counts towards the bonus goal. Resetting the room is always possible, but costs whoever does it 2 health, never the last one, which is why the free Restart button is hidden there. Crates may be pushed in front of doors. Solving it in few steps is the bonus goal: the fewest possible turns, or two more than the fewest pushes. `src/engine/boards.ts` lays them out: crates by working backwards from the solved room, mirrors by trying every setting. `tests/solver.ts` checks both using only the real rules. Puzzles that need two or more players come with stage 4, and hints as an upgrade in stage 3.
-- **Bonus goals** are never needed to get out. The first room always has one, and so do the harder rooms and about half of the plain ones. For now they give 4 extra health, which can go above full, for the next room only. Stage 3 can add XP. There is no "win within so many rounds", because the game should not rush anyone.
+- **Puzzle rooms.** Every run has two different ones of five kinds, one early and one late: pushing three crates onto plates, turning mirrors until one or two beams reach their lamps, sliding over ice and stopping on every plate, walking a circuit in one unbroken line, and lamps that also switch the ones beside them. They are behind ordinary doors with no special door beside them, so they cannot be dodged. There are no enemies and no turns, and the door stays locked until the puzzle is solved. The last step can be undone, once, for the sake of slips; it still counts towards the bonus goal. Resetting the room is always possible, but costs whoever does it 2 health, never the last one, which is why the free Restart button is hidden there. Solving it in few steps is the bonus goal, in runs that have it there. The layouts were searched for beforehand: `lab/boards.ts` looks for ones that take the most working out, `lab/pick.py` writes the best to `src/engine/layouts.ts`, and `src/engine/boards.ts` shows each in one of four mirror images. `src/engine/hint.ts` solves them, for hints and tests. Puzzles that need two or more players come with stage 4.
+- **Bonus goals** are rare: the harder rooms have one, and one other room at most in a run (`goalRoom`). They are never needed to get out. They give XP, and 4 extra health, which can go above full, for the next room only. There is no "win within so many rounds", because the game should not rush anyone.
 - **Rooms are random,** laid out from a seed in `src/engine/rooms.ts` and thrown away until they are fair. Rooms get harder in order.
-- **Shove.** One action pushes an enemy beside you one tile straight back. A crate or wall does 2 damage and stuns: one action less on its next turn (a crawler can move or bite, a trooper loses its turn). Another enemy in the way: both take 2. Brutes are too heavy.
+- **Shove.** One action pushes an enemy beside you one tile straight back. Into a crate, a wall or someone else it does 4 damage and costs them their next turn, and whoever they were pushed into gets the same. Brutes are too heavy to push or to stun that way.
+- **Defend** halves damage until your next turn. Whoever hits you up close is struck for 3 and loses their next turn, except bosses, or standing still and defending would beat them. The Parry upgrade makes the first such hit do nothing, and strikes back with full force. Aim was left alone on purpose: the user likes it as it is.
 - **Unaware enemies.** Some rooms, found behind doors, are bigger, and nobody has noticed the players. Attacking, or coming within 4 tiles in plain sight, wakes them all. They wander one tile a turn, within 2 tiles of their post. Bright eyes on the floor mark where a player is noticed now, dim ones where the next step could notice them. Being walked into still leaves the player a full turn first.
 - **Clever crawlers respect an aiming player, but not always.** They go round if they can, sometimes hang back for a turn, never two turns running, and otherwise risk it.
 - **Barrels work after the fight too.** In a cleared room they cost nothing to set off, leave no fire and cannot put anyone down. Secrets may use this later.
@@ -63,7 +65,9 @@ npm run dev
 - **Enemies have names.** Ordinary ones get everyday names (Space trooper Steven, Crawler Joe). Bosses and specialised enemies get over the top ones (Jason the Bloodthirsty).
 - **Enemies are numbered in turn order.** The number is fixed for the fight and shown on the board and in the turn order. Pointing at an enemy shows everywhere it could reach, never what it plans to do.
 - **Three lives per world.** A world is six rooms and a boss. Going down costs a life and restarts that room with the health you came in with, but never less than half, so losing is never a way to heal. Losing the third ends the run; XP is kept either way. Later, extra lives can be found in rooms, above all in secret ones. Still to agree in stage 4: whether a team shares its lives.
-- **Planned: parry.** Being hit while defending triggers a counter. Probably an upgrade players buy, so stage 3.
+- **XP and the shop.** Every room left earns 10 XP, a bonus goal 5, a boss 30, and a fifth more in each later world (`XP` in `src/engine/balance.ts`). It counts the moment a room is left, whatever becomes of the run. Weapons cost 40 to 60 XP once. Every upgrade costs 5 XP more than the one before, starting at 25. The shop is open between worlds and between runs, never during one, and takes purchases back until it is left.
+- **Saving.** Progress, the run and the room are kept in the browser after every action, before its animation, so that closing the page takes nothing back (`src/ui/save.ts`). A room half way through is only taken up again by the build that saved it; otherwise the room begins afresh. The recovery code holds XP and purchases, not the run. Until there is a server it can be made up by anyone who tries, so stage 4 must not trust codes or saves from a browser.
+- **Later worlds.** After a boss comes another world, one not seen yet in this run, with full health and three new lives. Losing all three ends the run and the next starts on the space station again.
 - **Ready to fire.** Aim at any tile for one action, at any angle. It covers what is within 45 degrees of that line and in handgun range. The first enemy to move inside the gold tiles is shot for 8 (a healthy crawler dies) and its turn ends, though a brute keeps coming. It uses a bullet, follows you if you walk, and lasts until your next turn. Flankers and hunters go round the gold tiles when they can.
 - **Every enemy is slower than the player,** so keeping your distance and picking your ground pays off.
 - **Looks tell enemies apart.** Each `Nature` has its own model, so players can learn who does what. The game never explains it or says what comes next.
@@ -121,19 +125,26 @@ All five parts work, and a run plays from room 1 through to the boss on a comput
 Still open:
 
 - **Pace.** The user felt rushed instead of thinking several moves ahead, and said later changes helped a little. A full run is playable now, so ask again.
-- **Two bonus goals almost never come off** (`lab/goals.ts`): shoving 2 enemies into something solid (4% for a player who tries) and getting a brute to hit an alien (4 to 6%). Needing one shove instead of two makes it 50%. The user has not decided.
-- **Only two kinds of puzzle.** Every run has exactly one of each, so they will feel familiar first. Add kinds with later worlds and with stage 4.
+- **One bonus goal almost never comes off** (`lab/goals.ts`): getting a brute to hit an alien (4 to 6%). Shoving into something solid now needs one shove instead of two, which works half the time.
 - Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder.
 - Using only the handgun wins about 15% of harder fights for players who make a lot of mistakes. The other mixed styles win 65% to 78%.
 
+## Balance
+
+Whole careers were simulated with `lab/career.ts`: run after run by one player who spends all they earn.
+
+| Run | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| Worlds cleared by an average player | 1.7 | 2.7 | 2.9 | 3.4 |
+| By a careful one | 3.8 | 5.0 | 5.4 | 6.6 |
+
+Enemies grow with every world (`LEVELS` in `src/engine/scaling.ts`), and make up for 40% of any upgrades beyond three for each world (`CATCH_UP`). At 65%, players did worse the more they owned. Shove went from 0.4% to 2.4% of a simulated player's actions and Defend from 4.5% to 7%, with Aim still at 9% (`lab/moves.ts`).
+
 ## Notes for later stages
 
-**Stage 3 (XP, shop, saving)**
-- Closing or reloading the page loses the run. Saving has to cover a run in progress, not only XP, and reloading must not be a way to undo a bad turn.
-- Careful players already win without upgrades, so enemies must grow with them, or upgrades make the game dull.
-- XP for bonus goals, puzzle hints, parry, extra lives and secrets wait for this stage.
-
 **Stage 4 (multiplayer)**
+- Recovery codes and saves come from the browser, so the server needs its own record of XP and purchases.
+- The circuit can only be carried on by whoever began it. The other kinds can be shared.
 - In a four-player fight, some enemies at the back never reach a player who stands still.
 - A player can stand on a downed teammate after a fight, so revive must handle two players on one tile.
 - Leaving always walks to the right. A secret door on another wall needs its own direction.

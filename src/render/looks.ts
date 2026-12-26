@@ -13,6 +13,9 @@ const STATION: Partial<Record<RoomKind, [number, number, number]>> = {
   lair: [1, 0, 0],
   crates: [3, 2, 1],
   mirrors: [2, 3, 5],
+  ice: [4, 3, 2],
+  circuit: [5, 2, 3],
+  lamps: [2, 5, 5],
 };
 
 /** The same room of the same run always looks the same. */

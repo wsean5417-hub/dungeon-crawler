@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMY, GUNS, MELEE } from '../src/engine/balance';
+import { ENEMY, MELEE } from '../src/engine/balance';
 import { makeRoom } from '../src/engine/rooms';
 import { CATCH_UP, LEVELS, PER_WORLD, scaleFor, threatOf } from '../src/engine/scaling';
 import { open, statsFor } from '../src/engine/upgrades';
@@ -25,8 +25,8 @@ describe('scaling', () => {
     for (const level of [0, -1, 0.5, NaN, Infinity]) expect(() => scaleFor(level)).toThrow();
   });
   it('fills in the steps between two worlds', () => {
-    expect(scaleFor(1.5)).toMatchObject({ hp: 1.125, might: 1 });
-    expect(scaleFor(6.25).hp).toBeCloseTo(2.3125);
+    expect(scaleFor(1.5)).toMatchObject({ hp: 1.25, might: 1 });
+    expect(scaleFor(6.25).hp).toBeCloseTo(3.625);
     expect(Number.isInteger(scaleFor(2.25).might)).toBe(true);
   });
   it('lets enemies follow a player with many upgrades, but only part of the way', () => {
@@ -47,13 +47,15 @@ describe('scaling', () => {
       expect([a!.might ?? 0, b!.might]).toEqual([0, scaleFor(3).might]);
     }
   });
-  it('keeps the hits an enemy takes as they were for whoever upgrades their weapon in every world, and not for others', () => {
+  it('asks for more hits every world, but fewer of whoever upgrades their weapon', () => {
     const hits = (kind: EnemyKind, damage: number, level: number) => Math.ceil(Math.round(ENEMY[kind].hp * scaleFor(level).hp) / damage);
-    for (const [kind, weapon, fresh] of [['crawler', 'sword', MELEE.sword.damage], ['trooper', 'sword', MELEE.sword.damage], ['brute', 'sword', MELEE.sword.damage], ['trooper', 'handgun', GUNS.handgun.damage]] as [EnemyKind, 'sword' | 'handgun', number][]) {
-      for (let level = 2; level <= 4; level++) {
-        expect(hits(kind, statsFor({ [weapon]: level - 1 }).damage[weapon], level)).toBe(hits(kind, fresh, 1));
-      }
+    for (const kind of ['crawler', 'trooper', 'brute'] as const) for (let level = 2; level <= 4; level++) {
+      const fresh = MELEE.sword.damage;
+      const [plain, better] = [fresh, statsFor({ sword: level - 1 }).damage.sword].map((d) => hits(kind, d, level));
+      expect(plain!).toBeGreaterThan(hits(kind, fresh, level - 1) - 1);
       expect(hits(kind, fresh, 4)).toBeGreaterThan(hits(kind, fresh, 1));
+      expect(better!).toBeLessThanOrEqual(plain!);
+      expect(better!).toBeLessThanOrEqual(hits(kind, fresh, 1) * 2);
     }
   });
   it('opens one level of weapon damage for each world cleared', () => {

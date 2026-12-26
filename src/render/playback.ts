@@ -302,14 +302,18 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         break;
       }
       case 'turn':
-        await view.swing(e.crate);
+        await view.swing(e.crate, e.crates);
+        break;
+      case 'step':
+        await walk(view, view.units.get(e.id), e.path, e.path.length > 1 ? 75 : 150, 0);
+        view.setLit(e.lit);
         break;
       case 'rewind':
         for (const p of e.players) {
           const u = view.units.get(p.id);
           if (u) view.place(u, p.x, p.y);
         }
-        view.setPieces(e.crates);
+        view.setPieces(e.crates, e.lit);
         break;
       case 'exit':
         await walk(view, view.units.get(e.id), e.path);
@@ -378,7 +382,7 @@ function face(u: UnitView, x: number, z: number): void {
   u.body.rotation.y = -Math.atan2(z - u.body.position.z, x - u.body.position.x);
 }
 
-async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110): Promise<void> {
+async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110, hop = 0.1): Promise<void> {
   if (!u || !path.length) return;
   const points = [{ x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 }, ...path];
   let segment = -1;
@@ -395,7 +399,7 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
     // Up and over low crates. Ghosts go through them.
     const [low, high] = u.kind === 'player' ? [view.ledge(a.x, a.y), view.ledge(b.x, b.y)] : [0, 0];
     const k = at - i;
-    u.body.position.y = low + (high - low) * k + (low !== high ? Math.sin(k * Math.PI) * 0.35 : Math.abs(Math.sin(at * Math.PI)) * 0.1);
+    u.body.position.y = low + (high - low) * k + (low !== high ? Math.sin(k * Math.PI) * 0.35 : Math.abs(Math.sin(at * Math.PI)) * hop);
   });
   const end = path.at(-1)!;
   view.place(u, end.x, end.y);
