@@ -211,6 +211,16 @@ describe('knight', () => {
     expect(foe(r).facing).toEqual({ x: 1, y: 0 });
     expect(hp(end(r).state)).toBe(20 - ENEMY.knight.damage);
   });
+  it('runs with his shield down when he has been kept waiting', () => {
+    let s = room([['knight', 11, 0]], { at: [0, 7] });
+    for (let i = 0; i < 3; i++) s = end(s).state;
+    expect(foe(s).exposed).toBeUndefined();
+    const before = distance(foe(s), s.players[0]!);
+    s = end(s).state;
+    expect(before - distance(foe(s), s.players[0]!)).toBe(2 * ENEMY.knight.move);
+    expect(foe(s).exposed).toBe(true);
+    expect(foe(end(s).state).exposed).toBeUndefined();
+  });
   it('walks through a shot at his front', () => {
     const r = end(ok(room([['knight', 8, 4]]), { type: 'aim', x: 9, y: 4 }).state);
     expect(of(r.events, 'snap')[0]!.hit.damage).toBe(0);

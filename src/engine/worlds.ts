@@ -40,7 +40,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   miner: 'One throws his only pickaxe and has to fetch it, so stand on it. The other lights dynamite, and drops it if he falls or is shoved.',
   yeti: 'Leaps onto the red tiles and leaves ice, which slows you down for the next leap. Up close it knocks you across the ice.',
   ghost: 'Drifts through crates, and nothing can hurt it inside one. It has to come out to touch you.',
-  knight: 'His shield stops everything from the front. Get behind him, where he cannot strike, or shove the shield aside.',
+  knight: 'His shield stops everything from the front. Get behind him, where he cannot strike, or shove the shield aside. Keep away for long and he runs at you with it down.',
   armour: 'Stands still until someone comes near or hurts it, then swings a huge axe. Dozes off again if you stay away.',
   beetle: 'Curls up, then rolls along the red diagonal, bouncing off crates and walls. A bounce that misses leaves it dizzy.',
   wasp: 'Darts in, stings and is gone again. Be ready to fire as it comes in, or run after it.',

@@ -21,6 +21,8 @@ export const FOE = {
   burrower: { bite: 4 },
   miner: { fists: 2, swing: 5, dynamite: 6 },
   yeti: { swat: 5, ice: 4 },
+  /** How many turns a knight walks after someone before he starts to run. */
+  knight: { patience: 3 },
   lancer: { damage: 4 },
   /** How close is too close for a suit of armour, and how far off before it dozes off again. */
   armour: { wakes: 3, bored: 5 },
@@ -394,12 +396,21 @@ function knight(turn: Turn): void {
   }
   const near = [target, ...standing(state)].find((p) => reaches(state, me, p) && !behind(me, p));
   if (near) {
+    me.clock = 0;
     face(turn, towards(me, near));
     return hit(turn, near, damage, 'sword');
   }
   const lancer = me.nature === 'lancer';
   const lost = behind(me, target);
-  if (!closeIn(turn, target, lancer || lost ? move - 1 : move)) return;
+  // Tired of being led about, he runs, and his shield swings out of the way.
+  me.clock = (me.clock ?? 0) + 1;
+  const runs = me.clock > FOE.knight.patience;
+  if (runs) {
+    me.clock = 0;
+    me.exposed = true;
+    stance(turn, 'aside');
+  }
+  if (!closeIn(turn, target, runs ? move * 2 : lancer || lost ? move - 1 : move)) return;
   face(turn, towards(me, target));
   // Someone got round him.
   if (lost) return;
