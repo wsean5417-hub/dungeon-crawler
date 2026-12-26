@@ -34,6 +34,25 @@ describe('the Hive Queen', () => {
     const { x, y } = foe(s).windup![0]!;
     expect(end(stand(s, x, y)).state.enemies).toHaveLength(2);
   });
+  it('flies well away from anyone beside her before she lays, and swoops back from as far', () => {
+    const s = end(stand(put(room([['queen', 9, 4]]), 0, { clock: 1 }), 8, 4)).state;
+    expect(foe(s).trick).toBe('eggs');
+    const far = Math.abs(foe(s).x - 8) + Math.abs(foe(s).y - 4);
+    expect(far).toBeGreaterThanOrEqual(5);
+    const back = end(s).state;
+    expect(hp(back)).toBeLessThan(20);
+    // Nobody near means no reason to go anywhere.
+    const calm = end(stand(put(room([['queen', 9, 4]]), 0, { clock: 1 }), 0, 4)).state;
+    expect(foe(calm)).toMatchObject({ trick: 'eggs', x: 9, y: 4 });
+    expect(foe(calm).fled).toBeUndefined();
+  });
+  it('stings whoever stands beside her, angry or not', () => {
+    for (const more of [{}, half('queen')]) {
+      const s = end(stand(put(room([['queen', 9, 4]]), 0, { clock: 0, calls: 0, ...more }), 8, 4)).state;
+      expect(hp(s)).toBe(20 - ENEMY.queen.damage);
+      expect(foe(s).trick).toBe('hp' in more ? 'dive' : undefined);
+    }
+  });
   it('only has so many eggs', () => {
     let s = room([['queen', 9, 4]]);
     let hatched = 0;

@@ -765,7 +765,8 @@ function paint(s = state) {
   const shown = (target && !isBarrel(target) ? target.id : undefined) ?? (pointed && !busy ? pointed.id : '');
   if (shown !== named) {
     showCondition(s, named);
-    view.setStatus(shown, s.enemies.find((e) => e.id === shown)?.name ?? '');
+    const name = s.enemies.find((e) => e.id === shown)?.name ?? '';
+    view.setStatus(shown, name && s.alertedAt === null ? `${name}, unaware` : name);
     named = shown;
   }
   // Where the player would be noticed, straight away or once the enemies have moved.

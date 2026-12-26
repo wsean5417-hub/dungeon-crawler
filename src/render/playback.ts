@@ -10,6 +10,9 @@ const ORDERS = { fire: 'Fire!', advance: 'Advance!', help: 'Fall in!' } as const
 
 const ease = (t: number) => t * (2 - t);
 
+/** What can be the first thing an enemy notices. A barrel that is hit goes off next, so that counts. */
+const BLOWS = new Set(['attack', 'sweep', 'burst', 'shove', 'bang', 'blast']);
+
 export interface Listeners {
   hit: (h: Hit) => void;
   turn: (id: string) => void;
@@ -22,9 +25,30 @@ export interface Listeners {
 
 /** Plays a list of events in order. Resolves once the last one has finished. */
 export async function playEvents(view: View, events: GameEvent[], cells: Vec[], maxHp: Map<string, number>, on: Listeners) {
-  const onHit = on.hit;
   let acting = '';
-  for (const e of events) {
+  // Whoever is attacked first notices when the blow lands, not when it is on its way.
+  let unaware: string[] = [];
+  const wake = () => {
+    if (!unaware.length) return false;
+    view.setEyes(new Map());
+    for (const id of unaware) {
+      view.setMood(id, 'normal');
+      view.setStatus(id, '');
+      view.floatText(id, '!', '#ff8a8d');
+      // They were facing away. Now they are not.
+      const u = view.units.get(id);
+      if (u) u.body.rotation.y = Math.PI + 0.35;
+    }
+    unaware = [];
+    return true;
+  };
+  const onHit = (h: Hit) => {
+    if (h.hp <= 0) unaware = unaware.filter((id) => id !== h.target);
+    if (wake()) woken = true;
+    on.hit(h);
+  };
+  let woken = false;
+  for (const [n, e] of events.entries()) {
     if ('id' in e) {
       on.turn(e.id);
       // A beat before each enemy, so it is clear who is acting and you can read the board as it changes.
@@ -218,16 +242,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         await Promise.all(e.steps.map((s) => walk(view, view.units.get(s.id), [s.to], 260)));
         break;
       case 'alert':
-        view.setEyes(new Map());
-        for (const id of e.ids) {
-          view.setMood(id, 'normal');
-          view.setStatus(id, '');
-          view.floatText(id, '!', '#ff8a8d');
-          // They were facing away. Now they are not.
-          const u = view.units.get(id);
-          if (u) u.body.rotation.y = Math.PI + 0.35;
-        }
-        await view.wait(650);
+        unaware = e.ids;
+        if (BLOWS.has(events[n + 1]?.type ?? '')) continue;
         break;
       case 'burst': {
         const u = view.units.get(e.id);
@@ -315,6 +331,10 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'round':
         break;
     }
+    // A barrel that was shot goes off next, so wait for that.
+    if (e.type === 'burst') continue;
+    if (wake() || woken) await view.wait(500);
+    woken = false;
   }
 }
 

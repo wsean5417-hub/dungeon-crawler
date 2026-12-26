@@ -8,6 +8,7 @@ import {
   Color,
   CylinderGeometry,
   Group,
+  GreaterDepth,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -134,6 +135,8 @@ export class View {
   private readonly medCells: InstancedMesh;
   private readonly barrels: InstancedMesh;
   private readonly eyes: InstancedMesh;
+  /** The same ones, faintly, where something stands in front of them. */
+  private readonly hiddenEyes: InstancedMesh;
   private readonly boom = new Mesh(new SphereGeometry(1, 16, 10), new MeshBasicMaterial({ color: 0xffd166, transparent: true, depthWrite: false }));
   private readonly loose: InstancedMesh;
   private readonly mirrors: InstancedMesh;
@@ -224,9 +227,13 @@ void main() {
     this.barrels = many(TILES);
     this.boom.visible = false;
     this.eyes = new InstancedMesh(mergeGeometries([new RingGeometry(0.15, 0.2, 20), new CircleGeometry(0.07, 12)].map((g) => g.scale(1.25, 0.85, 1).rotateX(-Math.PI / 2))), new MeshBasicMaterial({ toneMapped: false }), TILES);
-    this.eyes.frustumCulled = false;
-    this.eyes.visible = false;
-    this.scene.add(this.trail, this.eyes, this.boom, this.bolt, this.missile, this.dropped);
+    this.hiddenEyes = new InstancedMesh(this.eyes.geometry, new MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.6, depthFunc: GreaterDepth, depthWrite: false }), TILES);
+    this.hiddenEyes.instanceMatrix = this.eyes.instanceMatrix;
+    for (const eyes of [this.eyes, this.hiddenEyes]) {
+      eyes.frustumCulled = false;
+      eyes.visible = false;
+    }
+    this.scene.add(this.trail, this.eyes, this.hiddenEyes, this.boom, this.bolt, this.missile, this.dropped);
     this.missile.visible = false;
     this.trail.visible = false;
     this.missile.castShadow = true;
@@ -879,8 +886,9 @@ void main() {
       this.eyes.setMatrixAt(n, matrix.makeTranslation((i % GRID_W) + 0.5, 0.01, Math.floor(i / GRID_W) + 0.5));
       this.eyes.setColorAt(n++, EYE[when]);
     }
-    this.eyes.count = n;
-    this.eyes.visible = n > 0;
+    this.hiddenEyes.instanceColor = this.eyes.instanceColor;
+    this.eyes.count = this.hiddenEyes.count = n;
+    this.eyes.visible = this.hiddenEyes.visible = n > 0;
     this.eyes.instanceMatrix.needsUpdate = true;
     if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
     this.invalidate();

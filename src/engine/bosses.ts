@@ -13,7 +13,7 @@ export const BOSS = {
   /** Eggs she can lay and helpers he can call in a fight: for one player, and for each one more. */
   brood: { solo: 4, more: 2, wait: 4 },
   troops: { solo: 3, more: 2, wait: 3 },
-  queen: { dive: 6, spit: 3 },
+  queen: { dive: 6, spit: 3, leap: 6, safe: 6 },
   commander: { barrage: 6, sabre: 6, lunge: 7 },
   warden: { bash: 7, quake: 6, thrown: 7, far: 6, rest: 2 },
   twin: { fastball: 7, pincer: 2, rage: 3, rest: 2 },
@@ -62,7 +62,7 @@ function spots({ state, me }: Turn, count: number, near: number, far: number): V
 
 // ---- The Hive Queen ----
 
-/** Stings, spits, dives a turn after picking the spot, and lays eggs that hatch a turn later. Counter: a dive that misses leaves her stuck in the floor, and standing on an egg squashes it. Angry, she dives twice as often and leaves acid. */
+/** Stings, spits, dives a turn after picking the spot, and flies off to lay eggs that hatch a turn later. Counter: a dive that misses leaves her stuck in the floor, and standing on an egg squashes it. Angry, she dives twice as often and leaves acid. */
 function queen(turn: Turn): void {
   const { state, me, events } = turn;
   const { damage, move, range } = statsOf('queen');
@@ -79,6 +79,9 @@ function queen(turn: Turn): void {
     if (angry && close && me.hp > 0) hit(turn, close, damage);
     return;
   }
+  // Whoever drove her off gets her back with her brood.
+  const reach = me.fled ? BOSS.queen.leap : move;
+  delete me.fled;
   if (me.trick === 'eggs') hatch(turn);
   if (!standing(state).length) return;
   me.clock = (me.clock ?? 0) + 1;
@@ -86,6 +89,7 @@ function queen(turn: Turn): void {
   const near = inReach(turn, target);
   const small = helpers(state, me).length;
   if (me.calls > 0 && me.clock % BOSS.brood.wait === 2 && small < 2 + state.players.length) {
+    if (!retreat(turn)) return;
     const tiles = spots(turn, Math.min(me.calls, 2), 1, 3);
     if (tiles.length) {
       me.calls -= tiles.length;
@@ -94,7 +98,7 @@ function queen(turn: Turn): void {
   }
   // Swoops in and stings, then on her next turn picks where to dive.
   if (!near && me.clock % 2) {
-    const { tiles, path } = flight(turn, move);
+    const { tiles, path } = flight(turn, reach);
     const beside = best(tiles.filter((t) => rings(t, target) === 1), (t) => -distance(t, me));
     if (beside) {
       if (!go(turn, path(beside))) return;
@@ -108,8 +112,25 @@ function queen(turn: Turn): void {
       const to = best(tiles, (t) => -distance(t, target));
       if (to && !go(turn, path(to))) return;
     }
-  } else if (near && !angry && me.clock % 2) return hit(turn, near, damage);
+  } else if (near && me.clock % 2) {
+    hit(turn, near, damage);
+    // Angry, she takes off again at once.
+    if (!angry) return;
+  }
   if (standing(state).includes(target) && distance(me, target) <= range + 2) ready(turn, 'dive', area(state, target));
+}
+
+/** Laying takes a turn without an attack, so she gets well away first. Returns false if a shot stopped her on the way. */
+function retreat(turn: Turn): boolean {
+  const { state, me } = turn;
+  const room = (t: Vec) => Math.min(...standing(state).map((p) => distance(p, t)));
+  if (room(me) >= BOSS.queen.safe) return true;
+  const { tiles, path } = flight(turn, BOSS.queen.leap);
+  // As far as she needs, and no further than that.
+  const to = best(tiles.filter((t) => room(t) > room(me)), (t) => Math.min(room(t), BOSS.queen.safe) * 10 - distance(t, me));
+  if (!to) return true;
+  me.fled = true;
+  return go(turn, path(to));
 }
 
 function hatch(turn: Turn): void {

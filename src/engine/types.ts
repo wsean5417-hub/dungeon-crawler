@@ -259,6 +259,8 @@ export interface Enemy extends Unit {
   /** Stands still like furniture until someone comes close or hurts it. */
   asleep?: boolean;
   /** Angrier than usual: a thug among friends, or a boss in its second half. */
+  /** The Hive Queen flew off to lay her eggs, and will be back from just as far. */
+  fled?: boolean;
   angry?: boolean;
   /** Still has its one pistol shot, pickaxe, or shield. False once it is gone. */
   armed?: boolean;

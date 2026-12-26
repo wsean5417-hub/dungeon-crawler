@@ -72,6 +72,8 @@ npm run dev
 - **Restart button (T)** is for testing only. Remove it before release.
 - **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan.
 - **Art direction, for stage 5:** less like a children's drawing and more realistic. Keep the alien crawler's shape, which works well, but raise the quality of its style. Rework everything else to match.
+- **Eyes and attack range, for stage 5:** the user wants a new look for the eyes that show where you would be noticed, and for the attack range of players and enemies, in the way the movement range became an outline.
+- **Enemies notice when the blow lands.** They stay unaware, on screen too, until the first hit reaches them. Eyes behind a crate show through it faintly.
 - **Turn order and overhead bars, for stage 5:** the user does not like how the turn order strip or the health bars above players and enemies look. Redesign both, not just recolour them.
 - **Spitter, planned enemy:** fires acid that stays on a tile for a couple of turns. Floor tiles that fade, as fire does, already exist to build it on.
 - **Kill feed, planned:** short, entertaining lines when something dies, using the names, such as "Sean sliced Crawler Joe down the middle", with some goofy ones mixed in. Vary by weapon and enemy. Computer screens only: phones are cluttered enough, and it adds no information a player needs.
