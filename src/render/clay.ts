@@ -38,8 +38,12 @@ export function loft(rings: Ring[], { sides: wanted = 12, fine: between = 3, end
   }
   path.push(full[last]!);
   const mids = path.map((p) => V(p[0]!, p[1]!, p[2]!));
-  const run = mids[mids.length - 1]!.clone().sub(mids[0]!);
-  const across = Math.abs(run.z) > 0.8 * run.length() ? V(1, 0, 0) : V(0, 0, 1);
+  // Rings are lined up with an axis the tube never runs along: z if possible.
+  const along = (axis: Vector3) => Math.max(...mids.slice(1).map((m, i) => { const d = m.clone().sub(mids[i]!); return Math.abs(d.dot(axis)) / (d.length() || 1); }));
+  const axes = [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)];
+  const worst = axes.map(along);
+  const steady = worst[0]! < 0.85;
+  const across = steady ? axes[0]! : axes[worst.indexOf(Math.min(...worst))]!;
   const spots: number[] = [];
   const faces: number[] = [];
   let count = 0;
@@ -47,9 +51,9 @@ export function loft(rings: Ring[], { sides: wanted = 12, fine: between = 3, end
   let side = across.clone();
   const frames = mids.map((m, i) => {
     const t = mids[Math.min(i + 1, mids.length - 1)]!.clone().sub(mids[Math.max(0, i - 1)]!).normalize();
-    const next = across.clone().addScaledVector(t, -across.dot(t));
-    if (next.length() < 0.25) next.copy(side).addScaledVector(t, -side.dot(t));
-    side = next.normalize();
+    // Otherwise each carries on from the one before, so that nothing twists.
+    const next = steady ? across : side;
+    side = next.clone().addScaledVector(t, -next.dot(t)).normalize();
     return { m, t, side, up: t.clone().cross(side) };
   });
   const ring = (i: number, along: number, scale: number, less = 0) => {

@@ -80,7 +80,7 @@ show.forEach((name, i) => {
   const body = new Group();
   body.add(mesh);
   scene.add(body);
-  const world = ask.get('world') ?? (old ? 'station' : worldOf(kind));
+  const world = ask.get('world') ?? (old ? 'station' : kind === 'mound' ? 'mine' : worldOf(kind));
   ground.color = new Color(FLOOR[world]!);
   lamp.color.set(LAMP[world]!);
   const tall = Math.max(1.1, max.y, (max.x - min.x) * 0.8, (max.z - min.z) * 0.8);

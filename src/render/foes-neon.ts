@@ -1,5 +1,5 @@
 /** Neon rooftops: thugs in masks, drones, and the doorman nobody gets past. */
-import { SphereGeometry } from 'three';
+import { Matrix4, SphereGeometry } from 'three';
 import { both, type Bump, loft, loose, lump, paint, range, sheet, slab, tube } from './clay';
 import type { Foe } from './foes';
 import { figure, fist, head, HEAD, jacket, mop, neck, skinAt, skirts, sleeve, strap } from './folk';
@@ -45,6 +45,12 @@ const bat = (nails: boolean): Part[] => [
   ...(nails ? range(11).map((i): Part => { const a = i * 2.4; const x = 0.34 + i * 0.021; return [taper(V(x, 0, 0), V(x + 0.01, Math.cos(a) * 0.085, Math.sin(a) * 0.085), 0.0045, 0.0035, 5), STEEL]; }) : []),
 ];
 
+const bottle = (color: string, lit: boolean): Part[] => [
+  [loft([[-0.09, 0, 0, 0.036], [-0.08, 0, 0, 0.042], [0.06, 0, 0, 0.042], [0.11, 0, 0, 0.018], [0.17, 0, 0, 0.016]], { sides: 12, fine: 2, ends: 'flat' }), [color, 0.06, 0.15, 0.12, 0]],
+  [taper(V(-0.05, 0, 0), V(0.035, 0, 0), 0.0435, 0.0435, 12), ['#d8c9a0', 0.8, 0, 0, 0.4]],
+  ...(lit ? [[tube([V(0.16, 0, 0), V(0.21, 0.01, 0), V(0.23, 0.04, 0.01)], 0.016, 0.012, 6), ['#cfc4a8', 0.9, 0, 0, 1]], [loft([[0.21, 0.02, 0, 0.022], [0.26, 0.05, 0, 0.04], [0.33, 0.035, 0.01, 0.022], [0.39, 0.05, 0, 0.002]], { sides: 8 }), glow('#ff8a1e', 2.5)]] as Part[] : []),
+];
+
 function thug(pig: boolean): Part[] {
   const body = skinAt(1.02, 1.05);
   if (pig) {
@@ -88,8 +94,9 @@ function thug(pig: boolean): Part[] {
     ...sleeve(V(-0.01, 1.085, 0.185), other, V(0.18, 0.83, 0.33), tan), ...fist(V(0.23, 0.82, 0.33), V(0.4, 1, 0), other, tan),
     ...[[V(0.19, 1.0, -0.283), V(0.225, 1.027, -0.276)], [V(0.12, 0.842, 0.327), V(0.155, 0.836, 0.33)]].map(([a, b]): Part => [taper(a!, b!, 0.045, 0.042, 12), hide]),
     ...chain([V(0.23, 0.9, 0.33), V(0.26, 0.76, 0.34), V(0.33, 0.6, 0.36), V(0.36, 0.42, 0.37), V(0.3, 0.3, 0.38)], 19, STEEL, 0.019),
-    // A pipe held up in the other hand.
-    [taper(V(0.27, 0.95, -0.275), V(0.4, 1.55, -0.21), 0.019, 0.019, 10), STEEL], [taper(V(0.388, 1.49, -0.216), V(0.402, 1.56, -0.21), 0.03, 0.03, 10), GUNMETAL], [ball(0.03, 0.405, 1.57, -0.208, [1, 0.6, 1], 9), GUNMETAL],
+    // A bottle ready to go, a rag alight in its neck, and more at the belt.
+    ...move(bottle('#3f8f3a', true), posed(0.31, 1.06, -0.258, 1.35)),
+    ...[[0.12, 0.12], [0.0, 0.165], [-0.1, 0.14]].map(([x, z], i): Part[] => move(bottle(['#8a4a1a', '#3f8f3a', '#4a86a8'][i]!, false), posed(x!, 0.7, z!, 1.45 + i * 0.12, 0.1).multiply(new Matrix4().makeScale(0.8, 0.8, 0.8)))).flat(),
     ...chain([V(0.09, 0.71, -0.07), V(0.1, 0.62, -0.14), V(0.0, 0.7, -0.16)], 11, STEEL, 0.009),
   ];
 }

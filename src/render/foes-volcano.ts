@@ -21,8 +21,8 @@ const piston = (a: Vector3, b: Vector3, r: number, move = false): Part[] => {
   return [[taper(a, a.clone().lerp(b, 0.6), r, r, 10), m(IRON)], [taper(a.clone().lerp(b, 0.52), a.clone().lerp(b, 0.62), r * 1.25, r * 1.25, 10), m(BRASS)], [taper(a.clone().lerp(b, 0.5), b, r * 0.55, r * 0.55, 8), m(STEEL)]];
 };
 /** A toothed wheel facing z. */
-const cog = (x: number, y: number, z: number, r: number, stuff: Stuff, thick = 0.035, teeth = 10): Part[] => [
-  [blade(range(teeth * 4).map((i): [number, number] => { const a = ((i + (teeth > 12 && i % 4 === 1 ? 1.2 : 0)) / (teeth * 4)) * Math.PI * 2; const far = i % 4 < 2 ? r : r * 0.82; return [Math.cos(a) * far, Math.sin(a) * far]; }), thick / 4, 0.006).translate(x, y, z), stuff],
+const cog = (x: number, y: number, z: number, r: number, stuff: Stuff, thick = 0.035): Part[] => [
+  [blade(range(40).map((i): [number, number] => { const a = (i / 40) * Math.PI * 2; const far = i % 4 < 2 ? r : r * 0.82; return [Math.cos(a) * far, Math.sin(a) * far]; }), thick / 4, 0.006).translate(x, y, z), stuff],
   [ball(r * 0.3, x, y, z, [1, 1, (thick / r) * 2.2], 10), STEEL],
 ];
 /** A bar with slanting warning stripes, facing x. */
@@ -44,11 +44,11 @@ const grate = (x: number, y: number, w: number, h: number, n: number): Part[] =>
   ...[1, -1].map((s): Part => [slab(0.05, h, 0.03, x + 0.012, y, (s * (w + 0.02)) / 2, 0.01), GUNMETAL]),
 ];
 
-/** A stove on legs. The second look is a caged lamp with a saw. */
-function cinder(saw: boolean): Part[] {
-  const coat = saw ? enamel('#2f7f86') : COPPER;
+/** A stove on legs. The other look is a caged lamp with a fuse. */
+function cinder(bomb: boolean): Part[] {
+  const coat = bomb ? enamel('#2f7f86') : COPPER;
   const parts: Part[] = [];
-  if (!saw) {
+  if (!bomb) {
     parts.push(turned(0, 0.24, 0, [[0, 0.13], [0.03, 0.2], [0.12, 0.262], [0.22, 0.27], [0.32, 0.225], [0.37, 0.15], [0.39, 0.15]], coat, 26),
       ...[0.045, 0.3].flatMap((h, i): Part[] => [turned(0, 0.24 + h, 0, [[-0.014, [0.222, 0.246][i]!], [0.014, [0.232, 0.24][i]!]], IRON, 26), ...rivets(0, 0.24 + h, 0, [0.232, 0.247][i]!, 14)]),
       ...grate(0.255, 0.42, 0.21, 0.13, 6),
@@ -62,11 +62,13 @@ function cinder(saw: boolean): Part[] {
       [paint(lump([0.15, 0.17, 0.15], [[0, 0.15, 0, 0.08, 0.05], [0.1, -0.05, 0.08, 0.07, 0.03]], { around: 20, up: 14 }), '#ff7a1c', ['#ffd24a', (p) => 0.5 - p.y * 4]).translate(0, 0.45, 0), ['#fff', 0.3, 0, 1.3, 0]],
       ...range(8).map((i): Part => { const a = ((i + 0.5) / 8) * Math.PI * 2; return [tube([V(Math.cos(a) * 0.215, 0.33, Math.sin(a) * 0.215), V(Math.cos(a) * 0.25, 0.46, Math.sin(a) * 0.25), V(Math.cos(a) * 0.215, 0.59, Math.sin(a) * 0.215)], 0.013, 0.013, 6, 3), GUNMETAL]; }),
       ...rivets(0, 0.305, 0, 0.24, 12, BRASS), [tube(range(13).map((i) => V(0, 0.8 + Math.sin(i * 0.5236) * 0.05, Math.cos(i * 0.5236) * 0.05)), 0.011, 0.011, 6, 1), BRASS],
-      // The saw, on an arm.
-      ...piston(V(0.15, 0.33, 0), V(0.42, 0.42, 0), 0.036), ...cog(0.52, 0.4, 0, 0.21, STEEL, 0.02, 18), [slab(0.13, 0.05, 0.07, 0.44, 0.43, 0, 0.015), coat]);
+      // A fuse, already burning, and a dial well into the red.
+      [tube([V(0.02, 0.76, 0.02), V(-0.07, 0.87, 0.05), V(-0.17, 0.86, 0.02), V(-0.22, 0.95, 0), V(-0.18, 1.02, 0.02)], 0.017, 0.014, 7, 4), ['#c8b088', 0.95, 0, 0, 1.8]], [ball(0.034, -0.178, 1.035, 0.02, [1, 1, 1], 9), glow('#ffd24a', 4)],
+      ...range(6).map((i): Part => { const a = i * 1.05; return [taper(V(-0.178, 1.035, 0.02), V(-0.178 + Math.cos(a) * 0.08, 1.05 + Math.sin(a * 2 + 0.7) * 0.06, 0.02 + Math.sin(a) * 0.08), 0.009, 0.001, 4), glow('#ffb02e', 3)]; }),
+      ...gauge(V(0.235, 0.33, 0), V(1, 0.4, 0), 0.055));
   }
   parts.push(...both((s) => {
-    const own: Part[] = saw ? [] : [
+    const own: Part[] = bomb ? [] : [
       // Lamps for eyes, one brow-plate over each.
       [taper(V(0.2, 0.555, 0.085 * s), V(0.275, 0.575, 0.1 * s), 0.036, 0.046, 12), BRASS], [ball(0.034, 0.275, 0.575, 0.1 * s, [0.6, 1, 1], 10), glow('#ffd24a', 3)],
       [slab(0.08, 0.014, 0.1, 0.262, 0.622, 0.1 * s, 0.005), IRON],
@@ -181,7 +183,7 @@ function hammerer(coat: Stuff, stripe: string, pick: boolean): Part[] {
 }
 
 export const volcano: Record<string, Foe> = {
-  cinder: { build: 'bug', bulk: 0.9, looks: [() => cinder(false), () => cinder(true)] },
+  cinder: { build: 'bug', bulk: 0.9, looks: [() => cinder(true), () => cinder(false)] },
   stoker: { build: 'person', looks: [() => stoker(enamel('#a32a1c'), BRASS, false), () => stoker(enamel('#c9b98a'), enamel('#2a6a70'), true)] },
   hammerer: { build: 'brute', bulk: 1.35, looks: [() => hammerer(enamel('#c98a1a'), '#d8c9a0', false), () => hammerer(enamel('#7fa0a8'), '#d89a1a', true)] },
 };

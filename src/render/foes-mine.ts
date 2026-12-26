@@ -1,25 +1,29 @@
 /** Frozen mine: a burrowing beast, a frozen miner and a yeti. */
 import { Matrix4, type Vector3 } from 'three';
 import { dice } from '../engine/random';
-import { both, type Bump, fur, loft, loose, lump, near, paint, range, type Ring, sheet, slab, step, tube } from './clay';
+import { both, type Bump, fur, loft, loose, lump, near, paint, range, type Ring, step, tube } from './clay';
 import type { Foe } from './foes';
-import { figure, fist, girdle, hand, head, HEAD, hood, jacket, neck, skinAt, skirts, skull, sleeve, strap } from './folk';
-import { ball, BONE, flesh, glow, LEATHER, move, type Part, posed, STEEL, type Stuff, taper, V } from './real';
+import { figure, fist, hand, head, HEAD, hood, neck, skinAt, skirts, skull, sleeve, strap } from './folk';
+import { ball, blade, flesh, glow, LEATHER, move, type Part, posed, STEEL, type Stuff, taper, V } from './real';
 
 /** Where something is digging: the floor pushed up, and broken slabs of it leaning outwards. */
 export function mound(): Part[] {
-  const roll = dice(5);
-  const heap = lump([0.36, 0.2, 0.34], range(14).map((i) => [Math.cos(i * 2.4) * 0.2, 0.12 + 0.04 * Math.sin(i), Math.sin(i * 2.4) * 0.2, 0.07, 0.03 * (i % 3 ? 1 : -1)]), { around: 30, up: 16 });
+  const roll = dice(11);
+  const bit = (from: number, to: number) => from + ((to - from) * roll(100)) / 100;
+  const heap = lump([0.33, 0.27, 0.31], range(18).map((i): Bump => [Math.cos(i * 2.4) * 0.2, 0.1 + 0.08 * Math.sin(i * 1.7), Math.sin(i * 2.4) * 0.2, 0.08, i % 3 ? 0.045 : -0.05]), { around: 32, up: 18 });
+  /** A broken piece of floor, tipped up at its inner edge. */
+  const slabs = (n: number, r: number, tilt: number, size: number, up: number) => range(n).map((i): Part => {
+    const a = ((i + bit(-0.3, 0.3)) / n) * Math.PI * 2;
+    const w = size * bit(0.7, 1.35);
+    const h = size * bit(0.7, 1.2);
+    const g = blade([[-w / 2, -h * 0.3], [-w * 0.2, -h / 2], [w * 0.45, -h * 0.42], [w / 2, h * 0.2], [w * 0.05, h / 2], [-w * 0.42, h * 0.35]], 0.022, 0.012).rotateX(Math.PI / 2);
+    g.rotateY(bit(0, 6)).applyMatrix4(posed(0, 0, 0, tilt * bit(0.6, 1.3), bit(-0.25, 0.25))).rotateY(-a).translate(Math.cos(a) * r * bit(0.85, 1.12), up * bit(0.6, 1.3), Math.sin(a) * r * bit(0.85, 1.12));
+    return [g, [['#7f98a8', '#a9bfcc', '#66788a'][i % 3]!, 0.4, 0, 0, 1.2]];
+  });
   return [
-    [paint(heap, '#4a3b31', ['#7d6b5c', (p) => (p.y - 0.1) * 6]), ['#fff', 0.95, 0, 0, 2.4]],
-    ...range(11).map((i): Part => {
-      const a = (i / 11) * Math.PI * 2 + roll(30) / 100;
-      const r = 0.3 + roll(8) / 100;
-      const g = slab(0.16 + roll(9) / 100, 0.05, 0.13 + roll(12) / 100, 0, 0, 0, 0.012);
-      g.applyMatrix4(posed(0, 0, 0, 0.45 + roll(50) / 100)).rotateY(-a).translate(Math.cos(a) * r, 0.055 + roll(4) / 100, Math.sin(a) * r);
-      return [g, [['#8fa3b0', '#a9bcc8', '#74838d'][i % 3]!, 0.55, 0, 0, 1.2]];
-    }),
-    ...range(12).map((i): Part => [ball(0.02 + roll(22) / 1000, Math.cos(i * 2.1) * (0.15 + roll(32) / 100), 0.02 + (i % 4 === 0 ? 0.15 : 0), Math.sin(i * 2.1) * (0.15 + roll(32) / 100), [1, 0.8, 1.1], 7), ['#6a5a4d', 0.9, 0, 0, 1.6]]),
+    [paint(heap, '#4a3629', ['#7a604c', (p) => (p.y - 0.14) * 7]), ['#fff', 0.95, 0, 0, 2.6]],
+    ...slabs(9, 0.38, -0.32, 0.2, 0.05), ...slabs(6, 0.24, -0.85, 0.17, 0.17), ...slabs(3, 0.1, -0.6, 0.13, 0.27),
+    ...range(14).map((i): Part => [ball(bit(0.018, 0.045), Math.cos(i * 2.1) * bit(0.2, 0.48), 0.02, Math.sin(i * 2.1) * bit(0.2, 0.48), [1, 0.8, 1.1], 7), i % 3 ? ['#5e4838', 0.9, 0, 0, 1.6] : ['#a9bfcc', 0.4, 0, 0, 1.2]]),
   ];
 }
 
@@ -152,16 +156,16 @@ function miner(bones: boolean): Part[] {
 
 /** The brute's build, under a great deal of hair. */
 function yeti(old: boolean): Part[] {
-  const [coat, tip, deep] = old ? ['#5a3420', '#a8764a', '#1f0f08'] : ['#3d5a78', '#9fb9cc', '#101c2c'];
+  const [coat, tip, deep] = old ? ['#5a3420', '#a8764a', '#1f0f08'] : ['#31506f', '#6d8fab', '#0c1624'];
   const hide: Stuff = [old ? '#6b4a3a' : '#27303d', 0.5, 0, 0, 2.2];
   const horn: Stuff = old ? ['#8a7a5a', 0.5, 0, 0, 1.2] : ['#2a2420', 0.45, 0, 0, 1.2];
   const nail: Stuff = ['#1a1614', 0.35, 0, 0, 0.5];
-  const shaded = (g: ReturnType<typeof loft>) => paint(g, coat, [tip, (p) => 0.75 * step(0.55, 1.35, p.y) + 0.2 * Math.sin(p.x * 40 + p.z * 31 + p.y * 23)], [deep, (p) => 0.85 - p.y * 1.5]);
+  const shaded = (g: ReturnType<typeof loft>) => paint(g, coat, [tip, (p) => 0.6 * step(0.6, 1.35, p.y) + 0.2 * Math.sin(p.x * 40 + p.z * 31 + p.y * 23)], [deep, (p) => 0.85 - p.y * 1.5]);
   const hairy = (g: ReturnType<typeof loft>, n: number, long: number, thick = 0.028, where?: (p: Vector3) => boolean): Part[] => { const tufts = fur(g, n, long, thick, 0.75, where); return [[shaded(tufts), PELT], [shaded(g), PELT]]; };
   const parts: Part[] = [
-    ...hairy(loft([[0.02, 0.45, 0, 0.24, 0.2], [0.03, 0.62, 0, 0.33, 0.29], [0.02, 0.85, 0, 0.36, 0.31], [-0.03, 1.08, 0, 0.42, 0.3], [-0.02, 1.22, 0, 0.27, 0.22]], { sides: 26, fine: 4 }), 330, 0.2, 0.032, (p) => !(p.x > 0.14 && Math.abs(p.z) < 0.17 && p.y > 0.62 && p.y < 1.12)),
+    ...hairy(loft([[0.02, 0.45, 0, 0.24, 0.2], [0.03, 0.62, 0, 0.33, 0.29], [0.02, 0.85, 0, 0.36, 0.31], [-0.03, 1.08, 0, 0.42, 0.3], [-0.02, 1.22, 0, 0.27, 0.22]], { sides: 26, fine: 4 }), 235, 0.21, 0.036, (p) => !(p.x > 0.14 && Math.abs(p.z) < 0.17 && p.y > 0.62 && p.y < 1.12)),
     // Bare chest and belly.
-    [flesh(0.25, 0.125, 0.79, 0, [0.85, 0.95, 0.85], 0, 22), hide], ...both((s): Part[] => [[flesh(0.13, 0.215, 1.0, 0.1 * s, [0.7, 0.75, 1], 0, 14), hide]]),
+    [flesh(0.26, 0.155, 0.78, 0, [0.9, 0.95, 0.85], 0, 20), hide], ...both((s): Part[] => [[flesh(0.145, 0.235, 0.98, 0.1 * s, [0.75, 0.8, 1], 0, 14), hide]]),
     ...hairy(lump([0.17, 0.18, 0.165], [], { around: 22, up: 16 }).translate(0.17, 1.29, 0), 90, 0.13, 0.022, (p) => p.x < 0.22 || p.y > 1.42),
     // A face like a gorilla's: brow, sunk eyes, wide jaw.
     [paint(lump([0.115, 0.15, 0.135], [
@@ -177,10 +181,10 @@ function yeti(old: boolean): Part[] {
       ...(old && s < 0 ? [[loft([[0.16, 1.4, 0.13 * s, 0.055], [0.14, 1.45, 0.21 * s, 0.05], [0.14, 1.5, 0.25 * s, 0.045]], { sides: 11, ends: 'flat', shape: (_, t) => 1 + 0.07 * Math.sin(t * 25) }), horn] as Part]
         : [[loft(old ? [[0.16, 1.4, 0.13 * s, 0.055], [0.14, 1.46, 0.23 * s, 0.05], [0.17, 1.57, 0.31 * s, 0.038], [0.27, 1.66, 0.31 * s, 0.022], [0.36, 1.68, 0.27 * s, 0.003]] : [[0.16, 1.4, 0.12 * s, 0.06], [0.08, 1.47, 0.22 * s, 0.056], [-0.02, 1.4, 0.3 * s, 0.05], [0.02, 1.26, 0.33 * s, 0.038], [0.15, 1.21, 0.33 * s, 0.024], [0.25, 1.27, 0.33 * s, 0.003]], { sides: 12, fine: 5, shape: (_, t) => 1 + 0.07 * Math.sin(t * 60) }), horn] as Part]),
       // Arms to the knees.
-      ...hairy(loft([[0, 1.13, 0.36 * s, 0.17], [0.03, 0.97, 0.47 * s, 0.155], [0.1, 0.77, 0.53 * s, 0.125], [0.19, 0.58, 0.52 * s, 0.135], [0.25, 0.44, 0.49 * s, 0.1]], { sides: 16 }), 130, 0.19, 0.03),
-      ...hand(V(0.26, 0.43, 0.49 * s), V(0.3, -1, -0.05 * s), V(0.35, 0.1, -1 * s), hide, { size: 2.35, claw: 0.03, curl: 0.55, nails: nail }),
+      ...hairy(loft([[0, 1.13, 0.36 * s, 0.17], [0.03, 0.97, 0.47 * s, 0.155], [0.1, 0.77, 0.53 * s, 0.125], [0.19, 0.58, 0.52 * s, 0.135], [0.25, 0.44, 0.49 * s, 0.1]], { sides: 16 }), 88, 0.2, 0.034),
+      ...hand(V(0.25, 0.47, 0.49 * s), V(0.45, -1, -0.05 * s), V(0.35, 0.1, -1 * s), hide, { size: 1.95, claw: 0.03, curl: 0.8, nails: nail }),
       // Legs, and feet that leave the famous prints.
-      ...hairy(loft([[0, 0.55, 0.17 * s, 0.17, 0.18], [0.04, 0.34, 0.2 * s, 0.15, 0.16], [0, 0.12, 0.22 * s, 0.12, 0.13]], { sides: 15 }), 75, 0.16, 0.03),
+      ...hairy(loft([[0, 0.55, 0.17 * s, 0.17, 0.18], [0.04, 0.34, 0.2 * s, 0.15, 0.16], [0, 0.12, 0.22 * s, 0.12, 0.13]], { sides: 15 }), 50, 0.16, 0.034),
       [loft([[-0.1, 0.05, 0.22 * s, 0.075, 0.05], [0.05, 0.075, 0.23 * s, 0.105, 0.075], [0.19, 0.045, 0.24 * s, 0.115, 0.042]], { sides: 13 }), hide],
       ...range(4).flatMap((i): Part[] => { const z = (0.24 + (i - 1.5) * 0.058) * s; return [[ball(0.036, 0.23 - Math.abs(i - 1) * 0.012, 0.035, z, [1.5, 0.85, 0.9], 9), hide], [taper(V(0.265, 0.045, z), V(0.325, 0.012, z), 0.018, 0.002, 6), nail]]; }),
     ];
@@ -202,4 +206,3 @@ export const mine: Record<string, Foe> = {
   miner: { build: 'person', looks: [() => miner(false), () => miner(true)] },
   yeti: { build: 'brute', bulk: 1.35, looks: [() => yeti(false), () => yeti(true)] },
 };
-void BONE; void girdle; void jacket; void sheet;

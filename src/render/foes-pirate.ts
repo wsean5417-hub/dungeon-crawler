@@ -126,11 +126,9 @@ function pirate(captain: boolean): Part[] {
       ...sleeve(V(-0.01, 1.085, -0.19), elbow, V(0.24, 0.93, -0.28), coat, { size: 1.08 }), ...fist(V(0.3, 0.95, -0.27), V(0.6, 1, 0.1), elbow, hide),
       [loft([[0.14, 0.898, -0.295, 0.055], [0.22, 0.922, -0.283, 0.062]], { sides: 12, fine: 1, ends: 'flat' }), ['#a23a22', 0.8, 0, 0, 0.8]],
       ...move(cutlass(), posed(0.3, 0.95, -0.27, 0.95)),
-      ...sleeve(V(-0.01, 1.085, 0.19), other, V(0.22, 0.9, 0.27), coat, { size: 1.08 }),
-      // The hook.
-      [loft([[0.12, 0.877, 0.288, 0.055], [0.2, 0.893, 0.275, 0.062]], { sides: 12, fine: 1, ends: 'flat' }), ['#a23a22', 0.8, 0, 0, 0.8]],
-      [taper(V(0.21, 0.898, 0.272), V(0.29, 0.912, 0.258), 0.045, 0.03, 10), IRON],
-      [tube([V(0.28, 0.91, 0.26), V(0.36, 0.92, 0.25), V(0.42, 0.97, 0.245), V(0.4, 1.035, 0.245), V(0.345, 1.03, 0.25)], 0.014, 0.003, 8, 4), STEEL],
+      ...sleeve(V(-0.01, 1.085, 0.19), other, V(0.21, 1.05, 0.268), coat, { size: 1.08 }),
+      [taper(V(0.13, 0.98, 0.283), V(0.2, 1.045, 0.27), 0.056, 0.06, 12), ['#a23a22', 0.8, 0, 0, 0.8]],
+      ...fist(V(0.26, 1.105, 0.265), V(0.9, 0.7, 0.0), other, hide), ...move(flintlock(), posed(0.27, 1.13, 0.265, 0.75)),
     ];
   }
   // Stripes, a wooden leg, and a pistol.
@@ -197,6 +195,6 @@ function cannoneer(old: boolean): Part[] {
 
 export const pirates: Record<string, Foe> = {
   crab: { build: 'crab', looks: [() => crab('#b3341c', '#5e130c', '#dba06a', false), () => crab('#2f6d8c', '#12303f', '#d0b48a', true)] },
-  pirate: { build: 'person', looks: [() => pirate(true), () => pirate(false)] },
+  pirate: { build: 'person', looks: [() => pirate(false), () => pirate(true)] },
   cannoneer: { build: 'big', bulk: 1.35, looks: [() => cannoneer(false), () => cannoneer(true)] },
 };
