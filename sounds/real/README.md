@@ -4,7 +4,7 @@ Second listening page: 54 sounds of the current game, made from real recordings 
 
 - `spec.py` effects, `music.py` music and tunes on recorded instruments, `edits.ts` code-made sounds that only needed a tweak.
 - `mix.py` and `dsp.py` do the cutting and mixing, `page.*` the listening page, `CREDITS.md` every recording with its licence.
-- Finished mp3 files are not in the repository. They sit on the listening page and can be made again:
+- Finished mp3 files are not in the repository. They sit on the listening page (artifact `84ff9322-5822-4ba2-a792-8a3080ddb970`) and can be made again:
 
 ```bash
 mkdir -p /tmp/snd/cache && cd /tmp/snd   # or another folder, given as SND
