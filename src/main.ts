@@ -395,12 +395,8 @@ const over = (s: FightState) => s.status === 'left' || s.status === 'lost';
 /** Numbers for the tiles in the passages, after those of the room. */
 const spotIndex = ({ door, deep, row }: Spot) => DOOR + (door * PASSAGE + deep) * 2 + row;
 const spotAt = (i: number): Spot | null => (i < DOOR ? null : { door: Math.floor((i - DOOR) / 2 / PASSAGE), deep: Math.floor((i - DOOR) / 2) % PASSAGE, row: (i - DOOR) % 2 });
-/** The tile pointed at in a passage. Only where there is no tile of the room. Beyond what can be reached in one go, the furthest that can. */
-const atDoor = (e: PointerEvent, offGrid: boolean): Spot | null => {
-  const spot = offGrid && state?.status === 'exploring' ? view.onDoor(e.clientX, e.clientY) : null;
-  const far = spot && state && intoPassage(state, me(state), state.exits[spot.door]!)[spot.row]!;
-  return spot && { ...spot, deep: far ? Math.min(spot.deep, far - 1) : spot.deep };
-};
+/** The tile pointed at in a passage. Only where there is no tile of the room. */
+const atDoor = (e: PointerEvent, offGrid: boolean): Spot | null => (offGrid && state?.status === 'exploring' ? view.onDoor(e.clientX, e.clientY) : null);
 const leave = (door: number, row?: number) => {
   const exit = state?.exits[door];
   if (exit) void act({ type: 'exit', exit: exit.id, ...(row !== undefined && { row }) });
@@ -834,7 +830,10 @@ function paint(s = state) {
   if (!busy && !over(s)) hint(piece ? (stuck ?? (piece.loose ? 'Push it away from you' : 'Turn this mirror')) : spot ? describeDoor(spot.door) : barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
   const usable = doorSteps(s).map((n) => n < Infinity);
   const walking = !!reach && !target && !under && !aiming;
-  view.paintDoors(s.status === 'exploring' && !locked(s), usable, s.exits.map((e) => (walking ? intoPassage(s, me(s), e) : [])), spot);
+  const into = s.exits.map((e) => (walking ? intoPassage(s, me(s), e) : []));
+  // Like the floor of the room, a passage lights up under the pointer only where it can be walked to. The keyboard's place always shows.
+  const shows = spot && (cursor >= 0 || spot.deep < (into[spot.door]![spot.row] ?? 0));
+  view.paintDoors(s.status === 'exploring' && !locked(s), usable, into, shows ? spot : null);
   view.paint(
     (i) => walking && canReach(at(i)),
     (i) =>
