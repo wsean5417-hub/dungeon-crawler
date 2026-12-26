@@ -47,6 +47,7 @@ const BARRELS = [0, 1, 1, 1, 2, 2];
 /** Barrels always found in a barrel store, and med cells lying about in a med bay. */
 const STORED = 3;
 const SUPPLIES = 2;
+/** The rooms before the boss, who has the one after them. */
 export const ROOMS = LINEUPS.length;
 
 const SPILLS = ['fire', 'ice', 'water'] as const;
@@ -146,7 +147,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
     const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, quiet, ...(world && { world }) }, players, seed, scale);
     if (!isFair(state)) continue;
     // The first room has a goal too, so that an easy start still gives something to think about. So have some plain ones.
-    if (hard || room === 0 || (kind === 'plain' && room < ROOMS - 1 && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
+    if (hard || room === 0 || (kind === 'plain' && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
     return state;
   }
 }

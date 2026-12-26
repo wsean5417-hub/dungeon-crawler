@@ -324,7 +324,7 @@ async function playOn([name, options]) {
   await shot('retry');
   await press('#play-run');
   if ((await run()).room !== 1 || (await game()).s.status !== 'fighting') errors.push('Could not try the room again');
-  for (const [name, room, seed, kind] of [['tall', 5, 3, 'plain'], ['big', 4, 2, 'quiet'], ['lair', 3, 2, 'lair'], ['medbay', 2, 2, 'medbay']]) {
+  for (const [name, room, seed, kind] of [['tall', 5, 3, 'plain'], ['big', 4, 2, 'quiet'], ['lair', 3, 2, 'lair'], ['medbay', 2, 2, 'medbay'], ['boss', 6, 2, 'boss']]) {
     await page.evaluate(([room, seed, kind]) => window.__game.visit(room, seed, kind), [room, seed, kind]);
     await page.waitForTimeout(shots ? 1500 : 0);
     await shot(name);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_HEALTH, LIVES } from '../src/engine/balance';
 import { ROOMS } from '../src/engine/rooms';
-import { enterRoom, behind, isHarder, loseLife, meanings, nextRoom, offer, startRun, type Run } from '../src/engine/run';
+import type { WorldId } from '../src/engine/types';
+import { bossOf, enterRoom, behind, isHarder, loseLife, meanings, nextRoom, offer, startRun, type Run } from '../src/engine/run';
 
 const solo = [{ id: 'p', name: '' }];
 const leave = (run: Run, hp: number, door = 0) => {
@@ -18,7 +19,7 @@ describe('a run', () => {
     expect(run).toMatchObject({ room: 1, players: [{ hp: 8 }] });
     expect(enterRoom(run).players[0]!.hp).toBe(8);
     while (run.status === 'playing') run = leave(run, 20);
-    expect(run).toMatchObject({ status: 'cleared', room: ROOMS - 1, lives: LIVES });
+    expect(run).toMatchObject({ status: 'cleared', room: ROOMS, lives: LIVES });
     expect(leave(run, 20)).toBe(run);
   });
 
@@ -37,6 +38,39 @@ describe('a run', () => {
     run = loseLife(run);
     expect(run).toMatchObject({ lives: 0, status: 'over' });
     expect(loseLife(run)).toBe(run);
+  });
+});
+
+describe('the boss', () => {
+  const reach = (seed: number, world?: WorldId) => {
+    let run = startRun(seed, solo, undefined, world);
+    while (run.room < ROOMS) run = leave(run, 11);
+    return run;
+  };
+
+  it('waits after the last ordinary room, and beating it clears the world', () => {
+    const run = reach(4);
+    expect(run).toMatchObject({ status: 'playing', path: { [ROOMS]: 'boss' } });
+    const fight = enterRoom(run);
+    expect(fight.enemies.map((e) => e.kind)).toEqual([bossOf(run)]);
+    // Damage taken on the way still counts.
+    expect(fight.players[0]!.hp).toBe(run.players[0]!.hp);
+    expect(fight.players[0]!.hp).toBeLessThan(20);
+    expect(leave(run, 5)).toMatchObject({ status: 'cleared', room: ROOMS });
+    // Another try is against the same one, in the same room.
+    const again = enterRoom(loseLife(run));
+    expect([again.enemies, again.crates]).toEqual([fight.enemies, fight.crates]);
+  });
+
+  it('is one of two on the space station, about as often, and anyone elsewhere', () => {
+    const count: Record<string, number> = {};
+    for (let seed = 1; seed <= 400; seed++) count[bossOf({ seed })] = (count[bossOf({ seed })] ?? 0) + 1;
+    expect(Object.keys(count).sort()).toEqual(['commander', 'queen']);
+    expect(count.queen).toBeGreaterThan(160);
+    expect(count.queen).toBeLessThan(240);
+    expect(new Set(Array.from({ length: 100 }, (_, seed) => bossOf({ seed, world: 'castle' }))).size).toBe(5);
+    const { kind } = enterRoom(reach(7, 'castle')).enemies[0]!;
+    expect(kind).toBe(bossOf({ seed: 7, world: 'castle' }));
   });
 });
 

@@ -8,6 +8,8 @@ interface Tip {
 
 /** Most useful first: something new in the room beats a general tip. */
 const TIPS: Tip[] = [
+  { fits: (s) => s.enemies.some((e) => e.kind === 'queen'), text: 'Stand on an egg to squash it before it hatches.' },
+  { fits: (s) => s.enemies.some((e) => e.kind === 'commander'), text: 'Leave the Commander without troops, and he has to fight you himself.' },
   { fits: (s) => s.alertedAt === null, text: 'They have not noticed you. Keep off the eyes, and get into position before you strike.' },
   { fits: (s) => s.barrels.length > 0, text: 'Fuel barrels blow up and break crates. Ice and water ones only sting. Troopers will shoot one beside you.' },
   { fits: (s) => s.enemies.some((e) => e.kind === 'brute'), text: 'Red tiles are where the brute will hit. It hurts aliens too, so lure them in.' },

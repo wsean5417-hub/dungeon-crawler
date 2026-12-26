@@ -1,13 +1,14 @@
 import { GOAL_HEALTH, LIVES } from './balance';
 import { dice, mix } from './random';
-import { makeRoom, ROOMS, type Door } from './rooms';
+import { makeRoom, makeTest, ROOMS, type Door } from './rooms';
 import { statsFor } from './upgrades';
-import type { FightState, Recruit, RoomKind, WorldId } from './types';
+import type { BossKind, FightState, Recruit, RoomKind, WorldId } from './types';
+import { BOSSES } from './worlds';
 
 /** One attempt at a world. Plain JSON, so it can be saved or sent as is. */
 export interface Run {
   seed: number;
-  /** Counts from 0. */
+  /** Counts from 0. After the ordinary rooms comes the boss. */
   room: number;
   /** What the room is like, and those before it, in order. */
   path: RoomKind[];
@@ -43,6 +44,12 @@ function shuffled<T>(items: readonly T[], roll: (n: number) => number): T[] {
 /** What each sign means this run, by number. Players have to find out for themselves, so a server must never send this. */
 export const meanings = (seed: number): RoomKind[] => shuffled([...SAFER, ...HARDER], dice(mix(seed, 101)));
 
+/** Who waits at the end. The space station always has one of its own two, and any other world can have anybody. */
+export function bossOf({ seed, world = 'station' }: Pick<Run, 'seed' | 'world'>): BossKind {
+  const pool: BossKind[] = world === 'station' ? ['queen', 'commander'] : BOSSES.map((b) => b.kind);
+  return pool[dice(mix(seed, 103))(pool.length)]!;
+}
+
 /** What is behind the doors of a room. `special` is the one with a sign, if there is one. */
 export interface Offer {
   usual: RoomKind;
@@ -76,23 +83,28 @@ export function offer(seed: number, room: number): Offer {
 
 /** The same, in the order of the doors. */
 export function behind(seed: number, room: number): RoomKind[] {
+  if (room >= ROOMS - 1) return room === ROOMS - 1 ? ['boss'] : [];
   const { usual, special, first } = offer(seed, room);
   return special === null ? [usual] : first ? [special, usual] : [usual, special];
 }
 
 /** Sets up the room the run has reached. Trying a room again gives the same layout. */
 export function enterRoom(run: Run): FightState {
-  const { special } = offer(run.seed, run.room);
-  const doors: Door[] | undefined =
-    run.room < ROOMS - 1
-      ? behind(run.seed, run.room).map((kind, i) => (kind === special ? { id: `door:${i}`, sign: meanings(run.seed).indexOf(kind) } : { id: `door:${i}` }))
-      : undefined;
-  const state = makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.level, world: run.world });
+  const state = run.path[run.room] === 'boss' ? makeTest('plain', [], mix(run.seed, run.room), run.players, { boss: bossOf(run), level: run.level, world: run.world }) : ordinary(run);
   state.players.forEach((p, i) => {
     p.hp = run.players[i]!.hp;
     p.maxHp = Math.max(p.maxHp, p.hp);
   });
   return state;
+}
+
+function ordinary(run: Run): FightState {
+  const { special } = offer(run.seed, run.room);
+  const doors: Door[] | undefined =
+    run.room < ROOMS - 1
+      ? behind(run.seed, run.room).map((kind, i) => (kind === special ? { id: `door:${i}`, sign: meanings(run.seed).indexOf(kind) } : { id: `door:${i}` }))
+      : undefined;
+  return makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.level, world: run.world });
 }
 
 /**
@@ -109,7 +121,7 @@ export function nextRoom(run: Run, fight: FightState): Run {
     const rested = Math.min(full.hp, hp + Math.ceil(Math.max(0, full.hp - hp) / (full.rest ? 1.5 : 3)));
     return { ...p, hp: rested + bonus };
   });
-  if (run.room === ROOMS - 1) return { ...run, players, status: 'cleared' };
+  if (run.room === ROOMS) return { ...run, players, status: 'cleared' };
   const chosen = fight.players.find((p) => p.leaving)?.leaving;
   const door = Math.max(0, fight.exits.findIndex((e) => e.id === chosen));
   return { ...run, players, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };

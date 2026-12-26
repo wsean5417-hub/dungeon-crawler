@@ -30,7 +30,7 @@ export function playBoss(seed: number, me: Omit<Recruit, 'id' | 'name'>, skill: 
 
 const chance = (seed: number, n: number) => mix(seed, n) / 2 ** 32;
 
-/** A whole world: six rooms on three lives, with healing, doors and bonus health for goals. Puzzles have no enemies, so they only pass the time. */
+/** A whole world: six rooms and a boss on three lives, with healing, doors and bonus health for goals. Puzzles have no enemies, so they only pass the time. */
 export function playWorld(seed: number, me: Omit<Recruit, 'id' | 'name'>, skill: Skill, level: number, world?: WorldId): WorldResult {
   let run = startRun(seed, [{ id: 'p', name: '', ...me }], level, world);
   const out: WorldResult = { won: false, lost: 0, clean: false, fights: 0, rounds: 0, hurt: 0, stuck: 0, hp: 0 };
@@ -57,8 +57,8 @@ export function playWorld(seed: number, me: Omit<Recruit, 'id' | 'name'>, skill:
     }
     known.set(kind, isHarder(kind));
     // Takes a sign it knows to be safe, passes one it knows to be bad, and tries a new one half the time.
-    const { special } = offer(seed, run.room);
-    const doors = run.room < ROOMS - 1 ? behind(seed, run.room) : [kind];
+    const special = run.room < ROOMS - 1 ? offer(seed, run.room).special : null;
+    const doors = behind(seed, run.room);
     const go = special !== null && (known.has(special) ? !known.get(special) : chance(seed, 900 + run.room) < 0.5);
     const door = special && go ? doors.indexOf(special) : Math.max(0, doors.findIndex((d) => d !== special));
     s = { ...s, status: 'left', players: [{ ...s.players[0]!, leaving: s.exits[Math.min(door, s.exits.length - 1)]!.id }] };

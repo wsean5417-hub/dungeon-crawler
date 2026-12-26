@@ -6,9 +6,9 @@ import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, ri
 import { makeTest, ROOMS } from './engine/rooms';
 import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/puzzle';
 import { gunOf } from './engine/upgrades';
-import { enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
+import { bossOf, enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
 import { createFight } from './engine/scenarios';
-import { ABOUT, type WorldId } from './engine/worlds';
+import { ABOUT, BOSSES, type WorldId } from './engine/worlds';
 import { barrelName, THEMES } from './render/theme';
 import type { Action, Barrel, BossKind, Crate, Enemy, EnemyKind, FightState, GameEvent, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
@@ -559,7 +559,7 @@ async function moveOn(fight: FightState) {
   }
   run = nextRoom(run, fight);
   if (run.status === 'cleared') {
-    showPanel('World cleared', `All ${ROOMS} rooms, with ${count(run.lives, 'life', 'lives')} to spare.`, 'over');
+    showPanel('World cleared', `${bossName(run)} beaten, with ${count(run.lives, 'life', 'lives')} to spare.`, 'over');
     return;
   }
   const healed = run.players[0]!.hp - me(fight).hp;
@@ -577,15 +577,20 @@ function goDown(fight: FightState) {
     return;
   }
   run = loseLife(run);
-  if (run.status === 'over') showPanel('Run over', `${lasted} You reached room ${run.room + 1} of ${ROOMS}.`, 'over');
+  if (run.status === 'over') showPanel('Run over', `${lasted} You reached ${run.room < ROOMS ? `room ${run.room + 1} of ${ROOMS}` : `the ${bossName(run)}`}.`, 'over');
   else showPanel('You went down', `${lasted} You have ${count(run.lives, 'life', 'lives')} left. The room starts again, and you go in with ${run.players[0]!.hp} health.`, 'retry');
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Its name without `The`, as some have it already. */
+const bossName = (now: Run) => BOSSES.find((b) => b.kind === bossOf(now))!.name.replace(/^The /, '');
+
 /** The room's name, which stays long enough to read and remember. */
-function showTitle({ room, path }: Run) {
-  showBanner(`Room ${room + 1}`, ROOM_NAMES[path[room]!], true);
+function showTitle(now: Run) {
+  const { room, path } = now;
+  if (room < ROOMS) showBanner(`Room ${room + 1}`, ROOM_NAMES[path[room]!], true);
+  else showBanner('Boss', bossName(now), true);
 }
 
 function showBanner(strong: string, rest: string, title = false) {
@@ -675,7 +680,7 @@ function nearestDoor(s: FightState): number {
 const describeDoor = (i: number) => {
   if (state && locked(state)) return 'The door is locked';
   const sign = state?.exits[i]?.sign;
-  if (sign === undefined) return state && state.exits.length > 1 ? 'Ordinary door: more of the usual' : 'The way out';
+  if (sign === undefined) return state && state.exits.length > 1 ? 'Ordinary door: more of the usual' : run?.room === ROOMS - 1 ? 'Something big is behind this door' : 'The way out';
   return `${SIGNS[sign]!.name} door: something special, good or bad`;
 };
 
@@ -852,7 +857,7 @@ function refresh() {
     view.setMood(e.id, state.alertedAt === null ? 'unaware' : e.burning ? 'burning' : 'normal');
   }
   view.setMood(ME, p.burning ? 'burning' : 'normal');
-  $('room').textContent = run ? `Room ${run.room + 1} of ${ROOMS}` : test ? 'Testing' : 'Practice';
+  $('room').textContent = run ? (run.room < ROOMS ? `Room ${run.room + 1} of ${ROOMS}` : 'Boss room') : test ? 'Testing' : 'Practice';
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
   if (over(state)) hint('');

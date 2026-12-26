@@ -2,7 +2,7 @@
 
 A turn-based co-op dungeon crawler for the browser. Clear six rooms and a boss, then move on to a harder level with a new theme.
 
-**Current stage: 2 of 6.** Solo runs of six random rooms with three lives, plus a practice fight. A testing area on the start screen shows each of the seven worlds with its enemies and bosses, and starts a fight with any weapons, upgrades, enemies and surroundings. Only the space station and its first three enemies are in ordinary runs so far.
+**Current stage: 2 of 6.** Solo runs of six random rooms and a boss with three lives, plus a practice fight. A testing area on the start screen shows each of the seven worlds with its enemies and bosses, and starts a fight with any weapons, upgrades, enemies and surroundings. Only the space station, its first three enemies and its two bosses are in ordinary runs so far.
 
 ## Run it
 
@@ -104,7 +104,7 @@ npm run dev
 2. Done: explosive barrels, and burning, icy and wet floors. Barrels go off when hit, and enemies can set them off too. Fuel explodes: it hurts everything around and breaks crates. Ice and water only burst, which stings. Fire burns whoever stands in it, ice slows movement, water puts fire out. Few and far between.
 3. Done: special doors with signs that change meaning every run, and bonus goals.
 4. Done: two puzzle rooms, crates and mirrors.
-5. The Hive Queen.
+5. Done: a boss after room 6. The space station has the Hive Queen or the Commander, and later worlds can have any of the five (`bossOf` in `src/engine/run.ts`).
 
 The user turned down a steady shot bonus, enemies climbing out of vents, and saving actions. Gadgets may come later, as upgrades (stage 3).
 

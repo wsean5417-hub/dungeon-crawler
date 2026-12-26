@@ -21,6 +21,7 @@ export const ROOM_NAMES: Record<RoomKind, string> = {
   lair: 'Brute room',
   crates: 'Loading bay',
   mirrors: 'Laser lab',
+  boss: 'Boss room',
 };
 
 export function signIcon(sign: number): SVGSVGElement {

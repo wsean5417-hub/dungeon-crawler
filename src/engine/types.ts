@@ -14,7 +14,7 @@ export interface Exit {
 }
 
 /** What a room is like. Three are safer than usual, and three are harder but come with a goal. */
-export type RoomKind = 'plain' | 'quiet' | 'medbay' | 'store' | 'nest' | 'guards' | 'lair' | 'crates' | 'mirrors';
+export type RoomKind = 'plain' | 'quiet' | 'medbay' | 'store' | 'nest' | 'guards' | 'lair' | 'crates' | 'mirrors' | 'boss';
 
 export type GoalKind =
   /** Clear the room without losing health. */
