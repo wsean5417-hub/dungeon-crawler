@@ -4,7 +4,7 @@ import { dodging } from '../src/engine/damage';
 import { applyAction, cannotShove, cannotThrow, carefulField, inBang, moveField, previewAttack } from '../src/engine/fight';
 import { covers, cratesOnly, distance, inCover, sees, touching, UNREACHED } from '../src/engine/grid';
 import { gunOf } from '../src/engine/upgrades';
-import type { Action, Enemy, EnemyKind, FightState, Player, Vec } from '../src/engine/types';
+import type { GameEvent, Action, Enemy, EnemyKind, FightState, Player, Vec } from '../src/engine/types';
 
 /** A stand-in for a person. It judges by eye, as the game never says what enemies will do. */
 export interface Skill {
@@ -229,12 +229,16 @@ export function turn(s: FightState, k: Skill, noise: () => number, chance: () =>
 
 export const TOO_LONG = 40;
 /** Plays a fight to its end, and then picks up whatever med cells are left. */
-export function fight(s: FightState, k: Skill, seed: number): FightState {
+/** `watch` sees what every enemy turn did. */
+export function fight(s: FightState, k: Skill, seed: number, watch?: (events: GameEvent[], before: FightState) => void): FightState {
   const [noise, chance] = [gauss(luck(seed)), luck(seed + 99)];
   while (s.status === 'fighting' && s.round <= TOO_LONG) {
     s = turn(s, k, noise, chance);
     const r = applyAction(s, s.players[0]!.id, { type: 'end' });
-    if (r.ok) s = r.state;
+    if (r.ok) {
+      watch?.(r.events, s);
+      s = r.state;
+    }
   }
   if (s.status !== 'exploring') return s;
   const p = s.players[0]!;

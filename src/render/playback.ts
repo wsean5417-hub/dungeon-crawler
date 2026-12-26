@@ -4,7 +4,7 @@ import { strike, THROWN } from './stunts';
 import type { UnitView, View } from './view';
 
 const STANCES: Partial<Record<Stance, string>> = {
-  burrow: 'Digs in', wake: 'Wakes up', sleep: 'Dozes off', angry: 'Angry!', calm: 'Calms down', flip: 'On its back', aside: 'Shield aside', hide: 'Hides', draw: 'Draws a blade', fetched: 'Got it back', dizzy: 'Dizzy',
+  burrow: 'Digs in', wake: 'Wakes up', sleep: 'Dozes off', angry: 'Angry!', calm: 'Calms down', flip: 'On its back', aside: 'Shield aside', hide: 'Hides', draw: 'Draws a blade', fetched: 'Got it back', dizzy: 'Dizzy', reload: 'Reloading',
 };
 const ORDERS = { fire: 'Fire!', advance: 'Advance!', help: 'Fall in!' } as const;
 

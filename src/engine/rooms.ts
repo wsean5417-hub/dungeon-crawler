@@ -1,12 +1,12 @@
-import { ENEMY_COUNT, MAX_PLAYERS, NOTICE } from './balance';
-import { distance, distanceField, ground, tileIndex, touching, UNREACHED } from './grid';
+import { ENEMY_COUNT, GRID_W, MAX_PLAYERS, NOTICE } from './balance';
+import { cratesOnly, distance, distanceField, ground, inCover, tileIndex, touching, UNREACHED } from './grid';
 import { crateBoard, mirrorBoard } from './boards';
 import { pickGoal } from './goals';
-import { dice } from './random';
+import { dice, mix } from './random';
 import { scaleFor } from './scaling';
 import { setUp } from './scenarios';
 import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, Recruit, RoomKind, Vec, WorldId } from './types';
-import { BOSSES, isHeavy, WORLDS } from './worlds';
+import { BOSSES, isBoss, isHeavy, WORLDS } from './worlds';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
 const LINEUPS: EnemyKind[][][] = [
@@ -168,7 +168,10 @@ export const MOST = 6;
 export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: EnemyKind[], seed: number, players: Recruit | Recruit[], { boss, ...place }: Place & { boss?: BossKind } = {}): FightState {
   if ((enemies.length < 1 && !boss) || enemies.length > MOST) throw new Error(`A test needs 1 to ${MOST} enemies`);
   const team = Array<EnemyKind>(BOSSES.find((b) => b.kind === boss)?.count ?? 0).fill(boss!);
-  return { ...makeRoom(3, kind, seed, Array.isArray(players) ? players : [players], undefined, [...team, ...enemies], place), goal: null };
+  for (let s = seed; ; s = mix(s, 7)) {
+    const state = { ...makeRoom(3, kind, s, Array.isArray(players) ? players : [players], undefined, [...team, ...enemies], place), goal: null };
+    if (!boss || isEven(state)) return state;
+  }
 }
 
 const startTiles = (middle: number, count: number) => [0, -2, 2, -3].map((dy, i): Vec => ({ x: i % 2, y: middle + dy })).slice(0, count);
@@ -193,6 +196,16 @@ function makePuzzle(room: number, kind: 'crates' | 'mirrors', seed: number, play
   // Finding the very shortest way with crates is hard, so there is some room.
   state.goal = { kind: kind === 'crates' ? 'pushes' : 'turns', done: 0, need: kind === 'crates' ? best + 2 : best, status: 'open' };
   return state;
+}
+
+/** A boss fight starts even: everyone can get behind something with one move, and the boss starts in the open. */
+function isEven(state: FightState): boolean {
+  const crates = cratesOnly(state);
+  const bosses = state.enemies.filter((e) => isBoss(e.kind));
+  return state.players.every((p) => {
+    const steps = distanceField(p, ground(state));
+    return bosses.every((b) => !inCover(crates, p, b)) && steps.some((n, i) => n <= p.stats.move && bosses.every((b) => inCover(crates, b, { x: i % GRID_W, y: Math.floor(i / GRID_W) })));
+  });
 }
 
 /** Nothing walled off, and never two tall crates in a row to hide behind for good. */

@@ -354,7 +354,7 @@ export interface Hit {
 }
 
 /** How an enemy just changed. `aside` is a shield knocked away, `flip` a crab on its back, and `ready` either of them back to normal. */
-export type Stance = 'turn' | 'burrow' | 'surface' | 'wake' | 'sleep' | 'angry' | 'calm' | 'flip' | 'aside' | 'ready' | 'hide' | 'appear' | 'draw' | 'dropped' | 'fetched' | 'dizzy';
+export type Stance = 'turn' | 'burrow' | 'surface' | 'wake' | 'sleep' | 'angry' | 'calm' | 'flip' | 'aside' | 'ready' | 'hide' | 'appear' | 'draw' | 'dropped' | 'fetched' | 'dizzy' | 'reload';
 
 /** What happened, in order. The renderer plays these back; it never works out rules itself. */
 export type GameEvent =

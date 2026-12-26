@@ -10,9 +10,9 @@ import { isBoss, WORLDS } from './worlds';
 
 /** The five bosses. They hunt from the start, change halfway, and never call for help without end. */
 export const BOSS = {
-  /** Eggs she can lay and helpers he can call in a fight: for one player, and for each one more. */
+  /** Eggs she can lay and helpers he can call in a fight: for one player, and for each one more. His are recruits, with less health than usual. */
   brood: { solo: 4, more: 2, wait: 4 },
-  troops: { solo: 3, more: 2, wait: 3 },
+  troops: { solo: 3, more: 2, wait: 3, health: 0.8 },
   queen: { dive: 6, spit: 3, leap: 6, safe: 6 },
   commander: { barrage: 6, sabre: 6, lunge: 7 },
   warden: { bash: 7, quake: 6, thrown: 7, far: 6, rest: 2 },
@@ -36,10 +36,11 @@ function halfway(turn: Turn): boolean {
 }
 
 /** Brings in enemies of the world the fight is in. They act from the next round on. */
-function summon({ state, me, events }: Turn, kind: EnemyKind, tiles: Vec[]): void {
+function summon({ state, me, events }: Turn, kind: EnemyKind, tiles: Vec[], health = 1): void {
   if (!tiles.length) return;
   const first = state.called ?? Math.max(...state.enemies.map((e) => e.number));
   const enemies = tiles.map((t, i) => makeEnemy(kind, t, first + i, first + i, state.round * 131 + first, me.might));
+  for (const e of enemies) e.hp = e.maxHp = Math.round(e.maxHp * health);
   state.called = first + tiles.length;
   state.enemies.push(...enemies);
   events.push({ type: 'summon', id: me.id, enemies: enemies.map((e) => ({ ...e })) });
@@ -144,7 +145,7 @@ function hatch(turn: Turn): void {
 
 // ---- The Commander ----
 
-/** Has others do the work: calls troops, sends one of them again, or has the guns fire at 9 tiles a turn later. He never lets you near him. Counter: go for him between calls, or fell the troops until there are none left and he has to draw his sabre. */
+/** Has others do the work: calls troops, sends one of them again, or has the guns fire at 9 tiles a turn later. He never lets you near him. Counter: go for him while he reloads, or fell the troops until there are none left and he has to draw his sabre. */
 function commander(turn: Turn): void {
   const { state, me, events } = turn;
   const { damage, range } = statsOf('commander');
@@ -169,7 +170,7 @@ function commander(turn: Turn): void {
       me.calls -= tiles.length;
       me.clock = 1;
       events.push({ type: 'order', id: me.id, order: 'help' });
-      tiles.forEach((t, i) => summon(turn, i % 2 ? other : small, [t]));
+      tiles.forEach((t, i) => summon(turn, i % 2 ? other : small, [t], BOSS.troops.health));
       return;
     }
   }
@@ -180,6 +181,8 @@ function commander(turn: Turn): void {
   }
   // Only those who act after him, so that nobody shows a big hit and lands it in the same breath.
   const runner = best(troops.filter((e) => e.number > me.number && !e.stunned && !e.asleep && ENEMY[e.kind].move), (e) => -distance(e, prey({ ...turn, me: e })) - (e.windup ? 5 : 0));
+  // Two turns after calling he reloads, which is the moment to close in. Only after that does he send anyone an extra time.
+  if (me.clock === 3) return stance(turn, 'reload');
   if (me.clock % 3 === 0 && runner) {
     events.push({ type: 'order', id: me.id, order: 'advance' });
     return takeTurn(state, runner, events);

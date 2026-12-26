@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { threatened } from '../src/engine/ai';
-import { ENEMY } from '../src/engine/balance';
+import { ENEMY, GRID_W } from '../src/engine/balance';
 import { BOSS } from '../src/engine/bosses';
-import { tileIndex } from '../src/engine/grid';
+import { cratesOnly, distanceField, ground, inCover, tileIndex } from '../src/engine/grid';
 import { makeTest } from '../src/engine/rooms';
 import { rings } from '../src/engine/tricks';
 import type { BossKind, FightState } from '../src/engine/types';
@@ -75,6 +75,23 @@ describe('the Hive Queen', () => {
   });
 });
 
+describe('a boss room', () => {
+  it('starts with cover close by for everyone, and the boss in the open', () => {
+    for (const { kind: boss } of BOSSES) for (let seed = 1; seed <= 25; seed++) {
+      const players = Array.from({ length: 1 + (seed % 4) }, (_, i) => ({ id: `p${i}`, name: '' }));
+      const s = makeTest('plain', [], seed, players, { boss });
+      expect(makeTest('plain', [], seed, players, { boss })).toEqual(s);
+      const crates = cratesOnly(s);
+      const him = s.enemies[0]!;
+      for (const p of s.players) {
+        expect(inCover(crates, p, him)).toBe(false);
+        const near = [...distanceField(p, ground(s))].some((n, i) => n <= p.stats.move && inCover(crates, him, { x: i % GRID_W, y: Math.floor(i / GRID_W) }));
+        expect(near).toBe(true);
+      }
+    }
+  });
+});
+
 describe('the Commander', () => {
   it('calls troops at once, and only so many', () => {
     const r = end(room([['commander', 10, 4]]));
@@ -85,9 +102,17 @@ describe('the Commander', () => {
     expect(s.called).toBe(1 + BOSS.troops.solo);
   });
   it('sends one of them an extra time', () => {
-    const s = put(end(room([['commander', 11, 0], ['armour', 11, 7]])).state, 0, { clock: 2, calls: 0 });
-    const r = end(s);
-    expect(of(r.events, 'order')[0]!.order).toBe('advance');
+    const begun = end(room([['commander', 11, 0], ['armour', 11, 7]])).state;
+    expect(of(end(put(begun, 0, { clock: 5, calls: 0 })).events, 'order')[0]!.order).toBe('advance');
+    // Not straight after calling them: first he has to reload.
+    const early = end(put(begun, 0, { clock: 2, calls: 0 })).events;
+    expect(of(early, 'order')).toEqual([]);
+    expect(of(early, 'stance').map((e) => e.now)).toContain('reload');
+  });
+  it('calls recruits, who are not as tough as the real thing', () => {
+    const [, small, other] = end(room([['commander', 10, 4]])).state.enemies;
+    expect([small!.maxHp, other!.maxHp]).toEqual([6, 10]);
+    expect(small!.maxHp).toBeLessThan(ENEMY.crawler.hp);
   });
   it('has the guns fire at where you stood', () => {
     const s = end(put(room([['commander', 10, 4], ['armour', 11, 7]]), 0, { calls: 0, clock: 3 })).state;
@@ -206,7 +231,7 @@ it('a boss is never out of reach where the game says you are safe', () => {
 it('every boss can be beaten by someone sensible, and beats someone who stands still', () => {
   for (const { kind } of BOSSES) {
     const start = (seed: number) => makeTest('plain', [], seed, { id: 'p0', name: '' }, { boss: kind });
-    expect(tally(start, 6).won).toBeGreaterThan(0.3);
-    expect(tally(start, 6, { move: false }).won).toBeLessThan(0.7);
+    expect(tally(start, 20).won).toBeGreaterThan(0.3);
+    expect(tally(start, 20, { move: false }).won).toBeLessThan(0.7);
   }
 }, 60_000);
