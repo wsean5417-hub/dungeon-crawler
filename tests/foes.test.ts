@@ -294,6 +294,12 @@ describe('snapper', () => {
     expect(hp(s)).toBe(20 - FOE.snapper.lash - ENEMY.snapper.damage);
     expect(s.players[0]!.held).toBeUndefined();
   });
+  it('shuffles closer when nobody comes', () => {
+    let s = room([['snapper', 11, 0]], { at: [0, 7] });
+    for (let i = 0; i < 3; i++) s = end(s).state;
+    expect(foe(s)).toMatchObject({ x: 11, y: 0 });
+    expect(distance(foe(end(s).state), { x: 11, y: 0 })).toBe(2);
+  });
   it('cannot reach further than six tiles, or round corners', () => {
     expect(end(room([['snapper', 8, 4]], { crates: [{ ...crate(6, 4), tall: true }] })).state.players[0]!.held).toBeUndefined();
     expect(end(room([['snapper', 11, 4]])).state.players[0]!.held).toBeUndefined();

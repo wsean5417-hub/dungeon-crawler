@@ -44,7 +44,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   armour: 'Stands still until someone comes near or hurts it, then swings a huge axe. Dozes off again if you stay away.',
   beetle: 'Curls up, then rolls along the red diagonal, bouncing off crates and walls. A bounce that misses leaves it dizzy.',
   wasp: 'Darts in, stings and is gone again. Be ready to fire as it comes in, or run after it.',
-  snapper: 'Cannot move, but reels you in from 6 tiles away, if it can see you, and bites a turn later. Any hit makes it let go.',
+  snapper: 'Sits still unless it is left alone for long, but reels you in from 6 tiles away, if it can see you, and bites a turn later. Any hit makes it let go.',
   cinder: 'Bursts into flames when it falls. One kind blows itself up beside you, so shove it back to its friends. The other trails fire.',
   stoker: 'Breathes in, then fills the red cone with fire. Get beside him, or shove him so it goes elsewhere.',
   hammerer: 'Pounds the ground around it, then sends out a wave. Step out for the first and in for the second.',

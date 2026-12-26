@@ -73,7 +73,7 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   miner: { hp: 10, move: 3, damage: 6, range: 5, weapon: 'fists' },
   yeti: { hp: 22, move: 2, damage: 7, range: 5, weapon: 'fists', heavy: true, loot: true },
   ghost: { hp: 8, move: 3, damage: 4, weapon: 'claws', loot: true, flies: true },
-  knight: { hp: 9, move: 2, damage: 5, weapon: 'fists' },
+  knight: { hp: 9, move: 2, damage: 6, weapon: 'fists' },
   armour: { hp: 20, move: 2, damage: 7, weapon: 'fists', heavy: true, loot: true },
   beetle: { hp: 9, move: 3, damage: 7, weapon: 'claws', loot: true },
   wasp: { hp: 8, move: 4, damage: 5, weapon: 'claws', loot: true, flies: true },
