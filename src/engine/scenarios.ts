@@ -127,6 +127,8 @@ export interface Layout {
   /** In the order they act. */
   enemies: (Vec & { kind: EnemyKind })[];
   doors: Exit[];
+  /** The middle of the door everyone came in by. Halfway down if left out. */
+  entry?: number;
   pickups?: Vec[];
   /** True if the enemies have not noticed the players yet. */
   quiet: boolean;
@@ -203,6 +205,7 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
     round: 1,
     alertedAt: layout.quiet || sneaking ? null : 1,
     status: 'fighting',
+    entry: layout.entry ?? layout.h / 2,
     exits: layout.doors,
     goal: null,
     puzzle: null,

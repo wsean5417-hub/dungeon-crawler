@@ -57,8 +57,13 @@ const SMALL = [{ w: 10, h: 8 }, { w: 11, h: 8 }, { w: 12, h: 8 }];
 /** Big enough to creep around in. */
 const LARGE = { w: 12, h: 10 };
 
+/** Where in the left wall a room is entered. */
+export type Side = 'top' | 'bottom';
+
 /** Which world it is: its theme, and how many worlds in, which makes everyone tougher. */
 export interface Place {
+  /** In the middle if left out. */
+  side?: Side | undefined;
   world?: WorldId;
   level?: number;
 }
@@ -73,9 +78,9 @@ export interface Door {
  * is fair: everything can be reached, there is space around the players, and danger is spread evenly.
  * `lineup` replaces the usual enemies. `level` makes them tougher the further the run has got.
  */
-export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], { level = 1, world }: Place = {}): FightState {
+export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], { level = 1, world, side }: Place = {}): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
-  if (kind === 'crates' || kind === 'mirrors') return makePuzzle(room, kind, seed, players, doors);
+  if (kind === 'crates' || kind === 'mirrors') return makePuzzle(room, kind, seed, players, doors, side);
   const roll = dice(seed);
   const quiet = kind === 'quiet';
   const hard = kind === 'nest' || kind === 'guards' || kind === 'lair';
@@ -87,8 +92,8 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
   const kinds = lineup ?? Array.from({ length: count }, (_, i) => native(usual[i % usual.length]!, world));
 
   for (;;) {
-    const middle = Math.floor(h / 2) - roll(2);
-    const starts = startTiles(middle, players.length);
+    const entry = entryAt(h, side);
+    const starts = startTiles(entry - roll(2), h, players.length);
     const taken = new Set<number>(starts.map((t) => tileIndex(t.x, t.y)));
     const place = (x: number, y: number): Vec | null => {
       const i = tileIndex(x, y);
@@ -144,7 +149,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       if (at) pickups.push(at);
     }
 
-    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, quiet, ...(world && { world }) }, players, seed, scale);
+    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, entry, quiet, ...(world && { world }) }, players, seed, scale);
     if (!isFair(state)) continue;
     // The first room has a goal too, so that an easy start still gives something to think about. So have some plain ones.
     if (hard || room === 0 || (kind === 'plain' && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
@@ -174,7 +179,11 @@ export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: 
   }
 }
 
-const startTiles = (middle: number, count: number) => [0, -2, 2, -3].map((dy, i): Vec => ({ x: i % 2, y: middle + dy })).slice(0, count);
+/** In line with the doors of a room that has two, so that the room lies clear of the passage behind the other one. */
+const entryAt = (h: number, side?: Side) => (side === 'top' ? 2 : side === 'bottom' ? h - 2 : h / 2);
+
+const startTiles = (first: number, h: number, count: number) =>
+  [0, -2, 2, -3, 3, -4, 4].map((dy) => first + dy).filter((y) => y >= 0 && y < h).slice(0, count).map((y, i): Vec => ({ x: i % 2, y }));
 
 /** One door in the middle of the right wall, or two spread along it. */
 function placeDoors(doors: Door[], w: number, h: number): Exit[] {
@@ -183,14 +192,15 @@ function placeDoors(doors: Door[], w: number, h: number): Exit[] {
 }
 
 /** A room without enemies, whose door opens once the puzzle is solved. Solving it in few steps is the bonus goal. */
-function makePuzzle(room: number, kind: 'crates' | 'mirrors', seed: number, players: Recruit[], doors: Door[]): FightState {
+function makePuzzle(room: number, kind: 'crates' | 'mirrors', seed: number, players: Recruit[], doors: Door[], side?: Side): FightState {
   const roll = dice(seed);
   const { w, h } = SMALL[0]!;
-  const starts = startTiles(h / 2, players.length);
+  const entry = entryAt(h, side);
+  const starts = startTiles(entry, h, players.length);
   const exits = placeDoors(doors, w, h);
   const late = room > 2;
-  const { crates, best, ...board } = (kind === 'crates' ? crateBoard : mirrorBoard)({ w, h, starts, doors: exits, roll }, late);
-  const state = setUp({ w, h, crates, starts, enemies: [], doors: exits, quiet: false }, players, seed);
+  const { crates, best, ...board } = (kind === 'crates' ? crateBoard : mirrorBoard)({ w, h, starts, doors: exits, entry, roll }, late);
+  const state = setUp({ w, h, crates, starts, enemies: [], doors: exits, entry, quiet: false }, players, seed);
   state.status = 'exploring';
   state.puzzle = { ...board, solved: false, log: [], dropped: 0, start: { crates, players: starts } };
   // Finding the very shortest way with crates is hard, so there is some room.

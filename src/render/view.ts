@@ -359,7 +359,7 @@ void main() {
       onDoor.position.x = slab.geometry.boundingBox!.min.x - 0.015;
     }
     const standing = [...state.crates.map((c) => ({ x: c.x, y: c.y, height: c.tall ? 1.4 : 0.75 })), ...state.barrels.map((b) => ({ x: b.x, y: b.y, height: BARREL_HEIGHT }))];
-    this.set.show(look, state.w, state.h, this.doorAt, exhibits.length ? null : state.h / 2, standing, exhibits);
+    this.set.show(look, state.w, state.h, this.doorAt, exhibits.length ? null : state.entry, standing, exhibits);
   }
 
   /** Moves the showroom's camera. */
@@ -618,7 +618,7 @@ void main() {
     if (this.reducedMotion) return this.load(state, look);
     const { camera } = this;
     const door = this.doorAt[exit] ?? this.h / 2;
-    const shift = new Vector3(-(this.w + RIGHT + HALL + LEFT), 0, state.h / 2 - door);
+    const shift = new Vector3(-(this.w + RIGHT + HALL + LEFT), 0, state.entry - door);
     const from = camera.position.clone().add(shift);
     const lens = camera.projectionMatrix.clone();
     const walkers = new Map([...this.units.values()].filter((u) => u.kind === 'player').map((u) => [u.id, u.body.position.clone().add(shift)]));

@@ -1,6 +1,6 @@
 import { GOAL_HEALTH, LIVES } from './balance';
 import { dice, mix } from './random';
-import { makeRoom, makeTest, ROOMS, type Door } from './rooms';
+import { makeRoom, makeTest, ROOMS, type Door, type Side } from './rooms';
 import { statsFor } from './upgrades';
 import type { BossKind, FightState, Recruit, RoomKind, WorldId } from './types';
 import { BOSSES } from './worlds';
@@ -16,6 +16,8 @@ export interface Run {
   players: (Recruit & { hp: number })[];
   /** Counts from 1, which is also what it is when left out. */
   level?: number;
+  /** Where this room was entered, if the one before it had two doors. */
+  side?: Side | undefined;
   /** Whose enemies live here. The space station if left out. */
   world?: WorldId;
   status: 'playing' | 'cleared' | 'over';
@@ -104,7 +106,7 @@ function ordinary(run: Run): FightState {
     run.room < ROOMS - 1
       ? behind(run.seed, run.room).map((kind, i) => (kind === special ? { id: `door:${i}`, sign: meanings(run.seed).indexOf(kind) } : { id: `door:${i}` }))
       : undefined;
-  return makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.level, world: run.world });
+  return makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.level, world: run.world, side: run.side });
 }
 
 /**
@@ -124,7 +126,9 @@ export function nextRoom(run: Run, fight: FightState): Run {
   if (run.room === ROOMS) return { ...run, players, status: 'cleared' };
   const chosen = fight.players.find((p) => p.leaving)?.leaving;
   const door = Math.max(0, fight.exits.findIndex((e) => e.id === chosen));
-  return { ...run, players, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };
+  // Two passages part ways: the room behind the upper one lies further up, so it is entered near its lower end, and the other way round.
+  const side = fight.exits.length < 2 ? undefined : door ? 'top' : 'bottom';
+  return { ...run, players, side, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };
 }
 
 /** Costs a life. The room starts again at the health it was entered with, or half if that is more, so that losing never pays. */

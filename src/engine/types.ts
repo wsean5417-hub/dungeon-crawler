@@ -304,6 +304,8 @@ export interface FightState {
   alertedAt: number | null;
   /** After the last enemy falls, players explore freely until they leave through an exit. */
   status: 'fighting' | 'exploring' | 'left' | 'lost';
+  /** The middle of the door in the left wall that the players came in by, from the top. */
+  entry: number;
   /** Ways out. Only one for now; secret doors can join the list later. */
   exits: Exit[];
   /** The team's bonus goal, or null in rooms without one. */

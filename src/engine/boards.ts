@@ -14,6 +14,7 @@ interface Space {
   h: number;
   starts: Vec[];
   doors: Exit[];
+  entry: number;
   roll: (n: number) => number;
 }
 
@@ -141,8 +142,8 @@ export function crateBoard(space: Space, late: boolean): Board {
 export function mirrorBoard(space: Space, late: boolean): Board {
   const { w, h, roll } = space;
   const want = TURNS[late ? 'late' : 'early'];
-  // Everyone came in by a door in the middle of the left wall. Neither end of the beam can be in it or against its frame, nor does the beam start out pointing at any door.
-  const inEntry = (t: Vec) => t.x < 0 && Math.abs(t.y + 0.5 - h / 2) < 2;
+  // Everyone came in by a door in the left wall. Neither end of the beam can be in it or against its frame, nor does the beam start out pointing at any door.
+  const inEntry = (t: Vec) => t.x < 0 && Math.abs(t.y + 0.5 - space.entry) < 2;
   const inDoor = (t: Vec) => inEntry(t) || (t.x === w && space.doors.some((d) => d.tiles.some((o) => o.y === t.y)));
   const outside = (t: Vec) => t.x < 0 || t.y < 0 || t.x >= w || t.y >= h;
   for (;;) {

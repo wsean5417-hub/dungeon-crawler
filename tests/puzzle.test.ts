@@ -28,6 +28,7 @@ function bare(n = 1): FightState {
   Object.assign(s.players[0]!, { x: 3, y: 4 });
   return s;
 }
+const SIDES = [undefined, 'top', 'bottom'] as const;
 const push = { type: 'push', x: 4, y: 4 };
 
 describe('puzzle rooms', () => {
@@ -35,7 +36,7 @@ describe('puzzle rooms', () => {
     for (const kind of ['crates', 'mirrors'] as const) {
       for (let seed = 1; seed <= 40; seed++) {
         const room = 1 + (seed % 5);
-        const s = makeRoom(room, kind, seed * 7919, team(1), seed % 2 ? DOORS : undefined);
+        const s = makeRoom(room, kind, seed * 7919, team(1), seed % 2 ? DOORS : undefined, undefined, { side: SIDES[seed % 3] });
         expect(locked(s)).toBe(true);
         expect(s).toMatchObject({ status: 'exploring', enemies: [] });
         expect(shortest(s)).toHaveLength(s.goal!.need - (kind === 'crates' ? 2 : 0));
@@ -47,7 +48,7 @@ describe('puzzle rooms', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 200; seed++) {
       const kind = seed % 2 ? 'crates' : 'mirrors';
-      const make = () => makeRoom(1 + (seed % 5), kind, seed, team(1 + (seed % 4)), DOORS);
+      const make = () => makeRoom(1 + (seed % 5), kind, seed, team(1 + (seed % 4)), DOORS, undefined, { side: SIDES[seed % 3] });
       const s = make();
       expect(make()).toEqual(s);
       seen.add(JSON.stringify(s.crates));
@@ -65,10 +66,10 @@ describe('puzzle rooms', () => {
 
   it('keep the beam and its lamp out of every doorway', () => {
     for (let seed = 1; seed <= 300; seed++) {
-      const s = makeRoom(1 + (seed % 5), 'mirrors', seed, team(1), seed % 3 ? undefined : DOORS);
+      const s = makeRoom(1 + (seed % 5), 'mirrors', seed, team(1), seed % 3 ? undefined : DOORS, undefined, { side: SIDES[seed % 4] });
       if (s.puzzle?.kind !== 'mirrors') throw new Error('No beam');
       const { from, to } = s.puzzle;
-      const doors = [2, 3, 4, 5].map((y) => `-1,${y}`).concat(s.exits.flatMap((e) => e.tiles.map((t) => `${s.w},${t.y}`)));
+      const doors = [-2, -1, 0, 1].map((dy) => `-1,${s.entry + dy}`).concat(s.exits.flatMap((e) => e.tiles.map((t) => `${s.w},${t.y}`)));
       for (const t of [from, to, beam(s).at(-1)!]) expect(doors).not.toContain(`${t.x},${t.y}`);
     }
   });
