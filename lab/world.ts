@@ -1,7 +1,7 @@
 import { mix } from '../src/engine/random';
 import { ROOMS } from '../src/engine/rooms';
 import { behind, enterRoom, isHarder, loseLife, nextRoom, offer, startRun } from '../src/engine/run';
-import type { Recruit, RoomKind } from '../src/engine/types';
+import type { Recruit, RoomKind, WorldId } from '../src/engine/types';
 import { statsFor } from '../src/engine/upgrades';
 import { fight, type Skill, TOO_LONG } from './player';
 
@@ -23,8 +23,8 @@ export interface WorldResult {
 const chance = (seed: number, n: number) => mix(seed, n) / 2 ** 32;
 
 /** A whole world: six rooms on three lives, with healing, doors and bonus health for goals. Puzzles have no enemies, so they only pass the time. */
-export function playWorld(seed: number, me: Omit<Recruit, 'id' | 'name'>, skill: Skill, world: number): WorldResult {
-  let run = startRun(seed, [{ id: 'p', name: '', ...me }], world);
+export function playWorld(seed: number, me: Omit<Recruit, 'id' | 'name'>, skill: Skill, level: number, world?: WorldId): WorldResult {
+  let run = startRun(seed, [{ id: 'p', name: '', ...me }], level, world);
   const out: WorldResult = { won: false, lost: 0, clean: false, fights: 0, rounds: 0, hurt: 0, stuck: 0, hp: 0 };
   const known = new Map<RoomKind, boolean>();
   for (let tries = 0; run.status === 'playing'; tries++) {

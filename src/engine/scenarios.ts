@@ -134,6 +134,7 @@ export interface Layout {
  */
 export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: Scale): FightState {
   if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error('Player ids must be unique');
+  const sneaking = players.some((p) => p.upgrades?.quiet) && !layout.enemies.some((e) => isBoss(e.kind));
   const made = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<EnemyKind, number>;
   return {
     w: layout.w,
@@ -165,8 +166,7 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
         leaving: null,
         stats,
         snaps: 0,
-        plates: stats.armour.plates,
-        hit: false,
+        plates: stats.armour,
         parried: null,
         saved: false,
         from: { ...layout.starts[i]! },
@@ -180,7 +180,7 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
       return { id: `enemy:${i}`, number: i + 1, name: enemyName(kind, i, seed), kind, nature, x, y, hp, maxHp: hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false, ...newcomer(kind, nth), ...(scale?.might && { might: scale.might }) };
     }),
     round: 1,
-    alertedAt: layout.quiet ? null : 1,
+    alertedAt: layout.quiet || sneaking ? null : 1,
     status: 'fighting',
     exits: layout.doors,
     goal: null,

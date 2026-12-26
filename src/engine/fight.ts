@@ -1,5 +1,5 @@
 import { patrol, runEnemies } from './ai';
-import { BACKSTAB, BARREL, GRENADE, MELEE, NOTICE, PLAYER } from './balance';
+import { BACKSTAB, BARREL, GRENADE, MELEE, PLAYER } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { trackGoal } from './goals';
 import { locked, solve } from './puzzle';
@@ -61,8 +61,8 @@ export function previewAttack(
   return { ok: true, damage: finalDamage(soft(surprise(state, player, damage)), cover, false), cover };
 }
 
-/** With soft shoes, whoever has not noticed the player takes double. */
-const surprise = (state: FightState, { stats }: Player, damage: number) => (state.alertedAt === null && stats.notice < NOTICE ? damage * 2 : damage);
+/** Whoever has not noticed a player with good enough shoes takes double. */
+const surprise = (state: FightState, { stats }: Player, damage: number) => (state.alertedAt === null && stats.ambush ? damage * 2 : damage);
 
 /** Whether a player with the upgrade for it can strike someone two tiles away: in a straight line, with nothing in between. */
 export function lunges(state: FightState, player: Player, to: Vec, from: Vec = player): boolean {
@@ -82,10 +82,10 @@ function outOfReach(state: FightState, from: Vec, to: Vec): string | null {
 /** What is in a player's way. Some upgrades change what that is. */
 function inWay(state: FightState, player: Player): Uint8Array {
   const tiles = blockedTiles(state, player);
-  const { boots, vault } = player.stats;
-  if (boots) for (const f of state.floor) if (f.kind === 'ice' && tiles[tileIndex(f.x, f.y)] === SLOW) tiles[tileIndex(f.x, f.y)] = 0;
+  const { hazard, vault } = player.stats;
+  if (hazard) for (const f of state.floor) if (f.kind === 'ice' && tiles[tileIndex(f.x, f.y)] === SLOW) tiles[tileIndex(f.x, f.y)] = 0;
   // Not in puzzle rooms, or they would be too easy.
-  if (vault && !state.puzzle) for (const c of state.crates) if (!c.tall) tiles[tileIndex(c.x, c.y)] = SLOW;
+  if (vault && !state.puzzle) for (const c of state.crates) if (!c.tall) tiles[tileIndex(c.x, c.y)] = 0;
   return tiles;
 }
 
@@ -410,7 +410,7 @@ function walk(state: FightState, player: Player, a: Record<string, unknown>, eve
 function carefulTiles(state: FightState, player: Player): Uint8Array {
   const seen = noticed(state, player);
   const tiles = inWay(state, player).map((b, i) => (seen[i] ? 1 : b));
-  for (const f of state.floor) if (harmful(f) && !(f.kind === 'fire' && player.stats.boots)) tiles[tileIndex(f.x, f.y)] = 1;
+  if (!player.stats.hazard) for (const f of state.floor) if (harmful(f)) tiles[tileIndex(f.x, f.y)] = 1;
   return tiles;
 }
 
@@ -512,7 +512,6 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
     p.defending = false;
     p.aiming = null;
     p.ended = false;
-    p.hit = false;
     p.parried = null;
     p.from = { x: p.x, y: p.y };
   }

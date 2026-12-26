@@ -1,12 +1,13 @@
 /**
  * Whole worlds, many times over, kept in a file so that it can be stopped and carried on.
- * Usage: lab/run.sh sim <seconds> <file> <skill> <world> <build...>   plays the next seeds, for the builds that have the fewest first
+ * Usage: lab/run.sh sim <seconds> <file> <skill> <level>[,world] <build...>   plays the next seeds, for the builds that have the fewest first
  *        MOST=300 stops at that many each, with exit code 9 once there is nothing left to do.
  *        lab/run.sh sim report <file> [compare]                      shows what is there. `compare` sorts by difference to `none`
  * A build is a list such as sword:2+health:1, with kit words first if wanted: axe+shotgun+grenades+armour:1. `none` has nothing.
  * Every build plays the same seeds, so that luck of the rooms is shared. ± is one standard error: twice that is noise.
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import type { WorldId } from '../src/engine/types';
 import { SCALES } from './scales';
 import { parse } from './builds';
 import { SKILLS, type SkillName } from './player';
@@ -54,8 +55,9 @@ function report(file: string, compare: boolean) {
 const [secs, file, ...rest] = process.argv.slice(2) as [string, string, ...string[]];
 if (secs === 'report') report(file, rest[0] === 'compare');
 else {
-  const [skill, world, ...builds] = rest as [SkillName, string, ...string[]];
-  const name = (b: string) => `${skill} w${world}${process.env.SCALE ? `/${process.env.SCALE}` : ''} ${b}`;
+  const [skill, where, ...builds] = rest as [SkillName, string, ...string[]];
+  const [level, world] = where.split(',') as [string, WorldId?];
+  const name = (b: string) => `${skill} w${where}${process.env.SCALE ? `/${process.env.SCALE}` : ''} ${b}`;
   if (process.env.SCALE) SCALES[process.env.SCALE]!();
   const old = load(file);
   const at = new Map(builds.map((b) => [b, old.get(name(b))?.size ?? 0]));
@@ -65,7 +67,7 @@ else {
     const b = builds.reduce((x, y) => (at.get(y)! < at.get(x)! ? y : x));
     const n = at.get(b)! + 1;
     if (n > most) process.exit(9);
-    const r = playWorld(n * 7919, parse(b, n * 7919), SKILLS[skill], +world);
+    const r = playWorld(n * 7919, parse(b, n * 7919), SKILLS[skill], +level, world);
     appendFileSync(file, JSON.stringify([name(b), n, ...FIELDS.map((f) => +(+r[f]).toFixed(3))]) + '\n');
     at.set(b, n);
   }

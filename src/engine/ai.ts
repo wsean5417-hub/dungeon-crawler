@@ -237,9 +237,9 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
 /** Damage an enemy does. More in later worlds. */
 export const mightOf = (enemy: Enemy) => ENEMY[enemy.kind].damage + (enemy.might ?? 0);
 
-/** With the second level of parry, a player strikes back at whoever they have just parried, if it is still beside them. */
+/** Whoever parries strikes back, if the attacker is still beside them. */
 function strikeBack(state: FightState, enemy: Enemy, events: GameEvent[]): void {
-  const p = standing(state).find((q) => q.parried === enemy.id && q.stats.parry > 1);
+  const p = standing(state).find((q) => q.parried === enemy.id);
   if (!p || enemy.hp <= 0 || enemy.burrowed || enemy.inside || !strikes(ground(state), p, enemy)) return;
   events.push({ type: 'attack', id: p.id, style: 'sword', hit: hurt(enemy, soften(enemy, p, p.stats.damage[p.melee]), false) });
   if (enemy.hp <= 0) topUp(p);

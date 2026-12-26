@@ -5,9 +5,9 @@ import type { Barrel, Enemy, FightState, FloorKind, FloorTile, GameEvent, Player
 
 type Fighter = Player | Enemy;
 const same = (a: Vec, b: Vec) => a.x === b.x && a.y === b.y;
-/** Good boots keep whatever is on the floor from hurting whoever wears them. */
-const booted = (unit: Fighter) => unit.kind === 'player' && unit.stats.boots;
-const fireproof = (unit: Fighter) => booted(unit) || (unit.kind !== 'player' && ENEMY[unit.kind].fireproof === true);
+/** A hazard suit keeps whatever is on the floor from hurting whoever wears them. */
+const suited = (unit: Fighter) => unit.kind === 'player' && unit.stats.hazard;
+const fireproof = (unit: Fighter) => suited(unit) || (unit.kind !== 'player' && ENEMY[unit.kind].fireproof === true);
 const inBlast = (barrel: Vec, tile: Vec) => same(barrel, tile) || touching(barrel, tile);
 
 /** A barrel and every other one it would set off, in the order they go. */
@@ -77,7 +77,7 @@ export function touchFloor(state: FightState, unit: Fighter, path: Vec[], events
   }
   if (changed) events.push({ type: 'burning', target: unit.id, on: unit.burning > 0 });
   // One dose, however many tiles of it were crossed.
-  if (acid && !booted(unit)) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
+  if (acid && !suited(unit)) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
 }
 
 /** Fire and acid, which enemies walk round if they can. */
@@ -85,7 +85,7 @@ export const harmful = (f: FloorTile) => f.kind === 'fire' || f.kind === 'acid';
 
 /** What acid does to anyone still standing in it. */
 export function soak(state: FightState, unit: Fighter, events: GameEvent[]): void {
-  if (unit.hp > 0 && grounded(unit) && !booted(unit) && state.floor.some((f) => f.kind === 'acid' && same(f, unit))) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
+  if (unit.hp > 0 && grounded(unit) && !suited(unit) && state.floor.some((f) => f.kind === 'acid' && same(f, unit))) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
 }
 
 /** What fire does to a unit as its turn starts. */

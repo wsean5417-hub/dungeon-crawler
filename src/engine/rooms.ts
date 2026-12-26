@@ -6,7 +6,7 @@ import { dice } from './random';
 import { scaleFor } from './scaling';
 import { setUp } from './scenarios';
 import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, Recruit, RoomKind, Vec, WorldId } from './types';
-import { BOSSES, isHeavy } from './worlds';
+import { BOSSES, isHeavy, WORLDS } from './worlds';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
 const LINEUPS: EnemyKind[][][] = [
@@ -84,7 +84,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
   const like = Math.min(room + scale.ahead, ROOMS - 1);
   const usual = hard && like > 0 ? HARD[kind][like - 1]! : LINEUPS[like]![roll(LINEUPS[like]!.length)]!;
   const count = lineup?.length ?? Math.round((usual.length + scale.extra) * ENEMY_COUNT[players.length - 1]!);
-  const kinds = lineup ?? Array.from({ length: count }, (_, i) => usual[i % usual.length]!);
+  const kinds = lineup ?? Array.from({ length: count }, (_, i) => native(usual[i % usual.length]!, world));
 
   for (;;) {
     const middle = Math.floor(h / 2) - roll(2);
@@ -150,6 +150,12 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
     if (hard || room === 0 || (kind === 'plain' && room < ROOMS - 1 && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
     return state;
   }
+}
+
+/** Who takes the place of a crawler, trooper or brute in another world: its small one, its middle one and its heavy one. */
+function native(kind: EnemyKind, world: WorldId = 'station'): EnemyKind {
+  const { kinds } = WORLDS[world];
+  return world === 'station' ? kind : kind === 'crawler' ? kinds[0]! : kind === 'trooper' ? kinds[1]! : kinds.at(-1)!;
 }
 
 /** The most enemies a room in the testing area can hold. */

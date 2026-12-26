@@ -213,8 +213,6 @@ export interface Player extends Unit {
   snaps: number;
   /** Damage their armour can still soak up in this room. */
   plates: number;
-  /** Has been hit since their last turn. */
-  hit: boolean;
   /** The enemy they parried this round, or null while they still can. */
   parried: string | null;
   /** Their second wind has been used up. */

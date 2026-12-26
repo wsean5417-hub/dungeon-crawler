@@ -6,19 +6,17 @@ import { type Levels, suits, UPGRADE_IDS, UPGRADES, type Upgrade, type UpgradeId
 const PLANS: Record<string, UpgradeId[]> = {
   balanced: ['sword', 'health', 'handgun', 'armour', 'move', 'sword', 'handgun', 'health', 'secondwind', 'clip', 'range', 'sword', 'health', 'handgun', 'armour', 'reload', 'parry', 'move', 'cells', 'double'],
   damage: ['sword', 'handgun', 'sword', 'handgun', 'sword', 'handgun', 'reload', 'clip', 'double', 'clip', 'pierce', 'lunge', 'shove', 'shove', 'pouch', 'pouch', 'grenade', 'grenade', 'grenade', 'flash'],
-  tank: ['health', 'armour', 'health', 'secondwind', 'armour', 'health', 'cells', 'parry', 'rest', 'cells', 'salvage', 'padding', 'dodge', 'magnet', 'boots'],
+  tank: ['health', 'armour', 'health', 'secondwind', 'armour', 'health', 'cells', 'parry', 'rest', 'cells', 'salvage', 'hazard', 'dodge'],
   shooter: ['handgun', 'move', 'range', 'handgun', 'clip', 'move', 'handgun', 'range', 'reload', 'clip', 'double', 'pierce', 'dodge', 'vault', 'quiet', 'quiet'],
-  bomber: ['pouch', 'grenade', 'pouch', 'flash', 'grenade', 'padding', 'grenade', 'napalm', 'health', 'health', 'move', 'armour', 'secondwind', 'health', 'armour', 'move'],
+  bomber: ['pouch', 'grenade', 'pouch', 'flash', 'grenade', 'hazard', 'grenade', 'napalm', 'health', 'health', 'move', 'armour', 'secondwind', 'health', 'armour', 'move'],
 };
 /** Roughly how much each is worth, for someone who picks the best of three. Taken from the first measurements. */
-const WORTH: Partial<Record<UpgradeId, number>> = {};
+const WORTH: Partial<Record<UpgradeId, number>> = { sword: 3, pouch: 2.2, handgun: 2, armour: 2, health: 2, cells: 1.9, secondwind: 1.4, range: 1.3, clip: 1.2, move: 1.1, dodge: 1.1, salvage: 1.1, double: 0.9, reload: 0.8, pierce: 0.8, hazard: 0.5, vault: 0.5 };
 export const value = (id: UpgradeId) => WORTH[id] ?? 1;
 
 /** Other ways an upgrade could work, only to compare them. */
 const IDEAS: Record<string, Omit<Upgrade, 'name' | 'about'>> = {
-  flat: { max: 9, apply: (s, n) => (s.armour.flat += n) },
-  first: { max: 9, apply: (s, n) => (s.armour.first += n) },
-  plates: { max: 20, apply: (s, n) => (s.armour.plates += n) },
+  plates: { max: 20, apply: (s, n) => (s.armour += n) },
   sword1: { max: 9, apply: (s, n) => (s.damage.sword += n) },
 };
 const REAL = UPGRADE_IDS.slice();
