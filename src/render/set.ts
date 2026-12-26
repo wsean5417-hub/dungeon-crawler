@@ -54,7 +54,7 @@ export class StageSet {
   private readonly group = new Group();
   /** One for each kind of floor in this world, made when it is first walked on. */
   private readonly floors = new Map<Floor, InstancedMesh<BufferGeometry, MeshStandardMaterial>>();
-  private readonly backdrop = new Backdrop();
+  private readonly backdrop: Backdrop;
   private readonly halo = this.many(new PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2), haloMaterial(), TILES);
   private readonly contacts = this.many(flat, this.shade, 2 * TILES);
   private readonly shafts = this.many(shaftGeometry(), new MeshBasicMaterial({ vertexColors: true, blending: AdditiveBlending, transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }), LAMPS);
@@ -74,6 +74,7 @@ export class StageSet {
     still: boolean,
   ) {
     this.effects = new Effects(still);
+    this.backdrop = new Backdrop(still);
     this.surround(renderer);
     const flare = spot('rgba(255,255,255,1)');
     for (let i = 0; i < LAMPS; i++) this.flares.push(new Sprite(new SpriteMaterial({ map: flare, blending: AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.5 })));
