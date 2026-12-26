@@ -108,6 +108,8 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
   let shown = -1;
   u.pose.held = true;
   await view.tween((end / fps) * 1000, (t) => {
+    // The room is gone already, and its joints are somebody else's.
+    if (view.units.get(u.id) !== u) return;
     const f = Math.min(end, Math.floor(t * end + 1e-3));
     if (f !== shown) {
       shown = f;
@@ -135,6 +137,7 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
     while (cues[0] && cues[0].f <= f) cues.shift()!.run();
   });
   for (const r of ribbons) r.fade(0);
+  if (view.units.get(u.id) !== u) return;
   if (keep) {
     held.set(u, new Float64Array(line.at(-1)!.n));
     return;

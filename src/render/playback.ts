@@ -591,8 +591,15 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
   view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : hit.damage ? `-${hit.damage}` : view.units.get(hit.target)?.kind === 'knight' || view.units.get(hit.target)?.kind === 'warden' ? 'Blocked! Shove it' : 'Blocked', u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
   const react = chosen(view, u, hit.hp <= 0 ? 'die' : hit.damage && !hit.defended ? 'hurt' : 'blocked');
   if (react) {
-    await perform(react, { view, u, target: from, to: from ? placeOf(from) : placeOf(u), hits: [hit] }, async () => {});
-    if (hit.hp <= 0) view.remove(hit.target);
+    const whole = perform(react, { view, u, target: from, to: from ? placeOf(from) : placeOf(u), hits: [hit] }, async () => {});
+    if (hit.hp > 0) return whole;
+    const gone = whole.then(() => {
+      // By now it may be somebody else's name.
+      if (view.units.get(hit.target) === u) view.remove(hit.target);
+    });
+    view.leaving = Promise.all([view.leaving, gone]);
+    // The fight goes on once it is down, and it fades away meanwhile. You and the bosses get all the time they need.
+    await (u.kind === 'player' || isBoss(u.kind) ? gone : Promise.race([gone, view.wait(720)]));
     return;
   }
   if (hit.hp <= 0) relax(u);

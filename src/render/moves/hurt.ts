@@ -27,6 +27,7 @@ export async function dissolve(view: View, u: UnitView, ms = 420): Promise<void>
   const { x, z } = u.body.position;
   view.effects.puff(x, 0.3, z, 0.35, 0.6, 0.4);
   await view.tween(ms, (t) => {
+    if (view.units.get(u.id) !== u) return;
     if (rig) rig.fade.value = t;
     u.shadow.scale.setScalar(Math.max(0.001, wide * (1 - t)));
   });
@@ -343,7 +344,7 @@ const blownThin: Move = async (a) => {
   const { view, u } = a;
   const [f, r] = pushed(a);
   u.pose.rig?.ember.value.set(0x9fd8d0);
-  void view.tween(700, (t) => { if (u.pose.rig) u.pose.rig.fade.value = Math.max(0, t - 0.25) / 0.75; });
+  void view.tween(700, (t) => { if (u.pose.rig && view.units.get(u.id) === u) u.pose.rig.fade.value = Math.max(0, t - 0.25) / 0.75; });
   await act(view, u, [
     { at: 0, b: { headTip: -0.5, tip: -0.15, armR: [-0.4, 0.8], armL: [-0.4, 0.8] } },
     { at: 2, tall: 1.15, up: 0.05, b: { headTip: -0.8, armR: [-0.5, 1.2], armL: [-0.5, 1.2] } },
@@ -353,7 +354,7 @@ const blownThin: Move = async (a) => {
 const pulledUnder: Move = async (a) => {
   const { view, u } = a;
   u.pose.rig?.ember.value.set(0x9fd8d0);
-  void view.tween(860, (t) => { if (u.pose.rig) u.pose.rig.fade.value = Math.max(0, t - 0.45) / 0.55; });
+  void view.tween(860, (t) => { if (u.pose.rig && view.units.get(u.id) === u) u.pose.rig.fade.value = Math.max(0, t - 0.45) / 0.55; });
   await act(view, u, [
     { at: 0, b: { headTip: -0.4, armR: [0, 0.6], armL: [0, 0.6] } },
     { at: 2, up: 0.1, b: { headTip: -0.6, armR: [0.1, 1.5], armL: [0.1, 1.3] } },

@@ -54,6 +54,7 @@ export class Stage {
         if (!first) this.reset();
         await view.wait(first ? 250 : 350);
         await playEvents(view, scene.events, scene.state.pickups, hp, { hit() {}, turn() {}, bonus() {}, snap() {}, goal() {}, phase() {} });
+        await view.leaving;
         this.finished?.();
         await view.wait(pause);
       }

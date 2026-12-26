@@ -613,12 +613,15 @@ void main() {
   /** Stops everything that is going on, halfway. Whatever waits for it waits for ever. */
   halt(): void {
     this.tweens.clear();
+    this.leaving = Promise.resolve();
     this.bolt.visible = this.missile.visible = this.trail.visible = this.boom.visible = false;
     this.canvas.style.translate = '';
     this.setGrenades([]);
     for (const el of this.labels.querySelectorAll('.float')) el.remove();
     for (const o of this.used) o.visible = false;
   }
+  /** Done when the last of the dead is gone. The fight does not wait for that. */
+  leaving: Promise<unknown> = Promise.resolve();
   private readonly used: Object3D[] = [];
 
   /** What attacks look like, for those that have been chosen to look different. */
