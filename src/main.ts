@@ -519,6 +519,7 @@ async function act(action: Action) {
         if (goal.status === 'won') showBanner('Bonus goal!', `+${GOAL_HEALTH} health next room`);
       },
     });
+    for (const e of after.enemies) view.update(e);
   } finally {
     // The rules have already moved on, so never leave the controls locked.
     busy = false;
@@ -683,7 +684,7 @@ function showCondition(s: FightState, id: string) {
   const e = s.enemies.find((u) => u.id === id);
   if (!e) return;
   const unaware = s.alertedAt === null;
-  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
+  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && 'Angry', e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
 }
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
@@ -834,7 +835,7 @@ function refresh() {
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
   if (over(state)) hint('');
-  view.setStatus(ME, [p.burning && 'On fire', p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
+  view.setStatus(ME, [p.held && 'Held', p.marked && 'Marked', p.burning && 'On fire', p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
   paint();
 }
 
