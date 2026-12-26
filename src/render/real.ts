@@ -23,7 +23,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GunKind, MeleeKind, Nature } from '../engine/types';
 
-/** Colour, roughness, metalness, glow, and how bumpy. */
+/** Colour, roughness, metalness, glow, and how bumpy. Less than no bumps marks a part that moves by itself, such as a wing: see `pose.ts`. */
 export type Stuff = [color: string, rough: number, metal: number, glow: number, bump: number];
 export type Part = [geometry: BufferGeometry, stuff: Stuff];
 export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -45,13 +45,15 @@ export function forge(parts: Part[]): BufferGeometry {
     const n = geometry.getAttribute('position').count;
     if (!geometry.index) geometry.setIndex([...Array(n).keys()]);
     color.set(hex);
+    // Painted already, point by point.
+    const painted = geometry.hasAttribute('color');
     const colors = new Float32Array(n * 3);
     const surface = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       color.toArray(colors, i * 3);
       surface.set([rough, metal, shine, bump], i * 4);
     }
-    geometry.setAttribute('color', new BufferAttribute(colors, 3));
+    if (!painted) geometry.setAttribute('color', new BufferAttribute(colors, 3));
     geometry.setAttribute('surface', new BufferAttribute(surface, 4));
     geometry.deleteAttribute('uv');
     geometry.morphAttributes = {};
@@ -455,13 +457,14 @@ if (vSurface.z == 0.) diffuseColor.rgb *= mix(vSurface.w < .4 ? .6 : .34, 1.12, 
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * vSurface.x + (dirt - .5) * -.45 + (wear - .5) * .25, .04, 1.);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vSurface.y * smoothstep(.15, .5, dirt);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if (vSurface.w > 0.) {
+float rugged = abs(vSurface.w);
+if (rugged > 0.) {
   vec3 at = vSpot * 26.;
   // Too small to see from here: fade out rather than sparkle.
   float seen = 1. - smoothstep(.25, 1.1, length(fwidth(at)));
-  float bump = (grit(at) * seen + grit(vSpot * 9.) * 1.6) * vSurface.w * .011;
+  float bump = (grit(at) * seen + grit(vSpot * 9.) * 1.6) * rugged * .011;
   // Hide has wrinkles and pores as well.
-  if (vSurface.w > 1.5) bump += abs(noise3(vSpot * vec3(38., 30., 34.)) - .5) * .02 * seen;
+  if (rugged > 1.5) bump += abs(noise3(vSpot * vec3(38., 30., 34.)) - .5) * .02 * seen;
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
   float d = dot(sx, r1);
