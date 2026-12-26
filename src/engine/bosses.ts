@@ -15,7 +15,7 @@ export const BOSS = {
   troops: { solo: 4, more: 2, wait: 3 },
   queen: { dive: 6, spit: 3 },
   commander: { barrage: 6, sabre: 6, lunge: 7 },
-  warden: { bash: 6, quake: 6, thrown: 7, far: 6, rest: 2 },
+  warden: { bash: 7, quake: 6, thrown: 7, far: 6, rest: 2 },
   twin: { fastball: 7, pincer: 2, rage: 3, rest: 2 },
   foreman: { hammer: 8, shoulder: 5, fuse: 2 },
 } as const;
