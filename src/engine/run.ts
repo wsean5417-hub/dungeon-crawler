@@ -14,7 +14,7 @@ export interface Run {
   lives: number;
   players: (Recruit & { hp: number })[];
   /** Counts from 1, which is also what it is when left out. */
-  world?: number;
+  level?: number;
   status: 'playing' | 'cleared' | 'over';
 }
 
@@ -22,14 +22,14 @@ const SAFER = ['quiet', 'medbay', 'store'] as const;
 const HARDER = ['nest', 'guards', 'lair'] as const;
 export const isHarder = (kind: RoomKind) => (HARDER as readonly RoomKind[]).includes(kind);
 
-export const startRun = (seed: number, players: Recruit[], world?: number): Run => ({
+export const startRun = (seed: number, players: Recruit[], level?: number): Run => ({
   seed,
   room: 0,
   path: ['plain'],
   lives: LIVES,
   players: players.map((p) => ({ ...p, hp: statsFor(p.upgrades).hp })),
   status: 'playing',
-  ...(world && { world }),
+  ...(level && { level }),
 });
 
 function shuffled<T>(items: readonly T[], roll: (n: number) => number): T[] {
@@ -84,7 +84,7 @@ export function enterRoom(run: Run): FightState {
     run.room < ROOMS - 1
       ? behind(run.seed, run.room).map((kind, i) => (kind === special ? { id: `door:${i}`, sign: meanings(run.seed).indexOf(kind) } : { id: `door:${i}` }))
       : undefined;
-  const state = makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, run.world);
+  const state = makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.level });
   state.players.forEach((p, i) => {
     p.hp = run.players[i]!.hp;
     p.maxHp = Math.max(p.maxHp, p.hp);

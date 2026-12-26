@@ -5,7 +5,8 @@ import { pickGoal } from './goals';
 import { dice } from './random';
 import { scaleFor } from './scaling';
 import { setUp } from './scenarios';
-import type { Barrel, Crate, EnemyKind, Exit, FightState, Recruit, RoomKind, Vec } from './types';
+import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, Recruit, RoomKind, Vec, WorldId } from './types';
+import { BOSSES, isHeavy } from './worlds';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
 const LINEUPS: EnemyKind[][][] = [
@@ -56,6 +57,12 @@ const SMALL = [{ w: 10, h: 8 }, { w: 11, h: 8 }, { w: 12, h: 8 }];
 const LARGE = { w: 12, h: 10 };
 
 /** One door in the middle of the right wall, or two spread along it. */
+/** Which world it is: its theme, and how many worlds in, which makes everyone tougher. */
+export interface Place {
+  world?: WorldId;
+  level?: number;
+}
+
 export interface Door {
   id: string;
   sign?: number;
@@ -64,9 +71,9 @@ export interface Door {
 /**
  * Lays out a room at random. The same seed always gives the same room. Layouts are thrown away until one
  * is fair: everything can be reached, there is space around the players, and danger is spread evenly.
- * `lineup` replaces the usual enemies. `world` makes them tougher in the way worlds after the first are.
+ * `lineup` replaces the usual enemies.
  */
-export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], world = 1): FightState {
+export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], { level = 1, world }: Place = {}): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
   if (kind === 'crates' || kind === 'mirrors') return makePuzzle(room, kind, seed, players, doors);
   const roll = dice(seed);
@@ -106,7 +113,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
     const spots: Vec[] = [];
     const flip = roll(2);
     for (let tries = 0; spots.length < count && tries < 300; tries++) {
-      const third = kinds[spots.length] === 'brute' ? 2 : (spots.length + flip) % 3;
+      const third = isHeavy(kinds[spots.length]!) ? 2 : (spots.length + flip) % 3;
       const band = Math.floor(h / 3);
       const y = third === 0 ? roll(band + 1) : third === 1 ? h - 1 - roll(band + 1) : band + roll(h - 2 * band);
       const x = quiet ? Math.floor(w / 2) - 1 + roll(Math.ceil(w / 2) + 1) : w - 4 + roll(4);
@@ -135,7 +142,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       if (at) pickups.push(at);
     }
 
-    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, quiet }, players, seed, scaleFor(world));
+    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, quiet, ...(world && { world }) }, players, seed, scaleFor(level));
     if (!isFair(state)) continue;
     // The first room has a goal too, so that an easy start still gives something to think about. So have some plain ones.
     if (hard || room === 0 || (kind === 'plain' && room < ROOMS - 1 && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
@@ -146,10 +153,14 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
 /** The most enemies a room in the testing area can hold. */
 export const MOST = 6;
 
-/** A room for trying things out, with whichever enemies are asked for and no goal. */
-export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: EnemyKind[], seed: number, player: Recruit, world = 1): FightState {
-  if (enemies.length < 1 || enemies.length > MOST) throw new Error(`A test needs 1 to ${MOST} enemies`);
-  return { ...makeRoom(3, kind, seed, [player], undefined, enemies, world), goal: null };
+/**
+ * A room for trying things out, with whichever enemies are asked for and no goal. A boss comes on top of them, or
+ * alone, and calls the enemies of `world`.
+ */
+export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: EnemyKind[], seed: number, players: Recruit | Recruit[], { boss, ...place }: Place & { boss?: BossKind } = {}): FightState {
+  if ((enemies.length < 1 && !boss) || enemies.length > MOST) throw new Error(`A test needs 1 to ${MOST} enemies`);
+  const team = Array<EnemyKind>(BOSSES.find((b) => b.kind === boss)?.count ?? 0).fill(boss!);
+  return { ...makeRoom(3, kind, seed, Array.isArray(players) ? players : [players], undefined, [...team, ...enemies], place), goal: null };
 }
 
 const startTiles = (middle: number, count: number) => [0, -2, 2, -3].map((dy, i): Vec => ({ x: i % 2, y: middle + dy })).slice(0, count);

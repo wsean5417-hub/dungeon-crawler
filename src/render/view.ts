@@ -28,6 +28,8 @@ import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
+import { NATURES } from '../engine/scenarios';
+import { buildOf, bulkOf, FOE_KINDS, realFoe } from './foes';
 import { type Prop, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
 import { type Look, propOf } from './theme';
@@ -40,7 +42,7 @@ const HOVER = new Color(0xf3efe2);
 /** Tiles that give you away now, and those that might after the enemies' next step. */
 const EYE = { now: new Color(0xf3efe2), soon: new Color(0x6f9a9b) };
 
-const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0) };
+const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0), acid: new Color(0xa6d93a) };
 const BARREL_HEIGHT = 0.8;
 /** Tints a whole model: greyed out while it has not noticed anyone, orange while it burns. */
 const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };
@@ -464,17 +466,21 @@ export class View {
   }
 
   private add(u: Player | Enemy): void {
-    const geometry = u.kind === 'player' ? realUnit('player', u.melee, u.gun) : realUnit(u.nature);
+    const own = FOE_KINDS.includes(u.kind);
+    const variant = u.kind === 'player' ? 0 : Math.max(0, NATURES[u.kind].indexOf(u.nature));
+    const old = u.kind === 'crawler' || u.kind === 'brute' ? u.kind : 'person';
+    // Those without a model yet are never put in a room.
+    const geometry = own ? realFoe(u.kind, variant) : u.kind === 'player' ? realUnit('player', u.melee, u.gun) : realUnit(u.nature);
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     const height = geometry.boundingBox!.max.y;
-    const pose = this.poseFor(u.kind === 'player' || u.kind === 'trooper' ? 'person' : u.kind);
+    const pose = this.poseFor(own ? buildOf(u.kind, variant) : old);
     const { material } = pose;
     const body = new Object3D();
     const model = new Mesh(geometry, material);
     body.add(model);
     model.castShadow = model.receiveShadow = true;
     const shadow = new Mesh(this.set.shadeGeometry, this.set.shade);
-    if (u.kind === 'brute') shadow.scale.setScalar(1.35);
+    shadow.scale.setScalar(own ? bulkOf(u.kind) : u.kind === 'brute' ? 1.35 : 1);
     // Everyone starts turned towards the middle, and a little towards the camera.
     body.rotation.y = u.kind === 'player' ? -0.35 : Math.PI + 0.35;
     const label = document.createElement('div');
