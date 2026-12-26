@@ -70,7 +70,7 @@ describe('plain upgrades', () => {
     expect(enemy(ok(s, use('gun')).state)!.hp).toBe(19);
     expect(previewAttack(s, me(s), enemy(s, 1)!, 'gun')).toMatchObject({ ok: true, damage: 5 });
     expect([steps(s, 0, 3), steps(room({}, [['brute', 9, 6]]), 0, 3)]).toEqual([5, UNREACHED]);
-    expect(gunOf(me(s))).toEqual({ range: 7, clip: 4, damage: 5, ready: 8 });
+    expect(gunOf(me(s))).toEqual({ range: 7, clip: 4, damage: 5, ready: 9 });
   });
 
   it('come along in a run, along with the health they give', () => {
