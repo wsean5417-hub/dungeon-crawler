@@ -15,14 +15,14 @@ function queen(): Part[] {
   const horn: Stuff = ['#b98a3a', 0.35, 0.1, 0, 1];
   // The swollen back, lying on the floor behind her: rings of shell with brood glowing in the seams.
   const line: Ring[] = [[-0.16, 0.92, 0, 0.12], [-0.3, 0.84, 0, 0.27, 0.27], [-0.5, 0.63, 0, 0.41, 0.4], [-0.68, 0.45, 0, 0.42, 0.42], [-0.84, 0.32, 0, 0.33, 0.31], [-0.98, 0.27, 0, 0.17, 0.17], [-1.08, 0.3, 0, 0.05]];
-  const back = loft(line, { sides: 32, fine: 7, shape: (a, t) => 1 + 0.05 * Math.abs(Math.sin(t * Math.PI * 7)) + 0.012 * Math.sin(a * 9 + t * 30) });
+  const back = loft(line, { sides: 27, fine: 5, shape: (a, t) => 1 + 0.05 * Math.abs(Math.sin(t * Math.PI * 7)) + 0.012 * Math.sin(a * 9 + t * 30) });
   const bands = (p: { x: number; y: number }) => {
     const t = (-(p.x + 0.16) + (0.92 - p.y) * 0.55) / 1.22;
     return Math.sin(t * Math.PI * 7) ** 2;
   };
   paint(back, '#d98a14', ['#1a100a', (p) => step(0.5, 0.72, bands(p))], ['#ffcf4a', (p) => 0.7 * step(0.2, 0.02, bands(p))], ['#5a2a10', (p) => 0.6 - p.y * 1.6]);
   // Thorax, reared up, with a mane.
-  const chest = loft([[-0.2, 0.86, 0, 0.13, 0.13], [-0.08, 0.92, 0, 0.23, 0.22], [0.08, 1.04, 0, 0.25, 0.24], [0.2, 1.16, 0, 0.18, 0.18], [0.27, 1.24, 0, 0.09, 0.09]], { sides: 30, fine: 5, shape: (a, t) => 1 + 0.045 * Math.sin(a * 17 + Math.sin(t * 40) * 2) + 0.03 * Math.sin(a * 11 - t * 50) });
+  const chest = loft([[-0.2, 0.86, 0, 0.13, 0.13], [-0.08, 0.92, 0, 0.23, 0.22], [0.08, 1.04, 0, 0.25, 0.24], [0.2, 1.16, 0, 0.18, 0.18], [0.27, 1.24, 0, 0.09, 0.09]], { sides: 28, fine: 4, shape: (a, t) => 1 + 0.045 * Math.sin(a * 17 + Math.sin(t * 40) * 2) + 0.03 * Math.sin(a * 11 - t * 50) });
   paint(chest, '#8f5c1c', ['#e0a94a', (p) => (p.y - 1.0) * 3], ['#2a170c', (p) => 0.9 - (p.y - 0.75) * 5]);
   // A heart-shaped head, held high.
   const skull = lump([0.15, 0.17, 0.15], [[0.1, 0.09, 0, 0.05, -0.02], [0.13, -0.05, 0, 0.06, 0.03], [0, 0.14, 0.09, 0.07, 0.03], [0, 0.14, -0.09, 0.07, 0.03], [0.13, 0.03, 0, 0.04, 0.012]], { around: 34, up: 24, before: (p) => { if (p.y < 0) p.z *= 1 + p.y * 0.5; } });
@@ -33,7 +33,7 @@ function queen(): Part[] {
     ...[[-0.44, 1.07], [-0.6, 0.93], [-0.755, 0.74], [-0.87, 0.6]].flatMap(([x, y], i) => range(5).map((k): Part => {
       const a = (k - 2) * 0.42;
       const r = [0.42, 0.44, 0.4, 0.31][i]!;
-      return [ball(0.034 - i * 0.003, x! + (1 - Math.cos(a)) * 0.1, y! - (1 - Math.cos(a)) * r, Math.sin(a) * r, [1, 0.8, 1], 9), glow('#ffb52e', 1.4)];
+      return [ball(0.034 - i * 0.003, x! + (1 - Math.cos(a)) * 0.1, y! - (1 - Math.cos(a)) * r, Math.sin(a) * r, [1, 0.8, 1], 7), glow('#ffb52e', 1.4)];
     })),
     [tube([V(-1.05, 0.29, 0), V(-1.16, 0.34, 0), V(-1.26, 0.45, 0)], 0.045, 0.002, 9), ['#2a1a12', 0.2, 0.5, 0, 0.5]],
     [chest, fur],
@@ -52,7 +52,7 @@ function queen(): Part[] {
   parts.push(...both((s) => {
     const own: Part[] = [
       // Eyes of many cells, and two small ones above.
-      [paint(lump([0.055, 0.105, 0.045], [], { around: 18, up: 14 }), '#2a0d08', ['#c8401a', near(0.03, 0.05, 0.02 * s, 0.075)]).rotateZ(-0.35).rotateY(-0.55 * s).translate(0.385, 1.44, 0.115 * s), ['#fff', 0.05, 0.35, 0.25, 0]],
+      [paint(lump([0.055, 0.105, 0.045], [], { around: 15, up: 11 }), '#2a0d08', ['#c8401a', near(0.03, 0.05, 0.02 * s, 0.075)]).rotateZ(-0.35).rotateY(-0.55 * s).translate(0.385, 1.44, 0.115 * s), ['#fff', 0.05, 0.35, 0.25, 0]],
       [ball(0.017, 0.435, 1.535, 0.05 * s, [1, 1, 1], 10), glow('#ff5a1e', 4)],
       [tube([V(0.42, 1.52, 0.06 * s), V(0.53, 1.65, 0.13 * s), V(0.68, 1.66, 0.19 * s), V(0.77, 1.56, 0.21 * s)], 0.016, 0.011, 7), shell],
       // Jaws like shears.
@@ -122,16 +122,16 @@ function commander(): Part[] {
   parts.push([tube(range(13).map((i) => V(0.138, 1.344 + Math.sin(i * Math.PI / 6) * 0.026, 0.04 + Math.cos(i * Math.PI / 6) * 0.026)), 0.0042, 0.0042, 6, 1), GOLD], [ball(0.024, 0.1345, 1.344, 0.04, [0.12, 1, 1], 14), ['#cfe6ea', 0.03, 0.6, 0.12, 0]],
     [tube([V(0.137, 1.32, 0.05), V(0.13, 1.24, 0.08), V(0.125, 1.12, 0.08), V(0.13, 1.06, 0.06)], 0.0035, 0.0035, 5), GOLD]);
   // Two rows of buttons, cords, and more medals than wars.
-  for (const y of [1.08, 1.005, 0.93, 0.855]) for (const z of [0.052, -0.052]) parts.push([ball(0.0125, 0.128 - Math.abs(y - 1.02) * 0.09, y, z, [0.6, 1, 1], 9), GOLD]);
+  for (const y of [1.08, 1.005, 0.93, 0.855]) for (const z of [0.052, -0.052]) parts.push([ball(0.0125, 0.128 - Math.abs(y - 1.02) * 0.09, y, z, [0.6, 1, 1], 6), GOLD]);
   for (const [i, c] of ['#b8302c', '#2f6fa8', '#d8c04a', '#3f8a4a', '#d6d2c4', '#7a3f8f'].entries()) {
     const [y, z] = [1.055 - Math.floor(i / 3) * 0.062, 0.078 + (i % 3) * 0.033];
     const x = 0.122 - (z - 0.07) * 0.42;
-    parts.push([slab(0.012, 0.022, 0.026, x, y, z, 0.003), [c, 0.7, 0, 0, 0.3]], [ball(0.0135, x + 0.003, y - 0.024, z, [0.4, 1, 1], 9), i % 2 ? STEEL : GOLD]);
+    parts.push([plain(0.012, 0.022, 0.026, x, y, z), [c, 0.7, 0, 0, 0.3]], [ball(0.0135, x + 0.003, y - 0.024, z, [0.4, 1, 1], 7), i % 2 ? STEEL : GOLD]);
   }
   parts.push(...both((s) => [
     // Epaulettes with a fringe.
-    [ball(0.07, -0.008, 1.135, 0.192 * s, [1.05, 0.36, 1.15], 16), GOLD],
-    ...range(11).map((i): Part => { const a = -1.5 + (i / 10) * 3; return [taper(V(Math.sin(a) * 0.066 - 0.008, 1.12, (0.2 + Math.cos(a) * 0.072) * s), V(Math.sin(a) * 0.082 - 0.008, 1.06, (0.21 + Math.cos(a) * 0.088) * s), 0.009, 0.008, 5), GOLD]; }),
+    [ball(0.07, -0.008, 1.135, 0.192 * s, [1.05, 0.36, 1.15], 13), GOLD],
+    ...range(9).map((i): Part => { const a = -1.5 + (i / 8) * 3; return [taper(V(Math.sin(a) * 0.066 - 0.008, 1.12, (0.2 + Math.cos(a) * 0.072) * s), V(Math.sin(a) * 0.082 - 0.008, 1.06, (0.21 + Math.cos(a) * 0.088) * s), 0.009, 0.008, 5), GOLD]; }),
     [loft([[0.06, 1.12, 0.17 * s, 0.006], [0.135, 1.0, 0.13 * s, 0.007], [0.128, 0.97, 0.05 * s, 0.007], [0.13, 1.03, 0.01 * s, 0.006]], { sides: 6 }), s > 0 ? GOLD : coat],
   ] as Part[]));
   // One hand behind the back; the other points with a baton.
@@ -244,7 +244,7 @@ function twin(heads: boolean): Part[] {
   // Half a mask each. Together they would make one whole face.
   const own = heads ? 1 : -1;
   const face = head({ skin, hair: '#17110f', jaw: 1.5, nose: 1.2, angry: 1.5, gaunt: 0.5, moustache: 'waxed', snarl: true });
-  const mask = lump([0.137, 0.162, 0.119], [[0.115, 0.045, 0.038 * own, 0.03, 0.012], [0.118, 0.008, 0.042 * own, 0.024, -0.016], [0.13, -0.03, 0, 0.022, 0.035]], { around: 28, up: 22, front: 1.2 });
+  const mask = lump([0.137, 0.162, 0.119], [[0.115, 0.045, 0.038 * own, 0.03, 0.012], [0.118, 0.008, 0.042 * own, 0.024, -0.016], [0.13, -0.03, 0, 0.022, 0.035]], { around: 26, up: 19, front: 1.2 });
   const spots = mask.getAttribute('position');
   for (let i = 0; i < spots.count; i++) { if (spots.getZ(i) * own < 0.002) spots.setXYZ(i, spots.getX(i) * 0.8, spots.getY(i) * 0.8, 0.004 * own); if (spots.getX(i) < 0) spots.setX(i, spots.getX(i) * 0.4); }
   mask.computeVertexNormals();
@@ -266,7 +266,7 @@ function twin(heads: boolean): Part[] {
   else parts.push(mop('#cfd8e2', 0.02, 0.7), [loft([[-0.09, 1.42, 0, 0.04], [-0.17, 1.44, 0, 0.036], [-0.22, 1.3, 0.01, 0.045], [-0.2, 1.1, 0.02, 0.034], [-0.25, 0.94, 0.02, 0.003]], { sides: 11, fine: 4, shape: (a, t) => 1 + 0.1 * Math.sin(a * 5 + t * 12) }), ['#cfd8e2', 0.4, 0, 0, 1.4]], [ball(0.043, -0.125, 1.43, 0, [0.6, 1, 1], 10), metal]);
   // Shoulders: a lion's worth of gold on one side, plates on the other.
   parts.push(...both((s): Part[] => heads
-    ? [[ball(0.1, -0.01, 1.125, 0.255 * s, [1.05, 0.6, 1.05], 14), GOLD], ...range(9).map((i): Part => { const a = -1.4 + (i / 8) * 2.8; const p = V(Math.sin(a) * 0.1 - 0.01, 1.115, (0.27 + Math.cos(a) * 0.09) * s); return [taper(p, p.clone().add(V(0, -0.09, 0.012 * s)), 0.013, 0.01, 5), second]; })]
+    ? [[ball(0.1, -0.01, 1.125, 0.255 * s, [1.05, 0.6, 1.05], 11), GOLD], ...range(9).map((i): Part => { const a = -1.4 + (i / 8) * 2.8; const p = V(Math.sin(a) * 0.1 - 0.01, 1.115, (0.27 + Math.cos(a) * 0.09) * s); return [taper(p, p.clone().add(V(0, -0.09, 0.012 * s)), 0.013, 0.01, 5), second]; })]
     : range(3).map((i): Part => [new SphereGeometry(0.146 - i * 0.008, 15, 6, 0, Math.PI * 2, 0, Math.PI / 2.2).scale(1.1, 0.75, 1).rotateX((0.25 + i * 0.35) * s).translate(-0.01, 1.125 - i * 0.045, (0.25 + i * 0.026) * s), i === 1 ? main : metal])));
   // Each carries one of a pair of clubs, in the hand the other does not.
   const arms = both((s): Part[] => {
@@ -280,7 +280,7 @@ function twin(heads: boolean): Part[] {
     const club: Part[] = [
       [taper(V(-0.17, 0, 0), V(0.34, 0, 0), 0.02, 0.024, 10), ['#2a1a14', 0.4, 0, 0, 0.7]], ...[-0.17, 0.09, 0.31].map((x): Part => [ball(0.032, x, 0, 0, [0.7, 1, 1], 10), metal]),
       ...(heads
-        ? [[ball(0.1, 0.44, 0, 0, [1.1, 1, 1], 14), metal] as Part, ...range(12).map((i): Part => { const a = i * 2.4; const c = 0.8 - (i / 11) * 1.4; const r = Math.sqrt(1 - c * c); const o = V(c, Math.cos(a) * r, Math.sin(a) * r); const p = V(0.44, 0, 0); return [taper(p.clone().addScaledVector(o, 0.09), p.clone().addScaledVector(o, 0.175), 0.022, 0.002, 6), GOLD]; }), [ball(0.106, 0.44, 0, 0, [0.35, 1, 1], 14), glow(light, 1.2)] as Part]
+        ? [[ball(0.1, 0.44, 0, 0, [1.1, 1, 1], 14), metal] as Part, ...range(12).map((i): Part => { const a = i * 2.4; const c = 0.8 - (i / 11) * 1.4; const r = Math.sqrt(1 - c * c); const o = V(c, Math.cos(a) * r, Math.sin(a) * r); const p = V(0.44, 0, 0); return [taper(p.clone().addScaledVector(o, 0.09), p.clone().addScaledVector(o, 0.175), 0.022, 0.002, 6), GOLD]; }), [taper(V(0.415, 0, 0), V(0.465, 0, 0), 0.107, 0.107, 18), glow(light, 1.2)] as Part]
         : [[loft([[0.36, 0, 0, 0.05, 0.05], [0.4, 0, 0, 0.085, 0.085], [0.52, 0, 0, 0.095, 0.095], [0.57, 0, 0, 0.06, 0.06]], { sides: 8, fine: 1, ends: 'flat' }), metal] as Part, ...range(4).map((i): Part => [taper(V(0.46, Math.cos(i * 1.571) * 0.09, Math.sin(i * 1.571) * 0.09), V(0.48, Math.cos(i * 1.571) * 0.2, Math.sin(i * 1.571) * 0.2), 0.036, 0.003, 4), metal]), [loft([[0.44, 0, 0, 0.101], [0.48, 0, 0, 0.101]], { sides: 8, fine: 1, ends: 'flat' }), glow(light, 1.2)] as Part]),
     ];
     const lined = V(way.x, way.y, way.z).normalize();
@@ -292,16 +292,16 @@ function twin(heads: boolean): Part[] {
 
 /** Thirty years at the same forge, and he would like a word about the noise. */
 function foreman(): Part[] {
-  const skin = '#a8674a';
+  const skin = '#c08a6c';
   const hide: Stuff = [skin, 0.55, 0, 0, 1.1];
   const [belly, chest] = [1.66, 1.62];
   const body = skinAt(belly, chest);
-  const shirt: Stuff = ['#8f8a7c', 0.9, 0, 0, 1.2];
+  const shirt: Stuff = ['#7d93a0', 0.9, 0, 0, 1.2];
   const apron: Stuff = ['#fff', 0.7, 0, 0, 1.3];
   const iron: Stuff = ['#3a3c40', 0.45, 0.85, 0, 0.9];
   const parts: Part[] = [
     ...figure({ trousers: ['#2f3a4a', 0.9, 0, 0, 1.3], boots: ['#33200f', 0.6, 0, 0, 1.2], shirt, belly, chest, legs: 1.3, shaft: 0.3, belt: null }),
-    neck(skin, 1.8), ...head({ skin, hair: '#a8481a', jaw: 1.7, nose: 1.6, angry: 1.4, moustache: 'walrus', beard: 0.13, wild: 0.9, stubble: 0.3 }),
+    neck(skin, 1.8), ...head({ skin, hair: '#6a2c14', jaw: 1.7, nose: 1.6, angry: 1.4, moustache: 'walrus', beard: 0.13, wild: 0.9, stubble: 0.3 }),
     // A flat cap, and goggles pushed up on it.
     [loft([[0.01, 1.415, 0, 0.114, 0.125], [0.01, 1.455, 0, 0.13, 0.142], [-0.005, 1.49, 0, 0.105, 0.115], [-0.01, 1.505, 0, 0.03, 0.035]], { sides: 22, fine: 3, shape: (a) => 1 + 0.02 * Math.sin(a * 8) }), ['#4a4438', 0.95, 0, 0, 1.4]],
     [sheet((u, v) => { const a = (u - 0.5) * 2.1; const r = 0.12 + v * 0.07 * Math.cos(a * 0.9); return V(0.02 + Math.cos(a) * r, 1.43 - v * 0.018, Math.sin(a) * r * 0.95); }, 12, 3, 0.014), ['#4a4438', 0.95, 0, 0, 1.4]],
@@ -317,7 +317,7 @@ function foreman(): Part[] {
     p.y = y - (v > 0.95 ? 0.012 * Math.sin(u * 30) : 0);
     return p;
   }, 18, 16, 0.018);
-  parts.push([paint(front, '#7a4a26', ['#22140c', (p) => 0.8 - (p.y - 0.3) * 1.8], ['#1a100a', (p) => 1.4 * near(0.26, 0.62, -0.13, 0.1)(p)], ['#1a100a', (p) => 1.3 * near(0.2, 0.95, 0.1, 0.055)(p)]), apron],
+  parts.push([paint(front, '#5c3a22', ['#22140c', (p) => 0.8 - (p.y - 0.3) * 1.8], ['#1a100a', (p) => 1.4 * near(0.26, 0.62, -0.13, 0.1)(p)], ['#1a100a', (p) => 1.3 * near(0.2, 0.95, 0.1, 0.055)(p)]), apron],
     ...both((s): Part[] => [strap(body, [[1.07, 0.55 * s], [1.13, 0.9 * s], [1.14, 1.9 * s], [1.0, 2.9 * s]], 0.045, LEATHER, 0.024), [ball(0.02, ...(body(1.075, 0.52 * s, 0.045).toArray() as [number, number, number]), [1, 1, 1], 9), GOLD]]),
     strap(body, [[0.8, -3.1], [0.79, -1.2], [0.78, 0], [0.79, 1.2], [0.8, 3.1]], 0.06, LEATHER, 0.05), [slab(0.02, 0.085, 0.1, 0.236, 0.78, 0, 0.008), GOLD]);
   // Tongs and a rag at the belt.

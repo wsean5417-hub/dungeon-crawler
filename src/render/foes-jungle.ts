@@ -158,7 +158,7 @@ function snapper(skin: string, vein: string, flesh: string, tooth: string, flowe
     const out = V(-0.25, Math.sin(a), Math.cos(a)).normalize();
     const wide = V(0, Math.cos(a), -Math.sin(a));
     const long = 0.36 + (i % 2) * 0.06;
-    parts.push([paint(sheet((u, v) => hinge.clone().add(V(0.1 - 0.22 * u * u, 0.05, 0)).addScaledVector(out, 0.06 + u * long).addScaledVector(wide, (v - 0.5) * 0.24 * Math.sin((0.12 + 0.85 * u) * Math.PI) ** 0.7).add(V(0.05 * Math.abs(v - 0.5), 0, 0)), 8, 4, 0.012), flower, [vein, (p) => 1 - (p.distanceTo(hinge) - 0.12) * 5]), leafy]);
+    parts.push([paint(sheet((u, v) => hinge.clone().add(V(-0.06 - 0.14 * u * u, 0.05, 0)).addScaledVector(out, 0.08 + u * long).addScaledVector(wide, (v - 0.5) * 0.24 * Math.sin((0.12 + 0.85 * u) * Math.PI) ** 0.7).add(V(0.05 * Math.abs(v - 0.5), 0, 0)), 6, 3, 0.012), flower, [vein, (p) => 1 - (p.distanceTo(hinge) - 0.12) * 5]), leafy]);
   } else for (const s of [1, -1]) parts.push(leaf(V(0.0, 1.1, 0.07 * s), 2.5 * s, 0.4, 0.085, 0.24, 0.12));
   // Grabbing vines, with smaller mouths.
   for (const [s, reach, high] of [[1, 0.5, 0.62], [-1, 0.44, 0.44]] as const) {
