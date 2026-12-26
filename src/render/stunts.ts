@@ -67,7 +67,7 @@ export async function strike(view: View, e: Strike): Promise<void> {
       return;
     case 'burst':
       view.place(u, e.to.x, e.to.y);
-      view.surface(e.id);
+      view.stance(e.id, 'surface');
       dust(0.8);
       void view.shake(0.5);
       await view.tween(240, (t) => (u.body.position.y = -1.1 * (1 - t) ** 2 + Math.sin(t * Math.PI) * 0.45));

@@ -1,10 +1,13 @@
 import { CHARGE, ENEMY, GRID_H, GRID_W, WEAPONS } from './balance';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, patrolSteps, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { dice, mix } from './random';
-import { burn, caught, explode, touchFloor } from './hazards';
+import { burn, caught, explode, harmful, soak, touchFloor } from './hazards';
 import { clearFallen, hurt } from './damage';
+import { FOES, foeReach, foeTurn, soften } from './foes';
+import { closeHit, tidy, wound } from './tricks';
 import { gunOf, topUp } from './upgrades';
-import type { Enemy, FightState, GameEvent, Hit, Player, Vec } from './types';
+import { isHeavy } from './worlds';
+import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
 
 /** Rounds a flanker may spend circling before it has to close in. */
 const PATIENCE = 4;
@@ -21,8 +24,15 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
   for (const enemy of [...state.enemies]) {
     if (enemy.hp <= 0) continue;
     burn(state, enemy, events);
+    soak(state, enemy, events);
     clearFallen(state, events);
     if (enemy.hp <= 0) continue;
+    if (FOES[enemy.kind]) {
+      foeTurn({ state, me: enemy, events });
+      tidy(state, events);
+      if (standing(state).length === 0) return;
+      continue;
+    }
     if (enemy.windup) release(state, enemy, events);
     if (standing(state).length === 0) return;
     if (enemy.hp <= 0) continue;
@@ -86,7 +96,7 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   const blocked = blockedTiles(state, enemy);
   let ways = open;
   let cutOff = false;
-  const fire = state.floor.filter((f) => f.kind === 'fire').map((f) => tileIndex(f.x, f.y));
+  const fire = state.floor.filter(harmful).map((f) => tileIndex(f.x, f.y));
   /** Tries to find a way that avoids these tiles as well. */
   const round = (avoid: number[]): boolean => {
     const tiles = open.slice();
@@ -182,7 +192,7 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
       }
     }
     if (victim) {
-      const hit = hurt(victim, mightOf(enemy), inCover(crates, enemy, victim), 'shot');
+      const hit = wound(enemy, victim, stats.damage, inCover(crates, enemy, victim), 'shot');
       events.push({ type: 'attack', id: enemy.id, style: 'gun', hit });
       return;
     }
@@ -219,19 +229,11 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
     if (enemy.windup) events.push({ type: 'windup', id: enemy.id, tiles: enemy.windup });
     return;
   }
-  if (victim) events.push({ type: 'attack', id: enemy.id, style: 'bite', hit: bite(enemy, victim) });
+  if (victim) events.push({ type: 'attack', id: enemy.id, style: 'bite', hit: closeHit(enemy, victim, stats.damage) });
 }
 
 /** Damage an enemy does. More in later worlds. */
 export const mightOf = (enemy: Enemy) => ENEMY[enemy.kind].damage + (enemy.might ?? 0);
-
-/** A close attack, unless the player is defending and knows how to parry the first one. */
-function bite(enemy: Enemy, victim: Player): Hit {
-  if (!victim.defending || !victim.stats.parry || victim.parried) return hurt(victim, mightOf(enemy), false);
-  victim.parried = true;
-  enemy.stunned = true;
-  return { target: victim.id, damage: 0, hp: victim.hp, cover: false, defended: true, parried: true };
-}
 
 /** Walks a path one tile at a time, past anyone who is ready to fire. Returns false if a shot ended the enemy's turn. */
 function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[]): boolean {
@@ -247,25 +249,26 @@ function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[
     snap(state, shooter, enemy, events);
     clearFallen(state, events);
     // A brute shrugs it off and keeps coming.
-    if (enemy.hp <= 0 || enemy.kind !== 'brute') return false;
+    if (enemy.hp <= 0 || !isHeavy(enemy.kind)) return false;
   }
   if (from < path.length) {
     events.push({ type: 'move', id: enemy.id, path: path.slice(from) });
     touchFloor(state, enemy, path.slice(from), events);
   }
-  return true;
+  if (enemy.hp <= 0) clearFallen(state, events);
+  return enemy.hp > 0;
 }
 
 /** The first player ready to fire at this tile. */
-const watcher = (state: FightState, tile: Vec) =>
+export const watcher = (state: FightState, tile: Vec) =>
   standing(state).find((p) => p.aiming && p.ammo > 0 && covers(state, p, p.aiming, tile, gunOf(p).range));
 
 /** One shot. Cover counts, as it does for any handgun. */
-function snap(state: FightState, shooter: Player, enemy: Enemy, events: GameEvent[]): void {
+export function snap(state: FightState, shooter: Player, enemy: Enemy, events: GameEvent[]): void {
   shooter.ammo--;
   if (--shooter.snaps < 1 || !shooter.ammo) shooter.aiming = null;
   const { stats } = shooter;
-  events.push({ type: 'snap', id: shooter.id, hit: hurt(enemy, stats.ready[shooter.gun], !stats.pierce && inCover(cratesOnly(state), shooter, enemy)) });
+  events.push({ type: 'snap', id: shooter.id, hit: hurt(enemy, soften(enemy, shooter, stats.ready[shooter.gun]), !stats.pierce && inCover(cratesOnly(state), shooter, enemy)) });
   if (enemy.hp <= 0) topUp(shooter);
 }
 
@@ -344,7 +347,7 @@ function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
   const strike = (on: Vec[]) =>
     [...standing(state), ...state.enemies.filter((e) => e !== brute && e.hp > 0)]
       .filter((u) => on.some((t) => t.x === u.x && t.y === u.y))
-      .map((u) => hurt(u, mightOf(brute), false));
+      .map((u) => (u.kind === 'player' ? wound(brute, u, ENEMY.brute.damage) : hurt(u, mightOf(brute), false)));
 
   if (!brute.charging) {
     events.push({ type: 'smash', id: brute.id, tiles, hits: strike(tiles) });
@@ -388,6 +391,8 @@ function setOff(state: FightState, tile: Vec, events: GameEvent[]): void {
  * Other enemies and barrels are not treated as in the way: those that act first may move, or blow one up.
  */
 export function threatened(state: FightState, enemy: Enemy): Uint8Array {
+  const special = foeReach(state, enemy);
+  if (special) return special;
   const { move, weapon } = ENEMY[enemy.kind];
   const zone = new Uint8Array(GRID_W * GRID_H);
   const crates = cratesOnly(state);

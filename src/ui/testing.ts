@@ -4,7 +4,7 @@ import { MOST } from '../engine/rooms';
 import { NATURES, setUp } from '../engine/scenarios';
 import type { BossKind, EnemyKind, FightState, GunKind, MeleeKind } from '../engine/types';
 import { type Levels, suits, UPGRADE_IDS, UPGRADES } from '../engine/upgrades';
-import { BOSSES, WORLDS, type WorldId } from '../engine/worlds';
+import { ABOUT as ABOUT_FOE, BOSSES, WORLDS, type WorldId } from '../engine/worlds';
 import { looksOf } from '../render/foes';
 import type { Exhibit } from '../render/set';
 import { type Look, THEMES } from '../render/theme';
@@ -246,13 +246,14 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
       row(...upgrades),
       ...chosen.map((id) => note(`${UPGRADES[id].name}: ${UPGRADES[id].about}${UPGRADES[id].max > 1 ? `, ${setup.upgrades[id]} ${setup.upgrades[id] === 1 ? 'time' : 'times'}` : ''}.`)),
     ),
-    group(`Enemies, ${MOST} at most`, ...WORLDS[look.world].kinds.map(counter)),
+    group(`Enemies, ${MOST} at most`, ...WORLDS[look.world].kinds.flatMap((k) => [counter(k), note(ABOUT_FOE[k])])),
     group(
       'Boss',
       choice<BossKind | null>('boss', [[null, 'No boss'], ...bossesOf(look.world).map((b): [BossKind, string] => [b.kind, b.name])], setup.boss, (v) => {
         setup.boss = v;
         if (!v && !total) setup.enemies = usual(look.world);
       }, 'fight'),
+      ...(setup.boss ? [note(ABOUT_FOE[setup.boss])] : []),
     ),
     group('How tough', choice('level', [1, 2, 3, 4].map((n): [number, string] => [n, `World ${n}`]), setup.level, (v) => (setup.level = v), 'fight'), note('Enemies get tougher in every world. Compare with and without upgrades.')),
     group('Room', choice('room', (Object.keys(ROOMS) as TestRoom[]).map((r): [TestRoom, string] => [r, ROOM_NAMES[r]]), setup.room, (v) => (setup.room = v), 'fight'), note(ROOMS[setup.room])),

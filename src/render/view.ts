@@ -5,6 +5,7 @@ import {
   CircleGeometry,
   Color,
   CylinderGeometry,
+  Group,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -26,7 +27,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
-import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
+import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
 import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound } from './foes';
@@ -94,8 +95,9 @@ type Tween = { start: number; ms: number; step: (t: number) => void; done: () =>
  * no GPU time or battery.
  */
 /** Things that fly through the air, and their colours. */
-export type Missile = 'acid' | 'cannonball' | 'dynamite' | 'pickaxe' | 'bottle' | 'shield' | 'egg';
-const MISSILES: Record<Missile, number> = { acid: 0x9be01a, cannonball: 0x1c1d20, dynamite: 0xb3261c, pickaxe: 0x8a8f96, bottle: 0x2f8a4a, shield: 0x9aa6b4, egg: 0xd9c98f };
+export type Missile = 'acid' | 'cannonball' | 'dynamite' | 'pickaxe' | 'bottle' | 'shield' | 'egg' | 'keg';
+const MISSILES: Record<Missile, number> = { acid: 0x9be01a, cannonball: 0x1c1d20, dynamite: 0xb3261c, pickaxe: 0x8a8f96, bottle: 0x2f8a4a, shield: 0x9aa6b4, egg: 0xd9c98f, keg: 0xa8401f };
+const droppedMaterial = new MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.5, metalness: 0.3 });
 const missiles = new Map<Missile, BufferGeometry>();
 function missileShape(what: Missile): BufferGeometry {
   let g = missiles.get(what);
@@ -105,6 +107,7 @@ function missileShape(what: Missile): BufferGeometry {
       : what === 'bottle' ? mergeGeometries([new CylinderGeometry(0.065, 0.065, 0.2, 10), new CylinderGeometry(0.025, 0.05, 0.13, 8).translate(0, 0.16, 0)])
       : what === 'shield' ? new CylinderGeometry(0.34, 0.34, 0.06, 20)
       : what === 'pickaxe' ? mergeGeometries([new CylinderGeometry(0.025, 0.025, 0.55, 8), new BoxGeometry(0.44, 0.06, 0.05).translate(0, 0.25, 0)])
+      : what === 'keg' ? new CylinderGeometry(0.27, 0.27, 0.7, 16)
       : what === 'egg' ? new SphereGeometry(0.16, 14, 10).scale(1, 1.3, 1)
       : new SphereGeometry(what === 'acid' ? 0.13 : 0.16, 14, 10);
     missiles.set(what, g);
@@ -149,6 +152,7 @@ export class View {
   private readonly doors: DoorView[] = [];
   /** Where the middle of each door is along the right wall. */
   private doorAt: number[] = [];
+  private readonly dropped = new Group();
   private readonly missile = new Mesh<BufferGeometry, MeshStandardMaterial>(undefined, new MeshStandardMaterial({ roughness: 0.55, metalness: 0.2 }));
   private readonly bolt = new Mesh(new BoxGeometry(0.4, 0.07, 0.07), new MeshBasicMaterial({ color: 0xffe27a }));
   private readonly tweens = new Set<Tween>();
@@ -201,7 +205,7 @@ export class View {
     this.eyes = new InstancedMesh(mergeGeometries([new RingGeometry(0.15, 0.2, 20), new CircleGeometry(0.07, 12)].map((g) => g.scale(1.25, 0.85, 1).rotateX(-Math.PI / 2))), new MeshBasicMaterial({ toneMapped: false }), TILES);
     this.eyes.frustumCulled = false;
     this.eyes.visible = false;
-    this.scene.add(this.eyes, this.boom, this.bolt, this.missile);
+    this.scene.add(this.eyes, this.boom, this.bolt, this.missile, this.dropped);
     this.missile.visible = false;
     this.missile.castShadow = true;
     this.bolt.visible = false;
@@ -470,6 +474,7 @@ export class View {
     this.puzzle = state.puzzle;
     this.setPieces(state.crates);
     this.setMedCells(state.pickups);
+    this.setDropped(state.enemies);
     this.setBarrels(state.barrels);
     this.setFloor(state.floor);
     for (const u of [...state.players, ...state.enemies]) this.add(u);
@@ -543,14 +548,23 @@ export class View {
     this.invalidate();
   }
 
+  /** What enemies have thrown and not fetched yet lies on the floor. */
+  setDropped(enemies: Enemy[]): void {
+    this.dropped.clear();
+    for (const { kind, dropped } of enemies) {
+      if (!dropped) continue;
+      const what = kind === 'miner' ? 'pickaxe' : 'shield';
+      const m = new Mesh(missileShape(what), droppedMaterial);
+      m.position.set(dropped.x + 0.5, 0.05, dropped.y + 0.5);
+      if (what === 'pickaxe') m.rotation.set(Math.PI / 2, 0, 0.6);
+      m.castShadow = true;
+      this.dropped.add(m);
+    }
+    this.invalidate();
+  }
+
   /** Remembered from when it was last drawn, for stunts that change it halfway. */
   private readonly known = new Map<string, Enemy>();
-
-  /** Out of the ground, before the state says so. */
-  surface(id: string): void {
-    const e = this.known.get(id);
-    if (e) this.update({ ...e, burrowed: false });
-  }
 
   /** Draws an enemy as it is now: dug in, hidden, woken up, on its back, or facing another way. */
   update(e: Enemy): void {
@@ -578,6 +592,17 @@ export class View {
     u.model.position.y = over ? u.height * 0.8 : 0;
     if (e.facing) u.body.rotation.y = -Math.atan2(e.facing.y, e.facing.x);
     this.invalidate();
+  }
+
+  /** The same, for a change in the middle of a turn. */
+  stance(id: string, now: Stance): void {
+    const e = this.known.get(id);
+    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false } };
+    if (!e || !change[now]) return;
+    const u = this.units.get(id)!;
+    const { y } = u.body.rotation;
+    this.update({ ...e, ...change[now] });
+    u.body.rotation.y = y;
   }
 
   remove(id: string): void {
@@ -679,6 +704,7 @@ export class View {
 
   setBarrels(barrels: Barrel[]): void {
     this.barrelList = barrels;
+    this.effects.fuses = barrels.filter((b) => b.fuse);
     barrels.forEach((b, i) => {
       this.barrels.setMatrixAt(i, matrix.makeTranslation(b.x + 0.5, 0, b.y + 0.5));
       this.barrels.setColorAt(i, BARREL[b.leaves]);

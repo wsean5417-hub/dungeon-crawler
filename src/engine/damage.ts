@@ -1,3 +1,5 @@
+import { ENEMY } from './balance';
+import { fallen } from './foes';
 import type { FightState, GameEvent, Hit, Player, Unit } from './types';
 
 /** Cover and defending each halve damage. Halves round up, so every hit does at least 1. */
@@ -28,7 +30,8 @@ function soften(player: Player, damage: number, harm: Harm): number {
 export function hurt(target: Unit, base: number, cover: boolean, harm: Harm = 'close'): Hit {
   const player = 'stats' in target ? (target as Player) : null;
   const defended = player?.defending === true;
-  let damage = finalDamage(base, cover, defended);
+  // Nothing hurts a ghost inside a crate.
+  let damage = 'inside' in target && target.inside ? 0 : finalDamage(base, cover, defended);
   if (player) damage = soften(player, damage, harm);
   const saved = player !== null && player.stats.secondWind && !player.saved && player.hp > 0 && damage >= player.hp;
   if (saved) {
@@ -40,15 +43,19 @@ export function hurt(target: Unit, base: number, cover: boolean, harm: Harm = 'c
 }
 
 /**
- * Removes fallen enemies. Aliens leave a med cell where they stood; troopers do not,
+ * Removes fallen enemies. Aliens leave a med cell where they stood; troopers do not (see `loot`),
  * so going for them first removes a gun but wins no health.
  */
 export function clearFallen(state: FightState, events: GameEvent[]): void {
   const all = state.players.some((p) => p.stats.salvage);
-  for (const { kind, hp, x, y } of state.enemies) {
-    if (hp > 0 || (kind === 'trooper' && !all) || state.pickups.some((p) => p.x === x && p.y === y)) continue;
+  const gone = state.enemies.filter((e) => e.hp <= 0);
+  for (const { kind, x, y } of gone) {
+    if ((!ENEMY[kind].loot && !all) || state.pickups.some((p) => p.x === x && p.y === y)) continue;
     state.pickups.push({ x, y });
     events.push({ type: 'drop', x, y });
   }
   state.enemies = state.enemies.filter((e) => e.hp > 0);
+  // Some go out with a bang, which can finish others.
+  for (const e of gone) fallen(state, e, events);
+  if (state.enemies.some((e) => e.hp <= 0)) clearFallen(state, events);
 }

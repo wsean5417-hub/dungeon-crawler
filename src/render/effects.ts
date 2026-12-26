@@ -91,6 +91,8 @@ export class Effects {
   private readonly smoke: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly specks: Points<BufferGeometry, ShaderMaterial>;
 
+  /** Barrels about to go off. */
+  fuses: Vec[] = [];
   private air = new Air(1, 1);
   private floor: FloorTile[] = [];
   /** Every fire to be seen, with how strongly it burns. Those that are out linger here until they have died down. */
@@ -372,7 +374,7 @@ export class Effects {
     }
     this.fly(dt);
     this.flicker(dt);
-    return this.floor.length > 0 || this.flames.size > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
+    return this.floor.length > 0 || this.fuses.length > 0 || this.flames.size > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
   }
 
   /** What fires, embers, ice and water give off all the time. */
@@ -383,6 +385,10 @@ export class Effects {
       air.puff(x + 0.5 + some(0.12), 1.0, y + 0.5 + some(0.12), 0.42, { smoke: 0.085 * left, warmth: 0.17 * left });
       if (Math.random() < 0.2 * left) this.speck('spark', x + 0.5 + some(0.28), 0.25 + Math.random() * 0.4, y + 0.5 + some(0.28), some(0.35), 0.9 + Math.random() * 0.9, some(0.35));
       if (Math.random() < 0.05) this.speck('ash', x + 0.5 + some(0.2), 0.7, y + 0.5 + some(0.2), some(0.3), 0.7, some(0.3));
+    }
+    for (const { x, y } of this.fuses) {
+      air.puff(x + 0.5, 1, y + 0.5, 0.2, { smoke: 0.1, warmth: 0.2 });
+      if (Math.random() < 0.7) this.speck('spark', x + 0.5, 0.88, y + 0.5, some(0.9), 0.8 + Math.random(), some(0.9));
     }
     for (const { x, y, out } of this.burnt.values()) {
       const since = t - out;
