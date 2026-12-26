@@ -29,9 +29,9 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { markOf, spill, type Symbol, WAY, wayOut } from './emblem';
+import { markOf, spill, type Symbol, wayOut } from './emblem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GRID_H, GRID_W } from '../engine/balance';
+import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import { Outline } from './outline';
@@ -57,8 +57,14 @@ const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };
 
 /** What a plate or lamp looks like before and after it has what it needs. */
 const WAITING = new Color(0xff9a3d);
-/** The light in an open doorway: out of reach, close enough to use, and pointed at. */
-const DOORWAY = { far: new Color(0x36a578), near: new Color(0x5ff0b0), picked: new Color(0xd8fff4) };
+/** A tile in the passage behind a door. */
+export interface Spot {
+  door: number;
+  deep: number;
+  row: number;
+}
+/** The light in an open doorway: out of reach, and close enough to use. */
+const DOORWAY = { far: new Color(0x36a578), near: new Color(0x5ff0b0) };
 const DONE = new Color(0x6fe08a);
 const BEAM = new Color(0xff5a4d);
 /** More than any puzzle uses. */
@@ -295,7 +301,7 @@ void main() {
     this.beam.castShadow = false;
     const strip = new PlaneGeometry(1.5, 1.98).rotateX(-Math.PI / 2);
     const glowing = spill();
-    const way = new PlaneGeometry(WAY, 1.9).rotateX(-Math.PI / 2);
+    const way = new PlaneGeometry(PASSAGE, 2).rotateX(-Math.PI / 2);
     // Over the orange ones that are part of the walls, which show again when the door is shut.
     const lamps = mergeGeometries([-1.1, 1.1].map((z) => new BoxGeometry(0.035, 0.42, 0.07).translate(-0.195, 0.81, z)));
     for (let i = 0; i < 2; i++) {
@@ -306,7 +312,7 @@ void main() {
       door.onDoor.position.set(-0.125, 0.77, 0);
       door.slab.add(door.onDoor);
       door.strip.add(door.lamps, door.way);
-      door.way.position.set(0.17 + WAY / 2, -0.03, 0);
+      door.way.position.set(PASSAGE / 2 - 0.25, -0.03, 0);
       door.onFloor.receiveShadow = true;
       door.onDoor.visible = door.onFloor.visible = false;
       door.slab.castShadow = door.slab.receiveShadow = true;
@@ -688,6 +694,7 @@ void main() {
       d.slab.position.set(state.w + 0.25, 0, at ?? 0);
       d.strip.position.set(state.w + 0.25, 0.04, at ?? 0);
     });
+    this.intoPassage = [];
     this.dress(state, look, exhibits);
     this.clear.array.fill(0);
     this.setGrenades(state.grenades);
@@ -1091,6 +1098,8 @@ void main() {
   }
 
   private painted: Parameters<View['paint']> | null = null;
+  /** How many tiles of each row of each passage can be walked to. */
+  private intoPassage: number[][] = [];
 
   private repaint(): void {
     if (!this.painted) return;
@@ -1099,7 +1108,9 @@ void main() {
     const own = new Set([...this.units.values()].filter((u) => u.kind === 'player').map((u) => Math.floor(u.body.position.z) * GRID_W + Math.floor(u.body.position.x)));
     let any = false;
     for (let i = 0; i < TILES && !any; i++) any = reachable(i);
-    this.outlined.draw(this.w, this.h, (x, y) => any && (reachable(y * GRID_W + x) || own.has(y * GRID_W + x)));
+    // It carries on into the passages, as if those were more of the same floor.
+    const inPassage = (x: number, y: number) => this.doorAt.some((at, i) => y >= at - 1 && y <= at && x - this.w < (this.intoPassage[i]?.[y - at + 1] ?? 0));
+    this.outlined.draw(this.w + PASSAGE, this.h, (x, y) => any && (x >= this.w ? inPassage(x, y) : reachable(y * GRID_W + x) || own.has(y * GRID_W + x)));
     this.set.light(
       Array.from({ length: TILES }, (_, i) => {
         const color = new Color(0);
@@ -1294,31 +1305,33 @@ void main() {
     onDoor.scale.set(1, 0.56, this.turned ? 0.8 : 1.2);
   }
 
-  /** Lights up the ways out: bright when close enough to use. */
-  paintDoors(shown: boolean, usable: boolean[], hovered: number): void {
+  /** Lights up the ways out, brighter when close enough to use. Call it before `paint`, which draws the outline of the tiles `into` them that can be walked to. */
+  paintDoors(shown: boolean, usable: boolean[], into: number[][], spot: Spot | null): void {
+    this.intoPassage = into.map((rows, i) => (shown && this.doors[i]!.slab.position.y < -1 ? rows : []));
     this.doorAt.forEach((_, i) => {
       const door = this.doors[i]!;
       const { slab, strip, light, onDoor, onFloor } = door;
       // Only once the door is out of the way.
       strip.visible = shown && slab.position.y < -1;
       door.usable = usable[i] ?? false;
-      light.copy(hovered === i ? DOORWAY.picked : usable[i] ? DOORWAY.near : DOORWAY.far);
+      light.copy(usable[i] ? DOORWAY.near : DOORWAY.far);
+      const hovered = spot?.door === i;
+      (door.way.material.uniforms.spot!.value as Vector2).set(hovered ? spot.deep : -9, hovered ? spot.row : 0);
       // Even paint catches some of the light of an open door.
-      for (const { material } of [onDoor, onFloor]) material.emissive.setScalar(door.glow + (!shown ? 0.05 : hovered === i ? 0.5 : 0.16));
+      for (const { material } of [onDoor, onFloor]) material.emissive.setScalar(door.glow + (!shown ? 0.05 : hovered ? 0.4 : 0.16));
     });
     this.invalidate();
   }
 
-  /** Which door the pointer is on, with some slack for fingers. -1 if none. */
-  onDoor(clientX: number, clientY: number): number {
+  /** Which tile of which passage the pointer is on, with some slack for fingers. */
+  onDoor(clientX: number, clientY: number): Spot | null {
     const r = this.canvas.getBoundingClientRect();
     const px = clientX - r.left;
     const py = clientY - r.top;
     const slack = 10;
-    return this.doorAt.findIndex((at) => {
+    const door = this.doorAt.findIndex((at) => {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      // The start of the passage counts as well, because the sign is there.
-      for (const x of [this.w, this.w + 3.3]) {
+      for (const x of [this.w, this.w + PASSAGE + 0.4]) {
         for (const y of [at - 1, at + 1]) {
           for (const up of [0, 1.1]) {
             const p = this.toScreen(x - 0.5, y - 0.5, up);
@@ -1332,6 +1345,17 @@ void main() {
       // No slack on the side facing the room, where the nearest tiles are.
       return px > x0 - (this.turned ? slack : 0) && px < x1 + slack && py > y0 - slack && py < y1 + (this.turned ? 0 : slack);
     });
+    if (door < 0) return null;
+    // On the wall or the frame, the nearest tile counts.
+    const at = this.onGround(px / r.width, py / r.height);
+    const within = (n: number, count: number) => Math.max(0, Math.min(count - 1, Math.floor(n)));
+    return { door, deep: at ? within(at.x - this.w, PASSAGE) : 0, row: at ? within(at.z - this.doorAt[door]! + 1, 2) : 0 };
+  }
+
+  /** Where on the floor something on the screen is, given from 0 to 1 both ways. */
+  private onGround(x: number, y: number): Vector3 | null {
+    this.ray.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), this.camera);
+    return this.ray.ray.intersectPlane(this.ground, v3);
   }
 
   /** Works out what is under the pointer: something that can be attacked first, otherwise the tile. */
@@ -1339,8 +1363,7 @@ void main() {
     const r = this.canvas.getBoundingClientRect();
     const px = clientX - r.left;
     const py = clientY - r.top;
-    this.ray.setFromCamera(new Vector2((px / r.width) * 2 - 1, 1 - (py / r.height) * 2), this.camera);
-    const at = this.ray.ray.intersectPlane(this.ground, v3);
+    const at = this.onGround(px / r.width, py / r.height);
     let tile: Vec | null = null;
     if (at && at.x >= 0 && at.z >= 0 && at.x < this.w && at.z < this.h) tile = { x: Math.floor(at.x), y: Math.floor(at.z) };
 

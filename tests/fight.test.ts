@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY, GRID_H, GRID_W, PLAYER, READY, WEAPONS } from '../src/engine/balance';
 import { threatened } from '../src/engine/ai';
-import { applyAction, previewAttack } from '../src/engine/fight';
+import { applyAction, intoPassage, previewAttack } from '../src/engine/fight';
 import { blockedTiles, cone, cratesOnly, distanceField, ground, inCover, noticed, risky, sees, tileIndex, touching, UNREACHED } from '../src/engine/grid';
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
 import { dice } from '../src/engine/random';
@@ -865,23 +865,39 @@ describe('exploring a cleared room', () => {
   it('leaves only through a door within one move, and only once the room is clear', () => {
     const exit = { type: 'exit', exit: 'door' };
     expect(reason(arena([9, 3], [['brute', 0, 0]]), exit)).not.toBe('ok');
-    expect(reason(cleared(4, 4), exit)).toBe('Move closer to the door');
-    expect(reason(cleared(5, 4), { type: 'exit', exit: 'secret' })).toBe('Unknown exit');
-    const r = ok(cleared(5, 4), exit);
+    // The doorway itself can be reached from here, but not the passage behind it.
+    expect(reason(cleared(5, 4), exit)).toBe('Move closer to the door');
+    expect(reason(cleared(6, 4), { type: 'exit', exit: 'secret' })).toBe('Unknown exit');
+    const r = ok(cleared(6, 4), exit);
     expect(r.state.status).toBe('left');
     expect(reason(r.state, { type: 'move', x: 5, y: 4 })).toBe('The fight is over');
     // Already standing in the doorway.
     const s = cleared(5, 4);
     Object.assign(s.players[0]!, { x: 9, y: 3 });
     expect(ok(s, exit).events[0]).toMatchObject({ type: 'exit', path: [] });
+    // Through the row that was picked, and only one that is there.
+    expect(ok(s, { ...exit, row: 1 }).events[0]).toMatchObject({ path: [{ x: 9, y: 4 }] });
+    for (const row of [2, -1, 0.5, 'a', null, {}]) expect(reason(s, { ...exit, row })).toBe('Not a tile');
+  });
+
+  it('counts the passage behind a door as more of the floor', () => {
+    const into = (x: number, y: number) => {
+      const s = cleared(5, 4);
+      Object.assign(s.players[0]!, { x, y });
+      return intoPassage(s, s.players[0]!, s.exits[0]!);
+    };
+    expect(into(9, 3)).toEqual([4, 3]);
+    expect(into(8, 4)).toEqual([2, 3]);
+    expect(into(6, 4)).toEqual([0, 1]);
+    expect(into(5, 4)).toEqual([0, 0]);
   });
 
   it('downed teammates cannot block the way out', () => {
     const s = createFight('standard', team(3), 1);
-    Object.assign(s.players[0]!, { x: 8, y: 0 });
+    Object.assign(s.players[0]!, { x: 8, y: 1 });
     Object.assign(s.players[1]!, { x: 9, y: 3, hp: 0 });
     Object.assign(s.players[2]!, { x: 9, y: 4, hp: 0 });
-    s.enemies = [{ ...s.enemies[0]!, x: 9, y: 0, hp: 1 }];
+    s.enemies = [{ ...s.enemies[0]!, x: 9, y: 1, hp: 1 }];
     const r = ok(s, { type: 'attack', weapon: 'sword', target: s.enemies[0]!.id });
     expect(ok(r.state, { type: 'exit', exit: 'door' }).state.status).toBe('left');
   });

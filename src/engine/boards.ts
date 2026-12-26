@@ -68,6 +68,7 @@ export function crateBoard(space: Space, late: boolean): Board {
     if (!connected(space, blocks) || !connected(space, [...blocks, ...plates])) continue;
     const solid = new Uint8Array(w * h);
     for (const b of blocks) solid[b.y * w + b.x] = 1;
+    // Crates may be pushed there, but do not start there. By the time a door opens they are all on plates.
     const doorway = new Uint8Array(w * h);
     for (const t of doors.flatMap((d) => d.tiles)) doorway[t.y * w + t.x] = 1;
     const [p, q] = plates.map((t) => t.y * w + t.x) as [number, number];
@@ -107,7 +108,7 @@ export function crateBoard(space: Space, late: boolean): Board {
       const next: typeof layer = [];
       for (const [a, b, from] of layer) {
         walk(from, a, b);
-        if (best >= least && home.every((t) => area[t]) && ![a, b].some((c) => c === p || c === q)) found.push({ at: [a, b], best });
+        if (best >= least && home.every((t) => area[t]) && ![a, b].some((c) => c === p || c === q || doorway[c])) found.push({ at: [a, b], best });
         const pulls: typeof layer = [];
         for (const [crate, other] of [[a, b], [b, a]] as const) {
           const x = crate % w;
@@ -116,7 +117,7 @@ export function crateBoard(space: Space, late: boolean): Board {
             const [ex, ey] = [x + 2 * dx, y + 2 * dy];
             const near = (y + dy) * w + x + dx;
             const end = ey * w + ex;
-            if (ex < 0 || ey < 0 || ex >= w || ey >= h || !area[near] || doorway[near] || solid[end] || end === other) continue;
+            if (ex < 0 || ey < 0 || ex >= w || ey >= h || !area[near] || solid[end] || end === other) continue;
             pulls.push([near, other, end]);
           }
         }

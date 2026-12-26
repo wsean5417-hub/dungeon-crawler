@@ -1,7 +1,7 @@
-import { GOAL_HEALTH, GRID_H, GRID_W, LIVES, PLAYER } from './engine/balance';
+import { GOAL_HEALTH, GRID_H, GRID_W, LIVES, PASSAGE, PLAYER } from './engine/balance';
 import { threatened } from './engine/ai';
 import { caught } from './engine/hazards';
-import { applyAction, cannotShove, cannotThrow, carefulField, inBang, lunges, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
+import { applyAction, cannotShove, cannotThrow, carefulField, inBang, intoPassage, lunges, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
 import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, UNREACHED } from './engine/grid';
 import { makeTest, ROOMS } from './engine/rooms';
 import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/puzzle';
@@ -17,7 +17,7 @@ import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Set
 import { lookFor } from './render/looks';
 import type { Look } from './render/theme';
 import { playEvents } from './render/playback';
-import { View } from './render/view';
+import { type Spot, View } from './render/view';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (id: string) => $<HTMLButtonElement>(id);
@@ -89,7 +89,7 @@ function init() {
     const { tile, enemy } = view.pick(e.clientX, e.clientY, [...targets(state), ...pieces(state)]);
     const at = enemy ?? tile;
     const door = atDoor(e, !at);
-    const next = door >= 0 ? DOOR + door : at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : -1;
+    const next = door ? spotIndex(door) : at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : -1;
     canvas.style.cursor = next >= 0 ? 'pointer' : '';
     if (next === hover && cursor < 0) return;
     hover = next;
@@ -122,7 +122,7 @@ function init() {
     const door = atDoor(e, !tile && !enemy);
     paint();
     // Last, so that the reason stays on screen if it cannot be done.
-    if (door >= 0) leave(door);
+    if (door) leave(door.door, door.row);
     else choose(tile, enemy);
   });
   // Browsers follow a tap with a click, which could land on an attack button that has only just appeared.
@@ -233,6 +233,8 @@ function init() {
         return;
       }
       if (cursor < 0 || !state) return;
+      const spot = spotAt(cursor);
+      if (spot) return leave(spot.door, spot.row);
       const tile = { x: cursor % GRID_W, y: Math.floor(cursor / GRID_W) };
       choose(tile, [...targets(state), ...pieces(state)].find((u) => u.x === tile.x && u.y === tile.y) ?? null);
       if (selected) document.querySelector<HTMLElement>('#target button:enabled')?.focus({ preventScroll: true });
@@ -390,11 +392,18 @@ function keepTurn() {
 }
 
 const over = (s: FightState) => s.status === 'left' || s.status === 'lost';
-/** The door pointed at, or -1. Only where there is no tile. */
-const atDoor = (e: PointerEvent, offGrid: boolean) => (offGrid && state?.status === 'exploring' ? view.onDoor(e.clientX, e.clientY) : -1);
-const leave = (door: number) => {
+/** Numbers for the tiles in the passages, after those of the room. */
+const spotIndex = ({ door, deep, row }: Spot) => DOOR + (door * PASSAGE + deep) * 2 + row;
+const spotAt = (i: number): Spot | null => (i < DOOR ? null : { door: Math.floor((i - DOOR) / 2 / PASSAGE), deep: Math.floor((i - DOOR) / 2) % PASSAGE, row: (i - DOOR) % 2 });
+/** The tile pointed at in a passage. Only where there is no tile of the room. Beyond what can be reached in one go, the furthest that can. */
+const atDoor = (e: PointerEvent, offGrid: boolean): Spot | null => {
+  const spot = offGrid && state?.status === 'exploring' ? view.onDoor(e.clientX, e.clientY) : null;
+  const far = spot && state && intoPassage(state, me(state), state.exits[spot.door]!)[spot.row]!;
+  return spot && { ...spot, deep: far ? Math.min(spot.deep, far - 1) : spot.deep };
+};
+const leave = (door: number, row?: number) => {
   const exit = state?.exits[door];
-  if (exit) void act({ type: 'exit', exit: exit.id });
+  if (exit) void act({ type: 'exit', exit: exit.id, ...(row !== undefined && { row }) });
 };
 const me = (s: FightState) => s.players.find((p) => p.id === ME)!;
 const canReach = (t: Vec) => {
@@ -463,10 +472,17 @@ const onScreen = (dx: number, dy: number): [number, number] => (view.turned ? [-
 function moveCursor(dx: number, dy: number) {
   if (!state) return;
   [dx, dy] = onScreen(dx, dy);
-  const from = cursor < 0 ? tileIndex(me(state).x, me(state).y) : cursor;
-  const x = Math.max(0, Math.min(state.w - 1, (from % GRID_W) + dx));
-  const y = Math.max(0, Math.min(state.h - 1, Math.floor(from / GRID_W) + dy));
-  cursor = tileIndex(x, y);
+  const { w, h, exits } = state;
+  const spot = spotAt(cursor);
+  const from = spot ? { x: w + spot.deep, y: exits[spot.door]!.tiles[spot.row]!.y } : cursor < 0 ? me(state) : { x: cursor % GRID_W, y: Math.floor(cursor / GRID_W) };
+  const [x, y] = [Math.max(0, from.x + dx), Math.max(0, Math.min(h - 1, from.y + dy))];
+  if (x < w) cursor = tileIndex(x, y);
+  else {
+    // On into a passage, if there is one here and it is open. Its walls are in the way on the other sides.
+    const door = state.status === 'exploring' && !locked(state) ? exits.findIndex((e) => e.tiles.some((t) => t.y === y)) : -1;
+    if (door >= 0 && x < w + PASSAGE) cursor = spotIndex({ door, deep: x - w, row: exits[door]!.tiles.findIndex((t) => t.y === y) });
+    else if (!spot) cursor = tileIndex(w - 1, y);
+  }
   hover = -1;
   $('view').focus({ preventScroll: true });
   select(null);
@@ -808,15 +824,19 @@ function paint(s = state) {
     }
   }
   view.setEyes(eyes);
+  const spot = spotAt(lit);
   const open = ground(s);
   const from = target ? me(s) : aiming ? null : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
   const piece = busy ? undefined : pieces(s).find((c) => tileIndex(c.x, c.y) === lit);
   const stuck = piece && cannotUse(s, piece);
   // Where a crate would go.
   const to = piece?.loose && !stuck ? tileIndex(2 * piece.x - me(s).x, 2 * piece.y - me(s).y) : -1;
-  if (!busy && !over(s)) hint(piece ? (stuck ?? (piece.loose ? 'Push it away from you' : 'Turn this mirror')) : lit >= DOOR ? describeDoor(lit - DOOR) : barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
+  if (!busy && !over(s)) hint(piece ? (stuck ?? (piece.loose ? 'Push it away from you' : 'Turn this mirror')) : spot ? describeDoor(spot.door) : barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
+  const usable = doorSteps(s).map((n) => n < Infinity);
+  const walking = !!reach && !target && !under && !aiming;
+  view.paintDoors(s.status === 'exploring' && !locked(s), usable, s.exits.map((e) => (walking ? intoPassage(s, me(s), e) : [])), spot);
   view.paint(
-    (i) => !target && !under && !aiming && canReach(at(i)),
+    (i) => walking && canReach(at(i)),
     (i) =>
       zone ? (zone[i] ? 'threat' : null)
       : barrel ? (caught(s, barrel, at(i)) ? 'blast' : null)
@@ -831,7 +851,6 @@ function paint(s = state) {
     [...s.enemies.flatMap((e) => e.windup ?? []), ...[...s.grenades, ...s.barrels.filter((b) => b.fuse === 1)].flatMap((g) => Array.from({ length: DOOR }, (_, i) => at(i)).filter((t) => t.x < s.w && t.y < s.h && inBang(g, t)))],
     lit,
   );
-  view.paintDoors(s.status === 'exploring' && !locked(s), doorSteps(s).map((n) => n < Infinity), hover - DOOR);
 }
 
 /** Brings every part of the screen in line with the current state. */
@@ -875,7 +894,9 @@ function refresh() {
   $('moves').classList.toggle('idle', !live);
   // End turn stands out only when it is the thing to do.
   button('end').classList.toggle('primary', exploring || p.ap < 1);
-  button('restart').disabled = button('quit').disabled = false;
+  button('quit').disabled = false;
+  // It costs nothing, so it is no way round the price of starting a puzzle over.
+  button('restart').disabled = button('restart').hidden = !!run && !test && shut;
 
   showOrder(state);
   for (const e of state.enemies) {

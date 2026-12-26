@@ -106,7 +106,7 @@ describe('puzzle rooms', () => {
     const with_ = (x: number, y: number) => ({ ...s, crates: [{ x, y, loose: true }, s.crates[1]!] });
     expect(reason(at(8, 2, with_(8, 1)), { type: 'push', x: 8, y: 1 })).toBe('It will not go that way');
     expect(reason(at(0, 6, with_(0, 7)), { type: 'push', x: 0, y: 7 })).toBe('It will not go that way');
-    expect(reason(at(7, 3, with_(8, 3)), { type: 'push', x: 8, y: 3 })).toBe('Keep the doorway clear');
+    expect(reason(at(7, 3, with_(8, 3)), { type: 'push', x: 8, y: 3 })).toBe('ok');
     Object.assign(s.players[1]!, { x: 5, y: 4 });
     expect(reason(s, push)).toBe('Someone is in the way');
     for (const a of [{ type: 'push' }, { type: 'push', x: 'a', y: null }, { type: 'turn', x: 1e9, y: 0 }]) expect(reason(s, a)).not.toBe('ok');

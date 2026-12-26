@@ -1,5 +1,5 @@
 import { patrol, runEnemies } from './ai';
-import { BACKSTAB, blastOf, GRENADE, MELEE, PLAYER } from './balance';
+import { BACKSTAB, blastOf, GRENADE, MELEE, PASSAGE, PLAYER } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { trackGoal } from './goals';
 import { locked, solve } from './puzzle';
@@ -417,16 +417,33 @@ function carefulTiles(state: FightState, player: Player): Uint8Array {
 /** Steps to every tile this player can move to without being noticed or burnt on the way. */
 export const carefulField = (state: FightState, player: Player) => stops(state, player, carefulTiles(state, player));
 
-/** Path to the nearest tile of an exit, or null if it is more than one move away. */
-export function pathToExit(state: FightState, player: Player, exit: Exit): Vec[] | null {
+/** Which tile of the doorway to go through for a row of the passage, and how many steps in all to the first tile there. */
+function wayIn(state: FightState, player: Player, exit: Exit, row?: number): { door: Vec; steps: number } | null {
   const field = moveField(state, player);
-  let best: Vec | null = null;
-  for (const t of exit.tiles) {
-    const steps = field[tileIndex(t.x, t.y)]!;
-    if (steps !== UNREACHED && (!best || steps < field[tileIndex(best.x, best.y)]!)) best = t;
+  const y = row === undefined ? null : exit.tiles[row]!.y;
+  let best: { door: Vec; steps: number; aside: number } | null = null;
+  for (const door of exit.tiles) {
+    const walked = field[tileIndex(door.x, door.y)]!;
+    const aside = y === null ? 0 : Math.abs(door.y - y);
+    const steps = walked + aside + 1;
+    if (walked === UNREACHED || steps > player.stats.move) continue;
+    if (!best || steps < best.steps || (steps === best.steps && aside < best.aside)) best = { door, steps, aside };
   }
+  return best;
+}
+
+/** How far this player can get into the passage behind an exit in one move, in tiles, for each row of it. Walking there is walking on from the room. */
+export const intoPassage = (state: FightState, player: Player, exit: Exit): number[] =>
+  exit.tiles.map((_, row) => {
+    const way = wayIn(state, player, exit, row);
+    return way ? Math.min(PASSAGE, player.stats.move - way.steps + 1) : 0;
+  });
+
+/** Path to the doorway of an exit, or null if the passage behind it is more than one move away. */
+export function pathToExit(state: FightState, player: Player, exit: Exit, row?: number): Vec[] | null {
+  const way = wayIn(state, player, exit, row);
   const tiles = inWay(state, player);
-  return best && pathTo(distanceField(player, tiles, player.stats.move), best, tiles);
+  return way && pathTo(distanceField(player, tiles, player.stats.move), way.door, tiles);
 }
 
 /** Once the room is clear there are no turns or actions: walk as often as you like, then leave. */
@@ -461,7 +478,9 @@ function explore(state: FightState, player: Player, a: Record<string, unknown>, 
   const exit = state.exits.find((e) => e.id === a.exit);
   if (!exit) return fail('Unknown exit');
   if (locked(state)) return fail('The door is locked');
-  const path = pathToExit(state, player, exit);
+  const { row } = a;
+  if (row !== undefined && !(Number.isInteger(row) && exit.tiles[row as number])) return fail('Not a tile');
+  const path = pathToExit(state, player, exit, row as number | undefined);
   if (!path) return fail('Move closer to the door');
   const end = path.at(-1) ?? player;
   events.push({ type: 'exit', id: player.id, exit: exit.id, path });

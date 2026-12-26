@@ -1,5 +1,5 @@
 /** The symbols on the doors, made the way each world would make them, and the light round an open door. */
-import { AdditiveBlending, CanvasTexture, Color, ShaderMaterial, SRGBColorSpace } from 'three';
+import { AdditiveBlending, CanvasTexture, Color, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
 import type { WorldId } from '../engine/worlds';
 
 /** Drawn on a 24 by 24 grid. `solid` ones are filled in. */
@@ -230,23 +230,23 @@ export function spill(): CanvasTexture {
   return new CanvasTexture(el);
 }
 
-/** How long the lit part of a passage is, in tiles. */
-export const WAY = 2.9;
-/** The floor of the passage behind an open door: a line round it like the one round tiles to walk to. `near` goes from 0 to 1 as it comes within reach. */
+/** The floor of the passage behind an open door, four by two tiles that do not show: a soft light, stronger while it is out of reach, and a patch under the pointer. */
 export const wayOut = (): ShaderMaterial =>
   new ShaderMaterial({
-    uniforms: { near: { value: 0 }, colour: { value: new Color() } },
+    uniforms: { near: { value: 0 }, colour: { value: new Color() }, spot: { value: new Vector2(-9, 0) } },
     blending: AdditiveBlending,
     transparent: true,
     depthWrite: false,
     toneMapped: false,
-    vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    vertexShader: 'varying vec2 at; void main() { at = vec2(uv.x * 4., (1. - uv.y) * 2.); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `
-varying vec2 at; uniform float near; uniform vec3 colour;
+varying vec2 at; uniform float near; uniform vec3 colour; uniform vec2 spot;
 void main() {
-  vec2 p = vec2(at.x * ${WAY.toFixed(1)}, (at.y - .5) * 1.9);
-  float edge = min(min(p.x, ${WAY.toFixed(1)} - p.x), .95 - abs(p.y));
-  float line = smoothstep(.0, .015, edge) * (1. - smoothstep(.05, .07, edge)) + .3 * (1. - smoothstep(.05, .32, edge)) * step(.05, edge);
-  gl_FragColor = vec4(colour * (line * mix(.95, 1., near) + .07), 1.);
+  float room = smoothstep(.35, .6, at.x);
+  float side = min(at.y, 2. - at.y);
+  float wash = (.16 + .5 * (1. - smoothstep(.0, .5, side))) * (1. - smoothstep(1.8, 3.9, at.x));
+  vec2 off = abs(at - spot - .5);
+  float patch_ = 1. - smoothstep(.3, .5, max(off.x, off.y));
+  gl_FragColor = vec4(colour * wash * mix(1., .45, near) * room + vec3(.62, .85, .74) * patch_ * .5, 1.);
 }`,
   });

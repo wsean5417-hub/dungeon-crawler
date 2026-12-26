@@ -55,7 +55,6 @@ export function cannotPush(state: FightState, player: Vec, crate: Crate): string
   if (distance(player, crate) !== 1) return 'Stand right beside it to push it away from you';
   const to = { x: 2 * crate.x - player.x, y: 2 * crate.y - player.y };
   if (to.x < 0 || to.y < 0 || to.x >= state.w || to.y >= state.h || cratesOnly(state)[tileIndex(to.x, to.y)]) return 'It will not go that way';
-  if (state.exits.some((e) => e.tiles.some((t) => same(t, to)))) return 'Keep the doorway clear';
   if (state.players.some((p) => p.hp > 0 && same(p, to))) return 'Someone is in the way';
   return null;
 }

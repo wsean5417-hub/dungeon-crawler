@@ -337,7 +337,8 @@ export type Action =
   /** Put the puzzle back to how it was at first. */
   | { type: 'reset' }
   | { type: 'end' }
-  | { type: 'exit'; exit: string }
+  /** `row` says which of the tiles of the exit to go through, if it matters. */
+  | { type: 'exit'; exit: string; row?: number }
   /** Stop waiting at an exit. */
   | { type: 'stay' };
 
