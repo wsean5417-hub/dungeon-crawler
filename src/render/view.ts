@@ -510,6 +510,13 @@ export class View {
     this.setHealth(u.id, u.hp / u.maxHp);
   }
 
+  /** Someone who was not there when the room was loaded. */
+  arrive(u: Enemy): void {
+    if (!this.units.has(u.id)) this.add(u);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+
   remove(id: string): void {
     const u = this.units.get(id);
     if (!u) return;

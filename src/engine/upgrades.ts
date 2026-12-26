@@ -28,7 +28,7 @@ export interface Stats {
   /** 1 stops the first close attack while defending, 2 strikes back as well. */
   parry: number;
   vault: boolean;
-  /** Neither fire nor ice on the floor bothers them. */
+  /** Neither fire, acid nor ice on the floor bothers them. */
   boots: boolean;
   /** Finishing an enemy puts a shot back in the gun. */
   reload: boolean;
@@ -77,7 +77,7 @@ const list = {
   clip: { name: 'Bigger clip', about: '+1 shot before reloading', max: 2, apply: (s, n) => (s.clip += n) },
   parry: { name: 'Parry', about: 'While you defend, the first close attack does nothing and stuns the attacker. At level 2 you also strike back', max: 2, apply: (s, n) => (s.parry = n) },
   vault: { name: 'Vault', about: 'Climb over low crates. Each one takes 2 steps', max: 1, apply: (s) => (s.vault = true) },
-  boots: { name: 'Good boots', about: 'Fire on the floor cannot burn you, and ice does not slow you', max: 1, apply: (s) => (s.boots = true) },
+  boots: { name: 'Good boots', about: 'Fire and acid on the floor do not hurt you, and ice does not slow you', max: 1, apply: (s) => (s.boots = true) },
   shove: { name: 'Strong arm', about: 'Shoves send enemies 1 tile further and hurt 2 more', max: 2, apply: (s, n) => ((s.throws += n), (s.shove += 2 * n)) },
   double: { name: 'Double tap', about: 'Being ready to fire gives you two shots a turn instead of one', max: 1, apply: (s) => (s.readyShots = 2) },
   reload: { name: 'Quick hands', about: 'Finishing an enemy puts a shot back in your gun', max: 1, apply: (s) => (s.reload = true) },

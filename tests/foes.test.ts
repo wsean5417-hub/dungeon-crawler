@@ -1,0 +1,420 @@
+import { describe, expect, it } from 'vitest';
+import { threatened } from '../src/engine/ai';
+import { ACID, ENEMY, KNOCKED, MARKED } from '../src/engine/balance';
+import { applyAction, previewAttack } from '../src/engine/fight';
+import { FOE } from '../src/engine/foes';
+import { distance, tileIndex } from '../src/engine/grid';
+import { NATURES } from '../src/engine/scenarios';
+import type { EnemyKind } from '../src/engine/types';
+import { ABOUT, WORLDS } from '../src/engine/worlds';
+import { crate, end, fire, foe, hp, move, of, ok, put, room, shove, shown, slash, stand } from './arena';
+
+it('every kind has a home, a nature and a line about it', () => {
+  const homes = Object.values(WORLDS).flatMap((w) => w.kinds);
+  for (const kind of Object.keys(ENEMY) as EnemyKind[]) {
+    expect(homes.includes(kind)).toBe(!ENEMY[kind].boss);
+    expect(ABOUT[kind].length).toBeGreaterThan(20);
+    expect(NATURES[kind].length).toBeGreaterThan(0);
+  }
+});
+
+describe('spitter', () => {
+  it('spits over cover and leaves acid that only hurts if you stay', () => {
+    const r = end(room([['spitter', 8, 4]], { crates: [crate(5, 4)] }));
+    expect(hp(r.state)).toBe(20 - ENEMY.spitter.damage);
+    expect(r.state.floor).toMatchObject([{ x: 4, y: 4, kind: 'acid' }]);
+    expect(hp(end(r.state).state)).toBe(20 - 2 * ENEMY.spitter.damage - ACID.damage);
+    expect(hp(ok(r.state, move(2, 4)).state)).toBe(20 - ENEMY.spitter.damage);
+  });
+  it('acid hurts whoever crosses it, once a walk, and dries up', () => {
+    const s = room([['armour', 11, 0]]);
+    s.floor = [{ x: 5, y: 4, kind: 'acid', left: 2 }, { x: 6, y: 4, kind: 'acid', left: 2 }];
+    // Straight through is the only way.
+    s.crates = [crate(4, 3), crate(4, 5), crate(3, 4)];
+    const over = ok(s, move(7, 4)).state;
+    expect(hp(over)).toBe(20 - ACID.damage);
+    expect(end(end(over).state).state.floor).toEqual([]);
+  });
+  it('backs away instead of spitting when you are beside it', () => {
+    const r = end(room([['spitter', 5, 4]]));
+    expect(hp(r.state)).toBe(20);
+    expect(distance(foe(r.state), r.state.players[0]!)).toBeGreaterThan(2);
+  });
+});
+
+describe('crab', () => {
+  it('moves only sideways and spends a turn on turning', () => {
+    let s = room([['crab', 8, 6]], { at: [2, 1] });
+    expect(foe(s).facing).toEqual({ x: 0, y: 1 });
+    let hit = false;
+    for (let i = 0; i < 9; i++) {
+      const before = foe(s);
+      const r = end(s);
+      const after = foe(r.state);
+      if (after.x !== before.x || after.y !== before.y) {
+        expect(after[before.facing!.x ? 'x' : 'y']).toBe(before[before.facing!.x ? 'x' : 'y']);
+        expect(after.facing).toEqual(before.facing);
+      }
+      hit ||= hp(r.state) < 20;
+      s = r.state;
+    }
+    expect(hit).toBe(true);
+  });
+  it('shrugs off hits until it is shoved onto its back', () => {
+    const s = room([['crab', 5, 4]]);
+    expect(foe(ok(s, slash()).state).hp).toBe(ENEMY.crab.hp - 2);
+    const flipped = ok(s, shove());
+    expect(foe(flipped.state)).toMatchObject({ exposed: true, stunned: true, x: 6 });
+    expect(foe(ok(flipped.state, fire()).state).hp).toBe(ENEMY.crab.hp - 4);
+    const up = end(flipped.state).state;
+    expect(foe(up).exposed).toBeUndefined();
+    expect(hp(up)).toBe(20);
+  });
+});
+
+describe('pirate', () => {
+  it('fires once, then only has his cutlass', () => {
+    const s = end(room([['pirate', 8, 4]])).state;
+    expect(hp(s)).toBe(20 - ENEMY.pirate.damage);
+    expect(foe(s).armed).toBe(false);
+    const r = end(s);
+    expect(of(r.events, 'attack')[0]!.style).toBe('sword');
+    expect(hp(r.state)).toBe(20 - ENEMY.pirate.damage - FOE.cutlass.damage);
+  });
+  it('loses his balance against someone defending', () => {
+    const s = put(room([['pirate', 6, 4]]), 0, { armed: false });
+    const r = end(ok(s, { type: 'defend' }).state).state;
+    expect(foe(r).stunned).toBe(true);
+    expect(hp(end(r).state)).toBe(hp(r));
+  });
+  it('the duellist waits for a clean shot', () => {
+    const s = room([['pirate', 9, 4, 'duellist']], { crates: [crate(5, 4)] });
+    expect(of(end(s).events, 'attack')).toEqual([]);
+  });
+});
+
+describe('cannoneer', () => {
+  it('hits nine tiles a turn later, his own side too', () => {
+    const s = end(room([['cannoneer', 10, 4], ['armour', 0, 0]])).state;
+    expect(shown(s)).toHaveLength(9);
+    expect(hp(s)).toBe(20);
+    put(s, 1, { x: 5, y: 4 });
+    expect(hp(end(s).state)).toBe(20 - ENEMY.cannoneer.damage);
+    const gone = end(ok(s, move(1, 3)).state).state;
+    expect(foe(gone, 1).hp).toBe(ENEMY.armour.hp - ENEMY.cannoneer.damage);
+    expect(hp(gone)).toBe(20);
+  });
+  it('only pushes you away up close', () => {
+    const r = end(room([['cannoneer', 5, 4]]));
+    expect(r.state.players[0]).toMatchObject({ x: 3, hp: 20 - FOE.ramrod.damage });
+  });
+});
+
+describe('burrower', () => {
+  it('cracks the ground, then bursts out there', () => {
+    const dug = end(room([['burrower', 7, 4]])).state;
+    expect(foe(dug)).toMatchObject({ burrowed: true });
+    expect(shown(dug)).toContain('4,4');
+    expect(previewAttack(dug, dug.players[0]!, foe(dug), 'sword')).toMatchObject({ ok: false });
+    const stayed = end(dug).state;
+    expect(hp(stayed)).toBe(20 - ENEMY.burrower.damage);
+    expect(foe(stayed).burrowed).toBeUndefined();
+    expect(hp(end(ok(dug, move(1, 4)).state).state)).toBe(20);
+  });
+  it('can be blown up under the ground', () => {
+    const dug = end(room([['burrower', 7, 4]], { kit: { grenades: 1 } })).state;
+    const { x, y } = foe(dug);
+    const away = ok(ok(dug, { type: 'throw', x, y }).state, move(1, 4)).state;
+    expect(of(end(away).events, 'bang')[0]!.hits[0]).toMatchObject({ target: 'enemy:0', damage: 8 });
+  });
+});
+
+describe('miner', () => {
+  it('throws his only pickaxe, and cannot get it back while someone stands on it', () => {
+    const s = end(room([['miner', 7, 4]])).state;
+    expect(hp(s)).toBe(20 - ENEMY.miner.damage);
+    expect(foe(s)).toMatchObject({ armed: false, dropped: { x: 4, y: 4 } });
+    let guard = s;
+    for (let i = 0; i < 3; i++) guard = end(guard).state;
+    expect(foe(guard).armed).toBe(false);
+    const left = end(ok(s, move(0, 4)).state).state;
+    expect(foe(left)).toMatchObject({ armed: true, x: 4, y: 4 });
+    expect(foe(left).dropped).toBeUndefined();
+  });
+  it('drops the dynamite when he falls, or when he is shoved', () => {
+    const lit = end(room([['miner', 7, 4, 'blaster'], ['armour', 11, 0]])).state;
+    expect(foe(lit).trick).toBe('dynamite');
+    expect(shown(lit)).toContain('4,4');
+    const { x, y } = foe(lit);
+    put(lit, 1, { x: x + 1, y: y + 1 });
+    const felled = ok(put(structuredClone(lit), 0, { hp: 4 }), fire()).state;
+    expect(foe(felled, 1).hp).toBe(ENEMY.armour.hp - FOE.miner.dynamite);
+    const fumbled = ok(stand(lit, x, y + 1), shove()).state;
+    expect(shown(fumbled)[0]).toBe(`${foe(fumbled).x},${foe(fumbled).y}`);
+    const after = end(ok(fumbled, move(x - 3, y + 1)).state).state;
+    expect(foe(after).hp).toBe(ENEMY.miner.hp - FOE.miner.dynamite);
+  });
+});
+
+describe('yeti', () => {
+  it('leaps to where you were and leaves ice', () => {
+    const s = end(room([['yeti', 8, 4]])).state;
+    expect(shown(s)).toHaveLength(5);
+    const r = end(ok(s, move(2, 2)).state).state;
+    expect(hp(r)).toBe(20);
+    expect(foe(r)).toMatchObject({ x: 4, y: 4 });
+    expect(r.floor.filter((f) => f.kind === 'ice')).toHaveLength(5);
+    const stayed = end(s).state;
+    expect(hp(stayed)).toBe(20 - ENEMY.yeti.damage);
+    expect(distance(foe(stayed), stayed.players[0]!)).toBe(1);
+  });
+  it('knocks you across the ice until something stops you', () => {
+    const s = room([['yeti', 5, 4]]);
+    s.floor = [3, 2, 1].map((x) => ({ x, y: 4, kind: 'ice', left: null }));
+    expect(end(s).state.players[0]).toMatchObject({ x: 0, y: 4, hp: 20 - FOE.yeti.swat });
+    s.crates = [crate(1, 4)];
+    expect(end(s).state.players[0]).toMatchObject({ x: 2, y: 4, hp: 20 - FOE.yeti.swat - KNOCKED.damage });
+  });
+});
+
+describe('ghost', () => {
+  it('comes through crates, and is safe inside one', () => {
+    const wall = Array.from({ length: 8 }, (_, y) => crate(6, y));
+    const s = end(end(room([['ghost', 10, 4]], { crates: wall })).state).state;
+    expect(hp(s)).toBe(20 - ENEMY.ghost.damage);
+    expect(foe(s).inside).toBeUndefined();
+    const hid = end(s).state;
+    expect(foe(hid)).toMatchObject({ inside: true, x: 6 });
+    expect(previewAttack(hid, hid.players[0]!, foe(hid), 'gun')).toMatchObject({ ok: false });
+    expect(foe(ok(s, fire()).state).hp).toBe(ENEMY.ghost.hp - 4);
+  });
+  it('still comes for you where there are no crates', () => {
+    expect(hp(end(end(room([['ghost', 9, 4]])).state).state)).toBe(20 - ENEMY.ghost.damage);
+  });
+});
+
+describe('knight', () => {
+  it('cannot be hurt from the front, but from behind or with his shield aside', () => {
+    const s = room([['knight', 5, 4]]);
+    expect(ok(s, slash()).events[0]).toMatchObject({ hit: { damage: 0 } });
+    expect(foe(ok(stand(structuredClone(s), 6, 4), slash()).state).hp).toBe(ENEMY.knight.hp - 6);
+    const aside = ok(s, shove()).state;
+    expect(foe(aside).exposed).toBe(true);
+    expect(foe(ok(aside, fire()).state).hp).toBe(ENEMY.knight.hp - 4);
+    expect(foe(end(aside).state).exposed).toBeUndefined();
+  });
+  it('cannot strike whoever got behind him, and only turns round', () => {
+    const s = room([['knight', 3, 4]]);
+    expect(threatened(s, foe(s))[tileIndex(4, 4)]).toBe(0);
+    const r = end(s).state;
+    expect(hp(r)).toBe(20);
+    expect(foe(r).facing).toEqual({ x: 1, y: 0 });
+    expect(hp(end(r).state)).toBe(20 - ENEMY.knight.damage);
+  });
+  it('walks through a shot at his front', () => {
+    const r = end(ok(room([['knight', 8, 4]]), { type: 'aim', x: 9, y: 4 }).state);
+    expect(of(r.events, 'snap')[0]!.hit.damage).toBe(0);
+    expect(foe(r.state).x).toBeLessThan(7);
+  });
+});
+
+describe('armour', () => {
+  it('sleeps until someone comes near or hurts it, and dozes off again', () => {
+    const s = room([['armour', 10, 4]]);
+    expect(foe(end(s).state)).toMatchObject({ asleep: true, x: 10 });
+    const near = end(stand(structuredClone(s), 8, 4)).state;
+    expect(foe(near).asleep).toBeUndefined();
+    expect(shown(near)).toHaveLength(6);
+    expect(foe(end(ok(s, fire()).state).state).asleep).toBeUndefined();
+    expect(foe(end(end(stand(near, 0, 0)).state).state).asleep).toBe(true);
+  });
+  it('is open to a dagger while it sleeps', () => {
+    const s = room([['armour', 5, 4]], { kit: { melee: 'dagger' } });
+    expect(foe(ok(s, slash()).state).hp).toBe(ENEMY.armour.hp - 12);
+  });
+});
+
+describe('beetle', () => {
+  it('rolls along diagonals, bounces, and is dizzy if a bounce misses', () => {
+    const s = end(room([['beetle', 8, 2]], { at: [4, 2] })).state;
+    expect(shown(s)).toContain('4,2');
+    foe(s).windup!.forEach((t, i) => {
+      const from = i ? foe(s).windup![i - 1]! : foe(s);
+      expect([Math.abs(t.x - from.x), Math.abs(t.y - from.y)]).toEqual([1, 1]);
+    });
+    expect(hp(end(s).state)).toBeLessThanOrEqual(20 - ENEMY.beetle.damage);
+    const missed = end(ok(s, move(4, 5)).state).state;
+    if (!shown(s).includes('4,5')) expect(hp(missed)).toBe(20);
+    expect(foe(missed).stunned).toBe(true);
+  });
+});
+
+describe('wasp', () => {
+  it('stings and is out of reach again', () => {
+    const r = end(room([['wasp', 7, 4]])).state;
+    expect(hp(r)).toBe(20 - ENEMY.wasp.damage);
+    expect(distance(foe(r), r.players[0]!)).toBeGreaterThan(2);
+  });
+  it('is shot down by someone who is ready for it', () => {
+    const r = end(ok(room([['wasp', 7, 4], ['armour', 11, 7]]), { type: 'aim', x: 8, y: 4 }).state).state;
+    expect(foe(r)).toBeUndefined();
+    expect(hp(r)).toBe(20);
+  });
+  it('the pest only comes while you are busy', () => {
+    const s = room([['wasp', 7, 4, 'pest'], ['armour', 11, 7]]);
+    expect(hp(end(s).state)).toBe(20);
+    expect(hp(end(put(s, 1, { x: 5, y: 5 })).state)).toBe(20 - ENEMY.wasp.damage);
+  });
+});
+
+describe('snapper', () => {
+  it('reels you in, and lets go when it is hurt', () => {
+    const s = end(room([['snapper', 8, 4]])).state;
+    expect(s.players[0]).toMatchObject({ x: 7, y: 4, held: 'enemy:0', hp: 20 - FOE.snapper.lash });
+    expect(applyAction(s, 'p0', move(6, 4)).ok).toBe(false);
+    const free = ok(s, slash()).state;
+    expect(free.players[0]!.held).toBeUndefined();
+    expect(foe(free).holding).toBeUndefined();
+    ok(free, move(4, 4));
+    // It needs a turn before it can grab again.
+    expect(end(free).state.players[0]!.held).toBeUndefined();
+  });
+  it('bites once and lets go by itself', () => {
+    const s = end(end(room([['snapper', 8, 4]])).state).state;
+    expect(hp(s)).toBe(20 - FOE.snapper.lash - ENEMY.snapper.damage);
+    expect(s.players[0]!.held).toBeUndefined();
+  });
+  it('cannot reach further than four tiles', () => {
+    expect(end(room([['snapper', 9, 4]])).state.players[0]!.held).toBeUndefined();
+  });
+});
+
+describe('cinder', () => {
+  it('bursts into flames when it falls', () => {
+    const r = ok(put(room([['cinder', 7, 4], ['armour', 11, 0]]), 0, { hp: 4 }), fire()).state;
+    expect(r.floor).toHaveLength(5);
+    expect(r.floor.every((f) => f.kind === 'fire')).toBe(true);
+  });
+  it('blows itself up a turn after reaching you, or wherever you shove it', () => {
+    const s = end(room([['cinder', 7, 4], ['armour', 11, 0]])).state;
+    expect(foe(s)).toMatchObject({ trick: 'selfdestruct', x: 5 });
+    expect(hp(end(s).state)).toBe(20 - ENEMY.cinder.damage - 2);
+    put(s, 1, { x: 7, y: 5 });
+    const r = end(ok(ok(s, shove()).state, move(1, 4)).state).state;
+    expect(hp(r)).toBe(20);
+    expect(foe(r, 1).hp).toBe(ENEMY.armour.hp - ENEMY.cinder.damage);
+  });
+  it('the other kind leaves fire behind it', () => {
+    const r = end(room([['cinder', 9, 4, 'trailer']])).state;
+    expect(r.floor.some((f) => f.kind === 'fire' && f.x === 9)).toBe(true);
+    expect(foe(r).burning).toBe(0);
+  });
+});
+
+describe('stoker', () => {
+  it('breathes in, then burns a cone, and a shove moves it', () => {
+    const s = end(room([['stoker', 7, 4]])).state;
+    expect(foe(s).trick).toBe('flames');
+    expect(shown(s)).toContain('4,4');
+    const burnt = end(s).state;
+    expect(burnt.floor.some((f) => f.kind === 'fire' && f.x === 4 && f.y === 4)).toBe(true);
+    expect(hp(burnt)).toBeLessThan(20 - ENEMY.stoker.damage);
+    // Beside him is safe, and a shove from there pushes the cone off its line.
+    const { x, y } = foe(s);
+    const pushed = ok(stand(s, x, y - 1), shove()).state;
+    expect(foe(pushed).y).toBe(y + 1);
+    expect(shown(pushed)).not.toEqual(shown(s));
+    expect(hp(end(pushed).state)).toBe(20);
+  });
+});
+
+describe('hammerer', () => {
+  it('hits close by, then further out', () => {
+    const s = end(room([['hammerer', 6, 4]])).state;
+    expect(foe(s).trick).toBe('inner');
+    const near = shown(s);
+    const second = end(stand(s, 0, 0)).state;
+    expect(foe(second).trick).toBe('outer');
+    expect(shown(second).some((t) => near.includes(t))).toBe(false);
+    const { x, y } = foe(second);
+    expect(hp(end(stand(second, x - 1, y)).state)).toBe(20);
+    expect(hp(end(stand(second, x - 2, y)).state)).toBe(20 - FOE.hammerer.outer);
+  });
+});
+
+describe('thug', () => {
+  it('is bold beside a friend and a coward alone', () => {
+    const pair = end(room([['thug', 7, 4], ['thug', 7, 5]])).state;
+    expect(foe(pair).angry).toBe(true);
+    expect(hp(pair)).toBeLessThan(20);
+    const alone = end(room([['thug', 7, 4]])).state;
+    expect(foe(alone).angry).toBeUndefined();
+    expect(hp(alone)).toBe(20);
+    expect(distance(foe(alone), alone.players[0]!)).toBeGreaterThan(4);
+  });
+  it('does not stay a coward for good', () => {
+    let s = room([['thug', 7, 4]]);
+    for (let i = 0; i < 6; i++) s = end(s).state;
+    expect(hp(s)).toBeLessThan(20);
+  });
+});
+
+describe('drone', () => {
+  it('marks you, so that others hit harder, until it is shot down', () => {
+    const s = end(room([['drone', 8, 4], ['armour', 11, 7]])).state;
+    expect(s.players[0]!.marked).toBe('enemy:0');
+    put(s, 1, { x: 5, y: 4, asleep: false, trick: 'cleave', windup: [{ x: 4, y: 4 }] });
+    expect(hp(end(s).state)).toBe(20 - ENEMY.armour.damage - MARKED);
+    const down = ok(s, fire()).state;
+    expect(down.players[0]!.marked).toBeUndefined();
+    expect(hp(end(down).state)).toBe(20 - ENEMY.armour.damage);
+  });
+});
+
+describe('bouncer', () => {
+  it('throws you straight away from him, into whatever is there', () => {
+    const s = room([['bouncer', 5, 4]]);
+    expect(end(s).state.players[0]).toMatchObject({ x: 0, y: 4, hp: 20 - ENEMY.bouncer.damage });
+    s.crates = [crate(2, 4)];
+    expect(end(s).state.players[0]).toMatchObject({ x: 3, hp: 20 - ENEMY.bouncer.damage - KNOCKED.damage });
+    const pal = room([['bouncer', 5, 4], ['armour', 2, 4]]);
+    expect(foe(end(pal).state, 1).hp).toBe(ENEMY.armour.hp - KNOCKED.damage);
+  });
+  it('takes a turn before the next throw, and the doorman stays on his patch', () => {
+    expect(hp(end(put(room([['bouncer', 5, 4]]), 0, { clock: 1 })).state)).toBe(20);
+    const far = room([['bouncer', 11, 7, 'doorman'], ['armour', 11, 0]]);
+    expect(foe(end(far).state)).toMatchObject({ x: 11, y: 7 });
+  });
+});
+
+describe('upgrades and later worlds', () => {
+  it('armour and parry work against the new attacks', () => {
+    const s = put(room([['pirate', 5, 4]], { kit: { upgrades: { armour: 1, parry: 1 } } }), 0, { armed: false });
+    expect(hp(end(s).state)).toBe(20 - FOE.cutlass.damage + 1);
+    const parried = end(ok(s, { type: 'defend' }).state);
+    expect(hp(parried.state)).toBe(20);
+    expect(of(parried.events, 'attack')[0]!.hit.parried).toBe(true);
+    const thrown = room([['bouncer', 5, 4]], { kit: { upgrades: { parry: 1 } } });
+    expect(end(ok(thrown, { type: 'defend' }).state).state.players[0]).toMatchObject({ x: 4, hp: 20 });
+  });
+  it('tougher enemies hit harder', () => {
+    expect(hp(end(put(room([['spitter', 8, 4]]), 0, { might: 2 })).state)).toBe(20 - ENEMY.spitter.damage - 2);
+  });
+});
+
+it('nobody hits a tile outside the reach the game shows', () => {
+  for (const kind of (Object.keys(ENEMY) as EnemyKind[]).filter((k) => !ENEMY[k].boss && k !== 'brute')) {
+    for (const nature of NATURES[kind]) {
+      for (const facing of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }]) {
+        for (let x = 0; x < 12; x++) {
+          const s = room([[kind, x, 2, nature]]);
+          if (foe(s).facing) foe(s).facing = facing;
+          const zone = threatened(s, foe(s));
+          const r = end(s).state;
+          const hit = hp(r) < 20 || r.enemies.some((e) => e.windup?.some((t) => t.x === 4 && t.y === 4));
+          if (hit) expect([kind, nature, x, zone[tileIndex(4, 4)]]).toEqual([kind, nature, x, 1]);
+        }
+      }
+    }
+  }
+});

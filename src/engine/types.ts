@@ -215,8 +215,8 @@ export interface Player extends Unit {
   plates: number;
   /** Has been hit since their last turn. */
   hit: boolean;
-  /** Has used this round's parry. */
-  parried: boolean;
+  /** The enemy they parried this round, or null while they still can. */
+  parried: string | null;
   /** Their second wind has been used up. */
   saved: boolean;
   /** Where they stood when their turn began. */
