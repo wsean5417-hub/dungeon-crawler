@@ -98,6 +98,11 @@ describe('the Warden', () => {
     expect(foe(s).trick).toBe('quake');
     expect(shown(s)).toContain('4,4');
   });
+  it('never just stands there', () => {
+    for (const [x, y] of [[6, 3], [6, 5], [2, 3], [5, 6], [3, 2], [6, 6]] as const) {
+      expect(hp(end(end(end(room([['warden', x, y]])).state).state).state)).toBeLessThan(20);
+    }
+  });
   it('opens himself up with a thrust at nobody', () => {
     const s = put(room([['warden', 5, 4]]), 0, { trick: 'thrust', windup: [{ x: 4, y: 4 }] });
     expect(foe(end(s).state).exposed).toBeUndefined();
