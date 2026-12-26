@@ -2,6 +2,7 @@
 import { BufferAttribute, BufferGeometry, Color, SphereGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { dice } from '../engine/random';
 import { type Part, type Stuff, V } from './real';
 
 /** Middle, half its width (towards z, or x for a tube along z), and half its thickness if that differs. */
@@ -174,6 +175,36 @@ export function push(g: BufferGeometry, bumps: Bump[]): BufferGeometry {
   }
   g.computeVertexNormals();
   return g;
+}
+
+/** Locks of hair all over a shape, following its surface and drooping. `where` leaves out bare places. */
+export function fur(g: BufferGeometry, count: number, long: number, thick: number, droop = 0.6, where: (p: Vector3) => boolean = () => true): BufferGeometry {
+  g.computeVertexNormals();
+  const [p, normals] = [g.getAttribute('position'), g.getAttribute('normal')];
+  const roll = dice(count);
+  const spots: number[] = [];
+  const faces: number[] = [];
+  const [v, n] = [V(0, 0, 0), V(0, 0, 0)];
+  for (let i = 0, tries = 0; i < count && tries < count * 6; tries++) {
+    const k = roll(p.count);
+    v.fromBufferAttribute(p, k);
+    n.fromBufferAttribute(normals, k);
+    if (!where(v)) continue;
+    i++;
+    const size = 0.7 + roll(60) / 100;
+    const way = n.clone().multiplyScalar(0.45).add(V((roll(40) - 20) / 100, -droop, (roll(40) - 20) / 100)).normalize();
+    const side = way.clone().cross(n).normalize();
+    if (side.length() < 0.5) side.set(0, 0, 1);
+    const up = side.clone().cross(way);
+    const root = v.clone().addScaledVector(n, -thick * 0.5);
+    const mid = root.clone().addScaledVector(way, long * size * 0.5).addScaledVector(n, thick * 0.8);
+    const tip = root.clone().addScaledVector(way, long * size);
+    const at = spots.length / 3;
+    for (const [c, r] of [[root, thick], [mid, thick * 0.75]] as const) for (const a of [0, 2.09, 4.19]) spots.push(...c.clone().addScaledVector(side, Math.cos(a) * r * size).addScaledVector(up, Math.sin(a) * r * size * 0.7).toArray());
+    spots.push(...tip.toArray());
+    for (const j of [0, 1, 2]) { const m = (j + 1) % 3; faces.push(at + j, at + 3 + j, at + m, at + m, at + 3 + j, at + 3 + m, at + 3 + j, at + 6, at + 3 + m); }
+  }
+  return finish(spots, faces);
 }
 
 const shades = new Map<string, Color>();
