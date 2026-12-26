@@ -308,6 +308,8 @@ export interface FightState {
   puzzle: Puzzle | null;
   /** Which world's enemies a boss calls. The space station if left out. */
   world?: WorldId;
+  /** How many enemies there have been, once a boss has called any. */
+  called?: number;
   /** Moves that can still be undone, oldest first. Cleared by anything that is not a move. */
   undo: { id: string; x: number; y: number }[];
 }

@@ -44,7 +44,8 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
     const near = [...state.players, ...state.enemies].filter((u) => u.hp > 0 && inBlast(barrel, u));
     const hits = near.map((u) => {
       const before = u.hp;
-      const hit = hurt(u, BARREL.damage, false, 'blast');
+      // The Foreman never did read the label.
+      const hit = hurt(u, BARREL.damage * (u.kind === 'foreman' ? 2 : 1), false, 'blast');
       // Once the room is clear it can hurt, but never put anyone down.
       if (calm && hit.hp < 1) {
         u.hp = hit.hp = 1;

@@ -19,7 +19,6 @@ const standing = (state: FightState) => state.players.filter((p) => p.hp > 0);
 
 /** Runs every enemy's turn, changing `state` in place. No randomness: the same state always plays out the same way. */
 export function runEnemies(state: FightState, events: GameEvent[]): void {
-  const crates = cratesOnly(state);
   // A copy, because a brute can flatten its own side part-way through.
   for (const enemy of [...state.enemies]) {
     if (enemy.hp <= 0) continue;
@@ -27,17 +26,20 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
     soak(state, enemy, events);
     clearFallen(state, events);
     if (enemy.hp <= 0) continue;
-    if (FOES[enemy.kind]) {
-      foeTurn({ state, me: enemy, events });
-      tidy(state, events);
-      if (standing(state).length === 0) return;
-      continue;
-    }
-    if (enemy.windup) release(state, enemy, events);
+    takeTurn(state, enemy, events);
     if (standing(state).length === 0) return;
-    if (enemy.hp <= 0) continue;
-    act(state, enemy, crates, events);
   }
+}
+
+/** What one enemy does with its turn. */
+export function takeTurn(state: FightState, enemy: Enemy, events: GameEvent[]): void {
+  if (FOES[enemy.kind]) {
+    foeTurn({ state, me: enemy, events });
+    return tidy(state, events);
+  }
+  if (enemy.windup) release(state, enemy, events);
+  if (standing(state).length === 0 || enemy.hp <= 0) return;
+  act(state, enemy, cratesOnly(state), events);
 }
 
 /** Enemies who have noticed nobody each take one step, never far from where they started. */
