@@ -80,7 +80,7 @@ describe('plain upgrades', () => {
     fight.status = 'left';
     Object.assign(fight.players[0]!, { hp: 4, leaving: fight.exits[0]!.id });
     run = nextRoom(run, fight);
-    expect(run.players[0]!.hp).toBe(14);
+    expect(run.players[0]!.hp).toBe(18);
     run.players[0]!.hp = 1;
     expect(loseLife(run).players[0]!.hp).toBe(12);
   });

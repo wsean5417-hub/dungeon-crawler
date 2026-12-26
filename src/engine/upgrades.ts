@@ -84,7 +84,7 @@ const list = {
   napalm: { name: 'Fire grenades', about: 'Your grenades leave fire where they land', max: 1, needs: 'grenades', apply: (s) => (s.napalm = true) },
   pierce: { name: 'Piercing rounds', about: 'Low crates do not protect enemies from your gun', max: 1, apply: (s) => (s.pierce = true) },
   lunge: { name: 'Lunge', about: 'Your sword or dagger reaches 2 tiles in a straight line', max: 1, needs: ['sword', 'dagger'], apply: (s) => (s.lunge = true) },
-  rest: { name: 'Good sleeper', about: 'Heal half of your missing health between rooms instead of a third', max: 1, apply: (s) => (s.rest = true) },
+  rest: { name: 'Good sleeper', about: 'Heal two thirds of your missing health between rooms instead of one third', max: 1, apply: (s) => (s.rest = true) },
   dodge: { name: 'Moving target', about: 'End your turn 4 or more tiles from where it started, and shots do half damage', max: 1, apply: (s) => (s.dodge = true) },
 } satisfies Record<string, Upgrade>;
 

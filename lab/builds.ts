@@ -17,16 +17,23 @@ export const value = (id: UpgradeId) => WORTH[id] ?? 1;
 /** Other ways an upgrade could work, only to compare them. */
 const IDEAS: Record<string, Omit<Upgrade, 'name' | 'about'>> = {
   plates: { max: 20, apply: (s, n) => (s.armour += n) },
-  health5: { max: 3, apply: (s, n) => (s.hp += 5 * n) },
-  health6: { max: 3, apply: (s, n) => (s.hp += 6 * n) },
-  armour5: { max: 3, apply: (s, n) => (s.armour += 5 * n) },
-  armour6: { max: 3, apply: (s, n) => (s.armour += 6 * n) },
   sword1: { max: 9, apply: (s, n) => (s.damage.sword += n) },
 };
 const REAL = UPGRADE_IDS.slice();
 for (const [id, idea] of Object.entries(IDEAS)) {
   (UPGRADES as Record<string, Upgrade>)[id] = { name: id, about: '', ...idea };
   UPGRADE_IDS.push(id as UpgradeId);
+}
+
+/** Other numbers for the real ones, for TWEAK=health6,ready1 and so on. */
+const TWEAKS: Record<string, (n: number) => void> = {
+  health: (k) => (UPGRADES.health.apply = (s, n) => (s.hp += k * n)),
+  armour: (k) => (UPGRADES.armour.apply = (s, n) => (s.armour += k * n)),
+  ready: (k) => (UPGRADES.handgun.apply = (s, n) => ((s.damage.handgun += n), (s.ready.handgun += k * n))),
+};
+for (const t of process.env.TWEAK?.split(',') ?? []) {
+  const [, name, n] = /^([a-z]+)(\d+)$/.exec(t)!;
+  TWEAKS[name!]!(+n!);
 }
 
 export type Kit = Omit<Recruit, 'id' | 'name'>;

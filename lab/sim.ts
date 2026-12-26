@@ -55,10 +55,11 @@ function report(file: string, compare: boolean) {
 const [secs, file, ...rest] = process.argv.slice(2) as [string, string, ...string[]];
 if (secs === 'report') report(file, rest[0] === 'compare');
 else {
-  const [skill, where, ...builds] = rest as [SkillName, string, ...string[]];
+  let [skill, where, ...builds] = rest as [SkillName, string, ...string[]];
   const [level, world] = where.split(',') as [string, WorldId?];
   const name = (b: string) => `${skill} w${where}${process.env.SCALE ? `/${process.env.SCALE}` : ''} ${b}`;
   if (process.env.SCALE) SCALES[process.env.SCALE]!();
+  if (process.env.TWEAK) where += `/${process.env.TWEAK}`;
   const old = load(file);
   const at = new Map(builds.map((b) => [b, old.get(name(b))?.size ?? 0]));
   const end = Date.now() + +secs * 1000;
