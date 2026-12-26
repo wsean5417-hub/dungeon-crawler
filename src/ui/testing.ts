@@ -1,9 +1,11 @@
 /** The testing area: a showroom of everything in the game, and a panel to set up a fight. Only for testing: remove before release. */
 import { GRENADE } from '../engine/balance';
 import { MOST } from '../engine/rooms';
-import { setUp } from '../engine/scenarios';
-import type { EnemyKind, FightState, GunKind, MeleeKind } from '../engine/types';
-import type { WorldId } from '../engine/worlds';
+import { NATURES, setUp } from '../engine/scenarios';
+import type { BossKind, EnemyKind, FightState, GunKind, MeleeKind } from '../engine/types';
+import { type Levels, suits, UPGRADE_IDS, UPGRADES } from '../engine/upgrades';
+import { BOSSES, WORLDS, type WorldId } from '../engine/worlds';
+import { looksOf } from '../render/foes';
 import type { Exhibit } from '../render/set';
 import { type Look, THEMES } from '../render/theme';
 import type { View } from '../render/view';
@@ -14,7 +16,11 @@ export interface Setup {
   melee: MeleeKind;
   gun: GunKind;
   grenades: number;
-  enemies: Record<'crawler' | 'trooper' | 'brute', number>;
+  enemies: Partial<Record<EnemyKind, number>>;
+  boss: BossKind | null;
+  upgrades: Levels;
+  /** How tough everyone is: as in the first world, the second, and so on. */
+  level: number;
   room: TestRoom;
   look: Look;
 }
@@ -29,22 +35,29 @@ const ABOUT: Record<MeleeKind | GunKind | 'grenade', string> = {
   grenade: `Grenades: throw one up to ${GRENADE.range} tiles, over anything. It goes off after the enemies move, for ${GRENADE.damage} damage to everyone within a tile, you too.`,
 };
 const ROOMS: Record<TestRoom, string> = { plain: 'Usual mix.', store: 'Barrels everywhere.', quiet: 'They have not noticed you yet.', medbay: 'With extra health lying about.' };
-const KINDS: [keyof Setup['enemies'], string][] = [['crawler', 'Crawlers'], ['trooper', 'Troopers'], ['brute', 'Brutes']];
+const NAMES: Partial<Record<EnemyKind, string>> = { armour: 'Suit of armour', twin: 'Twin' };
+const nameOf = (kind: EnemyKind) => NAMES[kind] ?? BOSSES.find((b) => b.kind === kind)?.name ?? kind[0]!.toUpperCase() + kind.slice(1);
+const pluralOf = (kind: EnemyKind) => (kind === 'armour' ? 'Suits of armour' : `${nameOf(kind)}s`);
+/** A few of the world's first two kinds. */
+const usual = (world: WorldId): Setup['enemies'] => ({ [WORLDS[world].kinds[0]!]: 2, [WORLDS[world].kinds[1]!]: 1 });
+/** The first world has its own two bosses. Later ones can have any. */
+const bossesOf = (world: WorldId) => (world === 'station' ? BOSSES.slice(0, 2) : BOSSES);
 
 export const newSetup = (): Setup => ({
   melee: 'axe',
   gun: 'shotgun',
   grenades: GRENADE.count,
-  enemies: { crawler: 2, trooper: 1, brute: 0 },
+  enemies: usual('station'),
+  boss: null,
+  upgrades: {},
+  level: 1,
   room: 'plain',
   look: { world: 'station', floor: 'all', wall: 'all', light: 'all' },
 });
-export const lineupOf = ({ enemies }: Setup): EnemyKind[] => {
-  const left = { ...enemies };
-  const list: EnemyKind[] = [];
+export const lineupOf = ({ enemies, look }: Setup): EnemyKind[] => {
+  const { kinds } = WORLDS[look.world];
   // Mixed up, because they act in this order.
-  while (list.length < enemies.crawler + enemies.trooper + enemies.brute) for (const [kind] of KINDS) if (left[kind]-- > 0) list.push(kind);
-  return list;
+  return Array.from({ length: MOST }, (_, i) => kinds.filter((k) => (enemies[k] ?? 0) > i)).flat();
 };
 /** A fight needs one floor, one kind of wall and one light, so where all are shown it picks one at random. */
 export const settle = ({ world, floor, wall, light }: Look): Look => {
@@ -69,37 +82,50 @@ const EXHIBITS: [Exhibit['what'], string][][] = [
   [],
   [['sword', 'Sword'], ['dagger', 'Dagger'], ['axe', 'Battle axe'], ['handgun', 'Handgun'], ['shotgun', 'Shotgun'], ['grenade', 'Grenade']],
 ];
-const ROWS = [0.6, 2.9, 5.2, 7.8];
-const PEOPLE = ['You', 'Crawler', 'Crawler 2', 'Trooper', 'Trooper 2', 'Brute'];
+const ROWS = [0.6, 2.7, 4.9, 9.8];
+const BOSS_ROW = 7.3;
+/** One of each look a kind comes in. */
+const each = (kind: EnemyKind) => Array<EnemyKind>(Math.max(NATURES[kind].length, looksOf(kind))).fill(kind);
 
+const LOW = new Set<EnemyKind>(['crawler', 'spitter', 'crab', 'burrower', 'beetle', 'cinder']);
 /** Everything there is, in rows. It is a fight in which nobody moves, so that the game itself draws it. */
 export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]; pins: Pin[] } {
-  const y = ROWS[2]!;
-  const spot = (i: number) => ({ x: column(i), y });
+  const { world } = setup.look;
+  const crowd = WORLDS[world].kinds.flatMap(each);
+  const bosses = bossesOf(world).flatMap(({ kind }) => each(kind));
+  const spot = (i: number) => ({ x: (i * 11.4) / (crowd.length + 1) + 0.2, y: ROWS[2]! });
+  const everyone = [...crowd.map((kind, i) => ({ kind, ...spot(i + 1) })), ...bosses.map((kind, i) => ({ kind, x: column(i), y: BOSS_ROW }))];
   const state = setUp(
     {
       w: 12,
-      h: 10,
+      h: 12,
       crates: [],
       barrels: (['fire', 'ice', 'water'] as const).map((leaves, i) => ({ id: `barrel:${i}`, leaves, x: column(i), y: ROWS[1]! })),
       pickups: [{ x: column(3), y: ROWS[1]! }],
       starts: [spot(0)],
-      enemies: (['crawler', 'crawler', 'trooper', 'trooper', 'brute'] as const).map((kind, i) => ({ kind, ...spot(i + 1) })),
+      enemies: everyone,
       doors: [{ id: 'door', tiles: [4, 5].map((t) => ({ x: 11, y: t })) }],
       quiet: false,
     },
     [{ id: 'me', name: 'You', melee: setup.melee, gun: setup.gun }],
     0,
   );
+  // The second suit of armour has woken up.
+  state.enemies.forEach((e, i, all) => {
+    if (e.kind === 'armour' && all.findIndex((o) => o.kind === 'armour') !== i) e.asleep = false;
+  });
   state.floor = [{ x: column(4), y: ROWS[1]!, kind: 'fire', left: null }, { x: 10, y: 3, kind: 'ice', left: null }, { x: 11, y: 3, kind: 'water', left: null }];
   const { names = {} } = THEMES[setup.look.world];
   const called = (what: string, text: string) => names[what as keyof typeof names] ?? text;
-  const barrel = names.barrel?.toLowerCase() ?? 'barrel';
   const exhibits = EXHIBITS.flatMap((row, r) => row.map(([what], i): Exhibit => ({ what, x: column(i), y: ROWS[r]! })));
   const pins = [
     ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text: called(what, text), x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1 }))),
-    ...[`Fire ${barrel}`, `Ice ${barrel}`, `Water ${barrel}`, 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5 })),
-    ...PEOPLE.map((text, i): Pin => ({ text, ...spot(i), up: i === 1 || i === 2 ? 1.05 : 1.75, ...(i && { yaw: -0.6 }) })),
+    ...[...['fire', 'ice', 'water'].map((w) => `${names.barrel ?? 'Barrel'}: ${w}`), 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5 })),
+    { text: 'You', ...spot(0), up: 1.75 },
+    ...everyone.map(({ kind, x, y }, i): Pin => {
+      const nth = everyone.slice(0, i).filter((e) => e.kind === kind).length;
+      return { text: `${nameOf(kind)}${nth ? ` ${nth + 1}` : ''}`, x, y, up: LOW.has(kind) ? 1.05 : y === BOSS_ROW ? 2.2 : 1.75, yaw: -0.6 };
+    }),
   ];
   return { state, exhibits, pins };
 }
@@ -149,24 +175,26 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
       }),
     );
   const total = lineupOf(setup).length;
-  const counter = ([kind, text]: [keyof Setup['enemies'], string]) => {
+  const counter = (kind: EnemyKind) => {
+    const text = pluralOf(kind);
+    const now = setup.enemies[kind] ?? 0;
     const line = document.createElement('div');
     line.className = 'counter';
     const name = document.createElement('span');
     name.textContent = text;
     const n = document.createElement('b');
-    n.textContent = String(setup.enemies[kind]);
+    n.textContent = String(now);
     const change = (by: number, sign: string, says: string) => {
       const b = button(sign, () => {
-        setup.enemies[kind] += by;
+        setup.enemies[kind] = now + by;
         fillPanel(el, setup, changed);
         el.querySelector<HTMLElement>(`#${kind}${by}:enabled`)?.focus({ preventScroll: true });
         changed('fight');
       });
       b.id = `${kind}${by}`;
       b.setAttribute('aria-label', `${says} ${text.toLowerCase()}`);
-      // At least one enemy, or there is no fight.
-      b.disabled = by > 0 ? total >= MOST : !setup.enemies[kind] || total <= 1;
+      // At least one enemy or a boss, or there is no fight.
+      b.disabled = by > 0 ? total >= MOST : !now || (total <= 1 && !setup.boss);
       return b;
     };
     line.append(name, change(-1, '−', 'Fewer'), n, change(1, '+', 'More'));
@@ -174,12 +202,34 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
   };
   const numbered = (names: { name: string }[]): [number | 'all', string][] => [['all', 'All'], ...names.map(({ name: n }, i): [number, string] => [i, `${i + 1} ${n}`])];
   const { look } = setup;
+  const kit = { melee: setup.melee, gun: setup.gun, grenades: setup.grenades, upgrades: setup.upgrades };
+  /** Every press is one level more, and after the last it starts again from none. */
+  const upgrades = UPGRADE_IDS.filter((id) => suits(id, kit)).map((id) => {
+    const { name, max } = UPGRADES[id];
+    const level = setup.upgrades[id] ?? 0;
+    const b = button(max > 1 && level ? `${name} ${level}/${max}` : name, () => {
+      setup.upgrades[id] = (level + 1) % (max + 1);
+      if (!setup.upgrades[id]) delete setup.upgrades[id];
+      fillPanel(el, setup, changed);
+      el.querySelector<HTMLElement>(`#upgrade-${id}`)?.focus({ preventScroll: true });
+      changed('fight');
+    });
+    b.id = `upgrade-${id}`;
+    b.title = UPGRADES[id].about;
+    b.setAttribute('aria-pressed', String(level > 0));
+    return b;
+  });
+  const chosen = UPGRADE_IDS.filter((id) => setup.upgrades[id] && suits(id, kit));
   const { floors, walls, lights } = THEMES[look.world];
   const top = el.scrollTop;
   el.replaceChildren(
     group(
       'World',
-      choice('world', (Object.keys(THEMES) as WorldId[]).map((w): [WorldId, string] => [w, THEMES[w].name]), look.world, (world) => Object.assign(look, { world, floor: 'all', wall: 'all', light: 'all' }), 'look'),
+      choice('world', (Object.keys(THEMES) as WorldId[]).map((w): [WorldId, string] => [w, THEMES[w].name]), look.world, (world) => {
+        Object.assign(look, { world, floor: 'all', wall: 'all', light: 'all' });
+        setup.enemies = usual(world);
+        if (!bossesOf(world).some((b) => b.kind === setup.boss)) setup.boss = null;
+      }, 'look'),
     ),
     group(
       'Weapons',
@@ -190,7 +240,21 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
       choice('grenades', [[0, 'No grenades'], [GRENADE.count, `${GRENADE.count} grenades`]], setup.grenades, (v) => (setup.grenades = v), 'kit'),
       ...(setup.grenades ? [note(ABOUT.grenade)] : []),
     ),
-    group(`Enemies, ${MOST} at most`, ...KINDS.map(counter)),
+    group(
+      'Upgrades',
+      note('Press for one level more. After the last level it goes back to none.'),
+      row(...upgrades),
+      ...chosen.map((id) => note(`${UPGRADES[id].name}: ${UPGRADES[id].about}${UPGRADES[id].max > 1 ? `, ${setup.upgrades[id]} ${setup.upgrades[id] === 1 ? 'time' : 'times'}` : ''}.`)),
+    ),
+    group(`Enemies, ${MOST} at most`, ...WORLDS[look.world].kinds.map(counter)),
+    group(
+      'Boss',
+      choice<BossKind | null>('boss', [[null, 'No boss'], ...bossesOf(look.world).map((b): [BossKind, string] => [b.kind, b.name])], setup.boss, (v) => {
+        setup.boss = v;
+        if (!v && !total) setup.enemies = usual(look.world);
+      }, 'fight'),
+    ),
+    group('How tough', choice('level', [1, 2, 3, 4].map((n): [number, string] => [n, `World ${n}`]), setup.level, (v) => (setup.level = v), 'fight'), note('Enemies get tougher in every world. Compare with and without upgrades.')),
     group('Room', choice('room', (Object.keys(ROOMS) as TestRoom[]).map((r): [TestRoom, string] => [r, ROOM_NAMES[r]]), setup.room, (v) => (setup.room = v), 'fight'), note(ROOMS[setup.room])),
     group('Floor', choice('floor', numbered(floors), look.floor, (v) => (look.floor = v), 'look')),
     group('Walls', choice('wall', numbered(walls), look.wall, (v) => (look.wall = v), 'look')),
@@ -267,7 +331,7 @@ export class Tour {
 
   private goTo({ text, x, y, up, yaw = 0.55 }: Pin): void {
     this.all = false;
-    this.view.aimCamera({ yaw, pitch: 0.42, far: up > 1.5 ? 5.2 : 4.2, x: x + 0.5, y: up * 0.42, z: y + 0.5 });
+    this.view.aimCamera({ yaw, pitch: 0.42, far: up > 2 ? 6.4 : up > 1.5 ? 5.2 : 4.2, x: x + 0.5, y: up * 0.42, z: y + 0.5 });
     this.closer(text);
   }
 
@@ -275,7 +339,7 @@ export class Tour {
   seeAll(): void {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
     this.all = true;
-    this.view.aimCamera({ yaw: 0, pitch: 0.82, far: Math.max(20.5, 26 * Math.min(1, h / w)), x: 6, y: 0.2, z: 4.9 });
+    this.view.aimCamera({ yaw: 0, pitch: 0.82, far: Math.max(22.5, 27 * Math.min(1, h / w)), x: 6, y: 0.2, z: 5.7 });
     this.closer('');
   }
 

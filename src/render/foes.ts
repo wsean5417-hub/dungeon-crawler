@@ -1,5 +1,7 @@
 /** Everyone from the other worlds, and the bosses. The same clay and grit as in `real.ts`. */
 import { type BufferGeometry, Matrix4 } from 'three';
+import { NATURES } from '../engine/scenarios';
+import type { Enemy } from '../engine/types';
 import { bosses } from './bosses';
 import { type Build, TALLER } from './pose';
 import { forge, move, type Part } from './real';
@@ -45,7 +47,13 @@ export const buildOf = (kind: string, variant = 0): Build => {
   const { build } = FOES[kind]!;
   return Array.isArray(build) ? build[variant % build.length]! : build;
 };
-export const looksOf = (kind: string): number => FOES[kind]!.looks.length;
+export const looksOf = (kind: string): number => FOES[kind]?.looks.length ?? 1;
+/** Which of its looks an enemy has: one for each nature, or else they take turns. Armour looks different once it wakes up. */
+export function lookOf({ kind, nature, number, asleep }: Enemy): number {
+  if (kind === 'armour') return asleep ? 0 : 1;
+  const natures = NATURES[kind];
+  return natures.length > 1 ? Math.max(0, natures.indexOf(nature)) : number % looksOf(kind);
+}
 export const bulkOf = (kind: string): number => FOES[kind]!.bulk ?? 1;
 export const worldOf = (kind: string): string => FOES[kind]!.world;
 export const FOE_KINDS = Object.keys(FOES);
