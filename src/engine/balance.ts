@@ -60,7 +60,7 @@ export interface EnemyStats {
   loot?: true;
 }
 
-/** Every enemy is slower than the player, so keeping your distance and picking your ground pays off. */
+/** Hardly any enemy keeps up with the player, so keeping your distance and picking your ground pays off. */
 export const ENEMY: Record<EnemyKind, EnemyStats> = {
   crawler: { hp: 8, move: 3, damage: 4, weapon: 'claws', loot: true },
   trooper: { hp: 12, move: 2, damage: WEAPONS.gun.damage, weapon: 'gun' },

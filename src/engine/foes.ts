@@ -531,7 +531,7 @@ function wasp(turn: Turn): void {
   if (to) go(turn, path(to));
 }
 
-/** Rooted to the spot. Lashes out four tiles, reels you in and bites a turn later. Counter: any hit makes it let go, and it cannot follow you. */
+/** Lashes out six tiles, reels you in and bites a turn later. Counter: any hit makes it let go, and it cannot see round corners. Left alone for long, it shuffles closer. */
 function snapper(turn: Turn): void {
   const { state, me, events } = turn;
   const { damage, range } = stats(me);
