@@ -123,14 +123,15 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         const dx = ax - x;
         const dz = az - z;
         if (!e.shot) face(from, ax, az);
-        const by = { x: Math.sign(e.to.x + 0.5 - ax), y: Math.sign(e.to.y + 0.5 - az) };
+        const by = { x: e.to.x + 0.5 - ax, y: e.to.y + 0.5 - az };
+        const long = Math.max(Math.abs(dx), Math.abs(dz), 1);
         const blocked = e.hits.length > 0;
         await view.tween(190, (t) => {
           const k = Math.sin(t * Math.PI) * 0.35;
           if (!e.shot) from.body.position.set(x + dx * k, 0, z + dz * k);
-          // Bounces off whatever is in the way, or slides to the next tile.
-          const slide = blocked ? Math.sin(t * Math.PI) * 0.25 : ease(t);
-          view.place(u, ax - 0.5 + (blocked ? dx / Math.max(Math.abs(dx), Math.abs(dz), 1) : by.x) * slide, az - 0.5 + (blocked ? dz / Math.max(Math.abs(dx), Math.abs(dz), 1) : by.y) * slide);
+          // Slides as far as it goes, and bounces off whatever is in the way.
+          const bounce = blocked ? (Math.sin(t * Math.PI) * 0.25) / long : 0;
+          view.place(u, ax - 0.5 + by.x * ease(t) + dx * bounce, az - 0.5 + by.y * ease(t) + dz * bounce);
         });
         from.body.position.set(x, 0, z);
         view.place(u, e.to.x, e.to.y);
@@ -275,7 +276,7 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
 async function attack(
   view: View,
   id: string,
-  style: 'sword' | 'gun' | 'bite',
+  style: 'sword' | 'gun' | 'bite' | 'throw',
   hit: Hit,
   maxHp: Map<string, number>,
   onHit: (h: Hit) => void,
@@ -289,13 +290,14 @@ async function attack(
   const dz = to.body.position.z - z;
   const length = Math.hypot(dx, dz) || 1;
   // Blades and bites lunge forward. Guns kick back, then the shot lands.
-  const reach = style === 'gun' ? -0.14 : 0.45;
+  const far = style === 'gun' || style === 'throw';
+  const reach = far ? -0.14 : 0.45;
   const lunge = (t: number) => {
     const k = Math.sin(t * Math.PI) * reach;
     from.body.position.x = x + (dx / length) * k;
     from.body.position.z = z + (dz / length) * k;
   };
-  if (style === 'gun') {
+  if (far) {
     await Promise.all([view.tween(140, lunge), view.shot(from, { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 })]);
     await impact(view, hit, maxHp, onHit);
   } else {
@@ -310,7 +312,7 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
   if (!u) return;
   onHit(hit);
   view.setHealth(hit.target, hit.hp / (maxHp.get(hit.target) ?? hit.hp));
-  view.floatText(hit.target, `-${hit.damage}`, u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
+  view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : `-${hit.damage}`, u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
   await view.tween(260, (t) => {
     u.material.emissive.setScalar((1 - t) * 0.9);
     u.body.scale.set(1 + (1 - t) * 0.15, 1 - (1 - t) * 0.15, 1 + (1 - t) * 0.15);

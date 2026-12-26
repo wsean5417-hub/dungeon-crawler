@@ -16,13 +16,13 @@ const team = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, 
 const ROOM_KINDS: RoomKind[] = ['plain', 'quiet', 'medbay', 'store', 'nest', 'guards', 'lair'];
 const kindFor = (seed: number) => (seed % ROOMS ? ROOM_KINDS[seed % 7]! : 'plain');
 const DOORS = [{ id: 'door:0', sign: 0 }, { id: 'door:1', sign: 1 }];
-const PLAIN: Record<EnemyKind, Nature> = { crawler: 'charger', trooper: 'marksman', brute: 'smasher' };
+const PLAIN: Partial<Record<EnemyKind, Nature>> = { crawler: 'charger', trooper: 'marksman', brute: 'smasher' };
 
 function arena(player: [number, number], enemies: [EnemyKind, number, number, Nature?][], crates: [number, number][] = []): FightState {
   const s = createFight('standard', team(1), 1);
   Object.assign(s.players[0]!, { x: player[0], y: player[1] });
   s.crates = crates.map(([x, y]) => ({ x, y }));
-  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, number: i + 1, name: `Enemy ${i + 1}`, kind, nature: nature ?? PLAIN[kind], x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false }));
+  s.enemies = enemies.map(([kind, x, y, nature], i): Enemy => ({ id: `e${i}`, number: i + 1, name: `Enemy ${i + 1}`, kind, nature: nature ?? PLAIN[kind]!, x, y, hp: ENEMY[kind].hp, maxHp: ENEMY[kind].hp, burning: 0, windup: null, charging: false, stunned: false, post: { x, y }, waited: false }));
   return s;
 }
 function ok(s: FightState, action: unknown, id = 'p0') {

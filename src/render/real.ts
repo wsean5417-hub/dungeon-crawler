@@ -1,4 +1,4 @@
-/** The gritty look: worn metal, wet hide and lamps, all made in code. Used in the testing area while it is being tried out. */
+/** The gritty look: worn metal, wet hide and lamps, all made in code. */
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -13,44 +13,15 @@ import {
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  PlaneGeometry,
   Quaternion,
-  RepeatWrapping,
   Shape,
   SphereGeometry,
-  SRGBColorSpace,
   TorusGeometry,
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { dice } from '../engine/random';
 import type { GunKind, MeleeKind, Nature } from '../engine/types';
-
-/** Which floor, walls and lights, by number. 'all' shows one of each side by side. */
-export interface Look {
-  floor: number | 'all';
-  wall: number | 'all';
-  light: number | 'all';
-}
-export const FLOORS = ['Deck plates', 'Grating', 'Rubber studs', 'Concrete', 'White tiles', 'Rusted plates'];
-export const WALLS = ['Hull panels', 'Pipes', 'Ribs', 'Windows', 'Clean lab', 'Rusted plates'];
-export const LIGHTS = ['Furnace', 'Warm strips', 'Cold strips', 'Red alert', 'Toxic', 'Violet'];
-/** Lamp colour, how strong, the colour and strength of the light from above, and how much the room lights itself. */
-const MOODS: { lamp: string; power: number; sky: string; sun: number; air: number }[] = [
-  { lamp: '#ff7a3d', power: 13, sky: '#a9c8ff', sun: 1.66, air: 0.32 },
-  { lamp: '#ffd9a0', power: 13, sky: '#ffe6c4', sun: 1.87, air: 0.36 },
-  { lamp: '#cfe6ff', power: 13, sky: '#dcebff', sun: 1.87, air: 0.40 },
-  { lamp: '#ff2a22', power: 20, sky: '#8fa3c8', sun: 1.08, air: 0.23 },
-  { lamp: '#8dff5a', power: 11, sky: '#c4e8c0', sun: 1.37, air: 0.29 },
-  { lamp: '#a45cff', power: 20, sky: '#9fd0ff', sun: 1.37, air: 0.29 },
-];
-/** A wall section with a lamp on it is two tiles wide. */
-export const SECTION = 2;
-export const pick = (choice: number | 'all', section: number, count: number) => (choice === 'all' ? section % count : choice);
-export const lampsOf = (look: Look, sections: number) => Array.from({ length: sections }, (_, i) => MOODS[pick(look.light, i, MOODS.length)]!);
-/** With one of each lamp, the light from above is neutral. */
-export const moodOf = (look: Look) => MOODS[look.light === 'all' ? 2 : look.light]!;
 
 /** Colour, roughness, metalness, glow, and how bumpy. Less than no bumps marks a part that moves by itself, such as a wing: see `pose.ts`. */
 export type Stuff = [color: string, rough: number, metal: number, glow: number, bump: number];
@@ -96,9 +67,9 @@ export function forge(parts: Part[]): BufferGeometry {
 
 export const at = <G extends BufferGeometry>(g: G, x: number, y: number, z: number): G => g.translate(x, y, z) as G;
 /** A box with rounded edges, which catch the light the way real ones do. */
-export const slab = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0.02) => at(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), x, y, z);
+export const slab = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0.02) => at(new RoundedBoxGeometry(w, h, d, r > 0.03 ? 2 : 1, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), x, y, z);
 export const plain = (w: number, h: number, d: number, x: number, y: number, z: number) => at(new BoxGeometry(w, h, d), x, y, z);
-export const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1], detail = 24) => at(new SphereGeometry(r, detail, Math.round(detail * 0.7)).scale(...s), x, y, z);
+export const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1], detail = 24) => at(new SphereGeometry(r, r < 0.06 ? Math.min(detail, 12) : detail, Math.round((r < 0.06 ? Math.min(detail, 12) : detail) * 0.7)).scale(...s), x, y, z);
 /** From one point to another, rounded or getting thinner. */
 export function between(g: BufferGeometry, a: Vector3, b: Vector3): BufferGeometry {
   matrix.compose(a.clone().add(b).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()), V(1, 1, 1));
@@ -185,7 +156,7 @@ export const move = (parts: Part[], how: Matrix4): Part[] => parts.map(([g, s]) 
 export const posed = (x: number, y: number, z: number, tilt = 0, roll = 0) => new Matrix4().makeRotationZ(tilt).multiply(new Matrix4().makeRotationX(roll)).setPosition(x, y, z);
 
 /** A person in armour. `lean` is how far forward they stoop. */
-function soldier({ suit, plate, trim, light, hands, hunched = 0 }: { suit: string; plate: string; trim: string; light: string; hands: Part[]; hunched?: number }): Part[] {
+export function soldier({ suit, plate, trim, light, hands, hunched = 0 }: { suit: string; plate: string; trim: string; light: string; hands: Part[]; hunched?: number }): Part[] {
   const cloth: Stuff = [suit, 0.9, 0, 0, 0.9];
   const armour: Stuff = [plate, 0.48, 0.35, 0, 0.55];
   const accent: Stuff = [trim, 0.5, 0.3, 0, 0.6];
@@ -231,7 +202,7 @@ function soldier({ suit, plate, trim, light, hands, hunched = 0 }: { suit: strin
   return [...legs, ...belt, ...top, ...hands];
 }
 /** An arm from the shoulder, by way of the elbow, to a gloved hand. */
-const arm = (suit: string, plate: string, from: Vector3, elbow: Vector3, to: Vector3): Part[] => [
+export const arm = (suit: string, plate: string, from: Vector3, elbow: Vector3, to: Vector3): Part[] => [
   [limb(from, elbow, 0.052), [suit, 0.9, 0, 0, 0.9]],
   [limb(elbow, to, 0.042), [suit, 0.9, 0, 0, 0.9]],
   [limb(elbow.clone().lerp(to, 0.2), elbow.clone().lerp(to, 0.7), 0.055), [plate, 0.48, 0.35, 0, 0.55]],
@@ -362,7 +333,7 @@ function person(look: 'player' | Nature, melee: MeleeKind, gun: GunKind): Part[]
 }
 
 const cache = new Map<string, BufferGeometry>();
-const kept = (key: string, make: () => Part[]) => {
+export const kept = (key: string, make: () => Part[]) => {
   let g = cache.get(key);
   if (!g) cache.set(key, (g = forge(make())));
   return g;
@@ -379,14 +350,14 @@ export const realWeapon = (kind: MeleeKind | GunKind | 'grenade') =>
   kept(`weapon ${kind}`, () => (kind === 'grenade' ? grenadeParts() : kind in MELEE_PARTS ? MELEE_PARTS[kind as MeleeKind]() : GUN_PARTS[kind as GunKind]()));
 
 /** A frame of bars round a box. */
-const frame = (w: number, h: number, d: number, bar: number, stuff: Stuff, y0 = 0): Part[] => [
+export const frame = (w: number, h: number, d: number, bar: number, stuff: Stuff, y0 = 0): Part[] => [
   ...[-1, 1].flatMap((sx) => [-1, 1].map((sz): Part => [slab(bar, h, bar, (sx * (w - bar)) / 2, y0 + h / 2, (sz * (d - bar)) / 2, 0.012), stuff])),
   ...[y0 + bar / 2, y0 + h - bar / 2].flatMap((y) => [-1, 1].flatMap((s): Part[] => [
     [slab(w, bar, bar, 0, y, (s * (d - bar)) / 2, 0.012), stuff],
     [slab(bar, bar, d, (s * (w - bar)) / 2, y, 0, 0.012), stuff],
   ])),
 ];
-const PROPS = {
+export const PROPS = {
   crate: (): Part[] => [
     [slab(0.78, 0.56, 0.78, 0, 0.31, 0, 0.02), ['#7a6238', 0.72, 0.25, 0, 0.8]],
     ...frame(0.88, 0.64, 0.88, 0.075, EDGE),
@@ -425,15 +396,16 @@ const PROPS = {
     [slab(1.02, 0.74, 0.07, 0, 0.5, 0, 0.02), ['#8d6a3a', 0.35, 0.9, 0, 0.3]],
     [plain(0.9, 0.62, 0.09, 0, 0.5, 0), ['#f2f8ff', 0.03, 1, 0, 0]],
   ],
+  /** White light, because the view colours it by whether the beam has arrived. The plate's is the same. */
   lamp: (): Part[] => [
     [slab(0.5, 0.12, 0.3, 0, 0.06, 0, 0.03), GUNMETAL],
     [slab(0.12, 0.3, 0.12, 0, 0.25, 0, 0.02), EDGE],
-    [ball(0.17, 0, 0.5, 0), glow('#ff9a3d', 2.5)],
+    [ball(0.17, 0, 0.5, 0), glow('#ffffff', 1.2)],
     ...[0, 1, 2].map((i): Part => [at(new TorusGeometry(0.19, 0.012, 6, 24).rotateY((i * Math.PI) / 3), 0, 0.5, 0), GUNMETAL]),
   ],
   plate: (): Part[] => [
     [slab(0.84, 0.04, 0.84, 0, 0.02, 0, 0.015), GUNMETAL],
-    ...[[0.72, 0.03, 0, 0.35], [0.72, 0.03, 0, -0.35], [0.03, 0.72, 0.35, 0], [0.03, 0.72, -0.35, 0]].map(([w, d, x, z]): Part => [plain(w!, 0.012, d!, x!, 0.042, z!), glow('#ff9a3d', 3)]),
+    ...[[0.72, 0.03, 0, 0.35], [0.72, 0.03, 0, -0.35], [0.03, 0.72, 0.35, 0], [0.03, 0.72, -0.35, 0]].map(([w, d, x, z]): Part => [plain(w!, 0.012, d!, x!, 0.042, z!), glow('#ffffff', 1.2)]),
   ],
   medCell: (): Part[] => [
     [slab(0.36, 0.16, 0.26, 0, 0.09, 0, 0.04), ['#d9dcd6', 0.45, 0.1, 0, 0.4]],
@@ -457,100 +429,6 @@ const PROPS = {
   ],
 };
 export type Prop = keyof typeof PROPS;
-export const realProp = (kind: Prop) => kept(`prop ${kind}`, PROPS[kind]);
-
-/** One section of the back wall, two tiles wide. Its left edge is at `x`. */
-const WALL_PARTS: ((x: number, w: number) => Part[])[] = [
-  // Hull panels: bolted plates of different sizes.
-  (x, w) => [
-    [plain(w, 1.5, 0.3, x + w / 2, 0.75, -0.25), ['#23282b', 0.7, 0.5, 0, 0.5]],
-    ...([[0.03, 0.47, 0.06, 0.62], [0.5, 0.97, 0.06, 0.62], [0.03, 0.62, 0.68, 1.42], [0.65, 0.97, 0.68, 1.42]] as const).flatMap(([a, b, y0, y1]): Part[] => [
-      [slab((b - a) * w, y1 - y0, 0.07, x + ((a + b) / 2) * w, (y0 + y1) / 2, -0.09, 0.025), ['#59646a', 0.5, 0.65, 0, 0.7]],
-      ...[a * w + 0.05, b * w - 0.05].flatMap((bx) => [y0 + 0.05, y1 - 0.05].map((y): Part => [ball(0.014, x + bx, y, -0.055, [1, 1, 0.6], 8), STEEL])),
-    ]),
-  ],
-  // Pipes and cables over a dark wall.
-  (x, w) => [
-    [plain(w, 1.5, 0.3, x + w / 2, 0.75, -0.25), ['#2c3234', 0.75, 0.45, 0, 0.9]],
-    ...([[0.22, 0.09, '#4d5a4c'], [0.45, 0.055, '#7a4a2c'], [0.6, 0.035, '#33383b'], [1.34, 0.07, '#5a5148']] as const).map(([y, r, c]): Part => [taper(V(x, y, -0.02), V(x + w, y, -0.02), r, r, 16), [c, 0.42, 0.7, 0, 0.7]]),
-    ...[0.3, 1.45].flatMap((dx): Part[] => [
-      [taper(V(x + dx, 0.22, -0.02), V(x + dx + 0.08, 0.22, -0.02), 0.115, 0.115, 16), GUNMETAL],
-      [taper(V(x + dx, 0.05, 0.0), V(x + dx, 1.45, 0.0), 0.04, 0.04, 12), ['#6a3f26', 0.45, 0.7, 0, 0.8]],
-    ]),
-    [at(new TorusGeometry(0.1, 0.018, 8, 24), x + 1.02, 0.45, 0.07), ['#a8281e', 0.45, 0.4, 0, 0.4]],
-    [taper(V(x + 1.02, 0.45, -0.02), V(x + 1.02, 0.45, 0.08), 0.02, 0.02), STEEL],
-  ],
-  // Ribs: heavy frames with ribbed panels between them.
-  (x, w) => [
-    [plain(w, 1.5, 0.3, x + w / 2, 0.75, -0.25), ['#1f2426', 0.7, 0.5, 0, 0.6]],
-    ...[0.09, w - 0.09].map((dx): Part => [slab(0.18, 1.5, 0.22, x + dx, 0.75, -0.03, 0.04), ['#4c565b', 0.45, 0.75, 0, 0.7]]),
-    ...Array.from({ length: 9 }, (_, i): Part => [taper(V(x + 0.24, 0.12 + i * 0.09, -0.08), V(x + w - 0.24, 0.12 + i * 0.09, -0.08), 0.034, 0.034, 10), ['#3a4245', 0.5, 0.7, 0, 0.5]]),
-    [slab(w - 0.36, 0.34, 0.05, x + w / 2, 1.2, -0.08, 0.02), ['#4c565b', 0.5, 0.65, 0, 0.7]],
-  ],
-  // Windows out to space.
-  (x, w) => {
-    const roll = dice(97);
-    return [
-      [plain(w, 0.46, 0.3, x + w / 2, 0.23, -0.25), ['#30373b', 0.6, 0.6, 0, 0.7]],
-      [slab(w, 0.1, 0.24, x + w / 2, 0.48, -0.08, 0.03), ['#596369', 0.45, 0.7, 0, 0.6]],
-      [plain(w, 0.18, 0.3, x + w / 2, 1.41, -0.25), ['#30373b', 0.6, 0.6, 0, 0.7]],
-      [slab(w, 0.08, 0.2, x + w / 2, 1.32, -0.1, 0.03), ['#596369', 0.45, 0.7, 0, 0.6]],
-      ...[0.05, w / 2, w - 0.05].map((dx): Part => [slab(0.1, 0.86, 0.2, x + dx, 0.9, -0.1, 0.03), ['#596369', 0.45, 0.7, 0, 0.6]]),
-      [plain(w, 0.9, 0.02, x + w / 2, 0.9, -0.36), ['#04060c', 0.05, 0.6, 0, 0]],
-      [ball(0.34, x + 1.45, 0.72, -0.4, [1, 1, 0.2], 32), glow('#3a6f9e', 0.35)],
-      ...Array.from({ length: 34 }, (): Part => [plain(0.012, 0.012, 0.01, x + 0.05 + roll(190) / 100, 0.55 + roll(74) / 100, -0.34), glow('#dfe9ff', 1 + roll(4))]),
-    ];
-  },
-  // Clean lab: white panels with thin gaps and a blue line.
-  (x, w) => [
-    [plain(w, 1.5, 0.3, x + w / 2, 0.75, -0.25), ['#101416', 0.6, 0.4, 0, 0.2]],
-    ...[0, 1].flatMap((i): Part[] => [
-      [slab(w / 2 - 0.03, 0.42, 0.07, x + (i + 0.5) * (w / 2), 0.25, -0.09, 0.03), ['#8f9492', 0.42, 0.15, 0, 0.35]],
-      [slab(w / 2 - 0.03, 0.88, 0.07, x + (i + 0.5) * (w / 2), 1.0, -0.09, 0.03), ['#9aa09d', 0.42, 0.15, 0, 0.35]],
-    ]),
-    [plain(w, 0.025, 0.03, x + w / 2, 0.51, -0.08), glow('#58c8ff', 3)],
-    [slab(0.3, 0.2, 0.03, x + 0.5, 0.82, -0.045, 0.02), ['#0b1114', 0.15, 0.3, 0, 0]],
-    ...[0.86, 0.82, 0.78].map((y, i): Part => [plain(0.2 - i * 0.05, 0.012, 0.01, x + 0.47 - i * 0.025, y, -0.028), glow('#58ffb0', 2.5)]),
-  ],
-  // Rusted plates, patched and uneven.
-  (x, w) => {
-    const roll = dice(31);
-    return [
-      [plain(w, 1.5, 0.3, x + w / 2, 0.75, -0.25), ['#2a1d16', 0.9, 0.3, 0, 1.4]],
-      ...Array.from({ length: 8 }, (_, i): Part => {
-        const [c, r] = [i % 4, Math.floor(i / 4)];
-        return [slab(w / 4 + 0.02, 0.7 + roll(8) / 100, 0.05, x + (c + 0.5) * (w / 4), 0.38 + r * 0.74, -0.09 + roll(4) / 100, 0.012), [['#6e3d22', '#59331f', '#4b3a30', '#7a4a28'][roll(4)]!, 0.88, 0.35, 0, 1.6]];
-      }),
-      [slab(w, 0.08, 0.08, x + w / 2, 0.75, -0.04, 0.015), ['#3a2a20', 0.8, 0.5, 0, 1.2]],
-      ...Array.from({ length: 8 }, (_, i): Part => [ball(0.02, x + 0.12 + i * 0.25, 0.75, 0.005, [1, 1, 0.7], 8), ['#6a5340', 0.6, 0.6, 0, 0.5]]),
-    ];
-  },
-];
-export const sectionsOf = (w: number) => Math.ceil(w / SECTION);
-
-/** Everything solid round the room. `doors` are the middles of the gaps in the right wall. */
-export function realRoom(w: number, h: number, doors: number[], look: Look): BufferGeometry {
-  const lip: Stuff = ['#343b3e', 0.5, 0.7, 0, 0.7];
-  const parts: Part[] = [[plain(w + 0.9, 0.5, h + 0.9, w / 2, -0.3, h / 2), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
-  for (let i = 0; i < sectionsOf(w); i++) {
-    const x = i * SECTION;
-    const wide = Math.min(SECTION, w - x);
-    // Half a section squeezes to fit, rather than sticking out.
-    const section = WALL_PARTS[pick(look.wall, i, WALLS.length)]!(0, SECTION);
-    parts.push(...move(section, new Matrix4().makeTranslation(x, 0, 0).multiply(new Matrix4().makeScale(wide / SECTION, 1, 1))));
-    // A lamp under a steel hood.
-    const mid = x + wide / 2;
-    const { lamp } = MOODS[pick(look.light, i, MOODS.length)]!;
-    parts.push([slab(1.05, 0.05, 0.2, mid, 1.195, 0.04, 0.02), GUNMETAL], [plain(0.94, 0.075, 0.05, mid, 1.13, 0.11), glow(lamp, 5)]);
-    for (const s of [-1, 1]) parts.push([slab(0.05, 0.12, 0.14, mid + s * 0.5, 1.12, 0.03, 0.015), GUNMETAL]);
-  }
-  parts.push([slab(w + 0.86, 0.14, 0.5, w / 2, 1.54, -0.2, 0.04), lip], [slab(w + 0.4, 0.09, 0.08, w / 2, 0.045, -0.01, 0.02), lip]);
-  parts.push([slab(0.32, 0.34, h + 0.86, -0.2, 0.05, h / 2, 0.05), lip], [slab(w + 0.86, 0.2, 0.3, w / 2, -0.06, h + 0.18, 0.05), lip]);
-  const edges = [-0.4, ...doors.flatMap((d) => [d - 1, d + 1]), h + 0.3];
-  for (let i = 0; i < edges.length; i += 2) parts.push([slab(0.32, 0.34, edges[i + 1]! - edges[i]!, w + 0.22, 0.05, (edges[i]! + edges[i + 1]!) / 2, 0.05), lip]);
-  for (const d of doors) for (const s of [-1.1, 1.1]) parts.push([slab(0.36, 1.35, 0.24, w + 0.24, 0.66, d + s, 0.04), ['#4c565b', 0.45, 0.75, 0, 0.7]], [plain(0.02, 0.4, 0.05, w + 0.055, 0.85, d + s), glow('#ff9a2e', 3)]);
-  return forge(parts);
-}
 
 export const NOISE = `
 float hash31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -575,7 +453,7 @@ vSpot += instanceMatrix[3].xyz * 1.37;
       .replace('#include <color_fragment>', `#include <color_fragment>
 float dirt = grit(vSpot * 3.1);
 float wear = grit(vSpot * vec3(23., 9., 23.) + 11.);
-if (vSurface.z == 0.) diffuseColor.rgb *= mix(.34, 1.12, smoothstep(.25, .72, dirt)) * mix(.75, 1.12, wear);`)
+if (vSurface.z == 0.) diffuseColor.rgb *= mix(vSurface.w < .4 ? .6 : .34, 1.12, smoothstep(.25, .72, dirt)) * mix(.75, 1.12, wear);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * vSurface.x + (dirt - .5) * -.45 + (wear - .5) * .25, .04, 1.);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vSurface.y * smoothstep(.15, .5, dirt);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -592,134 +470,10 @@ if (rugged > 0.) {
   float d = dot(sx, r1);
   normal = normalize(abs(d) * normal - sign(d) * (dFdx(bump) * r1 + dFdy(bump) * r2));
 }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vSurface.z;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;\ntotalEmissiveRadiance += vColor.rgb * vSurface.z;');
   };
   return m;
 }
-
-const SIZE = 256;
-type Pen = CanvasRenderingContext2D;
-/** Draws one floor tile: its colour, its height, and how rough it is. */
-const TILE_PENS: ((colour: Pen, height: Pen, rough: Pen, roll: (n: number) => number) => void)[] = [
-  // Deck plates: a raised lozenge pattern inside a bolted edge.
-  (c, h, r) => {
-    fill(c, '#4f5559'); fill(h, '#808080'); fill(r, '#8a8a8a');
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) for (const [pen, col] of [[c, '#666d71'], [h, '#d8d8d8'], [r, '#5c5c5c']] as const) {
-      pen.save(); pen.translate(32 + x * 27.5, 32 + y * 27.5); pen.rotate((x + y) % 2 ? 0.785 : -0.785);
-      pen.fillStyle = col; pen.beginPath(); pen.ellipse(0, 0, 10, 3.2, 0, 0, 7); pen.fill(); pen.restore();
-    }
-    seams(c, h, 5); bolts(c, h);
-  },
-  // Grating: bars over a dark drop.
-  (c, h, r) => {
-    fill(c, '#0c0f10'); fill(h, '#101010'); fill(r, '#d0d0d0');
-    for (const [pen, col, dark] of [[c, '#7b8387', '#596064'], [h, '#d0d0d0', '#a0a0a0'], [r, '#606060', '#707070']] as const) {
-      pen.fillStyle = dark; for (let i = 0; i < 5; i++) pen.fillRect(0, 22 + i * 51, SIZE, 7);
-      pen.fillStyle = col; for (let i = 0; i < 13; i++) pen.fillRect(4 + i * 20, 0, 7, SIZE);
-      pen.strokeStyle = col; pen.lineWidth = 20; pen.strokeRect(0, 0, SIZE, SIZE);
-    }
-    seams(c, h, 4);
-  },
-  // Rubber with round studs.
-  (c, h, r) => {
-    fill(c, '#33373a'); fill(h, '#707070'); fill(r, '#c8c8c8');
-    for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) for (const [pen, col] of [[c, '#454a4e'], [h, '#d0d0d0'], [r, '#9a9a9a']] as const) {
-      pen.fillStyle = col; pen.beginPath(); pen.arc(26 + x * 41, 26 + y * 41, 13, 0, 7); pen.fill();
-    }
-    seams(c, h, 4);
-  },
-  // Concrete: stained, with a crack.
-  (c, h, r, roll) => {
-    fill(c, '#5d5b56'); fill(h, '#909090'); fill(r, '#e0e0e0');
-    for (let i = 0; i < 900; i++) {
-      const [x, y, s] = [roll(SIZE), roll(SIZE), 0.5 + roll(20) / 10];
-      const dark = roll(2);
-      c.fillStyle = dark ? 'rgba(40,38,34,.28)' : 'rgba(210,205,190,.2)'; c.fillRect(x, y, s, s);
-      h.fillStyle = dark ? 'rgba(0,0,0,.4)' : 'rgba(255,255,255,.2)'; h.fillRect(x, y, s, s);
-    }
-    for (const [pen, col] of [[c, 'rgba(25,23,20,.75)'], [h, '#202020']] as const) {
-      pen.strokeStyle = col; pen.lineWidth = 1.6; pen.beginPath(); pen.moveTo(0, 90);
-      for (const [x, y] of [[40, 104], [70, 92], [108, 128], [150, 120], [176, 160], [216, 158], [256, 186]] as const) pen.lineTo(x, y);
-      pen.stroke();
-    }
-    seams(c, h, 3);
-  },
-  // White tiles, four to a square.
-  (c, h, r) => {
-    fill(c, '#33393a'); fill(h, '#404040'); fill(r, '#d0d0d0');
-    for (const [pen, col] of [[c, '#8d9391'], [h, '#d0d0d0'], [r, '#484848']] as const) {
-      pen.fillStyle = col;
-      for (const x of [0, 1]) for (const y of [0, 1]) { pen.beginPath(); pen.roundRect(4 + x * 126, 4 + y * 126, 121, 121, 6); pen.fill(); }
-    }
-  },
-  // Rusted plates with a hazard edge worn half away.
-  (c, h, r, roll) => {
-    fill(c, '#4c3b30'); fill(h, '#808080'); fill(r, '#d8d8d8');
-    c.save(); c.beginPath(); c.rect(12, 212, 232, 26); c.clip(); c.lineWidth = 15;
-    for (let i = -1; i < 9; i++) { c.strokeStyle = 'rgba(176,132,38,.75)'; c.beginPath(); c.moveTo(i * 32, 244); c.lineTo(i * 32 + 34, 206); c.stroke(); }
-    c.restore();
-    for (let i = 0; i < 70; i++) {
-      const [x, y, s] = [roll(SIZE), roll(SIZE), 6 + roll(38)];
-      const g = c.createRadialGradient(x, y, 0, x, y, s);
-      g.addColorStop(0, ['rgba(126,58,22,.5)', 'rgba(50,28,18,.5)', 'rgba(150,84,36,.38)'][roll(3)]!); g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = g; c.fillRect(x - s, y - s, 2 * s, 2 * s);
-      h.fillStyle = `rgba(${roll(2) ? '255,255,255' : '0,0,0'},.1)`; h.beginPath(); h.arc(x, y, s * 0.5, 0, 7); h.fill();
-    }
-    seams(c, h, 5); bolts(c, h);
-  },
-];
-function fill(pen: Pen, color: string) {
-  pen.fillStyle = color;
-  pen.fillRect(0, 0, SIZE, SIZE);
-}
-function seams(c: Pen, h: Pen, width: number) {
-  for (const [pen, col] of [[c, 'rgba(5,7,8,.92)'], [h, '#101010']] as const) {
-    pen.strokeStyle = col;
-    pen.lineWidth = width * 2;
-    pen.strokeRect(0, 0, SIZE, SIZE);
-  }
-}
-function bolts(c: Pen, h: Pen) {
-  for (const x of [16, 240]) for (const y of [16, 240]) for (const [pen, col] of [[c, '#9aa1a4'], [h, '#ffffff']] as const) {
-    pen.fillStyle = col;
-    pen.beginPath();
-    pen.arc(x, y, 4.5, 0, 7);
-    pen.fill();
-  }
-}
-const canvas = () => {
-  const el = document.createElement('canvas');
-  el.width = el.height = SIZE;
-  return el;
-};
-const floors = new Map<number, MeshStandardMaterial>();
-export function floorMaterial(kind: number): MeshStandardMaterial {
-  let m = floors.get(kind);
-  if (m) return m;
-  const [c, h, r] = [canvas(), canvas(), canvas()];
-  TILE_PENS[kind]!(c.getContext('2d')!, h.getContext('2d')!, r.getContext('2d')!, dice(kind + 5));
-  const texture = (el: HTMLCanvasElement) => {
-    const t = new CanvasTexture(el);
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.anisotropy = 8;
-    return t;
-  };
-  const map = texture(c);
-  map.colorSpace = SRGBColorSpace;
-  m = realMaterial({ map, bumpMap: texture(h), bumpScale: 2.5, roughnessMap: texture(r) });
-  floors.set(kind, m);
-  return m;
-}
-/** How much of a metal each floor is. */
-const FLOOR_METAL = [0.75, 0.8, 0, 0, 0.05, 0.4];
-export const floorGeometry = (kind: number) => {
-  const g = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const n = g.getAttribute('position').count;
-  g.setAttribute('color', new BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  g.setAttribute('surface', new BufferAttribute(new Float32Array(Array.from({ length: n }, () => [1, FLOOR_METAL[kind]!, 0, 0.35]).flat()), 4));
-  return g;
-};
-
 /** A soft round spot. Dark where things stand, bright round lamps. */
 export function spot(inner: string, solid = 0): CanvasTexture {
   const el = document.createElement('canvas');
@@ -737,7 +491,8 @@ export function haloMaterial(): MeshBasicMaterial {
   const el = document.createElement('canvas');
   el.width = el.height = 64;
   const c = el.getContext('2d')!;
-  fill(c, '#000');
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, 64, 64);
   c.fillStyle = '#6a6a6a';
   c.fillRect(3, 3, 58, 58);
   c.strokeStyle = '#fff';

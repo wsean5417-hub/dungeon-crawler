@@ -1,17 +1,20 @@
-import { GOAL_HEALTH, GRID_H, GRID_W, GUNS, LIVES, PLAYER } from './engine/balance';
+import { GOAL_HEALTH, GRID_H, GRID_W, LIVES, PLAYER } from './engine/balance';
 import { threatened } from './engine/ai';
 import { caught } from './engine/hazards';
-import { applyAction, cannotShove, cannotThrow, carefulField, inBang, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
+import { applyAction, cannotShove, cannotThrow, carefulField, inBang, lunges, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
 import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, UNREACHED } from './engine/grid';
 import { makeTest, ROOMS } from './engine/rooms';
 import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/puzzle';
+import { gunOf } from './engine/upgrades';
 import { enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
 import { createFight } from './engine/scenarios';
+import type { WorldId } from './engine/worlds';
 import type { Action, Barrel, Crate, Enemy, FightState, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
 import { nextTip } from './ui/tips';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
-import type { Look } from './render/real';
+import { lookFor } from './render/looks';
+import type { Look } from './render/theme';
 import { playEvents } from './render/playback';
 import { View } from './render/view';
 
@@ -35,6 +38,8 @@ let practice: ScenarioId = 'hard';
 const setup: Setup = newSetup();
 let test = false;
 let testLook: Look | null = null;
+/** What the room on screen looks like. */
+let look: Look;
 let tour: Tour;
 let selected: string | null = null;
 let hover = -1;
@@ -247,7 +252,8 @@ function init() {
 function showFirst() {
   state = createFight('standard', [{ id: ME, name: 'You' }], newSeed());
   named = '';
-  view.load(state);
+  look = lookFor('station', 1, 0, 'plain');
+  view.load(state, look);
   refresh();
 }
 
@@ -291,7 +297,8 @@ function startTest() {
   closeTesting();
   run = null;
   test = true;
-  begin(makeTest(setup.room, lineupOf(setup), newSeed(), { id: ME, name: 'You', melee: setup.melee, gun: setup.gun, grenades: setup.grenades }), testLook);
+  look = testLook;
+  begin(makeTest(setup.room, lineupOf(setup), newSeed(), { id: ME, name: 'You', melee: setup.melee, gun: setup.gun, grenades: setup.grenades }));
 }
 
 function startPractice(scenario: ScenarioId) {
@@ -299,12 +306,14 @@ function startPractice(scenario: ScenarioId) {
   run = null;
   test = false;
   practice = scenario;
+  look = lookFor('station', newSeed(), scenario === 'hard' ? 3 : 0, 'plain');
   begin(createFight(scenario, [{ id: ME, name: 'You' }], newSeed()));
 }
 
 /** Puts a fight on screen and hands over the controls. */
-function begin(fight: FightState, look: Look | null = null) {
+function begin(fight: FightState) {
   if (busy) return;
+  if (run) look = lookFor('station', run.seed, run.room, run.path[run.room]!);
   state = fight;
   keepTurn();
   tip = locked(fight) || test ? '' : nextTip(fight);
@@ -499,7 +508,7 @@ async function act(action: Action) {
         showBanner('Kill!', '+1 action');
       },
       snap: () => {
-        pips('ammo', me(after).ammo, GUNS[me(after).gun].clip);
+        pips('ammo', me(after).ammo, gunOf(me(after)).clip);
         paint({ ...before, players: before.players.map((p) => ({ ...p, aiming: null })) });
       },
       goal: (goal) => {
@@ -521,7 +530,7 @@ async function act(action: Action) {
 /** Through the door: on to the next room, or the end of the run. */
 function moveOn(fight: FightState) {
   if (!run) {
-    showPanel('Room cleared', `You left with ${me(fight).hp} of ${PLAYER.hp} health.`, test ? 'test' : 'practice');
+    showPanel('Room cleared', `You left with ${me(fight).hp} of ${me(fight).maxHp} health.`, test ? 'test' : 'practice');
     return;
   }
   run = nextRoom(run, fight);
@@ -621,6 +630,7 @@ const BARRELS = {
   fire: { name: 'Fuel barrel', leaves: 'fire, which burns' },
   ice: { name: 'Coolant barrel', leaves: 'ice, which is slow to cross' },
   water: { name: 'Water barrel', leaves: 'water, which puts out fire' },
+  acid: { name: 'Acid barrel', leaves: 'acid, which hurts to step in' },
 };
 /** Nothing burns once the room is clear. */
 const spills = (b: Barrel) => b.leaves !== 'fire' || state?.status !== 'exploring';
@@ -721,7 +731,7 @@ function paint(s = state) {
   const barrel = [target, under].find((t) => t && isBarrel(t)) as Barrel | undefined;
   // Where the player is ready to fire. While choosing, everything in range shows until a tile is pointed at.
   const facing = aiming ? aimTile && heading(me(s), aimTile) : me(s).aiming;
-  const { range } = GUNS[me(s).gun];
+  const { range } = gunOf(me(s));
   const watched = new Set((facing && !throwing ? cone(s, me(s), facing, range) : []).map((t) => tileIndex(t.x, t.y)));
   const shown = (target && !isBarrel(target) ? target.id : undefined) ?? (pointed && !busy ? pointed.id : '');
   if (shown !== named) {
@@ -732,7 +742,7 @@ function paint(s = state) {
   // Where the player would be noticed, straight away or once the enemies have moved.
   const eyes = new Map<number, 'now' | 'soon'>();
   if (s.alertedAt === null && s.status === 'fighting') {
-    const [now, soon] = [noticed(s), risky(s)];
+    const [now, soon] = [noticed(s, me(s)), risky(s, me(s))];
     const walls = cratesOnly(s);
     for (let i = 0; i < now.length; i++) {
       if (walls[i] || targets(s).some((t) => tileIndex(t.x, t.y) === i)) continue;
@@ -758,7 +768,7 @@ function paint(s = state) {
       : throwing ? (aimTile && cannotThrow(s, me(s), aimTile) === null ? (inBang(aimTile, at(i)) ? 'blast' : null) : cannotThrow(s, me(s), at(i)) === null && i % GRID_W < s.w && i < s.h * GRID_W ? 'gun' : null)
       : aiming ? (!aimTile && distance(me(s), at(i)) > 0 && distance(me(s), at(i)) <= range && sees(s, me(s), at(i)) ? 'gun' : null)
       : !from ? null
-      : strikes(open, from, at(i)) ? 'sword'
+      : strikes(open, from, at(i)) || lunges(s, me(s), at(i), from) ? 'sword'
       : distance(from, at(i)) <= range && sees(s, from, at(i)) ? 'gun'
       : null,
     // About to be hit: by a brute, or by a grenade that is lying there.
@@ -785,7 +795,7 @@ function refresh() {
   view.setMedCells(state.pickups);
   view.setHealth(ME, p.hp / p.maxHp);
   showMoves(p.ap);
-  const { clip } = GUNS[p.gun];
+  const { clip } = gunOf(p);
   pips('ammo', p.ammo, clip);
   $('turn').textContent = live ? (state.alertedAt === null ? 'Unnoticed, your turn' : `Round ${state.round}, your turn`) : !exploring ? '' : !state.puzzle ? 'Room clear' : shut ? 'Door locked' : 'Door open';
   $('actions').classList.toggle('puzzle', shut);
@@ -795,7 +805,7 @@ function refresh() {
   button('reload').disabled = shut ? !canReset(state) : !live || p.ap < 1 || p.ammo >= clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
   button('aim').disabled = !live || p.ammo < 1 || (p.ap < 1 && !p.aiming);
-  const carries = test && setup.grenades > 0;
+  const carries = (test && setup.grenades > 0) || p.stats.grenades > 0;
   button('throw').hidden = !carries;
   $('actions').classList.toggle('carries', carries);
   button('throw').firstChild!.textContent = `Grenade (${p.grenades})`;
@@ -890,7 +900,7 @@ if (import.meta.env.MODE === 'e2e') {
         return run;
       },
       redraw: () => {
-        view.load(state!);
+        view.load(state!, look);
         refresh();
       },
       practise: startPractice,
@@ -903,6 +913,18 @@ if (import.meta.env.MODE === 'e2e') {
       visit: (room: number, seed: number, kind: RoomKind = 'plain') => {
         run = { ...startRun(seed, [{ id: ME, name: 'You' }]), room, path: [...Array<RoomKind>(room).fill('plain'), kind] };
         begin(enterRoom(run));
+      },
+      /** Shows a world's testing area. */
+      world: (world: WorldId) => {
+        Object.assign(setup.look, { world, floor: 'all', wall: 'all', light: 'all' });
+        openTesting();
+      },
+      /** The room on screen again, in another look. */
+      scene: (world: WorldId, floor: number, wall: number, light: number) => {
+        closeTesting();
+        run = null;
+        look = { world, floor, wall, light };
+        begin(makeTest('store', ['crawler', 'trooper', 'brute', 'crawler'], 5, { id: ME, name: 'You' }));
       },
       plan: () => botPlan(state!, ME).actions,
       /** The next thing to do in a puzzle room. */
@@ -937,6 +959,11 @@ try {
     $('tour-text').textContent = name || 'Drag to turn, scroll or pinch to zoom, press anything for a close look';
     button('tour-back').hidden = !name;
   });
+  // The playtest runs on machines without a graphics card.
+  if (import.meta.env.MODE === 'e2e' && 'rough' in window) {
+    view.rough();
+    view.rest = 4000;
+  }
   init();
 } catch (error) {
   console.error(error);

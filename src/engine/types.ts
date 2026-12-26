@@ -1,3 +1,5 @@
+import type { Levels, Stats } from './upgrades';
+
 export interface Vec {
   x: number;
   y: number;
@@ -67,8 +69,8 @@ export interface Crate extends Vec {
   mirror?: '/' | '\\';
 }
 
-/** Fire burns, ice takes two steps to cross, and water puts out anyone burning. */
-export type FloorKind = 'fire' | 'ice' | 'water';
+/** Fire burns, ice takes two steps to cross, water puts out anyone burning, and acid hurts whoever steps in it or stays in it. */
+export type FloorKind = 'fire' | 'ice' | 'water' | 'acid';
 
 export interface FloorTile extends Vec {
   kind: FloorKind;
@@ -80,9 +82,22 @@ export interface Barrel extends Vec {
   id: string;
   /** What it spills when it goes off. */
   leaves: FloorKind;
+  /** Enemy phases left before it goes off by itself. Only thrown ones have a fuse, and anyone can set them off early. */
+  fuse?: number;
 }
 
-export type EnemyKind = 'crawler' | 'trooper' | 'brute';
+export type WorldId = 'station' | 'pirate' | 'mine' | 'castle' | 'jungle' | 'volcano' | 'neon';
+export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman';
+/** Everyone who fights the players, by world. What each does is in foes.ts and bosses.ts. */
+export type EnemyKind =
+  | ('crawler' | 'trooper' | 'brute' | 'spitter')
+  | ('crab' | 'pirate' | 'cannoneer')
+  | ('burrower' | 'miner' | 'yeti')
+  | ('ghost' | 'knight' | 'armour')
+  | ('beetle' | 'wasp' | 'snapper')
+  | ('cinder' | 'stoker' | 'hammerer')
+  | ('thug' | 'drone' | 'bouncer')
+  | BossKind;
 export type UnitKind = 'player' | EnemyKind;
 /** How an enemy thinks. Two enemies of the same kind can behave quite differently. */
 export type Nature =
@@ -94,7 +109,61 @@ export type Nature =
   | 'marksman'
   /** Closes in and moves round your cover rather than shooting into it. */
   | 'hunter'
-  | 'smasher';
+  | 'smasher'
+  /** Spitters: at you, or a wide puddle that blocks your way out. */
+  | ('soaker' | 'herder')
+  /** Crabs: straight at you, or waiting in line with where you will have to walk. */
+  | ('pincher' | 'sidler')
+  /** Pirates: fires at first sight, or saves the shot until you are out of cover. */
+  | ('boarder' | 'duellist')
+  /** Cannoneers: at where you are, or at the cover you are likely to run to. */
+  | ('bombardier' | 'gambler')
+  | 'digger'
+  /** Miners: a pickaxe he has to fetch again, or dynamite that goes off in his hands if he falls. */
+  | ('picker' | 'blaster')
+  | 'leaper'
+  /** Ghosts: hits once and hides, or keeps at it until it is hurt. */
+  | ('haunter' | 'clinger')
+  /** Knights: plods round behind his shield, or lunges two tiles. */
+  | ('sentinel' | 'lancer')
+  | 'sleeper'
+  | 'roller'
+  /** Wasps: stings whenever it can, or only while you are busy with someone else. */
+  | ('darter' | 'pest')
+  | 'grabber'
+  /** Cinders: blows itself up beside you, or trails fire around you. */
+  | ('sparker' | 'trailer')
+  | 'burner'
+  | 'pounder'
+  /** Thugs: with a bat, or with bottles. */
+  | ('batter' | 'bottler')
+  | 'spotter'
+  /** Bouncers: comes for you, or guards his patch until you come near. */
+  | ('bruiser' | 'doorman')
+  /** Bosses. The Twins are heads and tails, to tell their clothes apart. */
+  | ('mother' | 'officer' | 'guardian' | 'heads' | 'tails' | 'gaffer');
+/** What an enemy with a wind-up is about to do to those tiles. Without one, it is a brute's smash or charge. */
+export type Trick =
+  /** Something lands there from afar: a cannonball, dynamite, or the Commander's guns. */
+  | ('cannonball' | 'dynamite' | 'barrage')
+  /** Comes up out of the ground there. */
+  | 'burst'
+  /** Jumps onto the first tile. For the queen it is a dive, and for the Twins one throws the other. */
+  | ('leap' | 'dive' | 'fastball')
+  /** Rolls along those tiles, in order. */
+  | 'roll'
+  /** Swings at them from where it stands. */
+  | ('cleave' | 'thrust' | 'smash' | 'quake')
+  /** Blows itself up. */
+  | 'selfdestruct'
+  | 'flames'
+  /** The hammerer's two waves: close by, then further out. */
+  | ('inner' | 'outer')
+  /** Eggs, which hatch there unless someone is standing on them. */
+  | 'eggs'
+  /** A shield thrown along those tiles, and coming back. */
+  | ('shield' | 'return')
+  | 'lunge';
 /** Which hand: the weapon for up close, or the one that shoots. What it is depends on the player. */
 export type Weapon = 'sword' | 'gun';
 export type MeleeKind = 'sword' | 'dagger' | 'axe';
@@ -106,6 +175,8 @@ export interface Recruit {
   melee?: MeleeKind;
   gun?: GunKind;
   grenades?: number;
+  /** How many levels of each upgrade. */
+  upgrades?: Levels;
 }
 
 export interface Unit {
@@ -137,6 +208,23 @@ export interface Player extends Unit {
   ended: boolean;
   /** The exit this player is waiting at, or null. The team leaves once everyone standing has picked the same one. */
   leaving: string | null;
+  stats: Stats;
+  /** Shots left this turn for being ready to fire. */
+  snaps: number;
+  /** Damage their armour can still soak up in this room. */
+  plates: number;
+  /** Has been hit since their last turn. */
+  hit: boolean;
+  /** Has used this round's parry. */
+  parried: boolean;
+  /** Their second wind has been used up. */
+  saved: boolean;
+  /** Where they stood when their turn began. */
+  from: Vec;
+  /** The enemy holding this player, who cannot walk until it is hurt or shoved. */
+  held?: string;
+  /** The drone that has marked this player. Every enemy hits harder until it falls or loses sight of them. */
+  marked?: string;
 }
 
 export interface Enemy extends Unit {
@@ -155,6 +243,41 @@ export interface Enemy extends Unit {
   post: Vec;
   /** Got nowhere last turn, because of fire, a player's aim or its own side. It does not put up with that twice running. */
   waited: boolean;
+  /** Added to all its damage. Only in later worlds. */
+  might?: number;
+  /** Everything below is only ever set for the kinds that use it. */
+  /** What the wind-up is, for everyone but brutes. */
+  trick?: Trick;
+  /** Which way it faces, one step in any of the 8 directions. Matters for crabs, knights, stokers and the Warden. */
+  facing?: Vec;
+  /** Its guard is down until its next turn: a crab on its back, a knight whose shield is knocked aside, a boss worn out. */
+  exposed?: boolean;
+  /** Under the ground, where only explosions reach it. */
+  burrowed?: boolean;
+  /** Inside a crate, where nothing can hurt it. Ghosts only. */
+  inside?: boolean;
+  /** Stands still like furniture until someone comes close or hurts it. */
+  asleep?: boolean;
+  /** Angrier than usual: a thug among friends, or a boss in its second half. */
+  angry?: boolean;
+  /** Still has its one pistol shot, pickaxe, or shield. False once it is gone. */
+  armed?: boolean;
+  /** Where its thrown pickaxe lies. */
+  dropped?: Vec;
+  /** The player it is holding, and the health it had when it took hold. */
+  holding?: string;
+  grip?: number;
+  /** Turns since it last did its trick. */
+  clock?: number;
+  /** How many more helpers it can call. */
+  calls?: number;
+}
+
+/** A grenade that has landed. */
+export interface Thrown extends Vec {
+  damage: number;
+  flash?: true;
+  napalm?: true;
 }
 
 /** Plain JSON, so it can be saved or sent over the network as is. */
@@ -169,7 +292,7 @@ export interface FightState {
   /** Med cells dropped by fallen enemies. */
   pickups: Vec[];
   /** Thrown grenades that have not gone off yet. */
-  grenades: Vec[];
+  grenades: Thrown[];
   players: Player[];
   enemies: Enemy[];
   round: number;
@@ -183,6 +306,8 @@ export interface FightState {
   goal: Goal | null;
   /** What has to be solved to open the door, or null in rooms with a fight. */
   puzzle: Puzzle | null;
+  /** Which world's enemies a boss calls. The space station if left out. */
+  world?: WorldId;
   /** Moves that can still be undone, oldest first. Cleared by anything that is not a move. */
   undo: { id: string; x: number; y: number }[];
 }
@@ -216,13 +341,21 @@ export interface Hit {
   hp: number;
   cover: boolean;
   defended: boolean;
+  /** A parry stopped it. */
+  parried?: true;
+  /** It would have put a player down, but for their second wind. */
+  saved?: true;
 }
+
+/** How an enemy just changed. `aside` is a shield knocked away, `flip` a crab on its back, and `ready` either of them back to normal. */
+export type Stance = 'turn' | 'burrow' | 'surface' | 'wake' | 'sleep' | 'angry' | 'calm' | 'flip' | 'aside' | 'ready' | 'hide' | 'appear' | 'draw' | 'dropped' | 'fetched' | 'dizzy';
 
 /** What happened, in order. The renderer plays these back; it never works out rules itself. */
 export type GameEvent =
   | { type: 'move'; id: string; path: Vec[] }
   | { type: 'undo'; id: string; x: number; y: number }
-  | { type: 'attack'; id: string; style: 'sword' | 'gun' | 'bite'; hit: Hit }
+  /** `throw` is anything small sent through the air: acid, a pickaxe, a bottle. */
+  | { type: 'attack'; id: string; style: 'sword' | 'gun' | 'bite' | 'throw'; hit: Hit }
   /** An axe going all the way round. */
   | { type: 'sweep'; id: string; hits: Hit[] }
   /** A shotgun, fired towards `to`. */
@@ -253,10 +386,26 @@ export type GameEvent =
   | { type: 'aim'; id: string; dir: Vec }
   /** A player who was ready to fire shot an enemy that moved. */
   | { type: 'snap'; id: string; hit: Hit }
-  | { type: 'windup'; id: string; tiles: Vec[] }
+  | { type: 'windup'; id: string; tiles: Vec[]; trick?: Trick }
   | { type: 'smash'; id: string; tiles: Vec[]; hits: Hit[] }
   /** `done` is false for the part before a shot interrupts it. */
   | { type: 'charge'; id: string; path: Vec[]; hits: Hit[]; done: boolean }
+  /** A wind-up of one of the newer kinds lands on those tiles. `to` is where the enemy ends up, and `floor` the whole room's afterwards. */
+  | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[] }
+  /** An enemy looks different from now on. `facing` is always the way it faces now, if it has one. */
+  | { type: 'stance'; id: string; now: Stance; facing?: Vec }
+  /** Someone is thrown, or pulled, to `to`. `hits` has what it did to them and anyone they landed against. */
+  | { type: 'fling'; id: string; target: string; how: 'throw' | 'pull' | 'knock'; to: Vec; hits: Hit[] }
+  /** An enemy takes hold of a player, or lets go. */
+  | { type: 'hold'; id: string; target: string; on: boolean }
+  /** A drone marks a player, or loses them. */
+  | { type: 'mark'; id: string; target: string; on: boolean }
+  /** Helpers arrive. */
+  | { type: 'summon'; id: string; enemies: Enemy[] }
+  /** A barrel lands, with a fuse. `barrels` is the whole room's, afterwards. */
+  | { type: 'lob'; id: string; x: number; y: number; barrels: Barrel[] }
+  /** A boss gives an order to its side. */
+  | { type: 'order'; id: string; order: 'fire' | 'advance' | 'help' }
   /** An enemy fell and left a med cell. */
   | { type: 'drop'; x: number; y: number }
   | { type: 'heal'; id: string; x: number; y: number; amount: number; hp: number }

@@ -1,5 +1,5 @@
 import { GRID_H, GRID_W, NOTICE, PATROL, WEAPONS } from './balance';
-import type { Crate, Enemy, FightState, Unit, Vec } from './types';
+import type { Crate, Enemy, FightState, Player, Unit, Vec } from './types';
 
 const SIZE = GRID_W * GRID_H;
 export const UNREACHED = 255;
@@ -43,7 +43,7 @@ export function cratesOnly(state: FightState): Uint8Array {
 }
 
 /** Marks a tile that takes two steps to enter, where 1 marks one that cannot be entered at all. */
-const SLOW = 2;
+export const SLOW = 2;
 
 /** Everything in the room that affects walking, apart from units: crates, barrels and ice. */
 export function ground(state: FightState): Uint8Array {
@@ -58,22 +58,23 @@ export function distanceField(from: Vec, blocked: Uint8Array, limit = UNREACHED 
   const dist = new Uint8Array(SIZE).fill(UNREACHED);
   const start = tileIndex(from.x, from.y);
   dist[start] = 0;
-  /** Tiles to look at, by how many steps away they are. */
-  const rings: number[][] = [[start]];
-  for (let steps = 0; steps < rings.length; steps++) {
-    for (const at of rings[steps] ?? []) {
+  /** Tiles to look at now, one step later, and two. */
+  let [now, soon, later]: number[][] = [[start], [], []];
+  for (let steps = 0; now!.length || soon!.length; steps++) {
+    for (const at of now!) {
       if (dist[at] !== steps) continue;
       const x = at % GRID_W;
-      const y = (at - x) / GRID_W;
-      for (const [dx, dy] of DIRS) {
-        if (!inBounds(x + dx, y + dy)) continue;
-        const to = tileIndex(x + dx, y + dy);
-        const next = steps + (blocked[to] === SLOW ? 2 : 1);
-        if (blocked[to] === 1 || next > limit || next >= dist[to]!) continue;
+      for (let i = 0; i < 4; i++) {
+        const to = i === 0 ? at + 1 : i === 1 ? at - 1 : i === 2 ? at + GRID_W : at - GRID_W;
+        if (to < 0 || to >= SIZE || (i === 0 && x === GRID_W - 1) || (i === 1 && x === 0) || blocked[to] === 1) continue;
+        const slow = blocked[to] === SLOW;
+        const next = steps + (slow ? 2 : 1);
+        if (next > limit || next >= dist[to]!) continue;
         dist[to] = next;
-        (rings[next] ??= []).push(to);
+        (slow ? later : soon)!.push(to);
       }
     }
+    [now, soon, later] = [soon, later, []];
   }
   return dist;
 }
@@ -143,29 +144,29 @@ function crosses(a: Vec, b: Vec, crate: Vec): boolean {
 }
 
 /** Tiles where a player would be noticed. Empty once they have been. */
-export function noticed(state: FightState): Uint8Array {
+export function noticed(state: FightState, player?: Player): Uint8Array {
   const zone = new Uint8Array(SIZE);
   if (state.alertedAt !== null) return zone;
   for (let y = 0; y < state.h; y++) {
     for (let x = 0; x < state.w; x++) {
-      if (state.enemies.some((e) => spots(state, e, { x, y }))) zone[tileIndex(x, y)] = 1;
+      if (state.enemies.some((e) => spots(state, e, { x, y }, player))) zone[tileIndex(x, y)] = 1;
     }
   }
   return zone;
 }
 
-const spots = (state: FightState, eye: Vec, tile: Vec) => distance(eye, tile) <= NOTICE && sees(state, eye, tile);
+const spots = (state: FightState, eye: Vec, tile: Vec, player?: Player) => distance(eye, tile) <= (player?.stats.notice ?? NOTICE) && sees(state, eye, tile);
 
 /** Tiles that are safe now, but where an enemy's next step could notice a player. */
-export function risky(state: FightState): Uint8Array {
+export function risky(state: FightState, player?: Player): Uint8Array {
   const zone = new Uint8Array(SIZE);
   if (state.alertedAt !== null) return zone;
-  const now = noticed(state);
+  const now = noticed(state, player);
   const eyes = state.enemies.flatMap((e) => patrolSteps(state, e));
   for (let y = 0; y < state.h; y++) {
     for (let x = 0; x < state.w; x++) {
       const i = tileIndex(x, y);
-      if (!now[i] && eyes.some((eye) => spots(state, eye, { x, y }))) zone[i] = 1;
+      if (!now[i] && eyes.some((eye) => spots(state, eye, { x, y }, player))) zone[i] = 1;
     }
   }
   return zone;
