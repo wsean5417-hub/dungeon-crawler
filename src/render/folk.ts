@@ -1,7 +1,7 @@
 /** People made of clay: faces, hands, clothes. They stand 1.5 tiles tall with their hips at .68 and their head at 1.34, as `person` in `pose.ts` expects. */
 import { Matrix4, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { both, type Bump, loft, lump, near, paint, range, type Ring, sheet, slab, step, tube } from './clay';
-import { ball, glow, held, LEATHER, move, type Part, plain, STEEL, type Stuff, V } from './real';
+import { ball, glow, held, LEATHER, limbs, move, type Part, plain, STEEL, type Stuff, V } from './real';
 
 const clothPanel = (f: (u: number, v: number) => Vector3, s: number) => sheet(s > 0 ? (u, v) => f(1 - u, v) : f, 11, 4, 0.012);
 export const HEAD = V(0.03, 1.335, 0);
@@ -88,6 +88,11 @@ export function head({ skin, hair = '#2a1d14', jaw = 1, nose = 1, gaunt = 0, ang
 export const mop = (color: string, long = 0, rough = 1): Part => [loft([[0.012, 1.505, 0, 0.012], [-0.002, 1.488, 0, 0.066, 0.075], [-0.01, 1.43, 0, 0.106, 0.112], [-0.032, 1.36, 0, 0.113, 0.1], [-0.052, 1.29, 0, 0.1, 0.082], [-0.06, 1.24 - long, 0, 0.085 + long * 0.12, 0.05]],
   { sides: 24, fine: 2, shape: (a, t) => 1 + rough * 0.035 * Math.sin(a * 11 + t * 6) }), [color, 0.75, 0, 0, 1.4]];
 
+/** A hand is not something held in a hand. */
+const empty = (part: Part): Part => {
+  delete part[0].userData.grip;
+  return part;
+};
 /** A closed hand round a bar through `grip`, which runs along `way`. The arm comes from `elbow`. */
 export function fist(grip: Vector3, way: Vector3, elbow: Vector3, stuff: Stuff, size = 1): Part[] {
   const x = way.clone().normalize();
@@ -98,7 +103,7 @@ export function fist(grip: Vector3, way: Vector3, elbow: Vector3, stuff: Stuff, 
     [slab(0.09, 0.05, 0.062, 0, -0.026, 0.004, 0.02), stuff],
     ...range(4).map((i): Part => [new TorusGeometry(0.03, 0.0135, 5, 9, 4.6).rotateY(Math.PI / 2).rotateX(i * 0.06 - 0.3).translate(-0.034 + i * 0.0225, 0, 0), stuff]),
     [tube([V(0.045, -0.03, 0.022), V(0.05, 0.002, 0.038), V(0.036, 0.026, 0.034)], 0.016, 0.012, 7), stuff],
-  ], how);
+  ], how).map(empty);
 }
 /** An open hand. The palm faces `palm`. */
 export function hand(wrist: Vector3, way: Vector3, palm: Vector3, stuff: Stuff, { size = 1, claw = 0, curl = 0.35, nails }: { size?: number; claw?: number; curl?: number; nails?: Stuff } = {}): Part[] {
@@ -115,7 +120,7 @@ export function hand(wrist: Vector3, way: Vector3, palm: Vector3, stuff: Stuff, 
     if (claw) parts.push([tube([tip, tip.clone().addScaledVector(dir, claw * 0.6).add(V(0, 0, claw * 0.35)), tip.clone().addScaledVector(dir, claw * 0.8).add(V(0, 0, claw))], 0.011, 0.001, 6), nails ?? stuff]);
   }
   parts.push([tube([V(0.02, 0.035, 0.005), V(0.05, 0.062, 0.02), V(0.082, 0.066, 0.035)], 0.017, 0.011, 7), stuff]);
-  return held(parts, how);
+  return held(parts, how).map(empty);
 }
 
 /** An arm in a sleeve that creases at the elbow. `bare` is how much of it, from the hand up, has no sleeve. */
@@ -125,9 +130,9 @@ export function sleeve(from: Vector3, elbow: Vector3, wrist: Vector3, stuff: Stu
   const line: [Vector3, number][] = [[top, 0.066], [top.clone().lerp(elbow, 0.12), 0.0705], [from.clone().lerp(elbow, 0.45).add(V(0.006, 0, 0.004 * s)), 0.06], [elbow, 0.047], [elbow.clone().lerp(wrist, 0.3), 0.05], [wrist, 0.032]];
   const rings = (grow: number, upTo: number) => line.slice(0, upTo).map(([p, r]): Ring => [p.x, p.y, p.z, r * size * grow]);
   const folds = (a: number, t: number) => 1 + 0.045 * Math.sin(t * 40 + Math.sin(a) * 2);
-  if (!bare) return [[loft(rings(1, 6), { sides: 12, fine: 4, shape: folds }), stuff]];
+  if (!bare) return limbs([[loft(rings(1, 6), { sides: 12, fine: 4, shape: folds }), stuff]], from, elbow, wrist);
   const cut = bare > 0.6 ? 3 : 4;
-  return [[loft(rings(0.93, 6).slice(2), { sides: 12 }), skin!], [new SphereGeometry(0.0725 * size, 12, 8).translate(top.x, top.y, top.z), stuff], [loft(rings(1.09, cut), { sides: 14, fine: 4, ends: 'flat', shape: folds }), stuff]];
+  return limbs([[loft(rings(0.93, 6).slice(2), { sides: 12 }), skin!], [new SphereGeometry(0.0725 * size, 12, 8).translate(top.x, top.y, top.z), stuff], [loft(rings(1.09, cut), { sides: 14, fine: 4, ends: 'flat', shape: folds }), stuff]], from, elbow, wrist);
 }
 
 export interface Outfit {
@@ -287,11 +292,13 @@ export function plateArm(from: Vector3, elbow: Vector3, wrist: Vector3, way: Vec
   const band = (a: Vector3, b: Vector3, r0: number, r1: number, n: number): Part => [loft([[a.x, a.y, a.z, r0 * size], [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, ((r0 + r1) / 2 + 0.003) * size], [b.x, b.y, b.z, r1 * size]], { sides: 13, fine: 4, ends: 'flat', shape: lames(n, 0.07) }), metal];
   const reach = wrist.clone().add(wrist.clone().sub(elbow).normalize().multiplyScalar(0.05));
   return [
+    ...limbs([
     [loft([[from.x, from.y, from.z, 0.06 * size], [elbow.x, elbow.y, elbow.z, 0.046 * size], [wrist.x, wrist.y, wrist.z, 0.034 * size]], { sides: 8, fine: 3 }), under],
     band(from.clone().lerp(elbow, 0.25), from.clone().lerp(elbow, 0.85), 0.07, 0.056, 3),
     [ball(0.056 * size, elbow.x, elbow.y, elbow.z, [1.05, 1, 1], 12), trim],
     band(elbow.clone().lerp(wrist, 0.15), cuff, 0.056, 0.05, 1),
     band(wrist, cuff, 0.042, 0.066, 2),
+    ], from, elbow, wrist),
     // Shoulder: three plates, one over another.
     ...range(3).map((i): Part => [new SphereGeometry((0.112 - i * 0.008) * size, 18, 7, 0, Math.PI * 2, 0, Math.PI / 2.1).scale(1.08, 0.82, 1).rotateX((0.35 + i * 0.32) * s).translate(from.x, from.y + 0.025 - i * 0.035, from.z + (0.012 + i * 0.012) * s), i === 0 ? trim : metal]),
     ...(way ? fist(reach, way, elbow, metal, 1.05 * size) : []),

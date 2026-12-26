@@ -16,6 +16,7 @@ import { nextTip } from './ui/tips';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
 import { lookFor } from './render/looks';
 import type { Look } from './render/theme';
+import { CHOSEN, prepare } from './render/moves/chosen';
 import { playEvents } from './render/playback';
 import { type Spot, View } from './render/view';
 
@@ -1048,7 +1049,9 @@ if (import.meta.env.MODE === 'e2e') {
 
 // Last, so that everything above is ready to use.
 try {
+  prepare(CHOSEN);
   view = new View($<HTMLCanvasElement>('view'), $('labels'));
+  view.moves = CHOSEN;
   tour = new Tour(view, $('view'), (name) => {
     $('tour').hidden = false;
     $('tour-text').textContent = name || 'Drag to turn, scroll or pinch to zoom, press anything for a close look';

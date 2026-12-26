@@ -1,0 +1,540 @@
+/**
+ * Joints, for animations that need more than the small bends in `pose.ts`: an elbow, a knee, a gun brought to the shoulder.
+ * Every point of a model goes along with one or two bones. Where the bones are is worked out here, from where the hands
+ * and feet should be, twelve times a second and only while something is being acted out.
+ *
+ * Off unless something needs it, and then every model and shader is exactly as it was without this file.
+ */
+import { Box3, BufferAttribute, type BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+
+export const rig = { on: false };
+
+/** The most any body needs. */
+export const BONES = 16;
+const [HIPS, CHEST, SKULL] = [0, 1, 2];
+/** The first of three: upper arm, forearm, hand. Thigh, shin, foot. */
+const ARM = { R: 3, L: 6 };
+const LEG = { R: 9, L: 12 };
+
+/** Models face along x, so their right hand is at positive z. */
+export type Side = 'R' | 'L';
+/** What an arm was drawn through. Written on its parts by `arm`, `sleeve` and `plateArm`. */
+export interface Limb { from: Vector3; elbow: Vector3; to: Vector3; hand?: boolean }
+interface Arm extends Limb {
+  /** How whatever is in the hand was put there: its long side is x. */
+  grip: Matrix4 | null;
+  /** How far that reaches from the hand, both ways along x, and how high its top edge is there. */
+  tip: number;
+  tail: number;
+  top: number;
+}
+interface Leg { hip: Vector3; knee: Vector3; ankle: Vector3 }
+export interface Skeleton {
+  /** How much larger the model was made afterwards. */
+  by: number;
+  hips: Vector3;
+  waist: Vector3;
+  neck: Vector3;
+  arms: Partial<Record<Side, Arm>>;
+  legs: Record<Side, Leg>;
+  /** Both hands are on the same thing. */
+  both: boolean;
+}
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
+const smooth = (from: number, to: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+const sideOf = (z: number): Side => (z >= 0 ? 'R' : 'L');
+const sign = (s: Side) => (s === 'R' ? 1 : -1);
+
+const LIKE_A_PERSON = {
+  hips: V(0, 0.7, 0), waist: V(0, 0.77, 0), neck: V(0, 1.19, 0),
+  leg: { hip: V(0, 0.68, 0.1), knee: V(0.05, 0.4, 0.12), ankle: V(-0.01, 0.1, 0.135) },
+};
+const LIKE_A_BRUTE = {
+  hips: V(0, 0.6, 0), waist: V(0, 0.72, 0), neck: V(0.12, 1.12, 0),
+  leg: { hip: V(0, 0.52, 0.19), knee: V(0.05, 0.3, 0.21), ankle: V(0, 0.09, 0.23) },
+  arm: { from: V(0, 1.12, 0.4), elbow: V(0.11, 0.77, 0.53), to: V(0.3, 0.4, 0.49) },
+};
+const mirrored = (v: Vector3, s: Side) => V(v.x, v.y, v.z * sign(s));
+
+type Bound = [a: number, b: number, much: number];
+const box = new Box3();
+
+/** Says for each point of a model which bones it goes along with. Called before the parts are joined and scaled. */
+export function bind(parts: [BufferGeometry, unknown][], build: string, by: number): void {
+  const heavy = build === 'brute';
+  if (!heavy && !['person', 'big', 'huge'].includes(build)) return;
+  const like = heavy ? LIKE_A_BRUTE : LIKE_A_PERSON;
+  const arms: Skeleton['arms'] = {};
+  for (const [g] of parts) {
+    const limb = g.userData.limb as Limb | undefined;
+    if (limb) arms[sideOf(limb.from.z)] ??= { ...limb, grip: null, tip: 0, tail: 0, top: 0 };
+  }
+  if (heavy) for (const s of ['R', 'L'] as const) arms[s] = { from: mirrored(LIKE_A_BRUTE.arm.from, s), elbow: mirrored(LIKE_A_BRUTE.arm.elbow, s), to: mirrored(LIKE_A_BRUTE.arm.to, s), grip: null, tip: 0, tail: 0, top: 0 };
+
+  const own = parts.map(([g]) => {
+    const p = g.getAttribute('position') as BufferAttribute;
+    const c = box.setFromBufferAttribute(p).getCenter(V(0, 0, 0));
+    const { min, max } = box.clone();
+    const size = max.clone().sub(min);
+    const about = g.userData.about as Vector3 | undefined;
+    /** The hand that holds it, if one does. */
+    let holds: Side | null = null;
+    if (about) {
+      let nearest = heavy ? 0.4 : 0.17;
+      for (const s of ['R', 'L'] as const) {
+        const far = arms[s]?.to.distanceTo(about) ?? Infinity;
+        if (far < nearest) [holds, nearest] = [s, far];
+      }
+    }
+    const how = g.userData.grip as Matrix4 | undefined;
+    if (holds && how) {
+      const arm = arms[holds]!;
+      arm.grip ??= how;
+      const back = how.clone().invert();
+      const v = V(0, 0, 0);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(back);
+        if (v.x > arm.tip) arm.top = v.y;
+        arm.tip = Math.max(arm.tip, v.x);
+        arm.tail = Math.min(arm.tail, v.x);
+      }
+    }
+    return { g, p, c, min, max, size, about, holds };
+  });
+
+  const skeleton: Skeleton = {
+    by,
+    hips: like.hips, waist: like.waist, neck: like.neck, arms,
+    legs: { R: like.leg, L: { hip: mirrored(like.leg.hip, 'L'), knee: mirrored(like.leg.knee, 'L'), ankle: mirrored(like.leg.ankle, 'L') } },
+    both: false,
+  };
+  // A second hand near the line of what the first one holds is on it too.
+  for (const [a, b] of [['R', 'L'], ['L', 'R']] as const) {
+    const [one, other] = [arms[a], arms[b]];
+    if (!one?.grip || !other || other.grip) continue;
+    const v = other.to.clone().applyMatrix4(one.grip.clone().invert());
+    if (Math.hypot(v.y, v.z) < 0.13 && v.x < one.tip) skeleton.both = true;
+  }
+
+  const [hipY, kneeY, ankleY] = [like.leg.hip.y, like.leg.knee.y, like.leg.ankle.y];
+  const wide = heavy ? 0.08 : 0.04;
+  /** An arm bends at the elbow, along the line halfway between both parts of it. */
+  const alongArm = (limb: Limb, s: Side) => {
+    const way = limb.to.clone().sub(limb.elbow).normalize().add(limb.elbow.clone().sub(limb.from).normalize()).normalize();
+    return (v: Vector3): Bound => [ARM[s], ARM[s] + 1, smooth(-wide, wide, (v.x - limb.elbow.x) * way.x + (v.y - limb.elbow.y) * way.y + (v.z - limb.elbow.z) * way.z)];
+  };
+  const alongLeg = (s: Side) => (v: Vector3): Bound =>
+    v.y > (hipY + kneeY) / 2 ? [HIPS, LEG[s], smooth(hipY + 0.05, hipY - 0.06, v.y)]
+    : v.y > (kneeY + ankleY) / 2 ? [LEG[s], LEG[s] + 1, smooth(kneeY + 0.04, kneeY - 0.04, v.y)]
+    : [LEG[s] + 1, LEG[s] + 2, smooth(ankleY + 0.035, ankleY - 0.025, v.y)];
+
+  for (const { g, p, c, min, max, size, about, holds } of own) {
+    const limb = g.userData.limb as Limb | undefined;
+    const head = about ? about.distanceTo(heavy ? V(0.3, 1.22, 0) : V(0.03, 1.335, 0)) < 0.12 : heavy ? c.y > 1.05 && c.x > 0.15 && Math.abs(c.z) < 0.3 : c.y > 1.2 && Math.hypot(c.x, c.z) < 0.26;
+    let where: (v: Vector3) => Bound;
+    if (holds) where = () => [ARM[holds] + 2, 0, 0];
+    else if (limb) where = limb.hand ? () => [ARM[sideOf(limb.from.z)] + 2, 0, 0] : alongArm(limb, sideOf(limb.from.z));
+    else if (head) where = () => [SKULL, 0, 0];
+    else if (heavy && Math.abs(c.z) > 0.36 && c.y > 0.25) {
+      const s = sideOf(c.z);
+      where = alongArm(arms[s]!, s);
+    } else if (about) where = () => [about.y > like.waist.y ? CHEST : HIPS, 0, 0];
+    else if (c.y < like.waist.y && min.y < hipY - 0.02 && Math.abs(c.z) > 0.05 && size.z < (heavy ? 0.45 : 0.24) && min.z * max.z > -0.004) {
+      const leg = alongLeg(sideOf(c.z));
+      // Whatever is stiff, such as a knee plate, does not bend in the middle.
+      const stiff = size.y < 0.16 ? leg(c) : null;
+      const one: Bound | null = stiff && [stiff[2] > 0.5 ? stiff[1] : stiff[0], 0, 0];
+      where = one ? () => one : leg;
+    } else if (min.y < hipY - 0.02 && c.y < like.waist.y + 0.05) {
+      // Cloth across both legs is pulled along by the nearest one.
+      where = (v) => (v.y > like.waist.y - 0.02 ? [HIPS, CHEST, smooth(-0.04, 0.05, v.y - like.waist.y)] : [HIPS, LEG[sideOf(v.z)], 0.75 * smooth(0.01, 0.12, Math.abs(v.z)) * smooth(hipY + 0.02, hipY - 0.2, v.y)]);
+    } else if (size.y < 0.13) {
+      const bone = c.y > like.waist.y ? CHEST : HIPS;
+      where = () => [bone, 0, 0];
+    } else where = (v) => (v.y > like.neck.y - 0.03 && Math.hypot(v.x, v.z) < 0.12 && !heavy ? [CHEST, SKULL, smooth(-0.03, 0.05, v.y - like.neck.y)] : [HIPS, CHEST, smooth(-0.05, 0.05, v.y - like.waist.y)]);
+    const to = new Float32Array(p.count * 3);
+    const v = V(0, 0, 0);
+    for (let i = 0; i < p.count; i++) to.set(where(v.fromBufferAttribute(p, i)), i * 3);
+    g.setAttribute('bone', new BufferAttribute(to, 3));
+  }
+  const first = parts[0];
+  if (first) first[0].userData.skeleton = skeleton;
+}
+
+/** Goes into a vertex shader, before the bends. */
+export const RIG_CODE = `
+uniform vec4 bones[${BONES * 3}];
+uniform float rigged;
+attribute vec3 bone;
+vec3 rigTurn(vec3 v, float w) {
+  if (rigged < .5) return v;
+  vec4 p = vec4(v, w);
+  int a = int(bone.x + .5) * 3, b = int(bone.y + .5) * 3;
+  vec3 one = vec3(dot(bones[a], p), dot(bones[a + 1], p), dot(bones[a + 2], p));
+  if (bone.z <= 0.) return one;
+  return mix(one, vec3(dot(bones[b], p), dot(bones[b + 1], p), dot(bones[b + 2], p)), bone.z);
+}
+`;
+
+// How a body stands: plain numbers, so that one stance can be turned into another bit by bit.
+
+export type P3 = [x: number, y: number, z: number];
+/**
+ * Where a hand is and how it holds what it holds. `way` is where the long side points, and `edge` where its top edge does:
+ * the sights of a gun, or the way a blade cuts. Goes along with the chest, unless it is `free`.
+ */
+export interface Hand { p?: P3; way?: P3; edge?: P3; free?: boolean }
+export interface Stance {
+  /** Moves the hips: forwards, up, and to the right. */
+  hip?: P3;
+  /** Turns the hips to the right, tips them forwards, and rolls them to the right. */
+  turn?: number;
+  tip?: number;
+  roll?: number;
+  /** The same for the chest, on top of that. */
+  twist?: number;
+  lean?: number;
+  side?: number;
+  /** The head: down, to the right, and tilted. It keeps looking ahead by itself. */
+  nod?: number;
+  look?: number;
+  tilt?: number;
+  /** Moves a foot: forwards, up, to the right, and how far the toes point down. From where it stood, wherever the body has gone. */
+  footR?: [x: number, y: number, z: number, toes?: number];
+  footL?: [x: number, y: number, z: number, toes?: number];
+  R?: Hand | null;
+  L?: Hand | null;
+  /** The left hand stays on what the right one holds. */
+  both?: number;
+  /** Which way the elbow points, if not as usual. */
+  elbowR?: P3;
+  elbowL?: P3;
+  /** Everything together: how far it has gone forwards from where it stood, up, and to the right. */
+  go?: number;
+  up?: number;
+  aside?: number;
+  /** Topples forwards, rolls to the right, and spins, all about the feet. */
+  fall?: [forwards: number, roll?: number, spin?: number];
+  /** Squashed is less than 1. */
+  tall?: number;
+}
+const N = 60;
+const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46 } as const;
+export type Numbers = Float64Array;
+
+const UP = V(0, 1, 0);
+const m1 = new Matrix4();
+const m2 = new Matrix4();
+const q1 = new Quaternion();
+const q2 = new Quaternion();
+const spare = Array.from({ length: 14 }, () => V(0, 0, 0));
+/** Turned about y, then tipped forwards, then rolled, all about a point. */
+function joint(out: Matrix4, about: Vector3, turn: number, tip: number, roll: number, dx = 0, dy = 0, dz = 0): Matrix4 {
+  q1.setFromAxisAngle(UP, -turn);
+  q1.multiply(q2.setFromAxisAngle(spare[0]!.set(0, 0, 1), -tip));
+  q1.multiply(q2.setFromAxisAngle(spare[0]!.set(1, 0, 0), roll));
+  out.makeRotationFromQuaternion(q1);
+  const v = spare[0]!.copy(about).applyMatrix4(out);
+  return out.setPosition(about.x - v.x + dx, about.y - v.y + dy, about.z - v.z + dz);
+}
+
+export function restOf(sk: Skeleton): Numbers {
+  const n = new Float64Array(N);
+  n[AT.both] = sk.both ? 1 : 0;
+  n[AT.tall] = 1;
+  for (const s of ['R', 'L'] as const) {
+    const arm = sk.arms[s];
+    if (!arm) continue;
+    if (arm.grip) {
+      q1.setFromRotationMatrix(arm.grip);
+      spare[0]!.setFromMatrixPosition(arm.grip).toArray(n, AT[s]);
+    } else {
+      q1.identity();
+      arm.to.toArray(n, AT[s]);
+    }
+    q1.toArray(n, AT[s] + 3);
+  }
+  return n;
+}
+
+const pelvis = new Matrix4();
+const chest = new Matrix4();
+const skull = new Matrix4();
+function trunk(sk: Skeleton, n: Numbers): void {
+  joint(pelvis, sk.hips, n[AT.turn]!, n[AT.tip]!, n[AT.roll]!, n[AT.hip], n[AT.hip + 1], n[AT.hip + 2]);
+  chest.multiplyMatrices(pelvis, joint(m1, sk.waist, n[AT.twist]!, n[AT.lean]!, n[AT.side]!));
+}
+
+/** Everything a stance says is written over `from`. What it leaves out stays as it was, and hands stay where they were on the chest. */
+export function stand(sk: Skeleton, from: Numbers, s: Stance): Numbers {
+  const n = new Float64Array(from);
+  trunk(sk, from);
+  const before = chest.clone().invert();
+  const put = (i: number, v: number | readonly (number | undefined)[] | undefined) => {
+    if (typeof v === 'number') n[i] = v;
+    else v?.forEach((x, k) => (n[i + k] = x ?? 0));
+  };
+  for (const key of ['hip', 'turn', 'tip', 'roll', 'twist', 'lean', 'side', 'nod', 'look', 'tilt', 'footR', 'footL', 'go', 'up', 'aside', 'fall', 'both', 'tall'] as const) put(AT[key], s[key]);
+  trunk(sk, n);
+  const rest = restOf(sk);
+  for (const side of ['R', 'L'] as const) {
+    const hand = s[side];
+    const i = AT[side];
+    // As a place and a turn, on the chest.
+    const place = V(0, 0, 0);
+    const turn = new Quaternion();
+    if (hand === null) {
+      place.fromArray(rest, i);
+      turn.fromArray(rest, i + 3);
+    } else {
+      place.fromArray(from, i).applyMatrix4(before);
+      turn.fromArray(from, i + 3).premultiply(q1.setFromRotationMatrix(before));
+    }
+    const { p, way, edge, free } = hand ?? {};
+    if (p) place.set(...p);
+    if (way || edge) {
+      const x = way ? V(...way).normalize() : V(1, 0, 0).applyQuaternion(turn);
+      const y = edge ? V(...edge) : V(0, 1, 0);
+      y.addScaledVector(x, -y.dot(x));
+      if (y.lengthSq() < 1e-4) y.set(-x.y, x.x, 0);
+      y.normalize();
+      turn.setFromRotationMatrix(m1.makeBasis(x, y, x.clone().cross(y)));
+    }
+    if (free) {
+      // Only what was said is measured from the floor.
+      if (!p) place.applyMatrix4(chest);
+      if (!way && !edge) turn.premultiply(q1.setFromRotationMatrix(chest));
+    } else {
+      place.applyMatrix4(chest);
+      turn.premultiply(q1.setFromRotationMatrix(chest));
+    }
+    place.toArray(n, i);
+    turn.toArray(n, i + 3);
+    const elbow = side === 'R' ? s.elbowR : s.elbowL;
+    if (elbow) put(AT[side === 'R' ? 'elbowR' : 'elbowL'], [...elbow, 1]);
+    if (hand === null) n[AT[side === 'R' ? 'elbowR' : 'elbowL'] + 3] = 0;
+  }
+  return n;
+}
+
+export function between(a: Numbers, b: Numbers, k: number, out: Numbers): Numbers {
+  for (let i = 0; i < N; i++) out[i] = a[i]! + (b[i]! - a[i]!) * k;
+  for (const s of ['R', 'L'] as const) {
+    const i = AT[s] + 3;
+    q1.fromArray(a, i).slerp(q2.fromArray(b, i), k).toArray(out, i);
+  }
+  return out;
+}
+
+const basis = new Matrix4();
+/** The turn that takes one pair of directions to another. */
+function frame(out: Matrix4, along: Vector3, normal: Vector3): Matrix4 {
+  const x = spare[1]!.copy(along).normalize();
+  const z = spare[2]!.copy(normal).addScaledVector(x, -normal.dot(x));
+  if (z.lengthSq() < 1e-10) z.set(0, 0, 1).addScaledVector(x, -x.z);
+  z.normalize();
+  return out.makeBasis(x, spare[3]!.crossVectors(z, x), z);
+}
+/** Moves a bone from where it was drawn, `a0` to `b0`, to between `a` and `b`. */
+function carry(out: Matrix4, a0: Vector3, b0: Vector3, n0: Vector3, a: Vector3, b: Vector3, n: Vector3): void {
+  frame(basis, spare[4]!.subVectors(b0, a0), n0).transpose();
+  frame(out, spare[4]!.subVectors(b, a), n).multiply(basis);
+  const v = spare[4]!.copy(a0).applyMatrix4(out);
+  out.setPosition(a.x - v.x, a.y - v.y, a.z - v.z);
+}
+/** Bends a limb of two bones so that its end is at `end`, or as near as it can. The joint goes towards `pole`. Returns how far short it fell. */
+function reach(upper: Matrix4, lower: Matrix4, a0: Vector3, b0: Vector3, c0: Vector3, a: Vector3, end: Vector3, pole: Vector3): number {
+  const [l1, l2] = [a0.distanceTo(b0), b0.distanceTo(c0)];
+  const way = spare[5]!.subVectors(end, a);
+  const far = way.length() || 1e-6;
+  const most = (l1 + l2) * 0.999;
+  const d = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(far, most));
+  way.divideScalar(far);
+  const out = spare[6]!.copy(pole).addScaledVector(way, -pole.dot(way));
+  if (out.lengthSq() < 1e-8) out.set(-way.y, way.x, 0.01);
+  out.normalize();
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  const b = spare[7]!.copy(a).addScaledVector(way, x).addScaledVector(out, y);
+  const c = spare[8]!.copy(a).addScaledVector(way, d);
+  const n = spare[12]!.crossVectors(way, out);
+  const n0 = spare[9]!.set(0, 0, 1);
+  const bend0 = spare[13]!.copy(b0).sub(a0);
+  const straight = spare[10]!.subVectors(c0, a0).normalize();
+  bend0.addScaledVector(straight, -bend0.dot(straight));
+  if (bend0.lengthSq() > 1e-8) n0.crossVectors(straight, bend0);
+  carry(upper, a0, b0, n0, a, b, n);
+  carry(lower, b0, c0, n0, b, c, n);
+  return Math.max(0, far - most);
+}
+
+/** The bones of one body, ready for the graphics card. */
+export class Rig {
+  readonly bones = { value: new Float32Array(BONES * 12) };
+  readonly rigged = { value: 0 };
+  /** Where what is held ended up: takes a point of it, along its own sides, to the model. */
+  readonly holds: Record<Side, Matrix4> = { R: new Matrix4(), L: new Matrix4() };
+  /** The most that a hand or foot could not reach, for finding stances that are impossible. */
+  strain = 0;
+  /** The middle of the head, and of the chest. */
+  readonly head = V(0, 0, 0);
+  readonly heart = V(0, 0, 0);
+  get chestTurn(): Matrix4 {
+    return this.all[CHEST]!;
+  }
+  private readonly all = Array.from({ length: BONES }, () => new Matrix4());
+  private readonly now: Numbers = new Float64Array(N);
+
+  rest(): void {
+    this.rigged.value = 0;
+  }
+
+  set(sk: Skeleton, given: Numbers): void {
+    const { all } = this;
+    const n = this.now;
+    n.set(given);
+    this.strain = 0;
+    this.rigged.value = 1;
+    trunk(sk, n);
+    // Low enough for both feet to reach the floor.
+    const ends = { R: V(0, 0, 0), L: V(0, 0, 0) };
+    const starts = { R: V(0, 0, 0), L: V(0, 0, 0) };
+    let sink = 0;
+    for (const s of ['R', 'L'] as const) {
+      const { hip, knee, ankle } = sk.legs[s];
+      const i = AT[s === 'R' ? 'footR' : 'footL'];
+      ends[s].copy(ankle).add(spare[0]!.set(n[i]! - n[AT.go]!, n[i + 1]!, n[i + 2]! - n[AT.aside]!));
+      const toes = n[i + 3]!;
+      // On its toes the heel is higher.
+      ends[s].y += Math.max(0, Math.sin(toes)) * 0.12;
+      ends[s].x += Math.max(0, Math.sin(toes)) * 0.05;
+      starts[s].copy(hip).applyMatrix4(pelvis);
+      const long = (hip.distanceTo(knee) + knee.distanceTo(ankle)) * 0.997;
+      const flat = Math.hypot(ends[s].x - starts[s].x, ends[s].z - starts[s].z);
+      const high = Math.sqrt(Math.max(0, long * long - flat * flat));
+      sink = Math.max(sink, starts[s].y - ends[s].y - high);
+    }
+    if (sink > 0) {
+      n[AT.hip + 1] = n[AT.hip + 1]! - sink;
+      for (const s of ['R', 'L'] as const) {
+        starts[s].y -= sink;
+        n[AT[s] + 1] = n[AT[s] + 1]! - sink;
+      }
+      trunk(sk, n);
+    }
+    all[HIPS]!.copy(pelvis);
+    all[CHEST]!.copy(chest);
+    // The head stays level and looks ahead, most of the way.
+    const turned = n[AT.turn]! + n[AT.twist]!;
+    joint(skull, sk.neck, n[AT.look]! - turned * 0.8, n[AT.nod]! - (n[AT.tip]! + n[AT.lean]!) * 0.7, n[AT.tilt]! - (n[AT.roll]! + n[AT.side]!) * 0.6);
+    all[SKULL]!.multiplyMatrices(chest, skull);
+    for (const s of ['R', 'L'] as const) {
+      const { hip, knee, ankle } = sk.legs[s];
+      const i = AT[s === 'R' ? 'footR' : 'footL'];
+      const pole = V(1, 0.05, 0.12 * sign(s)).applyAxisAngle(UP, -n[AT.turn]! * 0.7);
+      this.strain = Math.max(this.strain, reach(all[LEG[s]]!, all[LEG[s] + 1]!, hip, knee, ankle, starts[s], ends[s], pole));
+      joint(all[LEG[s] + 2]!, ankle, 0, n[i + 3]!, 0, ends[s].x - ankle.x, ends[s].y - ankle.y, ends[s].z - ankle.z);
+    }
+    const which = [(sk.arms.L?.grip && !sk.arms.R?.grip ? 'L' : 'R') as Side];
+    which.push(which[0] === 'R' ? 'L' : 'R');
+    for (const s of which) {
+      const arm = sk.arms[s];
+      const other = sk.arms[which[0]!];
+      if (!arm) continue;
+      const [upper, lower, hand] = [all[ARM[s]]!, all[ARM[s] + 1]!, all[ARM[s] + 2]!];
+      const start = V(0, 0, 0).copy(arm.from).applyMatrix4(chest);
+      const end = V(0, 0, 0);
+      const back = m2.copy(arm.grip ?? m1.identity());
+      if (arm.grip) {
+        // Takes the hand along with what it holds.
+        hand.makeRotationFromQuaternion(q1.fromArray(n, AT[s] + 3)).setPosition(n[AT[s]]!, n[AT[s] + 1]!, n[AT[s] + 2]!).multiply(back.invert());
+        end.copy(arm.to).applyMatrix4(hand);
+      } else end.fromArray(n, AT[s]);
+      const shared = s === which[1] ? n[AT.both]! : 0;
+      if (shared > 0) end.lerp(V(0, 0, 0).copy(arm.to).applyMatrix4(all[ARM[which[0]!] + 2]!), shared);
+      const pole = V(0, 0, 0);
+      const k = AT[s === 'R' ? 'elbowR' : 'elbowL'];
+      // As it was drawn, as far as nothing else is said.
+      const line = spare[0]!.subVectors(arm.to, arm.from).normalize();
+      pole.subVectors(arm.elbow, arm.from);
+      pole.addScaledVector(line, -pole.dot(line)).normalize().transformDirection(chest);
+      if (n[k + 3]! > 0) pole.lerp(spare[0]!.set(n[k]!, n[k + 1]!, n[k + 2]!).normalize(), n[k + 3]!);
+      const short = reach(upper, lower, arm.from, arm.elbow, arm.to, start, end, pole);
+      this.strain = Math.max(this.strain, short);
+      if (arm.grip) {
+        // Out of reach: it comes along with the hand rather than floating off.
+        const got = spare[0]!.copy(arm.to).applyMatrix4(lower);
+        hand.elements[12]! += got.x - end.x;
+        hand.elements[13]! += got.y - end.y;
+        hand.elements[14]! += got.z - end.z;
+        this.holds[s].multiplyMatrices(hand, arm.grip);
+      } else if (shared > 0.5 && other?.grip) {
+        // Turned with what it helps to hold.
+        const got = spare[0]!.copy(arm.to).applyMatrix4(lower);
+        hand.copy(all[ARM[which[0]!] + 2]!);
+        const at = spare[1]!.copy(arm.to).applyMatrix4(hand);
+        hand.elements[12]! += got.x - at.x;
+        hand.elements[13]! += got.y - at.y;
+        hand.elements[14]! += got.z - at.z;
+      } else hand.copy(lower);
+    }
+    // Falling over, all in one piece.
+    const [forwards, roll, spin] = [n[AT.fall]!, n[AT.fall + 1]!, n[AT.fall + 2]!];
+    const tall = n[AT.tall]!;
+    if (forwards || roll || spin || tall !== 1) {
+      joint(m2, spare[13]!.set(0, 0, 0), spin, forwards, roll);
+      if (tall !== 1) m2.multiply(m1.makeScale(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall)));
+      for (const m of all) m.premultiply(m2);
+      this.holds.R.premultiply(m2);
+      this.holds.L.premultiply(m2);
+    }
+    this.head.copy(sk.neck).setY(sk.neck.y + 0.15).applyMatrix4(all[SKULL]!);
+    this.heart.copy(sk.waist).setY(sk.waist.y + 0.25).applyMatrix4(all[CHEST]!);
+    const to = this.bones.value;
+    all.forEach(({ elements: e }, i) => {
+      for (let row = 0; row < 3; row++) {
+        const at = i * 12 + row * 4;
+        to[at] = e[row]!;
+        to[at + 1] = e[row + 4]!;
+        to[at + 2] = e[row + 8]!;
+        to[at + 3] = e[row + 12]! * sk.by;
+      }
+    });
+  }
+
+  /** The end of what a hand holds, in the model: a muzzle, or the point of a blade. `k` is 0 at the grip and 1 at the end. */
+  tip(sk: Skeleton, s: Side, k = 1, out = V(0, 0, 0)): Vector3 {
+    const arm = sk.arms[s];
+    if (!arm?.grip) return out.copy(arm?.to ?? this.heart).multiplyScalar(sk.by);
+    return out.set(arm.tip * k, arm.top * 0.6, 0).applyMatrix4(this.holds[s]).multiplyScalar(sk.by);
+  }
+}
+/**
+ * How deep what the hands hold is inside its owner's own head or chest, or how far a hand or foot fell short, in tiles.
+ * Only for checking animations.
+ */
+export function faults(r: Rig, sk: Skeleton): { head: number; chest: number; strain: number } {
+  const out = { head: 0, chest: 0, strain: r.strain };
+  if (!r.rigged.value) return out;
+  const heavy = sk.waist.y < 0.75;
+  const back = r.chestTurn.clone().invert();
+  for (const s of ['R', 'L'] as const) {
+    const arm = sk.arms[s];
+    if (!arm?.grip) continue;
+    for (let i = 0; i <= 24; i++) {
+      const x = arm.tail + ((arm.tip - arm.tail) * i) / 24;
+      if (x > -0.12 && x < 0.12) continue;
+      const v = V(x, 0, 0).applyMatrix4(r.holds[s]);
+      out.head = Math.max(out.head, (heavy ? 0.16 : 0.125) - v.distanceTo(r.head));
+      v.applyMatrix4(back);
+      if (v.y > sk.waist.y && v.y < 1.13) out.chest = Math.max(out.chest, (1 - Math.hypot((v.x + 0.02) / 0.14, v.z / 0.17)) * 0.14);
+    }
+  }
+  return out;
+}
+export const skeletonOf = (g: BufferGeometry): Skeleton | null => (g.userData.skeleton as Skeleton | undefined) ?? null;
+/** How far forwards, up and aside all of it has gone. */
+export const gone = (n: Numbers): P3 => [n[AT.go]!, n[AT.up]!, n[AT.aside]!];

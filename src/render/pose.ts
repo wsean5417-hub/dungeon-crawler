@@ -1,5 +1,6 @@
-import { type MeshStandardMaterial, Vector2 } from 'three';
+import { MeshDepthMaterial, type MeshStandardMaterial, RGBADepthPacking, Vector2 } from 'three';
 import { NOISE, realMaterial } from './real';
+import { Rig, RIG_CODE, rig } from './rig';
 
 /**
  * Makes one-piece models breathe, look about and walk, by bending them on the graphics card. Like clay figures
@@ -189,6 +190,12 @@ export class Pose {
   private readonly stride = { value: 0 };
   /** How far the waist is turned, and from 0 to 1 how flat an axe is held. */
   readonly swing = { value: new Vector2() };
+  /** Where every joint is while something is acted out, or null if nothing ever is. */
+  readonly rig: Rig | null = rig.on ? new Rig() : null;
+  /** Its shadow, bent the same way. */
+  readonly depth: MeshDepthMaterial | null = null;
+  /** Its feet are somebody else's business for now. */
+  held = false;
   /** So that no two breathe together. */
   private readonly own = Math.random() * 60;
   private last: { x: number; z: number } | null = null;
@@ -205,7 +212,22 @@ export class Pose {
 ${bendCode(build)}`)
         .replace('#include <begin_vertex>\n', '#include <begin_vertex>\ntransformed = bend(position, about, surface.w < 0. ? 1. : 0.);\n');
       // Light falls on it the way it is turned.
+      if (this.rig) {
+        Object.assign(s.uniforms, { bones: this.rig.bones, rigged: this.rig.rigged });
+        s.vertexShader = s.vertexShader
+          .replace('#include <common>', `#include <common>\n${RIG_CODE}`)
+          .replace('glance *= 1. - walk;', 'glance *= (1. - walk) * (1. - rigged);')
+          .replace('bend(position,', 'bend(rigTurn(position, 1.),')
+          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rigTurn(objectNormal, 0.);');
+      }
       if (build === 'crab') s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.xz = turn(objectNormal.xz, vec2(0.), walk * 1.57);');
+    };
+    if (!this.rig) return;
+    const { bones, rigged } = this.rig;
+    this.depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+    this.depth.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { bones, rigged });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG_CODE}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = rigTurn(position, 1.);');
     };
   }
 
@@ -215,6 +237,8 @@ ${bendCode(build)}`)
     this.walk.value = 0;
     this.swing.value.set(0, 0);
     this.material.color.set(0xffffff);
+    this.held = false;
+    this.rig?.rest();
   }
 
   /** `x` and `z` are where it stands now. */
@@ -222,7 +246,7 @@ ${bendCode(build)}`)
     const far = this.last ? Math.hypot(x - this.last.x, z - this.last.z) : 0;
     this.last = { x, z };
     // A long jump is an undo or a shove, not a step.
-    const walking = far > 0.001 && far < 0.8;
+    const walking = far > 0.001 && far < 0.8 && !this.held;
     if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : this.build === 'egg' ? 2 : this.build === 'stilts' ? 1.3 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
     this.walk.value += ((walking ? 1 : 0) - this.walk.value) * Math.min(1, dt * 14);
     this.beat.value = Math.floor((now / 1000 + this.own) * POSES_A_SECOND) / POSES_A_SECOND % 3600;

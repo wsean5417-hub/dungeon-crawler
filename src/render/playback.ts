@@ -1,5 +1,7 @@
+import type { Vector3 } from 'three';
 import { isBoss, isHeavy } from '../engine/worlds';
 import type { GameEvent, Goal, Hit, Stance, Vec } from '../engine/types';
+import type { Act, Move } from './moves/types';
 import { enrage, strike, THROWN } from './stunts';
 import type { UnitView, View } from './view';
 
@@ -12,6 +14,19 @@ const ease = (t: number) => t * (2 - t);
 
 /** What can be the first thing an enemy notices. A barrel that is hit goes off next, so that counts. */
 const BLOWS = new Set(['attack', 'sweep', 'burst', 'shove', 'bang', 'blast']);
+
+/** What was chosen for someone to do this with, or nothing if it looks as it always has. Those who ask for less motion get that too. */
+function chosen(view: View, u: UnitView | undefined, what: string): Move | undefined {
+  if (!u || view.reducedMotion) return undefined;
+  return view.moves[`${u.shape || u.kind}/${what}`] ?? view.moves[`${u.kind}/${what}`];
+}
+/** Runs it. Whatever the blow did is shown when it says so, and in any case before it is over. */
+async function perform(move: Move, act: Omit<Act, 'land' | 'path' | 'tiles' | 'hits'> & Partial<Act>, land: (at?: Vector3) => Promise<unknown>): Promise<void> {
+  let landing: Promise<unknown> | undefined;
+  await move({ hits: [], path: [], tiles: [], ...act, land: (at) => (landing ??= land(at)) });
+  await (landing ?? land());
+}
+const placeOf = (u: UnitView): Vec => ({ x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 });
 
 export interface Listeners {
   hit: (h: Hit) => void;
@@ -50,6 +65,9 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
     on.hit(h);
   };
   let woken = false;
+  /** Everyone it hurt, at once. */
+  const wound = (hits: Hit[], from?: UnitView) => Promise.all(hits.map((h) => impact(view, h, maxHp, onHit, from)));
+  let skip = false;
   for (const [n, e] of events.entries()) {
     if ('id' in e) {
       on.turn(e.id);
@@ -57,27 +75,62 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       if (e.id !== acting && isEnemy(view, e.id)) await view.wait(280);
       acting = e.id;
     }
+    if (skip) {
+      // Done already, as part of what came before.
+      skip = false;
+      if (wake() || woken) await view.wait(500);
+      woken = false;
+      continue;
+    }
     switch (e.type) {
-      case 'move':
+      case 'move': {
+        const u = view.units.get(e.id);
+        const next = events[n + 1];
+        const hip = next?.type === 'attack' && next.id === e.id && next.hip && chosen(view, u, 'hip');
+        const target = hip && view.units.get(next.hit.target);
+        if (u && hip && target) {
+          await perform(hip, { view, u, target, to: placeOf(target), path: e.path, hits: [next.hit] }, () => wound([next.hit], u));
+          view.place(u, e.path.at(-1)!.x, e.path.at(-1)!.y);
+          skip = true;
+          break;
+        }
+        const stroll = chosen(view, u, 'walk');
+        if (u && stroll && e.path.length) {
+          await perform(stroll, { view, u, to: e.path.at(-1)!, path: e.path }, async () => {});
+          view.place(u, e.path.at(-1)!.x, e.path.at(-1)!.y);
+          break;
+        }
         await walk(view, view.units.get(e.id), e.path, isEnemy(view, e.id) ? 170 : 110);
         break;
+      }
       case 'undo': {
         const u = view.units.get(e.id);
         if (u) view.place(u, e.x, e.y);
         break;
       }
       case 'attack':
-        await attack(view, e.id, e.style, e.hit, maxHp, onHit);
+        await attack(view, e.id, e.style, e.hit, maxHp, onHit, e.hip ? 'hip' : undefined);
         break;
       case 'sweep': {
         const u = view.units.get(e.id);
         if (!u) break;
+        const swing = chosen(view, u, 'axe');
+        if (swing) {
+          const spots = e.hits.flatMap((h) => view.units.get(h.target) ?? []);
+          await perform(swing, { view, u, target: spots[0], to: spots[0] ? placeOf(spots[0]) : placeOf(u), hits: e.hits }, () => wound(e.hits, u));
+          break;
+        }
         await cleave(view, u, e.hits, () => Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit))));
         break;
       }
       case 'spray': {
         const u = view.units.get(e.id);
         if (!u) break;
+        const blast = chosen(view, u, 'shotgun');
+        if (blast) {
+          await perform(blast, { view, u, to: e.to, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits }, () => wound(e.hits, u));
+          break;
+        }
         face(u, e.to.x + 0.5, e.to.y + 0.5);
         const { x, z } = u.body.position;
         const length = Math.hypot(e.to.x + 0.5 - x, e.to.y + 0.5 - z) || 1;
@@ -89,45 +142,74 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
           }),
         ]);
         u.body.position.set(x, 0, z);
-        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
         break;
       }
       case 'throw': {
         const u = view.units.get(e.id);
         if (!u) break;
+        const cast = chosen(view, u, 'grenade');
+        if (cast) {
+          await perform(cast, { view, u, to: e }, (at) => view.toss(u, e, at));
+          break;
+        }
         if (u.body.position.x !== e.x + 0.5 || u.body.position.z !== e.y + 0.5) face(u, e.x + 0.5, e.y + 0.5);
         await view.toss(u, e);
         break;
       }
       case 'bang':
         await view.bang(e.x, e.y);
-        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
         break;
       case 'smash': {
         const u = view.units.get(e.id);
         const middle = e.tiles[0];
         if (!u || !middle) break;
+        const pound = chosen(view, u, 'smash');
+        const miss = async () => {
+          view.floatText(e.id, 'Miss', '#f3efe2');
+          await view.wait(300);
+        };
+        if (pound) {
+          await perform(pound, { view, u, to: middle, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits, tiles: e.tiles }, () => (e.hits.length ? wound(e.hits, u) : miss()));
+          break;
+        }
         face(u, middle.x + 0.5, middle.y + 0.5);
         await view.tween(380, (t) => {
           u.body.position.y = Math.sin(t * Math.PI) * 0.7;
           u.shadow.scale.setScalar(1.35 - Math.sin(t * Math.PI) * 0.4);
         });
-        if (e.hits.length) await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        if (e.hits.length) await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
         else {
           view.floatText(e.id, 'Miss', '#f3efe2');
           await view.wait(300);
         }
         break;
       }
-      case 'windup':
-        await view.wait(300);
+      case 'windup': {
+        const u = view.units.get(e.id);
+        const gather = chosen(view, u, `windup ${e.trick ?? 'smash'}`);
+        if (u && gather) await perform(gather, { view, u, to: e.tiles[0] ?? placeOf(u), tiles: e.tiles }, async () => {});
+        else await view.wait(300);
         break;
+      }
       case 'strike': {
         const u = view.units.get(e.id);
         if (!u) break;
+        const trick = chosen(view, u, e.trick);
+        if (trick) {
+          await perform(trick, { view, u, to: e.trick === 'leap' || e.trick === 'dive' || e.trick === 'fastball' || e.trick === 'burst' || e.trick === 'roll' || e.trick === 'lunge' ? e.to : e.tiles[0] ?? e.to, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits, tiles: e.tiles, path: [e.to] }, async () => {
+            view.setFloor(e.floor);
+            if (e.broken) view.breakCrates(e.broken);
+            if (e.hits.length) return wound(e.hits, view.units.get(e.id));
+            view.floatText(e.id, 'Miss', '#f3efe2');
+            return view.wait(250);
+          });
+          break;
+        }
         await strike(view, e);
         view.setFloor(e.floor);
-        if (e.hits.length) await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        if (e.hits.length) await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
         else {
           view.floatText(e.id, 'Miss', '#f3efe2');
           await view.wait(250);
@@ -153,12 +235,18 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         const u = view.units.get(e.target);
         if (!u) break;
         const from = { x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 };
-        await view.tween(260, (t) => {
-          view.place(u, from.x + (e.to.x - from.x) * t, from.y + (e.to.y - from.y) * t);
-          u.body.position.y = Math.sin(t * Math.PI) * (e.how === 'throw' ? 0.8 : 0.2);
-        });
-        view.place(u, e.to.x, e.to.y);
-        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        const by = view.units.get(e.id);
+        const fly = async () => {
+          await view.tween(260, (t) => {
+            view.place(u, from.x + (e.to.x - from.x) * t, from.y + (e.to.y - from.y) * t);
+            u.body.position.y = Math.sin(t * Math.PI) * (e.how === 'throw' ? 0.8 : 0.2);
+          });
+          view.place(u, e.to.x, e.to.y);
+          await wound(e.hits, by);
+        };
+        const hurl = chosen(view, by, e.how);
+        if (by && hurl) await perform(hurl, { view, u: by, target: u, to: from, path: [e.to], hits: e.hits }, fly);
+        else await fly();
         break;
       }
       case 'hold':
@@ -179,10 +267,15 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         break;
       case 'lob': {
         const u = view.units.get(e.id);
-        if (u) {
-          face(u, e.x + 0.5, e.y + 0.5);
-          await view.lob(u, e, 'keg', 1.5);
+        const heave = chosen(view, u, 'keg');
+        const land = async (at?: Vector3) => {
+          await view.lob(u!, e, 'keg', 1.5, at);
           view.effects.dust(e.x, e.y, 0.5);
+        };
+        if (u && heave) await perform(heave, { view, u, to: e }, land);
+        else if (u) {
+          face(u, e.x + 0.5, e.y + 0.5);
+          await land();
         }
         view.setBarrels(e.barrels);
         await view.wait(200);
@@ -190,14 +283,26 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       }
       case 'order':
         view.floatText(e.id, ORDERS[e.order], '#ffd166');
-        await view.wait(450);
+        const shout = chosen(view, view.units.get(e.id), 'order');
+        if (shout) await perform(shout, { view, u: view.units.get(e.id)!, to: placeOf(view.units.get(e.id)!) }, async () => {});
+        else await view.wait(450);
         break;
       case 'charge': {
         const u = view.units.get(e.id);
         if (!u) break;
+        const rush = chosen(view, u, 'charge');
+        if (rush && e.path.length) {
+          await perform(rush, { view, u, to: e.path.at(-1)!, path: e.path, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits }, () => wound(e.hits, u));
+          view.place(u, e.path.at(-1)!.x, e.path.at(-1)!.y);
+          if (!e.hits.length && e.done) {
+            view.floatText(e.id, 'Miss', '#f3efe2');
+            await view.wait(300);
+          }
+          break;
+        }
         // Fast, so it reads as a rush rather than a walk. Everyone in the lane is hit as it passes.
         await walk(view, u, e.path, 45);
-        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
         if (!e.hits.length && e.done) {
           view.floatText(e.id, 'Miss', '#f3efe2');
           await view.wait(300);
@@ -227,6 +332,19 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         const by = { x: e.to.x + 0.5 - ax, y: e.to.y + 0.5 - az };
         const long = Math.max(Math.abs(dx), Math.abs(dz), 1);
         const blocked = e.hits.length > 0;
+        const push = e.shot ? undefined : chosen(view, from, 'shove');
+        if (push) {
+          await perform(push, { view, u: from, target: u, to: placeOf(u), path: [e.to], hits: e.hits }, async () => {
+            await view.tween(blocked ? 170 : 230, (t) => {
+              const bounce = blocked ? (Math.sin(t * Math.PI) * 0.25) / long : 0;
+              view.place(u, ax - 0.5 + by.x * ease(t) + dx * bounce, az - 0.5 + by.y * ease(t) + dz * bounce);
+            });
+            view.place(u, e.to.x, e.to.y);
+            await wound(e.hits, from);
+          });
+          if (e.stunned) await stun(view, e.target);
+          break;
+        }
         await view.tween(190, (t) => {
           const k = Math.sin(t * Math.PI) * 0.35;
           if (!e.shot) from.body.position.set(x + dx * k, 0, z + dz * k);
@@ -236,13 +354,12 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         });
         from.body.position.set(x, 0, z);
         view.place(u, e.to.x, e.to.y);
-        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
-        if (e.stunned) view.floatText(e.target, 'Stunned', '#ffd166');
+        await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
+        if (e.stunned) await stun(view, e.target, false);
         break;
       }
       case 'stunned':
-        view.floatText(e.id, 'Stunned', '#ffd166');
-        await view.wait(350);
+        await stun(view, e.id);
         break;
       case 'patrol':
         // All at once, so waiting for them is quick.
@@ -255,13 +372,18 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'burst': {
         const u = view.units.get(e.id);
         if (!u) break;
+        const fire = e.style === 'gun' && chosen(view, u, u.kit?.gun ?? 'gun');
+        if (fire) {
+          await perform(fire, { view, u, to: e }, async () => {});
+          break;
+        }
         face(u, e.x + 0.5, e.y + 0.5);
         if (e.style === 'gun') await view.shot(u, e);
         break;
       }
       case 'blast':
         await view.blast(e.x, e.y, e.floor, e.broken);
-        await Promise.all(e.hits.map((h) => impact(view, h, maxHp, onHit)));
+        await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
         break;
       case 'floor':
         view.setFloor(e.floor);
@@ -280,7 +402,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       case 'snap':
         on.snap(e.id);
         view.floatText(e.id, 'Got you!', '#ffd166');
-        await attack(view, e.id, 'gun', e.hit, maxHp, onHit);
+        await attack(view, e.id, 'gun', e.hit, maxHp, onHit, 'ready');
         const shot = view.units.get(e.hit.target)?.kind;
         if (e.hit.hp > 0 && e.hit.damage && shot && shot !== 'player' && !isHeavy(shot)) view.floatText(e.hit.target, 'Stopped', '#ffd166');
         break;
@@ -345,6 +467,15 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
   }
 }
 
+/** Shoved into something, or shaking that off. `long` is false where the game does not wait for it. */
+async function stun(view: View, id: string, long = true): Promise<void> {
+  const u = view.units.get(id);
+  view.floatText(id, 'Stunned', '#ffd166');
+  const daze = chosen(view, u, 'stunned');
+  if (u && daze) await perform(daze, { view, u, to: placeOf(u) }, async () => {});
+  else if (long) await view.wait(350);
+}
+
 const isEnemy = (view: View, id: string) => (view.units.get(id)?.kind ?? 'player') !== 'player';
 
 /** One wide swing of an axe from the waist, with both feet on the floor. */
@@ -407,10 +538,14 @@ async function attack(
   hit: Hit,
   maxHp: Map<string, number>,
   onHit: (h: Hit) => void,
+  how?: string,
 ): Promise<void> {
   const from = view.units.get(id);
   const to = view.units.get(hit.target);
   if (!from || !to) return;
+  const own = from.kit ? (style === 'gun' ? from.kit.gun : from.kit.melee) : style;
+  const move = (how && chosen(view, from, how)) || chosen(view, from, own);
+  if (move) return perform(move, { view, u: from, target: to, to: placeOf(to), hits: [hit] }, () => impact(view, hit, maxHp, onHit, from));
   face(from, to.body.position.x, to.body.position.z);
   const { x, z } = from.body.position;
   const dx = to.body.position.x - x;
@@ -429,20 +564,26 @@ async function attack(
     const at = { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 };
     await Promise.all([view.tween(140, lunge), missile ? view.lob(from, at, missile, 0.8) : view.shot(from, at)]);
     if (missile === 'acid') view.effects.splash(at.x, at.y, 'acid');
-    await impact(view, hit, maxHp, onHit);
+    await impact(view, hit, maxHp, onHit, from);
   } else {
     await view.tween(110, (t) => lunge(ease(t) / 2));
-    await Promise.all([view.tween(130, (t) => lunge(0.5 + t / 2)), impact(view, hit, maxHp, onHit)]);
+    await Promise.all([view.tween(130, (t) => lunge(0.5 + t / 2)), impact(view, hit, maxHp, onHit, from)]);
   }
   from.body.position.set(x, 0, z);
 }
 
-async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (h: Hit) => void): Promise<void> {
+async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (h: Hit) => void, from?: UnitView): Promise<void> {
   const u = view.units.get(hit.target);
   if (!u) return;
   onHit(hit);
   view.setHealth(hit.target, hit.hp / (maxHp.get(hit.target) ?? hit.hp));
   view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : hit.damage ? `-${hit.damage}` : view.units.get(hit.target)?.kind === 'knight' || view.units.get(hit.target)?.kind === 'warden' ? 'Blocked! Shove it' : 'Blocked', u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
+  const react = chosen(view, u, hit.hp <= 0 ? 'die' : hit.damage && !hit.defended ? 'hurt' : 'blocked');
+  if (react) {
+    await perform(react, { view, u, target: from, to: from ? placeOf(from) : placeOf(u), hits: [hit] }, async () => {});
+    if (hit.hp <= 0) view.remove(hit.target);
+    return;
+  }
   await view.tween(260, (t) => {
     u.material.emissive.setScalar((1 - t) * 0.9);
     u.body.scale.set(1 + (1 - t) * 0.15, 1 - (1 - t) * 0.15, 1 + (1 - t) * 0.15);

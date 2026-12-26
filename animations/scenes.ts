@@ -1,0 +1,48 @@
+/** A small fight for each attack, in which only that happens. */
+import { setUp } from '../src/engine/scenarios';
+import type { Crate, Enemy, EnemyKind, FightState, GameEvent, GunKind, Hit, MeleeKind, Nature, Vec, WorldId } from '../src/engine/types';
+import type { Look } from '../src/render/theme';
+
+export interface Scene {
+  look: Look;
+  state: FightState;
+  events: GameEvent[];
+  /** Which two places a close-up should have in it. */
+  from: Vec;
+  to: Vec;
+  /** Something breaks or burns, so the room is put back as it was every time. */
+  fresh?: boolean;
+}
+type Foe = Vec & { kind: EnemyKind; nature?: Nature } & Partial<Enemy>;
+interface Setting {
+  world?: WorldId;
+  me?: Vec;
+  melee?: MeleeKind;
+  gun?: GunKind;
+  foes: Foe[];
+  crates?: Crate[];
+}
+const LOOKS: Record<WorldId, [number, number, number]> = { station: [0, 0, 0], pirate: [0, 0, 0], mine: [0, 0, 0], castle: [0, 0, 0], jungle: [0, 0, 0], volcano: [0, 0, 0], neon: [0, 0, 0] };
+const CRATES: Crate[] = [{ x: 1, y: 1 }, { x: 8, y: 6 }, { x: 8, y: 1, tall: true }, { x: 2, y: 6 }];
+
+function room({ world = 'station', me = { x: 3, y: 4 }, melee = 'sword', gun = 'handgun', foes, crates = [] }: Setting): Pick<Scene, 'look' | 'state'> {
+  const state = setUp({
+    w: 10, h: 8, crates: [...CRATES.filter((c) => !foes.some((f) => f.x === c.x && f.y === c.y)), ...crates], starts: [me], enemies: foes.map(({ kind, x, y }) => ({ kind, x, y })),
+    doors: [{ id: 'door', tiles: [3, 4].map((y) => ({ x: 9, y })) }], quiet: false,
+  }, [{ id: 'me', name: 'You', melee, gun, grenades: 2 }], 0);
+  state.enemies.forEach((e, i) => Object.assign(e, foes[i]));
+  const [floor, wall, light] = LOOKS[world];
+  return { state, look: { world, floor, wall, light } };
+}
+const hit = (target: string, damage: number, hp: number, more: Partial<Hit> = {}): Hit => ({ target, damage, hp, cover: false, defended: false, ...more });
+const E = (n = 0) => `enemy:${n}`;
+
+const make = (setting: Setting, to: Vec, events: GameEvent[], more: Partial<Scene> = {}): Scene => ({ ...room(setting), from: setting.me ?? { x: 3, y: 4 }, to, events, ...more });
+
+export const SCENES: Record<string, () => Scene> = {
+  'trooper-aimed': () => make({ foes: [{ kind: 'trooper', nature: 'marksman', x: 7, y: 4 }] }, { x: 7, y: 4 }, [{ type: 'attack', id: E(), style: 'gun', hit: hit('me', 4, 10) }], { from: { x: 4, y: 4 } }),
+  'trooper-hip': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'trooper', nature: 'marksman', x: 6, y: 5 }], crates: [{ x: 4, y: 4 }] }, { x: 6, y: 3 },
+    [{ type: 'move', id: E(), path: [{ x: 6, y: 4 }, { x: 6, y: 3 }, { x: 5, y: 3 }] }, { type: 'attack', id: E(), style: 'gun', hit: hit('me', 2, 10), hip: true }]),
+  'trooper-hunter': () => make({ me: { x: 4, y: 4 }, foes: [{ kind: 'trooper', nature: 'hunter', x: 7, y: 4 }] }, { x: 7, y: 4 }, [{ type: 'attack', id: E(), style: 'gun', hit: hit('me', 4, 10) }]),
+  'trooper-walk': () => make({ foes: [{ kind: 'trooper', nature: 'marksman', x: 8, y: 3 }], crates: [{ x: 5, y: 5 }] }, { x: 7, y: 4 }, [{ type: 'move', id: E(), path: [{ x: 8, y: 4 }, { x: 7, y: 4 }, { x: 6, y: 4 }] }], { from: { x: 5, y: 4 } }),
+};

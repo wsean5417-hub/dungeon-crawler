@@ -34,6 +34,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
+import type { Moves } from './moves/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId } from '../engine/worlds';
@@ -92,6 +93,8 @@ export interface UnitView {
   pose: Pose;
   /** In tiles. */
   height: number;
+  /** What a player carries. */
+  kit?: { melee: string; gun: string };
 }
 
 /** Two doors at most. The slab, the light round an open one: in the lamps on its posts, and faintly on the floor, and its symbol in paint: on the door, and on the floor behind it. */
@@ -371,6 +374,13 @@ void main() {
     this.invalidate();
   }
 
+  /** Back to the game's own camera. */
+  refit(): void {
+    this.placeCamera();
+    this.frameUp();
+    this.invalidate();
+  }
+
   private placeCamera(): void {
     const { w, h } = this;
     if (this.orbit) {
@@ -445,7 +455,8 @@ void main() {
 
   invalidate(): void {
     this.stale = true;
-    if (this.frame) return;
+    // Time stands still, and `step` draws when it is asked to.
+    if (this.frame || !this.rate) return;
     clearTimeout(this.resting);
     this.frame = requestAnimationFrame(this.render);
   }
@@ -453,8 +464,9 @@ void main() {
   /** Draws again once it has been calm for long enough. Sleeps until then, because waking up for every frame uses battery. */
   private rested(): void {
     clearTimeout(this.resting);
+    if (!this.rate) return;
     const next = () => (this.frame ||= requestAnimationFrame(this.render));
-    const wait = this.lastFrame + this.calm - performance.now() - 6;
+    const wait = this.lastFrame + this.calm - performance.now() - this.shift - 6;
     if (wait < 20) next();
     else this.resting = window.setTimeout(next, wait);
   }
@@ -497,8 +509,11 @@ void main() {
     return busy;
   }
 
-  private readonly render = (now: number): void => {
+  private readonly render = (real: number): void => {
     this.frame = 0;
+    if (this.rate !== 1) this.shift += (real - this.drawn) * (this.rate - 1);
+    this.drawn = real;
+    const now = real + this.shift;
     // When nobody is doing anything, far fewer frames are plenty.
     if (!this.stale && now - this.lastFrame < this.calm) return this.rested();
     for (const t of this.tweens) {
@@ -538,8 +553,8 @@ void main() {
     if (!this.reducedMotion) for (const { pose, body } of this.units.values()) pose.update(now, Math.min(0.1, (now - this.posed) / 1000), body.position.x, body.position.z);
     this.posed = now;
     // Nobody moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
-    this.renderer.shadowMap.autoUpdate = this.stale && !this.orbit;
-    this.draw();
+    this.renderer.shadowMap.autoUpdate = this.stale && (!this.orbit || this.filming);
+    if (!this.blind) this.draw();
     this.stale = false;
     if (this.tweens.size || alive) {
       // A frame that comes after a rest is not a slow one.
@@ -576,6 +591,43 @@ void main() {
 
   private *movers() {
     for (const { id, body, burning, raging } of this.units.values()) yield { id, x: body.position.x, y: body.position.z, burning, raging };
+  }
+
+  /** Only the page with the animations uses these: less than 1 is slow motion, and shadows that move although the camera is close. */
+  rate = 1;
+  filming = false;
+  /** How far the clock is behind, and when the last frame was, in ms. */
+  private shift = 0;
+  private drawn = 0;
+  /** Lets this much time pass at once and draws what it looks like then. For contact sheets, with `rate` at 0. */
+  step(ms: number, blind = false): void {
+    this.shift += ms;
+    this.blind = blind;
+    cancelAnimationFrame(this.frame);
+    this.stale = true;
+    this.render(performance.now());
+    this.blind = false;
+  }
+  private blind = false;
+
+  /** Stops everything that is going on, halfway. Whatever waits for it waits for ever. */
+  halt(): void {
+    this.tweens.clear();
+    this.bolt.visible = this.missile.visible = this.trail.visible = this.boom.visible = false;
+    this.canvas.style.translate = '';
+    this.setGrenades([]);
+    for (const el of this.labels.querySelectorAll('.float')) el.remove();
+    for (const o of this.used) o.visible = false;
+  }
+  private readonly used: Object3D[] = [];
+
+  /** What attacks look like, for those that have been chosen to look different. */
+  moves: Moves = {};
+  /** Something an animation needs in the room. It is hidden while nobody uses it. */
+  stageProp(o: Object3D): void {
+    o.visible = false;
+    this.used.push(o);
+    this.scene.add(o);
   }
 
   /** Only the playtest changes this, to get through fights it does nothing in. */
@@ -738,6 +790,7 @@ void main() {
     const model = new Mesh(geometry, material);
     body.add(model);
     model.castShadow = model.receiveShadow = true;
+    if (pose.depth) model.customDepthMaterial = pose.depth;
     const shadow = new Mesh(this.set.shadeGeometry, this.set.shade);
     shadow.scale.setScalar(own ? bulkOf(u.kind) : u.kind === 'brute' ? 1.35 : 1);
     // Everyone starts turned towards the middle, and a little towards the camera.
@@ -759,7 +812,7 @@ void main() {
     label.append(status, row);
     this.labels.append(label);
     this.scene.add(body, shadow);
-    const view: UnitView = { id: u.id, kind: u.kind, body, model, shape: u.kind === 'player' ? '' : `${u.kind} ${variant}`, material, shadow, label, burning: false, raging: false, pose, height };
+    const view: UnitView = { id: u.id, kind: u.kind, body, model, shape: u.kind === 'player' ? '' : `${u.kind} ${variant}`, material, shadow, label, burning: false, raging: false, pose, height, ...(u.kind === 'player' && { kit: { melee: u.melee, gun: u.gun } }) };
     this.units.set(u.id, view);
     this.place(view, u.x, u.y);
     this.setHealth(u.id, u.hp / u.maxHp);
@@ -806,6 +859,7 @@ void main() {
       pose.material.color.copy(color);
       u.model.geometry = e.burrowed ? realMound() : FOE_KINDS.includes(e.kind) ? realFoe(e.kind, lookOf(e)) : realUnit(e.nature);
       Object.assign(u, { pose, material: (u.model.material = pose.material) });
+      if (pose.depth) u.model.customDepthMaterial = pose.depth;
       this.renderer.shadowMap.needsUpdate = true;
     }
     if (u.model.visible === (e.inside === true)) {
@@ -983,12 +1037,13 @@ void main() {
   }
 
   /** A grenade in flight, and then on the floor. */
-  async toss(from: UnitView, to: Vec): Promise<void> {
+  async toss(from: UnitView, to: Vec, at?: Vector3): Promise<void> {
     const landed = [...this.grenadeList];
-    const { x, z } = from.body.position;
+    const { x, z } = at ?? from.body.position;
+    const up = at?.y ?? 0.7;
     this.setGrenades([...landed, to]);
     await this.tween(420, (t) => {
-      this.grenades.setMatrixAt(landed.length, matrix.makeTranslation(x + (to.x + 0.5 - x) * t, 0.7 + Math.sin(t * Math.PI) * 1.3 - 0.58 * t, z + (to.y + 0.5 - z) * t));
+      this.grenades.setMatrixAt(landed.length, matrix.makeTranslation(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * 1.3 + (0.12 - up) * t, z + (to.y + 0.5 - z) * t));
       this.grenades.instanceMatrix.needsUpdate = true;
     });
     this.setGrenades([...landed, to]);
@@ -1166,16 +1221,34 @@ void main() {
     this.bolt.visible = false;
   }
 
+  /** A bullet: a short streak of light from the end of the gun. */
+  async bullet(a: Vector3, b: Vector3, { long = 1, thick = 0.5, ms = 40 + a.distanceTo(b) * 11 } = {}): Promise<void> {
+    const { bolt } = this;
+    bolt.lookAt(b.x - a.x + bolt.position.x, b.y - a.y + bolt.position.y, b.z - a.z + bolt.position.z);
+    bolt.rotateY(-Math.PI / 2);
+    const [dx, dz] = [(b.x - a.x) / (a.distanceTo(b) || 1), (b.z - a.z) / (a.distanceTo(b) || 1)];
+    bolt.visible = true;
+    bolt.scale.set(long * 2.5, thick, thick);
+    const from = a.clone().lerp(b, Math.min(0.4, (long * 0.5) / (a.distanceTo(b) || 1)));
+    await this.tween(ms, (t) => {
+      const { x, y, z } = bolt.position.lerpVectors(from, b, t);
+      this.effects.whoosh(x, y, z, dx, dz);
+    });
+    bolt.visible = false;
+    bolt.scale.setScalar(1);
+    bolt.rotation.set(0, 0, 0);
+  }
+
   /** Something thrown in an arc, spinning on its way. */
-  async lob(from: UnitView, to: Vec, what: Missile, high = 1.2): Promise<void> {
-    const { x, z } = from.body.position;
+  async lob(from: UnitView, to: Vec, what: Missile, high = 1.2, at?: Vector3): Promise<void> {
+    const { x, z } = at ?? from.body.position;
     const { missile } = this;
     missile.geometry = missileShape(what);
     missile.material = what === 'shield' ? this.set.solid : this.plainMissile;
     this.plainMissile.color.set(MISSILES[what]);
     missile.visible = true;
     const far = Math.hypot(to.x + 0.5 - x, to.y + 0.5 - z);
-    const up = from.height * 0.7;
+    const up = at?.y ?? from.height * 0.7;
     await this.tween(220 + far * 45, (t) => {
       missile.position.set(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * high + (0.2 - up) * t, z + (to.y + 0.5 - z) * t);
       if (what === 'shield') missile.rotation.set(0, t * 14, 0);

@@ -52,7 +52,7 @@ const corner = new Vector3();
 const shade = new Color();
 const some = (much: number) => (Math.random() * 2 - 1) * much;
 
-type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost' | 'acid' | 'dirt' | 'shell' | 'yolk';
+type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost' | 'acid' | 'dirt' | 'shell' | 'yolk' | 'brass' | 'gore' | 'ichor';
 /** Colour, how solid, size in tiles, seconds it lasts, how hard it falls, and how much the air carries it. */
 const SPECK: Record<SpeckKind, { color: [number, number, number]; solid: number; size: number; life: number; falls: number; drifts: number }> = {
   spark: { color: [2.6, 0.62, 0.06], solid: 0, size: 0.045, life: 1.5, falls: -0.5, drifts: 0.9 },
@@ -63,6 +63,9 @@ const SPECK: Record<SpeckKind, { color: [number, number, number]; solid: number;
   dirt: { color: [0.2, 0.15, 0.11], solid: 0.95, size: 0.07, life: 0.9, falls: 7, drifts: 0 },
   shell: { color: [0.8, 0.72, 0.6], solid: 1, size: 0.12, life: 2.2, falls: 7, drifts: 0 },
   yolk: { color: [1.3, 0.62, 0.05], solid: 0.9, size: 0.09, life: 1.4, falls: 7, drifts: 0 },
+  brass: { color: [0.95, 0.62, 0.2], solid: 1, size: 0.035, life: 1.6, falls: 7, drifts: 0 },
+  gore: { color: [0.2, 0.008, 0.006], solid: 1, size: 0.05, life: 1.3, falls: 7, drifts: 0 },
+  ichor: { color: [0.2, 0.26, 0.03], solid: 1, size: 0.055, life: 1.4, falls: 7, drifts: 0 },
   frost: { color: [1.1, 1.5, 1.8], solid: 0.1, size: 0.035, life: 2.4, falls: 0.1, drifts: 0.8 },
 };
 
@@ -389,6 +392,20 @@ export class Effects {
     this.air.puff(x + dx * 0.55, up, z + dz * 0.55, 0.36, { smoke: 0.75, warmth: 0.9 });
     this.air.stir(x + dx * 0.55, up, z + dz * 0.55, 0.6, dx * 1.6, 0.1, dz * 1.6);
     for (let i = 0; i < 9; i++) this.speck('spark', x + dx * 0.6, up, z + dz * 0.6, dx * 4 + some(1.2), some(1), dz * 4 + some(1.2), 0.25);
+  }
+
+  /** Bits thrown one way, in a cone: blood, sparks off armour, an empty cartridge. In places, not tiles. */
+  spray(kind: 'gore' | 'ichor' | 'spark' | 'brass' | 'dirt' | 'acid' | 'chip' | 'ash', count: number, x: number, up: number, z: number, dx: number, dy: number, dz: number, spread = 0.5, life = 1): void {
+    if (this.still) return;
+    for (let i = 0; i < count; i++) {
+      const fast = 0.4 + Math.random() * 0.8;
+      this.speck(kind, x + some(0.03), up + some(0.03), z + some(0.03), dx * fast + some(spread), dy * fast + some(spread), dz * fast + some(spread), life);
+    }
+  }
+
+  /** A puff of smoke or dust just there. */
+  puff(x: number, up: number, z: number, wide: number, smoke: number, warmth = 0): void {
+    if (!this.still) this.air.puff(x, up, z, wide, { smoke, warmth });
   }
 
   /** Something small and fast went past. */

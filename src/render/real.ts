@@ -27,6 +27,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GunKind, MeleeKind, Nature } from '../engine/types';
 import type { Build } from './pose';
+import { bind, type Limb, rig } from './rig';
 
 /** Colour, roughness, metalness, glow, and how bumpy. Less than no bumps marks a part that moves by itself, such as a wing: see `pose.ts`. */
 export type Stuff = [color: string, rough: number, metal: number, glow: number, bump: number];
@@ -66,6 +67,8 @@ export function forge(parts: Part[]): BufferGeometry {
     return geometry;
   });
   const merged = mergeGeometries(made);
+  const skeleton = made.find((g) => g.userData.skeleton)?.userData.skeleton;
+  if (skeleton) merged.userData.skeleton = skeleton;
   for (const g of made) g.dispose();
   return merged;
 }
@@ -159,6 +162,9 @@ const grenadeParts = (): Part[] => [
 ];
 export const move = (parts: Part[], how: Matrix4): Part[] => parts.map(([g, s]) => {
   (g.userData.about as Vector3 | undefined)?.applyMatrix4(how);
+  (g.userData.grip as Matrix4 | undefined)?.premultiply(how);
+  const limb = g.userData.limb as Limb | undefined;
+  if (limb) for (const v of [limb.from, limb.elbow, limb.to]) v.applyMatrix4(how);
   return [g.applyMatrix4(how), s];
 });
 /** Makes parts one solid thing, which goes wherever that point goes when a model bends: see `pose.ts`. */
@@ -167,7 +173,19 @@ export const pin = (parts: Part[], about: Vector3): Part[] => {
   return parts;
 };
 /** Something solid in a hand, which is where `how` puts its middle. */
-export const held = (parts: Part[], how: Matrix4): Part[] => pin(move(parts, how), new Vector3().setFromMatrixPosition(how));
+export const held = (parts: Part[], how: Matrix4): Part[] => {
+  const all = pin(move(parts, how), new Vector3().setFromMatrixPosition(how));
+  for (const [g] of all) g.userData.grip = how.clone();
+  return all;
+};
+/** Notes that these parts are an arm, or the hand at the end of one, and where it bends: see `rig.ts`. */
+export const limbs = (parts: Part[], from: Vector3, elbow: Vector3, to: Vector3, hand = false): Part[] => {
+  for (const [g] of parts) {
+    delete g.userData.grip;
+    g.userData.limb = { from: from.clone(), elbow: elbow.clone(), to: to.clone(), hand } satisfies Limb;
+  }
+  return parts;
+};
 export const posed = (x: number, y: number, z: number, tilt = 0, roll = 0) => new Matrix4().makeRotationZ(tilt).multiply(new Matrix4().makeRotationX(roll)).setPosition(x, y, z);
 
 const HEADS: Partial<Record<Build, { about: Vector3; has: (c: Vector3) => boolean }>> = {
@@ -213,6 +231,7 @@ export function settle(parts: Part[], build: Build, by = 1): Part[] {
     }
     g.setAttribute('about', new BufferAttribute(to, 3));
   }
+  if (rig.on) bind(parts, build, by);
   return parts;
 }
 
@@ -264,10 +283,10 @@ export function soldier({ suit, plate, trim, light, hands, hunched = 0 }: { suit
 }
 /** An arm from the shoulder, by way of the elbow, to a gloved hand. */
 export const arm = (suit: string, plate: string, from: Vector3, elbow: Vector3, to: Vector3): Part[] => [
-  [limb(from, elbow, 0.052), [suit, 0.9, 0, 0, 0.9]],
-  [limb(elbow, to, 0.042), [suit, 0.9, 0, 0, 0.9]],
-  [limb(elbow.clone().lerp(to, 0.2), elbow.clone().lerp(to, 0.7), 0.055), [plate, 0.48, 0.35, 0, 0.55]],
-  [ball(0.05, to.x, to.y, to.z), RUBBER],
+  ...limbs([[limb(from, elbow, 0.052), [suit, 0.9, 0, 0, 0.9]],
+    [limb(elbow, to, 0.042), [suit, 0.9, 0, 0, 0.9]],
+    [limb(elbow.clone().lerp(to, 0.2), elbow.clone().lerp(to, 0.7), 0.055), [plate, 0.48, 0.35, 0, 0.55]]], from, elbow, to),
+  ...limbs([[ball(0.05, to.x, to.y, to.z), RUBBER]], from, elbow, to, true),
 ];
 
 /** Living things are lumpy: a ball pushed about, with ridges across it. */
