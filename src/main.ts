@@ -9,6 +9,7 @@ import { gunOf } from './engine/upgrades';
 import { enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
 import { createFight } from './engine/scenarios';
 import type { WorldId } from './engine/worlds';
+import { THEMES } from './render/theme';
 import type { Action, Barrel, Crate, Enemy, FightState, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
 import { nextTip } from './ui/tips';
@@ -298,7 +299,8 @@ function startTest() {
   run = null;
   test = true;
   look = testLook;
-  begin(makeTest(setup.room, lineupOf(setup), newSeed(), { id: ME, name: 'You', melee: setup.melee, gun: setup.gun, grenades: setup.grenades }));
+  const me = { id: ME, name: 'You', melee: setup.melee, gun: setup.gun, grenades: setup.grenades, upgrades: { ...setup.upgrades } };
+  begin(makeTest(setup.room, lineupOf(setup), newSeed(), me, { world: look.world, level: setup.level, ...(setup.boss && { boss: setup.boss }) }));
 }
 
 function startPractice(scenario: ScenarioId) {
@@ -911,13 +913,14 @@ if (import.meta.env.MODE === 'e2e') {
         return view;
       },
       visit: (room: number, seed: number, kind: RoomKind = 'plain') => {
+        closeTesting();
         run = { ...startRun(seed, [{ id: ME, name: 'You' }]), room, path: [...Array<RoomKind>(room).fill('plain'), kind] };
         begin(enterRoom(run));
       },
       /** Shows a world's testing area. */
       world: (world: WorldId) => {
-        Object.assign(setup.look, { world, floor: 'all', wall: 'all', light: 'all' });
         openTesting();
+        $(`world-${Object.keys(THEMES).indexOf(world)}`).click();
       },
       /** The room on screen again, in another look. */
       scene: (world: WorldId, floor: number, wall: number, light: number) => {

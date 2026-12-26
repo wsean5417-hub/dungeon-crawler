@@ -28,8 +28,7 @@ import { flipped, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Vec, Weapon } from '../engine/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
-import { NATURES } from '../engine/scenarios';
-import { buildOf, bulkOf, FOE_KINDS, realFoe } from './foes';
+import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe } from './foes';
 import { type Prop, realUnit } from './real';
 import { type Exhibit, StageSet } from './set';
 import { type Look, propOf } from './theme';
@@ -467,7 +466,7 @@ export class View {
 
   private add(u: Player | Enemy): void {
     const own = FOE_KINDS.includes(u.kind);
-    const variant = u.kind === 'player' ? 0 : Math.max(0, NATURES[u.kind].indexOf(u.nature));
+    const variant = u.kind === 'player' ? 0 : lookOf(u);
     const old = u.kind === 'crawler' || u.kind === 'brute' ? u.kind : 'person';
     // Those without a model yet are never put in a room.
     const geometry = own ? realFoe(u.kind, variant) : u.kind === 'player' ? realUnit('player', u.melee, u.gun) : realUnit(u.nature);
