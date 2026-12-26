@@ -52,35 +52,37 @@ export const lampsOf = (look: Look, sections: number) => Array.from({ length: se
 /** With one of each lamp, the light from above is neutral. */
 export const moodOf = (look: Look) => MOODS[look.light === 'all' ? 2 : look.light]!;
 
-/** Colour, roughness, metalness, glow, and how bumpy. */
-type Stuff = [color: string, rough: number, metal: number, glow: number, bump: number];
-type Part = [geometry: BufferGeometry, stuff: Stuff];
-const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
+/** Colour, roughness, metalness, glow, and how bumpy. Less than no bumps marks a part that moves by itself, such as a wing: see `pose.ts`. */
+export type Stuff = [color: string, rough: number, metal: number, glow: number, bump: number];
+export type Part = [geometry: BufferGeometry, stuff: Stuff];
+export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const matrix = new Matrix4();
 
-const GUNMETAL: Stuff = ['#2b2f33', 0.42, 0.85, 0, 0.25];
-const STEEL: Stuff = ['#8b9299', 0.32, 0.95, 0, 0.2];
-const EDGE: Stuff = ['#3c4247', 0.5, 0.8, 0, 0.4];
-const RUBBER: Stuff = ['#17191b', 0.85, 0, 0, 0.3];
-const LEATHER: Stuff = ['#3a2c20', 0.75, 0, 0, 0.5];
-const BONE: Stuff = ['#a3916a', 0.55, 0, 0, 1];
+export const GUNMETAL: Stuff = ['#2b2f33', 0.42, 0.85, 0, 0.25];
+export const STEEL: Stuff = ['#8b9299', 0.32, 0.95, 0, 0.2];
+export const EDGE: Stuff = ['#3c4247', 0.5, 0.8, 0, 0.4];
+export const RUBBER: Stuff = ['#17191b', 0.85, 0, 0, 0.3];
+export const LEATHER: Stuff = ['#3a2c20', 0.75, 0, 0, 0.5];
+export const BONE: Stuff = ['#a3916a', 0.55, 0, 0, 1];
 /** Much brighter than this and the colour burns out to white. */
-const glow = (color: string, much = 3): Stuff => [color, 0.4, 0, 0.5 + much * 0.28, 0];
+export const glow = (color: string, much = 3): Stuff => [color, 0.4, 0, 0.5 + much * 0.28, 0];
 
 /** Joins parts into one model, with what each is made of stored in its points, so that it costs one draw call. */
-function forge(parts: Part[]): BufferGeometry {
+export function forge(parts: Part[]): BufferGeometry {
   const color = new Color();
   const made = parts.map(([geometry, [hex, rough, metal, shine, bump]]) => {
     const n = geometry.getAttribute('position').count;
     if (!geometry.index) geometry.setIndex([...Array(n).keys()]);
     color.set(hex);
+    // Painted already, point by point.
+    const painted = geometry.hasAttribute('color');
     const colors = new Float32Array(n * 3);
     const surface = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       color.toArray(colors, i * 3);
       surface.set([rough, metal, shine, bump], i * 4);
     }
-    geometry.setAttribute('color', new BufferAttribute(colors, 3));
+    if (!painted) geometry.setAttribute('color', new BufferAttribute(colors, 3));
     geometry.setAttribute('surface', new BufferAttribute(surface, 4));
     geometry.deleteAttribute('uv');
     geometry.morphAttributes = {};
@@ -92,20 +94,20 @@ function forge(parts: Part[]): BufferGeometry {
   return merged;
 }
 
-const at = <G extends BufferGeometry>(g: G, x: number, y: number, z: number): G => g.translate(x, y, z) as G;
+export const at = <G extends BufferGeometry>(g: G, x: number, y: number, z: number): G => g.translate(x, y, z) as G;
 /** A box with rounded edges, which catch the light the way real ones do. */
-const slab = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0.02) => at(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), x, y, z);
-const plain = (w: number, h: number, d: number, x: number, y: number, z: number) => at(new BoxGeometry(w, h, d), x, y, z);
-const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1], detail = 24) => at(new SphereGeometry(r, detail, Math.round(detail * 0.7)).scale(...s), x, y, z);
+export const slab = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0.02) => at(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), x, y, z);
+export const plain = (w: number, h: number, d: number, x: number, y: number, z: number) => at(new BoxGeometry(w, h, d), x, y, z);
+export const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1], detail = 24) => at(new SphereGeometry(r, detail, Math.round(detail * 0.7)).scale(...s), x, y, z);
 /** From one point to another, rounded or getting thinner. */
-function between(g: BufferGeometry, a: Vector3, b: Vector3): BufferGeometry {
+export function between(g: BufferGeometry, a: Vector3, b: Vector3): BufferGeometry {
   matrix.compose(a.clone().add(b).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()), V(1, 1, 1));
   return g.applyMatrix4(matrix);
 }
-const limb = (a: Vector3, b: Vector3, r: number) => between(new CapsuleGeometry(r, a.distanceTo(b), 4, 12), a, b);
-const taper = (a: Vector3, b: Vector3, from: number, to: number, sides = 10) => between(new CylinderGeometry(to, from, a.distanceTo(b), sides), a, b);
+export const limb = (a: Vector3, b: Vector3, r: number) => between(new CapsuleGeometry(r, a.distanceTo(b), 4, 12), a, b);
+export const taper = (a: Vector3, b: Vector3, from: number, to: number, sides = 10) => between(new CylinderGeometry(to, from, a.distanceTo(b), sides), a, b);
 /** A flat shape with sharp, bevelled edges. Points are x and y. */
-function blade(points: [number, number][], thick: number, bevel: number): BufferGeometry {
+export function blade(points: [number, number][], thick: number, bevel: number): BufferGeometry {
   const shape = new Shape();
   points.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
   return new ExtrudeGeometry(shape, { depth: thick, bevelEnabled: true, bevelThickness: thick * 1.5, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1 }).translate(0, 0, -thick / 2);
@@ -179,8 +181,8 @@ const grenadeParts = (): Part[] => [
   [at(new TorusGeometry(0.026, 0.005, 6, 16), -0.05, 0.215, 0), STEEL],
   [ball(0.014, 0, 0.235, 0), glow('#ff3b2a', 6)],
 ];
-const move = (parts: Part[], how: Matrix4): Part[] => parts.map(([g, s]) => [g.applyMatrix4(how), s]);
-const posed = (x: number, y: number, z: number, tilt = 0, roll = 0) => new Matrix4().makeRotationZ(tilt).multiply(new Matrix4().makeRotationX(roll)).setPosition(x, y, z);
+export const move = (parts: Part[], how: Matrix4): Part[] => parts.map(([g, s]) => [g.applyMatrix4(how), s]);
+export const posed = (x: number, y: number, z: number, tilt = 0, roll = 0) => new Matrix4().makeRotationZ(tilt).multiply(new Matrix4().makeRotationX(roll)).setPosition(x, y, z);
 
 /** A person in armour. `lean` is how far forward they stoop. */
 function soldier({ suit, plate, trim, light, hands, hunched = 0 }: { suit: string; plate: string; trim: string; light: string; hands: Part[]; hunched?: number }): Part[] {
@@ -237,7 +239,7 @@ const arm = (suit: string, plate: string, from: Vector3, elbow: Vector3, to: Vec
 ];
 
 /** Living things are lumpy: a ball pushed about, with ridges across it. */
-function flesh(r: number, x: number, y: number, z: number, s: [number, number, number], ridges = 0, detail = 32): BufferGeometry {
+export function flesh(r: number, x: number, y: number, z: number, s: [number, number, number], ridges = 0, detail = 32): BufferGeometry {
   const g = new SphereGeometry(r, detail, Math.round(detail * 0.7)).scale(...s);
   const p = g.getAttribute('position');
   const n = V(0, 0, 0);
@@ -577,13 +579,14 @@ if (vSurface.z == 0.) diffuseColor.rgb *= mix(.34, 1.12, smoothstep(.25, .72, di
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * vSurface.x + (dirt - .5) * -.45 + (wear - .5) * .25, .04, 1.);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vSurface.y * smoothstep(.15, .5, dirt);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if (vSurface.w > 0.) {
+float rugged = abs(vSurface.w);
+if (rugged > 0.) {
   vec3 at = vSpot * 26.;
   // Too small to see from here: fade out rather than sparkle.
   float seen = 1. - smoothstep(.25, 1.1, length(fwidth(at)));
-  float bump = (grit(at) * seen + grit(vSpot * 9.) * 1.6) * vSurface.w * .011;
+  float bump = (grit(at) * seen + grit(vSpot * 9.) * 1.6) * rugged * .011;
   // Hide has wrinkles and pores as well.
-  if (vSurface.w > 1.5) bump += abs(noise3(vSpot * vec3(38., 30., 34.)) - .5) * .02 * seen;
+  if (rugged > 1.5) bump += abs(noise3(vSpot * vec3(38., 30., 34.)) - .5) * .02 * seen;
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
   float d = dot(sx, r1);

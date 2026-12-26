@@ -7,11 +7,12 @@ import { NOISE, realMaterial } from './real';
  */
 const POSES_A_SECOND = 12;
 
-export type Build = 'person' | 'crawler' | 'brute';
+export type Build = 'person' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue';
+/** How many times larger than a person these are. They move the same way. */
+export const TALLER: Partial<Record<Build, number>> = { big: 1.18, huge: 1.36 };
 
 /** Models face along x, with one side at positive z and the other at negative z. All sizes are in tiles. */
-const BENDS: Record<Build, string> = {
-  person: `
+const PERSON = `
 float top = smoothstep(.7, .95, p.y);
 // Legs swing from the hip, and the knee bends as a foot comes forward.
 if (p.y < .68 && abs(p.z) < .25) {
@@ -27,7 +28,78 @@ p.z += smoothstep(.1, 1., p.y) * sin(beat * .55) * .022;
 p.xz = turn(p.xz, vec2(0.), top * (sin(beat * .7) * .07 + walk * sin(stride) * .16));
 float arms = smoothstep(.12, .3, max(p.x, abs(p.z) - .12)) * (1. - smoothstep(1.05, 1.2, p.y)) * top;
 p.y += arms * sin(beat * 1.9 - 1.) * .016;
-if (p.y > 1.19 && length(p.xz) < .3) p.xz = turn(p.xz, vec2(0.), glance * .75);`,
+if (p.y > 1.19 && length(p.xz) < .3) p.xz = turn(p.xz, vec2(0.), glance * .75);`;
+const larger = (by: number) => `p /= ${by};\n${PERSON}\np *= ${by};`;
+/** Six or eight legs, marked as loose, and a body between them. */
+const BUG = `
+float body = 1. - loose;
+float when = stride + p.x * 9. + side * 1.57;
+float reach = smoothstep(.12, .3, abs(p.z)) * loose;
+p.y += reach * walk * max(0., sin(when)) * .13;
+p.x += reach * walk * cos(when) * .1;
+p.y += reach * (1. - walk) * max(0., sin(beat * 7. + p.x * 9.)) * .03 * smoothstep(.55, .7, noise3(vec3(beat * .7, floor(p.x * 5.), side)));
+p.y += body * (sin(beat * 2.1) * .014 + walk * sin(stride * 2.) * .015);
+if (p.x < .05) p.yz = vec2(.4, 0.) + (p.yz - vec2(.4, 0.)) * (1. + body * sin(beat * 2.1 + .8) * .03);
+float head = body * smoothstep(.22, .55, p.x);
+p.z += head * glance * .12;
+p.y += head * sin(beat * 1.3) * .014;`;
+const BENDS: Record<Build, string> = {
+  person: PERSON,
+  big: larger(TALLER.big!),
+  huge: larger(TALLER.huge!),
+  bug: BUG,
+  // Goes sideways, snapping its claws.
+  crab: `${BUG}
+if (p.x > .3 && body > 0.) p.y += max(0., sin(beat * 3. + side)) * .05 * smoothstep(.45, .6, p.x) * smoothstep(.3, .4, p.y);
+p.xz = turn(p.xz, vec2(0.), walk * 1.57);`,
+  // Stands on her legs. The swollen back swells and sinks, and the wings shiver.
+  queen: `
+p.yz = mix(p.yz, turn(p.yz, vec2(1.18, .1 * side), side * sin(beat * 23. + p.x * 2.) * (.1 + .3 * walk)), loose);
+float back = smoothstep(-.12, -.4, p.x) * (1. - loose);
+p.yz = vec2(.55, 0.) + (p.yz - vec2(.55, 0.)) * (1. + back * sin(beat * 1.5 + p.x * 7.) * .035);
+float up = smoothstep(.45, .9, p.y) * (1. - back);
+p.y += up * sin(beat * 1.5 + .8) * .02;
+p.x += up * (sin(beat * .7) * .025 + walk * .06);
+p.z += up * sin(beat * .5) * .025;
+float legs = (1. - smoothstep(.3, .6, p.y)) * smoothstep(.2, .35, abs(p.z)) * (1. - back);
+p.y += legs * walk * max(0., sin(stride + p.x * 6. + side * 1.57)) * .12;
+float face = smoothstep(.22, .4, p.x) * smoothstep(1., 1.1, p.y);
+p.z += face * glance * .1;`,
+  wasp: `
+p.zy = mix(p.zy, turn(p.zy, vec2(.05 * side, .92), side * (sin(beat * 31.) * .55 + .1)), loose);
+float tail = smoothstep(0., -.35, p.x) * (1. - loose);
+p.x += tail * sin(beat * 2.2) * .03;
+p.z += tail * sin(beat * 1.3) * .04;
+p.z += smoothstep(.15, .35, p.x) * glance * .06;
+p.xy = turn(p.xy, vec2(0., .8), -walk * .28 + sin(beat * 1.1) * .05);
+p += vec3(sin(beat * 1.7) * .02, sin(beat * 3.1) * .035, sin(beat * 1.25) * .045);`,
+  // Four loose rotors turn about their hubs.
+  drone: `
+vec2 hub = vec2(p.x < 0. ? -.33 : .33, .33 * side);
+p.xz = mix(p.xz, turn(p.xz, hub, beat * 17. * side), loose);
+if (p.y < .82 && loose == 0.) p.xz = turn(p.xz, vec2(0.), glance * .6 * (1. - smoothstep(.7, .82, p.y)));
+p.xy = turn(p.xy, vec2(0., .9), -walk * .3 + sin(beat * 1.3) * .05);
+p.yz = turn(p.yz, vec2(.9, 0.), sin(beat * .9) * .06);
+p.y += sin(beat * 2.3) * .03;`,
+  ghost: `
+float low = 1. - smoothstep(.1, .85, p.y);
+p.x += low * (sin(beat * 2. + p.z * 7. + p.y * 5.) * .05 - walk * .3);
+p.z += low * sin(beat * 1.6 + p.x * 6. + p.y * 7.) * .06;
+float hands = smoothstep(.25, .5, p.x) * smoothstep(.6, .8, p.y);
+p.y += hands * sin(beat * 1.7 + side) * .05;
+if (p.y > 1.17 && length(p.xz) < .3) p.xz = turn(p.xz, vec2(0.), glance * .6);
+p.x += walk * (p.y - .5) * .18;
+p.y += sin(beat * 1.4) * .04;`,
+  // Held by its roots, so the higher the further.
+  plant: `
+float high = smoothstep(.08, 1.2, p.y);
+float jaw = smoothstep(.12, .5, p.x) * smoothstep(.75, .95, p.y);
+p.y += jaw * (p.y > 1.02 ? 1. : -1.) * (sin(beat * 1.1) * .5 + .5) * .05;
+p.x += high * sin(beat * .9 + p.y) * .07;
+p.z += high * (sin(beat * .7 + p.y * 1.5) * .07 + glance * .09);
+float arms = smoothstep(.3, .5, length(p.xz)) * (1. - smoothstep(.7, .9, p.y));
+p.y += arms * (sin(beat * 1.6 + p.x * 5. + p.z * 7.) * .5 + .5) * .05;`,
+  statue: '',
   crawler: `
 float legs = smoothstep(.15, .34, abs(p.z)) * step(p.x, .34);
 float when = stride + p.x * 9. + side * 1.57;
@@ -81,7 +153,7 @@ export class Pose {
 uniform float beat, walk, stride;
 ${NOISE}
 vec2 turn(vec2 p, vec2 about, float a) { p -= about; return about + vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)); }
-vec3 bend(vec3 p) {
+vec3 bend(vec3 p, float loose) {
   float side = p.z < 0. ? -1. : 1.;
   // Looks one way for a while, then another.
   float look = beat * .45;
@@ -90,7 +162,9 @@ vec3 bend(vec3 p) {
   ${BENDS[build]}
   return p;
 }`)
-        .replace('#include <begin_vertex>\n', '#include <begin_vertex>\ntransformed = bend(position);\n');
+        .replace('#include <begin_vertex>\n', '#include <begin_vertex>\ntransformed = bend(position, surface.w < 0. ? 1. : 0.);\n');
+      // Light falls on it the way it is turned.
+      if (build === 'crab') s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.xz = turn(objectNormal.xz, vec2(0.), walk * 1.57);');
     };
   }
 
@@ -107,7 +181,7 @@ vec3 bend(vec3 p) {
     this.last = { x, z };
     // A long jump is an undo or a shove, not a step.
     const walking = far > 0.001 && far < 0.8;
-    if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' ? 3 : 1.15)) % (Math.PI * 2);
+    if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
     this.walk.value += ((walking ? 1 : 0) - this.walk.value) * Math.min(1, dt * 14);
     this.beat.value = Math.floor((now / 1000 + this.own) * POSES_A_SECOND) / POSES_A_SECOND % 3600;
   }
