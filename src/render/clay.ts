@@ -19,7 +19,7 @@ interface LoftOptions {
 }
 
 /** Below 1, everything here is made of fewer points than asked for. The one place to trade looks for speed. */
-const DETAIL = 0.8;
+const DETAIL = 0.75;
 const fewer = (n: number, least: number) => Math.max(Math.min(n, least), Math.round(n * DETAIL));
 
 const smooth = (a: number, b: number, c: number, d: number, t: number) =>
