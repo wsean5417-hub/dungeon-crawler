@@ -97,8 +97,9 @@ export const READY = { damage: 8 };
 /** Damage from being shoved into something solid. */
 export const SHOVE = { damage: 2 };
 
-/** Hurts everyone within one tile of the barrel. */
-export const BARREL = { damage: 6 };
+/** Hurts everyone within one tile of the barrel. Fuel explodes; the rest only burst. */
+export const BARREL = { damage: 6, burst: 2 };
+export const blastOf = ({ leaves }: { leaves: string }): number => (leaves === 'fire' ? BARREL.damage : BARREL.burst);
 
 /** Damage at the start of a burning unit's turn, and for how many turns. */
 export const BURN = { damage: 2, turns: 2 };

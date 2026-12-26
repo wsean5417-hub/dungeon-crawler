@@ -168,9 +168,10 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
     const clear = inSight.filter((p) => !inCover(crates, enemy, p));
     const pool = enemy.nature === 'hunter' && clear.length ? clear : inSight;
     const victim = pool.length ? pool.reduce((a, b) => (distance(enemy, b) < distance(enemy, a) ? b : a)) : null;
-    // A barrel beside a player is the better shot, as long as no ally is beside it too.
+    // A barrel beside a player is the better shot, as long as no ally is beside it too. One that only bursts is worth it if there is no clear shot.
     const barrel = state.barrels.find(
       (b) =>
+        (b.leaves === 'fire' || !clear.length) &&
         distance(enemy, b) <= range &&
         sees(state, enemy, b) &&
         targets.some((p) => caught(state, b, p)) &&

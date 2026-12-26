@@ -9,7 +9,7 @@ interface Tip {
 /** Most useful first: something new in the room beats a general tip. */
 const TIPS: Tip[] = [
   { fits: (s) => s.alertedAt === null, text: 'They have not noticed you. Keep off the eyes, and get into position before you strike.' },
-  { fits: (s) => s.barrels.length > 0, text: 'Barrels blow up when hit, hurting everyone within a tile. Troopers will shoot one beside you.' },
+  { fits: (s) => s.barrels.length > 0, text: 'Fuel barrels blow up and break crates. Ice and water ones only sting. Troopers will shoot one beside you.' },
   { fits: (s) => s.enemies.some((e) => e.kind === 'brute'), text: 'Red tiles are where the brute will hit. It hurts aliens too, so lure them in.' },
   { fits: (s) => s.crates.some((c) => c.tall), text: 'Tall steel crates stop every shot, both ways.' },
   { fits: () => true, text: 'Crates halve handgun damage from the far side, for you and for them.' },

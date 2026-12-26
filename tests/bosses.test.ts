@@ -164,11 +164,11 @@ describe('the Foreman', () => {
   });
   it('is hurt twice as much by a barrel, so set it off while he is beside it', () => {
     const s = end(room([['foreman', 9, 4]])).state;
-    const [barrel] = s.barrels;
-    s.barrels = [barrel!];
-    put(s, 0, { x: barrel!.x + 1, y: barrel!.y, windup: null });
+    const barrel = { ...s.barrels[0]!, leaves: 'fire' as const };
+    s.barrels = [barrel];
+    put(s, 0, { x: barrel.x + 1, y: barrel.y, windup: null });
     delete foe(s).trick;
-    const r = ok(stand(s, Math.max(0, barrel!.x - 3), barrel!.y), { type: 'attack', weapon: 'gun', target: barrel!.id }).state;
+    const r = ok(stand(s, Math.max(0, barrel.x - 3), barrel.y), { type: 'attack', weapon: 'gun', target: barrel.id }).state;
     expect(foe(r).hp).toBeLessThanOrEqual(ENEMY.foreman.hp - 12);
     expect(hp(r)).toBe(20);
   });

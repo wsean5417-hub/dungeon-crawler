@@ -2,7 +2,7 @@ import { BOSS } from '../src/engine/bosses';
 import { directDamage, FOE } from '../src/engine/foes';
 import { rings } from '../src/engine/tricks';
 import { threatened } from '../src/engine/ai';
-import { BARREL, ENEMY, GRENADE, GRID_W } from '../src/engine/balance';
+import { blastOf, ENEMY, GRENADE, GRID_W } from '../src/engine/balance';
 import { finalDamage } from '../src/engine/damage';
 import { applyAction, cannotThrow, inBang, moveField } from '../src/engine/fight';
 import { cone, cratesOnly, distance, inCover, tileIndex, touching, UNREACHED } from '../src/engine/grid';
@@ -93,7 +93,7 @@ function threat(s: FightState, me: Player, zones: Zones): number {
     add(finalDamage(directDamage(e), gun && inCover(crates, e, me), false) * 0.85);
   }
   for (const g of s.grenades) if (inBang(g, me)) add(GRENADE.damage);
-  for (const b of s.barrels) if (b.fuse === 1 && (touching(b, me) || (b.x === me.x && b.y === me.y))) add(BARREL.damage);
+  for (const b of s.barrels) if (b.fuse === 1 && (touching(b, me) || (b.x === me.x && b.y === me.y))) add(blastOf(b));
   const floor = s.floor.find((f) => f.x === me.x && f.y === me.y)?.kind;
   if (floor === 'acid') damage += 2;
   if (floor === 'fire') damage += 4;

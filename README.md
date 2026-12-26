@@ -101,7 +101,7 @@ npm run dev
 ## Stage 2, part by part
 
 1. Done: runs of random rooms, lives, healing, bigger rooms, tall crates, shove, unaware enemies.
-2. Done: explosive barrels, and burning, icy and wet floors. Barrels blow up when hit, hurting everything around, and enemies can set them off too. Fire burns whoever stands in it, ice slows movement, water puts fire out. Few and far between.
+2. Done: explosive barrels, and burning, icy and wet floors. Barrels go off when hit, and enemies can set them off too. Fuel explodes: it hurts everything around and breaks crates. Ice and water only burst, which stings. Fire burns whoever stands in it, ice slows movement, water puts fire out. Few and far between.
 3. Done: special doors with signs that change meaning every run, and bonus goals.
 4. Done: two puzzle rooms, crates and mirrors.
 5. The Hive Queen.

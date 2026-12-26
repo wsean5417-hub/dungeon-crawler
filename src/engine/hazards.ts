@@ -1,4 +1,4 @@
-import { ACID, BARREL, BURN, ENEMY, FIRE_ROUNDS } from './balance';
+import { ACID, blastOf, BURN, ENEMY, FIRE_ROUNDS } from './balance';
 import { hurt } from './damage';
 import { cratesOnly, inRoom, tileIndex, touching } from './grid';
 import type { Barrel, Enemy, FightState, FloorKind, FloorTile, GameEvent, Player, Unit, Vec } from './types';
@@ -55,7 +55,7 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
     const hits = near.map((u) => {
       const before = u.hp;
       // The Foreman never did read the label.
-      const hit = hurt(u, BARREL.damage * (u.kind === 'foreman' ? 2 : 1), false, 'blast');
+      const hit = hurt(u, blastOf(barrel) * (u.kind === 'foreman' ? 2 : 1), false, 'blast');
       // Once the room is clear it can hurt, but never put anyone down.
       if (calm && hit.hp < 1) {
         u.hp = hit.hp = 1;

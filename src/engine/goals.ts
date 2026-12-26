@@ -6,7 +6,7 @@ const NEEDED: Record<Exclude<GoalKind, 'pushes' | 'turns'>, number> = { unhurt: 
 
 /** Whether a room has what a goal takes. */
 function possible(kind: GoalKind, state: FightState): boolean {
-  if (kind === 'barrel') return state.barrels.length > 0;
+  if (kind === 'barrel') return state.barrels.some((b) => b.leaves === 'fire');
   if (kind === 'turncoat') return state.enemies.length > 1 && state.enemies.some((e) => e.kind === 'brute');
   if (kind === 'stun') return state.enemies.filter((e) => e.kind !== 'brute').length > 1;
   return true;

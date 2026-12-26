@@ -1,5 +1,5 @@
 import { patrol, runEnemies } from './ai';
-import { BACKSTAB, BARREL, GRENADE, MELEE, PLAYER } from './balance';
+import { BACKSTAB, blastOf, GRENADE, MELEE, PLAYER } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { trackGoal } from './goals';
 import { locked, solve } from './puzzle';
@@ -50,13 +50,13 @@ export function previewAttack(
     if (why) return { ok: false, reason: why };
     const damage = player.stats.damage[player.melee];
     const more = damage - MELEE[player.melee].damage;
-    return { ok: true, damage: barrel ? BARREL.damage : soft(player.melee === 'dagger' && (state.alertedAt === null || target.asleep) ? BACKSTAB + more : surprise(state, player, damage)), cover: false };
+    return { ok: true, damage: barrel ? blastOf(target) : soft(player.melee === 'dagger' && (state.alertedAt === null || target.asleep) ? BACKSTAB + more : surprise(state, player, damage)), cover: false };
   }
   if (player.ammo < 1) return { ok: false, reason: 'Reload first' };
   const { range, damage } = gunOf(player);
   if (gap > range) return { ok: false, reason: `${gap} tiles away, reaches ${range}` };
   if (!sees(state, player, target)) return { ok: false, reason: 'No clear shot' };
-  if (barrel) return { ok: true, damage: BARREL.damage, cover: false };
+  if (barrel) return { ok: true, damage: blastOf(target), cover: false };
   const cover = !player.stats.pierce && inCover(cratesOnly(state), player, target);
   return { ok: true, damage: finalDamage(soft(surprise(state, player, damage)), cover, false), cover };
 }

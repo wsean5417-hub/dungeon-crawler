@@ -459,15 +459,17 @@ describe('barrels', () => {
   const shoot = { type: 'attack', weapon: 'gun', target: 'b' };
 
   it('hurt everyone within a tile, either side, and block the way until then', () => {
-    const s = withBarrel('ice', [5, 4], [1, 4], ['brute', 6, 5], ['trooper', 5, 3], ['trooper', 7, 4]);
+    const s = withBarrel('fire', [5, 4], [1, 4], ['brute', 6, 5], ['trooper', 5, 3], ['trooper', 7, 4]);
     expect(reason(s, { type: 'move', x: 5, y: 4 })).toBe('Cannot reach that tile');
     const r = ok(s, shoot).state;
     expect(r.enemies.map((e) => e.hp)).toEqual([18, 6, 12]);
     expect(r).toMatchObject({ barrels: [], players: [{ hp: 20, ammo: 2, ap: 1 }] });
-    expect(r.floor.map((f) => f.kind)).toEqual(Array(9).fill('ice'));
+    expect(r.floor.map((f) => f.kind)).toEqual(Array(9).fill('fire'));
     // The state it was given is untouched.
     expect(s).toMatchObject({ floor: [], barrels: [{ id: 'b' }] });
     expect(ok({ ...s, players: [{ ...s.players[0]!, x: 4 }] }, shoot).state.players[0]!.hp).toBe(14);
+    // Only fuel explodes. The rest burst, which stings.
+    for (const leaves of ['ice', 'water'] as const) expect(ok({ ...s, barrels: [{ ...s.barrels[0]!, leaves }] }, shoot).state.enemies.map((e) => e.hp)).toEqual([22, 10, 12]);
   });
 
   it('of fuel break the crates beside them, and leave fire in every direction', () => {
@@ -500,16 +502,16 @@ describe('barrels', () => {
     s.barrels = [...s.barrels, { id: 'b2', x: 6, y: 4, leaves: 'water' }];
     const r = ok(s, shoot);
     expect(r.events.filter((e) => e.type === 'blast')).toHaveLength(2);
-    expect(r.state.enemies[0]!.hp).toBe(6);
+    expect(r.state.enemies[0]!.hp).toBe(10);
   });
 
   it('an enemy shoved into one takes both, and you are out of reach', () => {
-    const s = withBarrel('water', [6, 4], [4, 4], ['crawler', 5, 4], ['brute', 0, 0]);
+    const s = withBarrel('fire', [6, 4], [4, 4], ['crawler', 5, 4], ['brute', 0, 0]);
     expect(ok(s, { type: 'shove', target: 'e0' }).state).toMatchObject({ enemies: [{ id: 'e1' }], players: [{ hp: 20, ap: 2 }] });
   });
 
   it('one kill or three, an action never earns more than itself back', () => {
-    const s = withBarrel('water', [5, 4], [1, 4], ['crawler', 5, 5], ['crawler', 5, 3], ['brute', 9, 0]);
+    const s = withBarrel('fire', [5, 4], [1, 4], ['crawler', 5, 5], ['crawler', 5, 3], ['brute', 9, 0]);
     s.enemies[0]!.hp = s.enemies[1]!.hp = 6;
     expect(ok(s, shoot).state.players[0]!.ap).toBe(2);
   });
@@ -560,14 +562,18 @@ describe('barrels', () => {
   });
 
   it('a trooper shoots one beside you, unless its friends are there too', () => {
-    const s = withBarrel('ice', [5, 4], [4, 4], ['trooper', 9, 4]);
-    expect(ok(s, { type: 'end' }).state.players[0]!.hp).toBe(14);
-    const friend = withBarrel('ice', [5, 4], [4, 4], ['trooper', 9, 4], ['brute', 6, 5]);
+    const s = withBarrel('fire', [5, 4], [4, 4], ['trooper', 9, 4]);
+    expect(ok(s, { type: 'end' }).state.barrels).toEqual([]);
+    // One that would only sting is not worth it while there is a clear shot at you.
+    const shot = ok(withBarrel('ice', [3, 3], [4, 4], ['trooper', 9, 4]), { type: 'end' }).state;
+    expect(shot.barrels).toHaveLength(1);
+    expect(shot.players[0]!.hp).toBeLessThan(20);
+    const friend = withBarrel('fire', [5, 4], [4, 4], ['trooper', 9, 4], ['brute', 6, 5]);
     expect(ok(friend, { type: 'end' }).state.barrels).toHaveLength(1);
   });
 
   it('a brute that charges into one sets it off', () => {
-    const s = withBarrel('ice', [4, 4], [0, 0], ['brute', 8, 4]);
+    const s = withBarrel('fire', [4, 4], [0, 0], ['brute', 8, 4]);
     Object.assign(s.enemies[0]!, { windup: [7, 6, 5].map((x) => ({ x, y: 4 })), charging: true });
     const r = ok(s, { type: 'end' });
     expect(r.events.some((e) => e.type === 'blast')).toBe(true);
