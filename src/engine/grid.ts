@@ -1,4 +1,4 @@
-import { GRID_H, GRID_W, NOTICE, PATROL, WEAPONS } from './balance';
+import { ENEMY, GRID_H, GRID_W, NOTICE, PATROL, WEAPONS } from './balance';
 import type { Crate, Enemy, FightState, Unit, Vec } from './types';
 
 const SIZE = GRID_W * GRID_H;
@@ -173,6 +173,7 @@ export function risky(state: FightState): Uint8Array {
 
 /** The tiles an enemy who has noticed nobody could wander to next. */
 export function patrolSteps(state: FightState, enemy: Enemy): Vec[] {
+  if (enemy.asleep || !ENEMY[enemy.kind].move) return [];
   const blocked = blockedTiles(state, enemy);
   return DIRS.map(([dx, dy]) => ({ x: enemy.x + dx, y: enemy.y + dy })).filter(
     (t) => inRoom(state, t.x, t.y) && blocked[tileIndex(t.x, t.y)] !== 1 && distance(t, enemy.post) <= PATROL,
