@@ -826,8 +826,7 @@ function paint(s = state) {
     [...s.enemies.flatMap((e) => e.windup ?? []), ...[...s.grenades, ...s.barrels.filter((b) => b.fuse === 1)].flatMap((g) => Array.from({ length: DOOR }, (_, i) => at(i)).filter((t) => t.x < s.w && t.y < s.h && inBang(g, t)))],
     lit,
   );
-  const exploring = s.status === 'exploring' && !busy;
-  view.paintDoors(exploring && !locked(s), doorSteps(s).map((n) => n < Infinity), hover - DOOR);
+  view.paintDoors(s.status === 'exploring' && !locked(s), doorSteps(s).map((n) => n < Infinity), hover - DOOR);
 }
 
 /** Brings every part of the screen in line with the current state. */
@@ -865,7 +864,7 @@ function refresh() {
   const sign = state.exits[door]?.sign;
   button('end').disabled = !live && door < 0;
   $('end-label').textContent = !exploring ? 'End turn' : shut ? 'Locked' : sign === undefined ? 'Leave room' : `Leave: ${SIGNS[sign]!.name}`;
-  state.exits.forEach((e, i) => view.setSign(i, e.sign === undefined ? null : SIGNS[e.sign]!.path));
+  state.exits.forEach((e, i) => view.setSign(i, e.sign === undefined ? null : SIGNS[e.sign]!));
   showGoal(state.goal);
   // Actions mean nothing once the room is clear.
   $('moves').classList.toggle('idle', !live);

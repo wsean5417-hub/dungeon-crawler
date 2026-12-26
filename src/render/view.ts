@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   ShaderMaterial,
   DoubleSide,
   ACESFilmicToneMapping,
@@ -28,7 +29,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { emblem } from './emblem';
+import { spill, stencil } from './emblem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
@@ -56,6 +57,8 @@ const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };
 
 /** What a plate or lamp looks like before and after it has what it needs. */
 const WAITING = new Color(0xff9a3d);
+/** The light in an open doorway: out of reach, close enough to use, and pointed at. */
+const DOORWAY = { far: new Color(0x36a578), near: new Color(0x5ff0b0), picked: new Color(0xd8fff4) };
 const DONE = new Color(0x6fe08a);
 const BEAM = new Color(0xff5a4d);
 /** More than any puzzle uses. */
@@ -86,12 +89,15 @@ export interface UnitView {
   height: number;
 }
 
-/** Two doors at most. The slab, the lit strip on the floor in front, and the plates with its sign: one on the door, one in the floor behind it. */
+/** Two doors at most. The slab, the light round an open one: in the lamps on its posts, and faintly on the floor, and its symbol in paint: on the door, and on the floor behind it. */
 interface DoorView {
   slab: Mesh;
   strip: Mesh<PlaneGeometry, MeshBasicMaterial>;
-  onDoor: Mesh<PlaneGeometry, MeshBasicMaterial>;
-  onFloor: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  lamps: Mesh<BufferGeometry, MeshBasicMaterial>;
+  /** The colour that light is turning to. */
+  light: Color;
+  onDoor: Mesh<PlaneGeometry, MeshStandardMaterial>;
+  onFloor: Mesh<PlaneGeometry, MeshStandardMaterial>;
   /** Which symbol is on it now. */
   sign: string | null;
 }
@@ -281,14 +287,19 @@ void main() {
     this.beam.geometry = new BoxGeometry(1, 1, 1);
     this.beam.material = new MeshBasicMaterial({ color: 0xff5a4d });
     this.beam.castShadow = false;
-    const strip = new PlaneGeometry(0.62, 1.96).rotateX(-Math.PI / 2);
+    const strip = new PlaneGeometry(1.5, 1.98).rotateX(-Math.PI / 2);
+    const glowing = spill();
+    // Over the orange ones that are part of the walls, which show again when the door is shut.
+    const lamps = mergeGeometries([-1.1, 1.1].map((z) => new BoxGeometry(0.035, 0.42, 0.07).translate(-0.195, 0.81, z)));
     for (let i = 0; i < 2; i++) {
-      // One material for both plates, so they always glow alike.
-      const glow = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
-      const door: DoorView = { slab: new Mesh(new BufferGeometry(), solid), strip: new Mesh(strip, new MeshBasicMaterial()), onDoor: new Mesh(new PlaneGeometry(1, 1).rotateY(-Math.PI / 2), glow), onFloor: new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glow), sign: null };
+      const paint = new MeshStandardMaterial({ color: 0xe9dcc0, roughness: 0.75, metalness: 0, transparent: true, depthWrite: false });
+      const light = new MeshBasicMaterial({ map: glowing, blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
+      const door: DoorView = { slab: new Mesh(new BufferGeometry(), solid), strip: new Mesh(strip, light), lamps: new Mesh(lamps, new MeshBasicMaterial({ toneMapped: false })), light: DOORWAY.far.clone(), onDoor: new Mesh(new PlaneGeometry(1, 1).rotateY(-Math.PI / 2), paint), onFloor: new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), paint), sign: null };
       // It sinks into the floor with the door.
       door.onDoor.position.set(-0.125, 0.56, 0);
       door.slab.add(door.onDoor);
+      door.strip.add(door.lamps);
+      door.onFloor.receiveShadow = true;
       door.onDoor.visible = door.onFloor.visible = false;
       door.slab.castShadow = door.slab.receiveShadow = true;
       this.scene.add(door.slab, door.strip, door.onFloor);
@@ -483,7 +494,18 @@ void main() {
         t.done();
       }
     }
-    const fading = this.seeThrough();
+    let fading = this.seeThrough();
+    for (const { strip, light, lamps } of this.doors) {
+      const { color } = strip.material;
+      // They switch over at once, like the lamp on a lock.
+      lamps.visible = color.g > DOORWAY.far.g * 0.3;
+      lamps.material.color.copy(light).multiplyScalar(2);
+      if (!strip.visible || color.equals(light)) continue;
+      const far = Math.abs(color.r - light.r) + Math.abs(color.g - light.g) + Math.abs(color.b - light.b);
+      if (far < 0.02 || this.reducedMotion) color.copy(light);
+      else color.lerp(light, 0.2);
+      fading = true;
+    }
     const airy = this.set.tick(now, this.movers()) || fading;
     const alive = airy || (!this.reducedMotion && this.units.size > 0);
     // Enough for smoke, or just for the poses of those standing about.
@@ -645,9 +667,9 @@ void main() {
       d.strip.visible = false;
       d.onDoor.visible = d.onFloor.visible = false;
       d.sign = null;
-      d.onFloor.position.set(state.w + 1.1, 0.02, at ?? 0);
+      d.onFloor.position.set(state.w + 2, 0.012, at ?? 0);
       d.slab.position.set(state.w + 0.25, 0, at ?? 0);
-      d.strip.position.set(state.w + 0.33, 0.006, at ?? 0);
+      d.strip.position.set(state.w + 0.25, 0.04, at ?? 0);
     });
     this.dress(state, look, exhibits);
     this.clear.array.fill(0);
@@ -1076,7 +1098,24 @@ void main() {
     this.invalidate();
   }
 
-  openDoors = () => this.tween(600, (t) => this.doors.forEach((d) => (d.slab.position.y = -1.2 * t * t)));
+  /** The doors sink into their slots, and light comes up out of them. */
+  async openDoors(): Promise<void> {
+    const open = this.doors.filter((_, i) => this.doorAt[i] !== undefined);
+    const dust = (much: number) => open.forEach(({ slab: { position: p } }) => [-0.7, 0, 0.7].forEach((z) => this.effects.dust(p.x - 0.5, p.z - 0.5 + z, much)));
+    dust(0.3);
+    void this.shake(0.25);
+    for (const { strip } of open) strip.visible = true;
+    await this.tween(850, (t) => {
+      // A jolt as the locks let go, then steadily down.
+      const down = t < 0.18 ? 0.05 * Math.sin((t / 0.18) * Math.PI * 0.5) : 0.05 + 0.95 * ((t - 0.18) / 0.82) ** 1.6;
+      for (const { slab, strip, light } of open) {
+        slab.position.y = -1.2 * down;
+        light.copy(strip.material.color.copy(DOORWAY.far).multiplyScalar(Math.max(0, (t - 0.45) / 0.55)));
+      }
+    });
+    dust(0.2);
+    for (const d of open) this.placeSign(d);
+  }
 
   /** A glowing bolt that flies between two units. One mesh is reused for every shot. */
   async shot(from: UnitView, to: Vec): Promise<void> {
@@ -1207,32 +1246,39 @@ void main() {
   }
 
   /** Puts a symbol on a door, or takes it away. */
-  setSign(i: number, path: string | null): void {
+  setSign(i: number, symbol: { path: string; solid?: true } | null): void {
+    const path = symbol?.path ?? null;
     const door = this.doors[i]!;
-    const { onDoor, onFloor } = door;
+    const { onDoor } = door;
     if (door.sign !== path) {
       door.sign = path;
       onDoor.visible = path !== null;
-      if (path) onDoor.material.map = emblem(path);
+      if (symbol) onDoor.material.map = stencil(symbol.path, symbol.solid === true);
       onDoor.material.needsUpdate = true;
     }
-    // From the side the door is seen at a slant, so there its plate is wider. From the front the door hides the floor behind it.
-    onFloor.visible = path !== null && !this.turned;
-    onFloor.scale.setScalar(1.25);
-    onDoor.scale.set(1, this.turned ? 1.06 : 0.9, this.turned ? 1.15 : 1.5);
+    this.placeSign(door);
     this.invalidate();
+  }
+
+  private placeSign({ sign, slab, onDoor, onFloor }: DoorView): void {
+    // From the side the door is seen at a slant, so there its plate is wider. From the front the door hides the floor behind it.
+    onFloor.visible = sign !== null && (!this.turned || slab.position.y < -1);
+    onFloor.rotation.y = this.turned ? -Math.PI / 2 : 0;
+    onFloor.position.x = this.w + (this.turned ? 1 : 2.4);
+    onFloor.scale.setScalar(this.turned ? 1.2 : 1.4);
+    onDoor.scale.set(1, 1, this.turned ? 1.1 : 1.5);
   }
 
   /** Lights up the ways out: bright when close enough to use. */
   paintDoors(shown: boolean, usable: boolean[], hovered: number): void {
     this.doorAt.forEach((_, i) => {
       const door = this.doors[i]!;
-      const { strip, onDoor } = door;
-      strip.visible = shown;
-      strip.material.color.set(usable[i] ? 0x79c7b8 : 0x4a7f7f);
-      if (hovered === i) strip.material.color.lerp(HOVER, 0.55);
-      // Quiet during a fight, and bright once it matters.
-      onDoor.material.color.setScalar(!shown ? 0.62 : hovered === i ? 1.5 : 1);
+      const { slab, strip, light, onDoor } = door;
+      // Only once the door is out of the way.
+      strip.visible = shown && slab.position.y < -1;
+      light.copy(hovered === i ? DOORWAY.picked : usable[i] ? DOORWAY.near : DOORWAY.far);
+      // Paint does not shine, but it does catch some of the light of an open door.
+      onDoor.material.emissive.set(0xe9dcc0).multiplyScalar(!shown ? 0.05 : hovered === i ? 0.5 : 0.16);
     });
     this.invalidate();
   }
@@ -1246,7 +1292,7 @@ void main() {
     return this.doorAt.findIndex((at) => {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       // The start of the passage counts as well, because the sign is there.
-      for (const x of [this.w, this.w + 1.5]) {
+      for (const x of [this.w, this.w + 3.1]) {
         for (const y of [at - 1, at + 1]) {
           for (const up of [0, 1.1]) {
             const p = this.toScreen(x - 0.5, y - 0.5, up);
