@@ -4,11 +4,13 @@ import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
 
+/** Can be changed, so that two copies can run at once. */
+const PORT = +(process.env.PORT ?? 4199);
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
-const server = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: 4199, strictPort: true, host: '127.0.0.1' } });
+const server = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: PORT, strictPort: true, host: '127.0.0.1' } });
 const browser = await chromium.launch();
 const DEVICES = {
   desktop: { viewport: { width: 1280, height: 800 } },
@@ -66,7 +68,7 @@ async function playOn([name, options]) {
     if (left) await press('#end');
   };
 
-  await page.goto('http://127.0.0.1:4199/');
+  await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.waitForFunction(() => window.__game, null, { timeout: 40000 });
   await shot('start');
 
