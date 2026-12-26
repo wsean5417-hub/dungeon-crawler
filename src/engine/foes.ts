@@ -18,7 +18,7 @@ export const FOE = {
   snapper: { lash: 3 },
   cutlass: { damage: 4 },
   ramrod: { damage: 3 },
-  burrower: { bite: 3 },
+  burrower: { bite: 4 },
   miner: { fists: 2, swing: 5, dynamite: 6 },
   yeti: { swat: 4, ice: 4 },
   lancer: { damage: 4 },
@@ -513,8 +513,8 @@ function wasp(turn: Turn): void {
     if (to) go(turn, away.path(to));
     return;
   }
-  const keep = busy ? move + 1 : 5;
-  const to = best(tiles, (t) => -Math.abs(distance(t, target) - keep) * 10 - distance(t, me));
+  // Otherwise it hovers just out of a gun's reach, or behind something.
+  const to = best(tiles, (t) => -Math.abs(distance(t, target) - (busy ? move + 1 : 7)) * 10 - (sees(state, target, t) ? 25 : 0) - distance(t, me));
   if (to) go(turn, path(to));
 }
 

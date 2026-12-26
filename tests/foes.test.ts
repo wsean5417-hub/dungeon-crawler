@@ -284,8 +284,9 @@ describe('snapper', () => {
     expect(hp(s)).toBe(20 - FOE.snapper.lash - ENEMY.snapper.damage);
     expect(s.players[0]!.held).toBeUndefined();
   });
-  it('cannot reach further than four tiles', () => {
-    expect(end(room([['snapper', 9, 4]])).state.players[0]!.held).toBeUndefined();
+  it('cannot reach further than six tiles, or round corners', () => {
+    expect(end(room([['snapper', 8, 4]], { crates: [{ ...crate(6, 4), tall: true }] })).state.players[0]!.held).toBeUndefined();
+    expect(end(room([['snapper', 11, 4]])).state.players[0]!.held).toBeUndefined();
   });
 });
 
