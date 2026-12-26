@@ -46,7 +46,6 @@ const TILES = GRID_W * GRID_H;
 const DANGER = new Color(0xe5484d);
 const RANGE = { gun: new Color(0xffd166), sword: new Color(0xff7a3d) };
 const THREAT = new Color(0xb478f0);
-const HOVER = new Color(0xf3efe2);
 /** Tiles that give you away now, and those that might after the enemies' next step. */
 const EYE = { now: new Color(0xf3efe2), soon: new Color(0x6f9a9b) };
 
@@ -193,6 +192,8 @@ export class View {
   private readonly lamps: InstancedMesh;
   /** Round the tiles that can be walked to. */
   private readonly outlined = new Outline(0x8fe8d6);
+  /** Goes round the tile the pointer is on, in no colour that means anything else. */
+  private readonly pointer = new Outline(0xffffff, true);
   private readonly grenades = new InstancedMesh(new SphereGeometry(0.11, 12, 8), new MeshBasicMaterial({ color: 0xff5a3c }), 8);
   private grenadeList: Vec[] = [];
   private readonly set: StageSet;
@@ -257,7 +258,8 @@ void main() {
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
     this.set = new StageSet(this.scene, this.renderer, this.reducedMotion);
-    this.scene.add(this.grenades, this.outlined.mesh);
+    this.pointer.mesh.renderOrder = 5.6;
+    this.scene.add(this.grenades, this.outlined.mesh, this.pointer.mesh);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.grenades.frustumCulled = false;
@@ -884,7 +886,7 @@ void main() {
       } else {
         const path = trace(crates, this.w, this.h, puzzle.from, puzzle.dir);
         // Points outside the room move to the wall.
-        const spots = path.map((t) => ({ x: Math.max(-0.1, Math.min(this.w + 0.1, t.x + 0.5)), y: Math.max(0.06, Math.min(this.h + 0.1, t.y + 0.5)) }));
+        const spots = path.map((t) => ({ x: Math.max(0.08, Math.min(this.w - 0.06, t.x + 0.5)), y: Math.max(0.06, Math.min(this.h + 0.1, t.y + 0.5)) }));
         for (let i = 1; i < spots.length; i++) {
           const [a, b] = [spots[i - 1]!, spots[i]!];
           const thick = 0.09;
@@ -893,7 +895,7 @@ void main() {
         const end = path.at(-1)!;
         [puzzle.from, puzzle.to].forEach((t, i) => {
           const across = t.x < 0 || t.x >= this.w;
-          matrix.makeRotationY(across ? Math.PI / 2 : 0).setPosition(Math.max(-0.1, Math.min(this.w + 0.1, t.x + 0.5)), 0, Math.max(0.06, Math.min(this.h + 0.1, t.y + 0.5)));
+          matrix.makeRotationY(across ? Math.PI / 2 : 0).setPosition(Math.max(0.08, Math.min(this.w - 0.06, t.x + 0.5)), 0, Math.max(0.06, Math.min(this.h + 0.1, t.y + 0.5)));
           put(this.lamps);
           tint(this.lamps, i, i === 0 ? BEAM : end.x === t.x && end.y === t.y ? DONE : WAITING);
         });
@@ -1111,6 +1113,7 @@ void main() {
     // It carries on into the passages, as if those were more of the same floor.
     const inPassage = (x: number, y: number) => this.doorAt.some((at, i) => y >= at - 1 && y <= at && x - this.w < (this.intoPassage[i]?.[y - at + 1] ?? 0));
     this.outlined.draw(this.w + PASSAGE, this.h, (x, y) => any && (x >= this.w ? inPassage(x, y) : reachable(y * GRID_W + x) || own.has(y * GRID_W + x)));
+    this.pointer.draw(this.w, this.h, (x, y) => y * GRID_W + x === hover);
     this.set.light(
       Array.from({ length: TILES }, (_, i) => {
         const color = new Color(0);
@@ -1119,7 +1122,6 @@ void main() {
         const tint = range === 'threat' ? THREAT : range === 'blast' ? DANGER : range === 'aim' ? RANGE.gun : range ? RANGE[range] : null;
         if (tint) add(color, tint, range === 'gun' ? 0.32 : 0.6);
         if (danger.some((d) => d.y * GRID_W + d.x === i)) add(color, DANGER, 0.9);
-        if (i === hover) add(color, HOVER, 0.55);
         return color;
       }),
     );

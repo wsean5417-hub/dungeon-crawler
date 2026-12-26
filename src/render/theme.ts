@@ -107,6 +107,9 @@ const hood = (x: number, color: string): Part[] => [
   ...[-1, 1].map((s): Part => [slab(0.05, 0.12, 0.14, x + s * 0.5, 1.12, 0.03, 0.015), GUNMETAL]),
 ];
 
+/** The first kind of wall that there can be more of. */
+const usual = (walls: Wall[]) => walls.find((wall) => !wall.once)!;
+
 /** How far it is from one room to the next, and how far out a room's own walls stand on the left and right. */
 export const HALL = 4;
 export const [LEFT, RIGHT] = [0.36, 0.38];
@@ -116,7 +119,7 @@ export const realHall = (world: WorldId): BufferGeometry =>
     const { walls, lip, posts, lights } = THEMES[world];
     const parts: Part[] = [[plain(HALL, 0.4, 2.7, HALL / 2, -0.26, 0), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
     for (let i = 0; i < HALL; i++) parts.push([slab(0.97, 0.08, 2.3, i + 0.5, -0.044, 0, 0.015), i % 2 ? lip : posts]);
-    for (let x = 0; x < HALL; x += SECTION) parts.push(...move(walls[0]!.parts(0, SECTION), new Matrix4().makeTranslation(x, 0, -1.12)));
+    for (let x = 0; x < HALL; x += SECTION) parts.push(...move(usual(walls).parts(0, SECTION), new Matrix4().makeTranslation(x, 0, -1.12)));
     parts.push([slab(HALL, 0.14, 0.5, HALL / 2, 1.54, -1.32, 0.04), lip], [slab(HALL, 0.34, 0.24, HALL / 2, 0.05, 1.22, 0.05), lip]);
     for (const x of [0.9, HALL - 0.9]) {
       parts.push([slab(0.2, 1.5, 0.2, x, 0.72, -1.04, 0.03), posts], [slab(0.2, 1.42, 0.2, x, 0.68, 1.2, 0.03), posts], [slab(0.24, 0.13, 2.6, x, 1.42, 0.06, 0.03), posts], [plain(0.1, 0.03, 1.5, x, 1.342, 0), glow(lights[0]!.lamp, 4)]);
@@ -179,6 +182,24 @@ function blend(section: Part[], from: number, to: number, own: Color, left: Colo
   }
 }
 
+/**
+ * A side wall at full height, facing the room, from `from` to `to` along z. It only goes as far as the door nearest the
+ * camera: from there on it would stand in front of the room.
+ */
+function sideWall(wall: Wall, lip: Stuff, right: boolean, w: number, from: number, to: number): Part[] {
+  const n = Math.max(1, Math.round((to - from) / SECTION));
+  const long = (to - from) / n;
+  const parts: Part[] = [];
+  for (let i = 0; i < n; i++) {
+    const turned = new Matrix4().makeRotationY(right ? -Math.PI / 2 : Math.PI / 2);
+    turned.setPosition(right ? w + 0.04 : -0.02, 0, from + (right ? i : i + 1) * long);
+    parts.push(...move(wall.parts(0, SECTION), turned.multiply(new Matrix4().makeScale(long / SECTION, 1, 0.85))));
+  }
+  const [x, side, middle] = [right ? w + 0.2 : -0.18, right ? -1 : 1, (from + to) / 2];
+  // On top it runs on to the wall of the passage.
+  return [...parts, [slab(0.36, 0.14, to - from + 0.08, x, 1.54, middle + 0.09, 0.04), lip], [slab(0.08, 0.09, to - from, x + side * 0.19, 0.045, middle, 0.02), lip]];
+}
+
 /** Everything solid round the room. `doors` are the middles of the gaps in the right wall, and `entry` of the one in the left wall, if there is one. */
 export function realRoom(w: number, h: number, doors: number[], look: Look, entry: number | null): BufferGeometry {
   const { walls, lip, posts, lamp = hood } = THEMES[look.world];
@@ -203,6 +224,10 @@ export function realRoom(w: number, h: number, doors: number[], look: Look, entr
   for (let i = 0; i < edges.length; i += 2) parts.push([slab(0.32, 0.34, edges[i + 1]! - edges[i]!, w + 0.22, 0.05, (edges[i]! + edges[i + 1]!) / 2, 0.05), lip]);
   const sides = [-0.38, ...(entry === null ? [] : [entry - 1, entry + 1]), h + 0.43];
   for (let i = 0; i < sides.length; i += 2) parts.push([slab(0.32, 0.34, sides[i + 1]! - sides[i]!, -0.2, 0.05, (sides[i]! + sides[i + 1]!) / 2, 0.05), lip]);
+  // Whatever there is only one of stays on the back wall.
+  const beside = walls[main]!.once ? usual(walls) : walls[main]!;
+  doors.forEach((d, i) => parts.push(...sideWall(beside, lip, true, w, i ? doors[i - 1]! + 1.2 : 0, d - 1.15)));
+  if (entry !== null) parts.push(...sideWall(beside, lip, false, w, 0, entry - 1.15));
   if (entry !== null) for (const s of [-1.1, 1.1]) parts.push([slab(0.32, 1.35, 0.24, -0.2, 0.66, entry + s, 0.04), posts], [plain(0.02, 0.4, 0.05, -0.035, 0.85, entry + s), glow('#ff9a2e', 3)]);
   for (const d of doors) for (const s of [-1.1, 1.1]) parts.push([slab(0.36, 1.35, 0.24, w + 0.24, 0.66, d + s, 0.04), posts], [plain(0.02, 0.4, 0.05, w + 0.055, 0.85, d + s), glow('#ff9a2e', 3)]);
   // Doors sink into a slot between two metal lips.

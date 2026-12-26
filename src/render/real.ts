@@ -1,6 +1,9 @@
 /** The gritty look: worn metal, wet hide and lamps, all made in code. */
 import {
-  AdditiveBlending,
+  CustomBlending,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  ZeroFactor,
   Box3,
   BoxGeometry,
   BufferAttribute,
@@ -561,7 +564,7 @@ export function spot(inner: string, solid = 0): CanvasTexture {
   c.fillRect(0, 0, 64, 64);
   return new CanvasTexture(el);
 }
-/** Marks a tile with light: a bright rim and a faint middle. */
+/** Marks a tile with light: a bright rim and a faint middle. It covers what is below as much as it shines, or every colour would turn white on a white floor. */
 export function haloMaterial(): MeshBasicMaterial {
   const el = document.createElement('canvas');
   el.width = el.height = 64;
@@ -573,7 +576,11 @@ export function haloMaterial(): MeshBasicMaterial {
   c.strokeStyle = '#fff';
   c.lineWidth = 3;
   c.strokeRect(4.5, 4.5, 55, 55);
-  return new MeshBasicMaterial({ map: new CanvasTexture(el), blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
+  const material = new MeshBasicMaterial({ map: new CanvasTexture(el), blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor, transparent: true, depthWrite: false, toneMapped: false });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', '#include <colorspace_fragment>\n  gl_FragColor.a = 0.65 * max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));');
+  };
+  return material;
 }
 /** Light falling from a lamp. */
 export const shaftGeometry = () => {
