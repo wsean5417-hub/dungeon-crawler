@@ -181,7 +181,12 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
     }),
     enemies: layout.enemies.map(({ kind, x, y }, i) => {
       const enemy = makeEnemy(kind, { x, y }, i, made[kind]++, seed, scale?.might, scale && Math.round(ENEMY[kind].hp * scale.hp));
-      if (isBoss(kind)) enemy.hp = enemy.maxHp = Math.round(enemy.hp * BOSS_HEALTH[players.length - 1]!);
+      if (isBoss(kind)) {
+        enemy.hp = enemy.maxHp = Math.round(enemy.hp * BOSS_HEALTH[players.length - 1]!);
+        // More players also share out the blows, so those are heavier.
+        const might = (enemy.might ?? 0) + Math.floor(players.length / 2);
+        if (might) enemy.might = might;
+      }
       return enemy;
     }),
     round: 1,

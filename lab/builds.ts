@@ -35,6 +35,7 @@ const onOffer = (kit: Kit, level: number) => {
 const TWEAKS: Record<string, (n: number) => void> = {
   health: (k) => (UPGRADES.health.apply = (s, n) => (s.hp += k * n)),
   armour: (k) => (UPGRADES.armour.apply = (s, n) => (s.armour += k * n)),
+  most: (n) => (UPGRADES.health.max = UPGRADES.armour.max = n),
   shared: () => (shared = true),
   ready: (k) => (UPGRADES.handgun.apply = (s, n) => ((s.damage.handgun += n), (s.ready.handgun += k * n))),
 };

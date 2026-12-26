@@ -70,25 +70,25 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   pirate: { hp: 11, move: 3, damage: 6, range: 5, weapon: 'fists' },
   cannoneer: { hp: 20, move: 1, damage: 7, range: 8, weapon: 'fists', heavy: true, loot: true },
   burrower: { hp: 9, move: 5, damage: 5, weapon: 'claws', loot: true },
-  miner: { hp: 10, move: 2, damage: 5, range: 4, weapon: 'fists' },
+  miner: { hp: 10, move: 3, damage: 5, range: 5, weapon: 'fists' },
   yeti: { hp: 22, move: 2, damage: 7, range: 5, weapon: 'fists', heavy: true, loot: true },
-  ghost: { hp: 9, move: 3, damage: 5, weapon: 'claws', loot: true, flies: true },
-  knight: { hp: 10, move: 3, damage: 6, weapon: 'fists' },
-  armour: { hp: 20, move: 2, damage: 8, weapon: 'fists', heavy: true, loot: true },
+  ghost: { hp: 8, move: 3, damage: 4, weapon: 'claws', loot: true, flies: true },
+  knight: { hp: 9, move: 2, damage: 5, weapon: 'fists' },
+  armour: { hp: 20, move: 2, damage: 7, weapon: 'fists', heavy: true, loot: true },
   beetle: { hp: 9, move: 2, damage: 6, weapon: 'claws', loot: true },
-  wasp: { hp: 6, move: 3, damage: 4, weapon: 'claws', loot: true, flies: true },
-  snapper: { hp: 12, move: 0, damage: 6, range: 4, weapon: 'claws', heavy: true, loot: true },
+  wasp: { hp: 8, move: 4, damage: 5, weapon: 'claws', loot: true, flies: true },
+  snapper: { hp: 12, move: 0, damage: 6, range: 6, weapon: 'claws', heavy: true, loot: true },
   cinder: { hp: 7, move: 3, damage: 6, weapon: 'claws', fireproof: true },
   stoker: { hp: 14, move: 2, damage: 5, range: 4, weapon: 'fists', loot: true, fireproof: true },
   hammerer: { hp: 24, move: 2, damage: 6, weapon: 'fists', heavy: true, loot: true, fireproof: true },
   thug: { hp: 10, move: 3, damage: 5, range: 4, weapon: 'fists' },
   drone: { hp: 4, move: 3, damage: 1, range: 6, weapon: 'fists', flies: true },
   bouncer: { hp: 22, move: 2, damage: 3, weapon: 'fists', heavy: true, loot: true },
-  queen: { hp: 50, move: 3, damage: 4, range: 5, weapon: 'claws', heavy: true, boss: true, flies: true },
-  commander: { hp: 40, move: 2, damage: 4, range: 6, weapon: 'gun', heavy: true, boss: true },
-  warden: { hp: 44, move: 2, damage: 6, range: 5, weapon: 'fists', heavy: true, boss: true },
-  twin: { hp: 26, move: 2, damage: 4, range: 5, weapon: 'fists', heavy: true, boss: true },
-  foreman: { hp: 46, move: 2, damage: 6, range: 5, weapon: 'fists', heavy: true, boss: true, fireproof: true },
+  queen: { hp: 46, move: 3, damage: 5, range: 5, weapon: 'claws', heavy: true, boss: true, flies: true },
+  commander: { hp: 32, move: 2, damage: 5, range: 6, weapon: 'gun', heavy: true, boss: true },
+  warden: { hp: 34, move: 3, damage: 8, range: 5, weapon: 'fists', heavy: true, boss: true },
+  twin: { hp: 27, move: 2, damage: 3, range: 5, weapon: 'fists', heavy: true, boss: true },
+  foreman: { hp: 56, move: 2, damage: 6, range: 5, weapon: 'fists', heavy: true, boss: true, fireproof: true },
 };
 
 /** Damage of a shot fired when ready. More than a normal shot, as the reward for guessing right: it kills a healthy crawler. */
@@ -138,7 +138,7 @@ export const MED_CELL = 3;
 export const CHARGE = 5;
 
 /** Boss health multiplier, in the same way. Nobody can shove or outnumber a boss, so it has to last longer against a team. */
-export const BOSS_HEALTH = [1, 1.8, 2.5, 3.2] as const;
+export const BOSS_HEALTH = [1, 1.7, 2.3, 2.8] as const;
 
 /** Enemy count multiplier, indexed by number of players minus one. */
 export const ENEMY_COUNT = [1, 1.5, 2, 2.5] as const;

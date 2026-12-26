@@ -15,16 +15,16 @@ export const FOE = {
   /** A crab's shell lets a third through. */
   shell: 3,
   spitter: { slap: 2, wide: 1 },
-  snapper: { lash: 2 },
+  snapper: { lash: 3 },
   cutlass: { damage: 4 },
   ramrod: { damage: 3 },
-  burrower: { bite: 3 },
+  burrower: { bite: 4 },
   miner: { fists: 2, swing: 5, dynamite: 6 },
   yeti: { swat: 4, ice: 4 },
-  lancer: { damage: 5 },
+  lancer: { damage: 4 },
   /** How close is too close for a suit of armour, and how far off before it dozes off again. */
   armour: { wakes: 3, bored: 5 },
-  beetle: { roll: 6, horn: 2 },
+  beetle: { roll: 8, horn: 4 },
   cinder: { sear: 3 },
   hammerer: { outer: 4 },
   thug: { alone: 2, near: 3, bottle: 3, nerve: 3 },
@@ -513,8 +513,8 @@ function wasp(turn: Turn): void {
     if (to) go(turn, away.path(to));
     return;
   }
-  const keep = busy ? move + 1 : 5;
-  const to = best(tiles, (t) => -Math.abs(distance(t, target) - keep) * 10 - distance(t, me));
+  // Otherwise it hovers just out of a gun's reach, or behind something.
+  const to = best(tiles, (t) => -Math.abs(distance(t, target) - (busy ? move + 1 : 7)) * 10 - (sees(state, target, t) ? 25 : 0) - distance(t, me));
   if (to) go(turn, path(to));
 }
 
