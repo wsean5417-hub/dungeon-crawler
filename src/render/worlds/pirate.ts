@@ -86,6 +86,7 @@ export const pirate: Theme = {
     },
     {
       name: 'Open rail',
+      once: true,
       parts: (x, w) => [
         [slab(w, 0.42, 0.16, x + w / 2, 0.21, -0.12, 0.03), OAK], [slab(w, 0.1, 0.3, x + w / 2, 0.86, -0.12, 0.04), PALE_OAK],
         ...Array.from({ length: 7 }, (_, i): Part[] => { const px = x + (i + 0.5) * (w / 7); return [[taper(V(px, 0.42, -0.12), V(px, 0.6, -0.12), 0.03, 0.06, 12), PALE_OAK], [taper(V(px, 0.6, -0.12), V(px, 0.82, -0.12), 0.06, 0.028, 12), PALE_OAK]]; }).flat(),
@@ -96,6 +97,7 @@ export const pirate: Theme = {
     },
     {
       name: 'Captain’s cabin',
+      once: true,
       parts: (x, w) => [
         ...boards(x, w, ['#5a2a1a', '#64301e'], 5), ...post(x + 0.09), ...post(x + w - 0.09),
         // A big window with small panes, and the moon outside.
@@ -107,6 +109,7 @@ export const pirate: Theme = {
     },
     {
       name: 'Nets and treasure',
+      once: true,
       parts: (x, w) => {
         const roll = dice(12);
         return [
@@ -121,6 +124,7 @@ export const pirate: Theme = {
     },
     {
       name: 'Sails and flag',
+      once: true,
       parts: (x, w) => [
         ...boards(x, w, ['#3f2c1e', '#4a3423'], 17), ...post(x + 0.09), ...post(x + w - 0.09),
         [taper(V(x + 0.15, 1.38, 0.03), V(x + w - 0.15, 1.38, 0.03), 0.04, 0.04, 12), PALE_OAK],

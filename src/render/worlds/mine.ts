@@ -88,6 +88,7 @@ export const mine: Theme = {
     { name: 'Ice wall', parts: (x, w) => { const roll = dice(15); return [...cliff(x, w, 7, ['#5e8ea4', '#75a7ba', '#4c7a90', '#8bb9c9']).map(([g, s], i): Part => [g, i ? [s[0], 0.14, 0.1, 0, 0.5] : s]), ...icicles(x, w, 1.48, 3, 0.06), ...Array.from({ length: 5 }, (_, i): Part => { const px = x + 0.2 + i * 0.4; const tall = 0.25 + roll(35) / 100; return [at(new ConeGeometry(0.09 + roll(5) / 100, tall, 6), px, tall / 2, 0.02), ICE]; })]; } },
     {
       name: 'Ore cart',
+      once: true,
       parts: (x, w) => {
         const roll = dice(23);
         return [
@@ -114,6 +115,7 @@ export const mine: Theme = {
     },
     {
       name: 'Boarded up',
+      once: true,
       parts: (x, w) => [...cliff(x, w, 11), ...shaft(x, w), [plain(1.3, 1.1, 0.12, x + w / 2, 0.58, -0.03), ['#06080b', 0.95, 0, 0, 0.2]],
         ...[[0.3, 0.06], [0.62, -0.1], [0.94, 0.08]].map(([y, tilt]): Part => [taper(V(x + 0.22, y! - tilt!, 0.1), V(x + w - 0.22, y! + tilt!, 0.1), 0.075, 0.075, 5), DARK_TIMBER]),
         [slab(0.5, 0.26, 0.03, x + w / 2, 0.64, 0.19, 0.01), ['#8b6a3c', 0.8, 0, 0, 1]], ...[-0.15, -0.05, 0.05, 0.15].map((dx): Part => [plain(0.045, 0.11, 0.01, x + w / 2 + dx, 0.64, 0.21), ['#561712', 0.8, 0, 0, 0.3]]),

@@ -86,7 +86,7 @@ export const jungle: Theme = {
   ],
   walls: [
     { name: 'Overgrown blocks', parts: (x, w) => [...blocks(x, w, 4), ...[0.2, 0.62, 1.1, 1.5, 1.85].flatMap((dx, i) => vine(x + dx, 1.5, [0.9, 0.5, 1.15, 0.7, 0.45][i]!, i + 3)), moss(x + 0.5, 0.05, 0.06, 0.16), moss(x + 1.4, 0.04, 0.08, 0.18)] },
-    { name: 'Stone face', parts: (x, w) => [...blocks(x, w, 9), ...face(x + w / 2, 0.72, 0, 1.35), ...vine(x + 0.25, 1.5, 0.8, 4), ...vine(x + w - 0.22, 1.5, 1.0, 8), moss(x + 0.8, 1.23, 0.05, 0.13)] },
+    { name: 'Stone face', once: true, parts: (x, w) => [...blocks(x, w, 9), ...face(x + w / 2, 0.72, 0, 1.35), ...vine(x + 0.25, 1.5, 0.8, 4), ...vine(x + w - 0.22, 1.5, 1.0, 8), moss(x + 0.8, 1.23, 0.05, 0.13)] },
     {
       name: 'Great roots',
       parts: (x, w) => {
@@ -101,6 +101,7 @@ export const jungle: Theme = {
     },
     {
       name: 'Waterfall',
+      once: true,
       parts: (x, w) => [
         ...blocks(x, w, 16, ['#56594c', '#4b4f43', '#62644f']),
         ...Array.from({ length: 11 }, (_, i): Part => [taper(V(x + 0.62 + i * 0.076, 1.46, 0.0), V(x + 0.6 + i * 0.08, 0.05, 0.08 + (i % 3) * 0.015), 0.045, 0.055, 7), [i % 3 ? '#7fb9c2' : '#c6e4e6', 0.06, 0.1, 0.05, 0.6]]),
@@ -110,6 +111,7 @@ export const jungle: Theme = {
     },
     {
       name: 'Snake carving',
+      once: true,
       parts: (x, w) => [
         ...blocks(x, w, 22), [slab(w - 0.1, 0.5, 0.05, x + w / 2, 0.82, -0.02, 0.02), DARK],
         ...Array.from({ length: 20 }, (_, i): Part => { const p = (t: number) => V(x + 0.14 + t * (w - 0.5), 0.82 + Math.sin(t * 12.5) * 0.14, 0.03); return [taper(p(i / 20), p((i + 1.15) / 20), 0.05 + i * 0.0008, 0.05 + i * 0.0008, 9), i % 4 ? PALE : GOLD]; }),

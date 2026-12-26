@@ -59,13 +59,15 @@ export const volcano: Theme = {
     { name: 'Fire bricks', metal: 0, draw: (c, h, r, roll) => { stones(c, h, r, roll, CUTS.bond, ['#6b3526', '#5b2c20', '#763f2c', '#4a2720'], { gap: 2.6, round: 4, mortar: '#1c1412' }); blotches(c, h, roll, 6, ['rgba(14,10,9,.5)'], 16, 50); specks(c, h, roll, 500); seams(c, h, 2.2); } },
   ],
   walls: [
-    { name: 'Lava falls', parts: (x, w) => [...cliff(x, w, 4), ...flow(x + 0.62, 0, 1.46, 0.1, 2), ...flow(x + 1.42, 0, 1.0, 0.06, 5), ...[0.45, 0.8, 1.3, 1.55].map((dx, i): Part => [flesh(0.12, x + dx, 0.05, 0.1, [1.3, 0.7, 1], 0, 10), i % 2 ? ROCK : BASALT])] },
+    { name: 'Lava falls', once: true, parts: (x, w) => [...cliff(x, w, 4), ...flow(x + 0.62, 0, 1.46, 0.1, 2), ...flow(x + 1.42, 0, 1.0, 0.06, 5), ...[0.45, 0.8, 1.3, 1.55].map((dx, i): Part => [flesh(0.12, x + dx, 0.05, 0.1, [1.3, 0.7, 1], 0, 10), i % 2 ? ROCK : BASALT])] },
     {
       name: 'Great cogs',
+      once: true,
       parts: (x, w) => [[plain(w, 1.5, 0.3, x + w / 2, 0.75, -0.3), ['#1a1514', 0.8, 0.4, 0, 1.2]], ...cog(x + 0.56, 0.78, -0.13, 0.42, COPPER), ...cog(x + 1.24, 0.46, -0.11, 0.26, IRON), ...cog(x + 1.36, 1.02, -0.13, 0.27, STEEL), ...[0.06, w - 0.06].map((dx): Part => [slab(0.13, 1.5, 0.2, x + dx, 0.75, -0.04, 0.025), IRON]), [slab(w, 0.09, 0.16, x + w / 2, 1.42, -0.04, 0.02), IRON]],
     },
     {
       name: 'Furnace mouth',
+      once: true,
       parts: (x, w) => [
         [plain(w, 1.5, 0.3, x + w / 2, 0.75, -0.3), ['#1c1614', 0.9, 0.1, 0, 1]],
         ...[0, 1, 2, 3, 4, 5].flatMap((row) => Array.from({ length: 6 }, (_, i): Part => [slab(w / 6 - 0.015, 0.232, 0.09, x + (i + 0.5) * (w / 6), 0.125 + row * 0.248, -0.1 + ((i * 7 + row * 5) % 3) / 100, 0.015), [['#5b2c20', '#6b3526', '#4a2720'][(i + row * 2) % 3]!, 0.88, 0, 0, 1.4]])),
@@ -76,6 +78,7 @@ export const volcano: Theme = {
     { name: 'Chains and hooks', parts: (x, w) => [...cliff(x, w, 13), [slab(w, 0.1, 0.12, x + w / 2, 1.4, 0.06, 0.02), IRON], ...[[0.25, 12], [0.7, 7], [1.15, 14], [1.7, 9]].flatMap(([dx, n]): Part[] => [...chain(x + dx!, 1.34, n!), [at(new TorusGeometry(0.06, 0.016, 7, 16, 4.2).rotateZ(2.6), x + dx!, 1.34 - n! * 0.062 - 0.05, 0.1), STEEL]]), ...flow(x + 1.42, 0, 0.35, 0.05, 1)] },
     {
       name: 'Pipes and bellows',
+      once: true,
       parts: (x, w) => [
         [plain(w, 1.5, 0.3, x + w / 2, 0.75, -0.3), ['#211b19', 0.85, 0.3, 0, 1.4]],
         ...([[0.2, 0.1, COPPER], [0.48, 0.05, IRON], [0.62, 0.035, COPPER], [1.33, 0.075, IRON]] as const).map(([y, r, s]): Part => [taper(V(x, y, -0.03), V(x + w, y, -0.03), r, r, 16), s]),

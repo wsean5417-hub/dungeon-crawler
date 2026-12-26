@@ -106,6 +106,7 @@ export const castle: Theme = {
     },
     {
       name: 'Crypt',
+      once: true,
       parts: (x, w) => [
         ...blocks(x, w, 21, ['#46464a', '#3d3c42', '#4f4d52']),
         ...[0.5, 1.5].flatMap((dx, n): Part[] => [[plain(0.6, 0.5, 0.1, x + dx, 0.42, -0.06), ['#08070a', 0.95, 0, 0, 0.3]], ...arch(x + dx, 0.33, 0.14, 0.42, 0.78, -0.01, PALE, 0.08), [slab(0.74, 0.06, 0.16, x + dx, 0.14, 0, 0.02), PALE], ...(n ? [...skull(x + dx - 0.12, 0.25, 0.02), ...skull(x + dx + 0.09, 0.24, 0.04, 0.075), ...skull(x + dx, 0.37, 0.0, 0.07)] : candle(x + dx - 0.1, 0.17, 0.03, 0.1).concat(candle(x + dx + 0.08, 0.17, 0.02, 0.17)))]),
@@ -113,6 +114,7 @@ export const castle: Theme = {
     },
     {
       name: 'Portraits',
+      once: true,
       parts: (x, w) => [
         ...blocks(x, w, 33, ['#4a2a2c', '#432427', '#52302f']),
         [slab(w, 0.42, 0.05, x + w / 2, 0.21, 0, 0.015), OAK], [slab(w, 0.05, 0.09, x + w / 2, 0.43, 0.01, 0.015), OAK],

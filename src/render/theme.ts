@@ -37,6 +37,10 @@ export interface Floor {
 }
 export interface Wall {
   name: string;
+  /** Something there is only one of, such as a planet outside or a treasure chest, so it is never twice in a room. */
+  once?: true;
+  /** The number of the kind that goes best next to it. Otherwise the next one that can be repeated. */
+  beside?: number;
   /** One section of the back wall, `w` wide and 1.5 high, with its left edge at `x` and its face near z = 0. */
   parts: (x: number, w: number) => Part[];
 }
@@ -54,7 +58,7 @@ export interface Theme {
   /** What is all around the room. */
   outside: Outside;
   floors: Floor[];
-  /** Rooms mix a main one with the second or fourth after it. */
+  /** Rooms mix two that can be repeated, or put one that cannot in the middle of those. */
   walls: Wall[];
   lights: Light[];
   /** The edges of the room, and the posts beside the doors. */
@@ -120,8 +124,15 @@ export const realHall = (world: WorldId): BufferGeometry =>
     return parts;
   });
 
-/** A room has one kind of wall, with another in every second section, so that it is not the same picture five times. */
-const kindOf = (main: number, i: number, count: number, kinds: number) => (main + (i % 2 && i < count - 1 ? 2 + (main % 2) * 2 : 0)) % kinds;
+/** Which kinds of wall stand side by side in a room, by number, and which of them sets the colour. Two take turns, so that it is not the same picture five times. */
+export function layOut(walls: Wall[], chosen: number, count: number): { kinds: number[]; main: number } {
+  const plain = walls.flatMap((wall, i) => (wall.once ? [] : [i]));
+  const special = walls[chosen]!.once;
+  const main = special ? (walls[chosen]!.beside ?? plain[chosen % plain.length]!) : chosen;
+  const other = walls[main]!.beside ?? plain[(plain.indexOf(main) + 1) % plain.length]!;
+  const middle = Math.floor((count - 1) / 2);
+  return { main, kinds: Array.from({ length: count }, (_, i) => (special && i === middle ? chosen : (i - middle) % 2 === 0 ? main : other)) };
+}
 
 const tones = new Map<Wall, Color>();
 /** The colour a kind of wall has seen from afar. */
@@ -174,13 +185,13 @@ export function realRoom(w: number, h: number, doors: number[], look: Look, entr
   const parts: Part[] = [[plain(w + 0.9, 0.5, h + 0.9, w / 2, -0.3, h / 2), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
   const count = sectionsOf(w);
   const lights = lampsOf(look, count);
-  const kinds = Array.from({ length: count }, (_, i) => (look.wall === 'all' ? i % walls.length : kindOf(look.wall, i, count, walls.length)));
+  const { kinds, main } = look.wall === 'all' ? { kinds: Array.from({ length: count }, (_, i) => i % walls.length), main: 0 } : layOut(walls, look.wall, count);
   for (let i = 0; i < sectionsOf(w); i++) {
     const x = i * SECTION;
     const wide = Math.min(SECTION, w - x);
     // Half a section squeezes to fit, rather than sticking out.
     const section = move(walls[kinds[i]!]!.parts(0, SECTION), new Matrix4().makeTranslation(x, 0, 0).multiply(new Matrix4().makeScale(wide / SECTION, 1, 1)));
-    if (look.wall !== 'all') blend(section, x, x + wide, toneOf(walls, kinds[i]!), toneOf(walls, kinds[i - 1] ?? kinds[i]!), toneOf(walls, kinds[i + 1] ?? kinds[i]!), toneOf(walls, look.wall));
+    if (look.wall !== 'all') blend(section, x, x + wide, toneOf(walls, kinds[i]!), toneOf(walls, kinds[i - 1] ?? kinds[i]!), toneOf(walls, kinds[i + 1] ?? kinds[i]!), toneOf(walls, main));
     parts.push(...section);
     // A pillar where one kind ends against another, so that pipes and planks run into something.
     if (i && kinds[i] !== kinds[i - 1]) parts.push([slab(0.26, 1.5, 0.3, x, 0.75, -0.06, 0.04), posts], [slab(0.36, 0.2, 0.38, x, 0.1, -0.05, 0.04), lip], [slab(0.36, 0.12, 0.38, x, 1.42, -0.06, 0.04), lip]);

@@ -135,6 +135,8 @@ export const station: Theme = {
     // Windows out to space.
     {
       name: 'Windows',
+      once: true,
+      beside: 0,
       parts: (x, w) => {
         const roll = dice(97);
         return [
@@ -152,6 +154,7 @@ export const station: Theme = {
     // Clean lab: white panels with thin gaps and a blue line.
     {
       name: 'Clean lab',
+      beside: 2,
       parts: (x, w) => [
         [plain(w, 1.5, 0.3, x + w / 2, 0.75, -0.25), ['#101416', 0.6, 0.4, 0, 0.2]],
         ...[0, 1].flatMap((i): Part[] => [
@@ -166,6 +169,7 @@ export const station: Theme = {
     // Rusted plates, patched and uneven.
     {
       name: 'Rusted plates',
+      beside: 1,
       parts: (x, w) => {
         const roll = dice(31);
         return [
