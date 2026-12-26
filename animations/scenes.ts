@@ -10,6 +10,8 @@ export interface Scene {
   /** Which two places a close-up should have in it. */
   from: Vec;
   to: Vec;
+  /** A weapon that is not in the game yet, for the player to hold. */
+  weapon?: string;
   /** Something breaks or burns, so the room is put back as it was every time. */
   fresh?: boolean;
 }
@@ -39,10 +41,30 @@ const E = (n = 0) => `enemy:${n}`;
 
 const make = (setting: Setting, to: Vec, events: GameEvent[], more: Partial<Scene> = {}): Scene => ({ ...room(setting), from: setting.me ?? { x: 3, y: 4 }, to, events, ...more });
 
+/** You, and somebody right next to you. */
+const close = (kind: EnemyKind, nature: Nature, setting: Partial<Setting>, events: (target: string) => GameEvent[]): Scene =>
+  make({ me: { x: 4, y: 4 }, foes: [{ kind, nature, x: 5, y: 4 }], ...setting }, { x: 5, y: 4 }, events(E()));
+/** You, and somebody to shoot at. */
+const apart = (gun: GunKind, events: (target: string) => GameEvent[]): Scene =>
+  make({ me: { x: 4, y: 4 }, gun, foes: [{ kind: 'trooper', nature: 'hunter', x: 7, y: 4 }] }, { x: 7, y: 4 }, events(E()));
+
 export const SCENES: Record<string, () => Scene> = {
   'trooper-aimed': () => make({ foes: [{ kind: 'trooper', nature: 'marksman', x: 7, y: 4 }] }, { x: 7, y: 4 }, [{ type: 'attack', id: E(), style: 'gun', hit: hit('me', 4, 10) }], { from: { x: 4, y: 4 } }),
   'trooper-hip': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'trooper', nature: 'marksman', x: 6, y: 5 }], crates: [{ x: 4, y: 4 }] }, { x: 6, y: 3 },
     [{ type: 'move', id: E(), path: [{ x: 6, y: 4 }, { x: 6, y: 3 }, { x: 5, y: 3 }] }, { type: 'attack', id: E(), style: 'gun', hit: hit('me', 2, 10), hip: true }]),
   'trooper-hunter': () => make({ me: { x: 4, y: 4 }, foes: [{ kind: 'trooper', nature: 'hunter', x: 7, y: 4 }] }, { x: 7, y: 4 }, [{ type: 'attack', id: E(), style: 'gun', hit: hit('me', 4, 10) }]),
   'trooper-walk': () => make({ foes: [{ kind: 'trooper', nature: 'marksman', x: 8, y: 3 }], crates: [{ x: 5, y: 5 }] }, { x: 7, y: 4 }, [{ type: 'move', id: E(), path: [{ x: 8, y: 4 }, { x: 7, y: 4 }, { x: 6, y: 4 }] }], { from: { x: 5, y: 4 } }),
+
+  sword: () => close('crawler', 'charger', { melee: 'sword' }, (t) => [{ type: 'attack', id: 'me', style: 'sword', hit: hit(t, 5, 4) }]),
+  dagger: () => close('trooper', 'hunter', { melee: 'dagger' }, (t) => [{ type: 'attack', id: 'me', style: 'sword', hit: hit(t, 5, 4) }]),
+  axe: () => make({ me: { x: 4, y: 4 }, melee: 'axe', foes: [{ kind: 'trooper', nature: 'hunter', x: 5, y: 4 }, { kind: 'crawler', nature: 'charger', x: 5, y: 5 }] }, { x: 5, y: 4 }, [{ type: 'sweep', id: 'me', hits: [hit(E(0), 5, 4), hit(E(1), 5, 4)] }]),
+  shove: () => close('trooper', 'hunter', {}, (t) => [{ type: 'shove', id: 'me', target: t, to: { x: 6, y: 4 }, hits: [], solid: false, stunned: false }]),
+  grenade: () => make({ foes: [{ kind: 'crawler', nature: 'charger', x: 7, y: 3 }] }, { x: 7, y: 4 }, [{ type: 'throw', id: 'me', x: 7, y: 4 }], { from: { x: 3, y: 4 }, to: { x: 6, y: 4 } }),
+  handgun: () => apart('handgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]),
+  shotgun: () => make({ me: { x: 4, y: 4 }, gun: 'shotgun', foes: [{ kind: 'crawler', nature: 'charger', x: 6, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'spray', id: 'me', to: { x: 6, y: 4 }, hits: [hit(E(), 5, 3)] }]),
+  ready: () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'crawler', nature: 'charger', x: 8, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'move', id: E(), path: [{ x: 7, y: 4 }, { x: 6, y: 4 }] }, { type: 'snap', id: 'me', hit: hit(E(), 4, 4) }]),
+  energysword: () => ({ ...close('trooper', 'hunter', {}, (t) => [{ type: 'attack', id: 'me', style: 'sword', hit: hit(t, 5, 4) }]), weapon: 'energysword' }),
+  machinegun: () => ({ ...apart('shotgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]), weapon: 'machinegun' }),
+  laserrifle: () => ({ ...apart('shotgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]), weapon: 'laserrifle' }),
+  acidgun: () => ({ ...apart('shotgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]), weapon: 'acidgun' }),
 };

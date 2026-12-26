@@ -13,7 +13,9 @@ To put a pick in the game, name it in `chosen.ts`: `CHOSEN = { 'trooper 0/gun': 
 ## Done
 
 - Trooper: aimed shot (3 new), shot from the hip (3), the orange trooper's shot (2), carrying the gun (2).
+- You: sword, dagger, axe (3 each), shove, grenade, shotgun, ready shot (2 each), handgun (3).
+- Weapons that are only ideas (energy sword, machine gun, laser rifle, acid gun; 2 each): the models in `animations/armoury.ts` are rough and only on the page.
 
 ## Left
 
-- The player, being hit and dying, the other enemies, the bosses.
+- Being hit and dying, the other enemies, the bosses.

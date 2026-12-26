@@ -4,6 +4,7 @@ import { faults, rig, skeletonOf } from '../src/render/rig';
 import { playEvents } from '../src/render/playback';
 import { View } from '../src/render/view';
 import type { Enemy } from '../src/engine/types';
+import { isBlade, madeUp } from './armoury';
 import { type Scene, SCENES } from './scenes';
 
 // Before any model is made.
@@ -41,6 +42,7 @@ export class Stage {
       this.shown = entry.id;
       this.scene = SCENES[entry.id]!();
       view.load(this.scene.state, this.scene.look);
+      this.arm();
       this.yaw = 0;
       this.aim();
     } else this.reset();
@@ -93,13 +95,23 @@ export class Stage {
     if (!scene) return;
     if (scene.fresh) {
       view.load(scene.state, scene.look);
+      this.arm();
       this.aim();
       return;
     }
     for (const id of [...view.units.keys()]) view.remove(id);
     for (const u of [...scene.state.players, ...scene.state.enemies]) view.arrive(u as Enemy);
+    this.arm();
     view.setBarrels(scene.state.barrels);
     view.setDropped(scene.state.enemies);
+  }
+
+  private arm(): void {
+    const what = this.scene?.weapon;
+    const me = this.view.units.get('me');
+    if (!what || !me) return;
+    me.model.geometry = madeUp(what);
+    Object.assign(me.kit!, isBlade(what) ? { melee: what } : { gun: what });
   }
 
   /** Points the camera: the game's own, or close by. */

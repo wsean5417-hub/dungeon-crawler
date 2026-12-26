@@ -386,17 +386,22 @@ function brute(): Part[] {
   return parts;
 }
 
+/** The player with these in hand: `long` guns are held lower, and an upright blade has its edge ahead. */
+function armed(melee: Part[], gun: Part[], long: boolean, upright: boolean): Part[] {
+  const [suit, plate] = ['#2f2e2c', '#8c4524'];
+  return soldier({ suit, plate, trim: '#a39b8a', light: '#7fe9ff', hands: [
+    ...arm(suit, plate, V(0, 1.12, 0.25), V(0.08, 0.88, 0.33), V(0.32, long ? 0.86 : 0.98, 0.24)),
+    ...arm(suit, plate, V(0, 1.12, -0.25), V(0.04, 0.86, -0.35), V(0.3, 0.88, -0.33)),
+    ...held(gun, posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0)),
+    ...held(melee, posed(0.32, 0.88, -0.33, upright ? 0.9 : 0.35)),
+  ] });
+}
+/** With weapons that are not in the game yet: only for the page in `animations/`. */
+export const realWith = (key: string, melee: (() => Part[]) | null, gun: (() => Part[]) | null) =>
+  kept(`with ${key}`, () => settle(armed((melee ?? MELEE_PARTS.sword)(), (gun ?? GUN_PARTS.handgun)(), !!gun, false), 'person'));
+
 function person(look: 'player' | Nature, melee: MeleeKind, gun: GunKind): Part[] {
-  if (look === 'player') {
-    const [suit, plate] = ['#2f2e2c', '#8c4524'];
-    const long = gun === 'shotgun';
-    return soldier({ suit, plate, trim: '#a39b8a', light: '#7fe9ff', hands: [
-      ...arm(suit, plate, V(0, 1.12, 0.25), V(0.08, 0.88, 0.33), V(0.32, long ? 0.86 : 0.98, 0.24)),
-      ...arm(suit, plate, V(0, 1.12, -0.25), V(0.04, 0.86, -0.35), V(0.3, 0.88, -0.33)),
-      ...held(GUN_PARTS[gun](), posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0)),
-      ...held(MELEE_PARTS[melee](), posed(0.32, 0.88, -0.33, melee === 'axe' ? 0.9 : 0.35)),
-    ] });
-  }
+  if (look === 'player') return armed(MELEE_PARTS[melee](), GUN_PARTS[gun](), gun === 'shotgun', melee === 'axe');
   const sniper = look === 'marksman';
   const [suit, plate] = sniper ? ['#1e2329', '#46525f'] : ['#201e1a', '#3b3934'];
   return soldier({ suit, plate, trim: sniper ? '#8a2f35' : '#c26a22', light: sniper ? '#ff3b46' : '#ff9a2e', hunched: sniper ? 0 : 0.22, hands: sniper
