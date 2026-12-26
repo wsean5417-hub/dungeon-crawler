@@ -3,7 +3,7 @@ import { TorusGeometry } from 'three';
 import { both, type Bump, loft, loose, lump, paint, range, type Ring, sheet, slab, step, tube } from './clay';
 import type { Foe } from './foes';
 import { type Face, figure, fist, head, HEAD, jacket, mop, neck, skinAt, skirts, sleeve, strap } from './folk';
-import { ball, blade, GUNMETAL, LEATHER, move, type Part, posed, STEEL, type Stuff, taper, V } from './real';
+import { ball, blade, GUNMETAL, LEATHER, held, pin, move, type Part, posed, STEEL, type Stuff, taper, V } from './real';
 
 const BRASS: Stuff = ['#b0803a', 0.35, 0.95, 0, 0.5];
 const WOOD: Stuff = ['#5c3b22', 0.65, 0, 0, 1];
@@ -136,10 +136,10 @@ function pirate(captain: boolean): Part[] {
       strap(body, [[1.12, -0.7], [0.95, 0.05], [0.8, 0.9]], 0.045, LEATHER, 0.03),
       ...sleeve(V(-0.01, 1.085, -0.19), elbow, V(0.24, 0.93, -0.28), coat, { size: 1.08 }), ...fist(V(0.3, 0.95, -0.27), V(0.6, 1, 0.1), elbow, hide),
       [loft([[0.14, 0.898, -0.295, 0.055], [0.22, 0.922, -0.283, 0.062]], { sides: 12, fine: 1, ends: 'flat' }), ['#a23a22', 0.8, 0, 0, 0.8]],
-      ...move(cutlass(), posed(0.3, 0.95, -0.27, 0.95)),
+      ...held(cutlass(), posed(0.3, 0.95, -0.27, 0.95)),
       ...sleeve(V(-0.01, 1.085, 0.19), other, V(0.21, 1.05, 0.268), coat, { size: 1.08 }),
       [taper(V(0.13, 0.98, 0.283), V(0.2, 1.045, 0.27), 0.056, 0.06, 12), ['#a23a22', 0.8, 0, 0, 0.8]],
-      ...fist(V(0.26, 1.105, 0.265), V(0.9, 0.7, 0.0), other, hide), ...move(flintlock(), posed(0.27, 1.13, 0.265, 0.75)),
+      ...fist(V(0.26, 1.105, 0.265), V(0.9, 0.7, 0.0), other, hide), ...held(flintlock(), posed(0.27, 1.13, 0.265, 0.75)),
     ];
   }
   // Stripes, a wooden leg, and a pistol.
@@ -159,8 +159,8 @@ function pirate(captain: boolean): Part[] {
     [sheet((u, v) => V(0.03 - 0.02 * v + 0.01 * Math.sin(v * 7), 0.75 - v * 0.24, -0.165 - v * 0.02 + 0 * u).add(V((u - 0.5) * 0.07 * (1 + v * 0.5), 0, 0)), 3, 5, 0.01), ['#23577a', 0.85, 0, 0, 1]],
     strap(body, [[1.1, 0.75], [0.95, -0.1], [0.8, -0.95]], 0.045, LEATHER, 0.018),
     ...range(3).map((i): Part => { const p = body(1.03 - i * 0.075, 0.32 - i * 0.4, 0.045); return [slab(0.045, 0.06, 0.05, p.x, p.y, p.z, 0.012), LEATHER]; }),
-    ...fist(V(0.32, 1.02, -0.2), V(0.75, 1, 0.1), elbow, hide), ...move(flintlock(), posed(0.34, 1.05, -0.2, 0.12)),
-    ...fist(V(0.26, 0.915, 0.295), V(0.25, 1, 0.1), other, hide), ...move([
+    ...fist(V(0.32, 1.02, -0.2), V(0.75, 1, 0.1), elbow, hide), ...held(flintlock(), posed(0.34, 1.05, -0.2, 0.12)),
+    ...fist(V(0.26, 0.915, 0.295), V(0.25, 1, 0.1), other, hide), ...held([
       [blade([[0.05, -0.016], [0.2, -0.014], [0.27, 0.006], [0.05, 0.02]], 0.005, 0.008), STEEL], [taper(V(-0.06, 0, 0), V(0.05, 0, 0), 0.014, 0.014, 7), WOOD], [slab(0.012, 0.07, 0.03, 0.05, 0, 0, 0.005), BRASS]], posed(0.26, 0.915, 0.295, 1.25)),
   ];
 }
@@ -194,12 +194,12 @@ function cannoneer(old: boolean): Part[] {
     [tube([V(-0.27, 0.12, 0), V(-0.29, 0.18, 0.01), V(-0.32, 0.2, 0.02)], 0.009, 0.007, 5), ['#c8beA4', 0.9, 0, 0, 1]], [ball(0.02, -0.325, 0.205, 0.02, [1, 1, 1], 8), ['#ff9a2e', 0.4, 0, 2, 0]],
   ];
   const [gx, gy, gz] = [0.2, 0.86, 0.3];
-  parts.push(...move(cannon, posed(gx, gy, gz, 0.06)));
+  parts.push(...held(cannon, posed(gx, gy, gz, 0.06)));
   parts.push([tube([V(-0.05, 0.85, 0.42), V(-0.06, 1.0, 0.36), V(-0.04, 1.17, 0.17), V(-0.1, 1.17, 0), V(-0.17, 1.0, -0.05), V(-0.21, 0.88, 0.12), V(-0.05, 0.75, 0.26)], 0.018, 0.018, 7, 4), ['#b59a68', 0.9, 0, 0, 1.6]]);
   const [near1, far1] = [V(-0.1, 0.93, 0.44), V(0.2, 0.96, -0.24)];
   const cloth: Stuff = old ? ['#c8beA4', 0.9, 0, 0, 1] : hide;
-  parts.push(...sleeve(V(-0.02, 1.1, 0.25), near1, V(0.02, 0.77, 0.42), cloth, old ? { size: 1.5, bare: 0.5, skin: hide } : { size: 1.45 }), ...fist(V(0.06, 0.735, 0.36), V(1, 0.05, 0), near1, hide, 1.3));
-  parts.push(...sleeve(V(-0.02, 1.1, -0.25), far1, V(0.37, 0.98, 0.1), cloth, old ? { size: 1.5, bare: 0.5, skin: hide } : { size: 1.45 }), ...fist(V(0.42, 0.97, 0.18), V(1, 0.05, 0.1), far1, hide, 1.3));
+  parts.push(...sleeve(V(-0.02, 1.1, 0.25), near1, V(0.02, 0.77, 0.42), cloth, old ? { size: 1.5, bare: 0.5, skin: hide } : { size: 1.45 }), ...pin(fist(V(0.06, 0.735, 0.36), V(1, 0.05, 0), near1, hide, 1.3), V(gx, gy, gz)));
+  parts.push(...sleeve(V(-0.02, 1.1, -0.25), far1, V(0.37, 0.98, 0.1), cloth, old ? { size: 1.5, bare: 0.5, skin: hide } : { size: 1.45 }), ...pin(fist(V(0.42, 0.97, 0.18), V(1, 0.05, 0.1), far1, hide, 1.3), V(gx, gy, gz)));
   if (!old) for (const p of [V(-0.02, 1.02, -0.36), V(0.0, 1.05, 0.375)]) parts.push([tube(range(9).map((i) => { const a = (i / 8) * 6.28; return V(p.x + Math.cos(a) * 0.035, p.y + Math.sin(a) * 0.035, p.z); }), 0.006, 0.006, 5, 1), ['#1a2a38', 0.7, 0, 0, 0.4]]);
   return parts;
 }

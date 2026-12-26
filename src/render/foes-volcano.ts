@@ -2,7 +2,7 @@
 import { Matrix4, type Vector3 } from 'three';
 import { both, loft, loose, lump, paint, range, type Ring, sheet, slab, tube } from './clay';
 import type { Foe } from './foes';
-import { ball, blade, glow, GUNMETAL, move, type Part, plain, posed, RUBBER, STEEL, type Stuff, taper, V } from './real';
+import { ball, blade, glow, GUNMETAL, held, type Part, plain, posed, RUBBER, STEEL, type Stuff, taper, V } from './real';
 
 const BRASS: Stuff = ['#b0803a', 0.35, 0.95, 0, 0.4];
 const COPPER: Stuff = ['#a5532c', 0.38, 0.9, 0, 0.5];
@@ -28,7 +28,7 @@ const cog = (x: number, y: number, z: number, r: number, stuff: Stuff, thick = 0
 /** A bar with slanting warning stripes, facing x. */
 const hazard = (x: number, y: number, z: number, w: number, h: number, d: number, color: string): Part[] => {
   const n = Math.round(d / 0.045);
-  return [[plain(w, h, d, x, y, z), ['#14120f', 0.5, 0.1, 0, 0.4]], ...range(n).map((i): Part => [plain(w * 1.03, h * 1.02, (d / n) * 0.5, 0, 0, 0).applyMatrix4(new Matrix4().makeShear(0, 0, 0, 0.35, 0, 0)).translate(x, y, z + ((i + 0.5) / n - 0.5) * d), [color, 0.5, 0.1, 0, 0.6]])];
+  return [[plain(w, h, d, x, y, z), ['#14120f', 0.5, 0.1, 0, 0.4]], ...range(n).map((i): Part => [plain(w + 0.014, h + 0.01, (d / n) * 0.5, 0, 0, 0).applyMatrix4(new Matrix4().makeShear(0, 0, 0, 0.35, 0, 0)).translate(x, y, z + ((i + 0.5) / n - 0.5) * d), [color, 0.5, 0.1, 0, 0.6]])];
 };
 /** A dial facing `out`. */
 const gauge = (at: Vector3, out: Vector3, r: number): Part[] => {
@@ -127,7 +127,7 @@ function stoker(coat: Stuff, trim: Stuff, shovel: boolean): Part[] {
     [tube([V(-0.27, 0.78, -0.17), V(-0.2, 0.62, -0.33), V(0.05, 0.66, -0.42), V(0.2, 0.78, -0.37), V(0.3, 0.85, -0.3)], 0.024, 0.022, 8, 5), RUBBER]);
   if (shovel) {
     parts.push(...arm(1, V(0.02, 0.83, 0.34), V(0.22, 0.88, 0.32)), [ball(0.05, 0.25, 0.89, 0.315, [1, 1, 1], 10), IRON],
-      ...move([[taper(V(-0.36, 0, 0), V(0.42, 0, 0), 0.017, 0.017, 8), ['#4a3524', 0.7, 0, 0, 1]], [tube([V(-0.36, 0, -0.05), V(-0.4, 0, 0), V(-0.36, 0, 0.05)], 0.014, 0.014, 6), IRON], [taper(V(0.36, 0, 0), V(0.46, 0, 0), 0.026, 0.022, 9), IRON],
+      ...held([[taper(V(-0.36, 0, 0), V(0.42, 0, 0), 0.017, 0.017, 8), ['#4a3524', 0.7, 0, 0, 1]], [tube([V(-0.36, 0, -0.05), V(-0.4, 0, 0), V(-0.36, 0, 0.05)], 0.014, 0.014, 6), IRON], [taper(V(0.36, 0, 0), V(0.46, 0, 0), 0.026, 0.022, 9), IRON],
         [sheet((u, v) => V(0.44 + u * 0.27, -0.035 * (1 - ((v - 0.5) * 2) ** 2) - 0.02, (v - 0.5) * 0.22 * Math.min(1, (1.25 - u * 0.75))), 6, 6, 0.012), STEEL], ...range(5).map((i): Part => [ball(0.026 + (i % 3) * 0.006, 0.53 + (i % 3) * 0.055, 0.0 + (i % 2) * 0.02, (i - 2) * 0.03, [1, 0.8, 1], 7), i % 2 ? EMBER : ['#1a1412', 0.9, 0, 0, 2]])] as Part[], posed(0.25, 0.89, 0.315, 0.62)));
   } else {
     parts.push(...arm(1, V(0.02, 0.82, 0.34), V(0.24, 0.86, 0.27)), ...[1, -1].map((k): Part => [loft([[0.25, 0.86 + k * 0.02, 0.27, 0.026], [0.32, 0.87 + k * 0.075, 0.25, 0.024], [0.4, 0.88 + k * 0.06, 0.235, 0.02], [0.43, 0.88 + k * 0.012, 0.23, 0.006]], { sides: 8 }), STEEL]), [taper(V(0.22, 0.86, 0.275), V(0.27, 0.865, 0.265), 0.055, 0.055, 12), trim],

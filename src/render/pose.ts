@@ -7,46 +7,44 @@ import { NOISE, realMaterial } from './real';
  */
 const POSES_A_SECOND = 12;
 
-export type Build = 'person' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg';
+export type Build = 'person' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg' | 'stilts';
 /** How many times larger than a person these are. They move the same way. */
 export const TALLER: Partial<Record<Build, number>> = { big: 1.18, huge: 1.36 };
 
 /** Models face along x, with one side at positive z and the other at negative z. All sizes are in tiles. */
 const PERSON = `
 // An axe held upright is laid flat, edge first, for a swing.
-if (swing.y > 0. && p.z < -.2 && p.x > .16) {
+if (swing.y > 0. && distance(q, vec3(.32, .88, -.33)) < .02) {
   p.xy = turn(p.xy, vec2(.32, .88), -.9 * swing.y);
   p.yz = turn(p.yz, vec2(.88, -.33), 1.57 * swing.y);
 }
-float top = smoothstep(.7, .95, p.y);
-// Legs swing from the hip, and the knee bends as a foot comes forward.
-if (p.y < .68 && abs(p.z) < .25) {
-  float leg = sin(stride) * side;
-  float knee = max(0., cos(stride) * side) * walk;
-  if (p.y < .4) p.xy = turn(p.xy, vec2(.05, .4), -knee * .9);
-  p.xy = turn(p.xy, vec2(0., .68), leg * .5 * walk);
-}
+float top = smoothstep(.7, .95, q.y);
+// Legs swing from the hip, and the knee bends as a foot comes forward. Between the legs, neither side pulls.
+float which = clamp(q.z / .05, -1., 1.);
+float legs = 1. - smoothstep(.24, .34, abs(q.z));
+float knee = max(0., cos(stride) * which) * walk * legs * (1. - smoothstep(.34, .46, q.y));
+p.xy = turn(p.xy, vec2(.05, .4), -knee * .9);
+p.xy = turn(p.xy, vec2(0., .68), sin(stride) * which * .5 * walk * legs * (1. - smoothstep(.56, .76, q.y)));
 // Weight shifts from foot to foot, the chest fills, and the arms follow a moment later.
 p.y += top * (sin(beat * 1.9) * .013 + walk * abs(cos(stride)) * .03);
-p.x += top * (p.y - .7) * (sin(beat * .8) * .035 + walk * .14);
-p.z += smoothstep(.1, 1., p.y) * sin(beat * .55) * .022;
-p.xz = turn(p.xz, vec2(0.), top * (sin(beat * .7) * .07 + walk * sin(stride) * .16));
-p.xz = turn(p.xz, vec2(0.), swing.x * smoothstep(.55, .85, p.y));
-float arms = smoothstep(.12, .3, max(p.x, abs(p.z) - .12)) * (1. - smoothstep(1.05, 1.2, p.y)) * top;
+p.x += top * (q.y - .7) * (sin(beat * .8) * .035 + walk * .14);
+p.z += smoothstep(.1, 1., q.y) * sin(beat * .55) * .022;
+p.xz = turn(p.xz, vec2(0.), top * (sin(beat * .7) * .07 + walk * sin(stride) * .16) + swing.x * smoothstep(.55, .85, q.y));
+float arms = smoothstep(.12, .3, max(q.x, abs(q.z) - .12)) * (1. - smoothstep(1.05, 1.2, q.y)) * top;
 p.y += arms * sin(beat * 1.9 - 1.) * .016;
-if (p.y > 1.19 && length(p.xz) < .3) p.xz = turn(p.xz, vec2(0.), glance * .75);`;
-const larger = (by: number) => `p /= ${by};\n${PERSON}\np *= ${by};`;
+p.xz = turn(p.xz, vec2(0.), glance * .5 * HEAD_TURNS);`;
+const larger = (by: number) => `p /= ${by};\nq /= ${by};\n${PERSON}\np *= ${by};`;
 /** Six or eight legs, marked as loose, and a body between them. */
 const BUG = `
 float body = 1. - loose;
-float when = stride + p.x * 9. + side * 1.57;
-float reach = smoothstep(.12, .3, abs(p.z)) * loose;
+float when = stride + q.x * 9. + side * 1.57;
+float reach = smoothstep(.12, .3, abs(q.z)) * loose;
 p.y += reach * walk * max(0., sin(when)) * .13;
 p.x += reach * walk * cos(when) * .1;
-p.y += reach * (1. - walk) * max(0., sin(beat * 7. + p.x * 9.)) * .03 * smoothstep(.55, .7, noise3(vec3(beat * .7, floor(p.x * 5.), side)));
+p.y += reach * (1. - walk) * max(0., sin(beat * 7. + q.x * 9.)) * .03 * smoothstep(.55, .7, noise3(vec3(beat * .7, q.x * 5., side)));
 p.y += body * (sin(beat * 2.1) * .014 + walk * sin(stride * 2.) * .015);
-if (p.x < .05) p.yz = vec2(.4, 0.) + (p.yz - vec2(.4, 0.)) * (1. + body * sin(beat * 2.1 + .8) * .03);
-float head = body * smoothstep(.22, .55, p.x);
+p.yz = vec2(.4, 0.) + (p.yz - vec2(.4, 0.)) * (1. + body * smoothstep(.12, -.12, q.x) * sin(beat * 2.1 + .8) * .03);
+float head = body * smoothstep(.22, .55, q.x);
 p.z += head * glance * .12;
 p.y += head * sin(beat * 1.3) * .014;`;
 const BENDS: Record<Build, string> = {
@@ -56,101 +54,133 @@ const BENDS: Record<Build, string> = {
   bug: BUG,
   // Goes sideways, snapping its claws.
   crab: `${BUG}
-if (p.x > .3 && body > 0.) p.y += max(0., sin(beat * 3. + side)) * .05 * smoothstep(.45, .6, p.x) * smoothstep(.3, .4, p.y);
+p.y += body * max(0., sin(beat * 3. + side)) * .05 * smoothstep(.45, .6, q.x) * smoothstep(.3, .4, q.y);
 p.xz = turn(p.xz, vec2(0.), walk * 1.57);`,
   // Stands on her legs. The swollen back swells and sinks, and the wings shiver.
   queen: `
 p.yz = mix(p.yz, turn(p.yz, vec2(1.18, .1 * side), side * sin(beat * 23. + p.x * 2.) * (.1 + .3 * walk)), loose);
-float back = smoothstep(-.12, -.4, p.x) * (1. - loose);
+float back = smoothstep(-.12, -.4, q.x) * (1. - loose);
 p.yz = vec2(.55, 0.) + (p.yz - vec2(.55, 0.)) * (1. + back * sin(beat * 1.5 + p.x * 7.) * .035);
-float up = smoothstep(.45, .9, p.y) * (1. - back);
+float up = smoothstep(.45, .9, q.y) * (1. - back);
 p.y += up * sin(beat * 1.5 + .8) * .02;
 p.x += up * (sin(beat * .7) * .025 + walk * .06);
 p.z += up * sin(beat * .5) * .025;
-float legs = (1. - smoothstep(.3, .6, p.y)) * smoothstep(.2, .35, abs(p.z)) * (1. - back);
+float legs = (1. - smoothstep(.3, .6, q.y)) * smoothstep(.2, .35, abs(q.z)) * (1. - back);
 p.y += legs * walk * max(0., sin(stride + p.x * 6. + side * 1.57)) * .12;
-float face = smoothstep(.22, .4, p.x) * smoothstep(1., 1.1, p.y);
+float face = smoothstep(.22, .4, q.x) * smoothstep(1., 1.1, q.y);
 p.z += face * glance * .1;`,
   wasp: `
 p.zy = mix(p.zy, turn(p.zy, vec2(.05 * side, .92), side * (sin(beat * 31.) * .55 + .1)), loose);
-float tail = smoothstep(0., -.35, p.x) * (1. - loose);
+float tail = smoothstep(0., -.35, q.x) * (1. - loose);
 p.x += tail * sin(beat * 2.2) * .03;
 p.z += tail * sin(beat * 1.3) * .04;
-p.z += smoothstep(.15, .35, p.x) * glance * .06;
+p.z += smoothstep(.15, .35, q.x) * glance * .06;
 p.xy = turn(p.xy, vec2(0., .8), -walk * .28 + sin(beat * 1.1) * .05);
 p += vec3(sin(beat * 1.7) * .02, sin(beat * 3.1) * .035, sin(beat * 1.25) * .045);`,
   // Four loose rotors turn about their hubs.
   drone: `
-vec2 hub = vec2(p.x < 0. ? -.33 : .33, .33 * side);
+vec2 hub = vec2(q.x < 0. ? -.33 : .33, .33 * side);
 p.xz = mix(p.xz, turn(p.xz, hub, beat * 17. * side), loose);
-if (p.y < .82 && loose == 0.) p.xz = turn(p.xz, vec2(0.), glance * .6 * (1. - smoothstep(.7, .82, p.y)));
+p.xz = turn(p.xz, vec2(0.), (1. - loose) * glance * .6 * (1. - smoothstep(.7, .82, q.y)));
 p.xy = turn(p.xy, vec2(0., .9), -walk * .3 + sin(beat * 1.3) * .05);
 p.yz = turn(p.yz, vec2(.9, 0.), sin(beat * .9) * .06);
 p.y += sin(beat * 2.3) * .03;`,
   ghost: `
-float low = 1. - smoothstep(.1, .85, p.y);
+float low = 1. - smoothstep(.1, .85, q.y);
 p.x += low * (sin(beat * 2. + p.z * 7. + p.y * 5.) * .05 - walk * .3);
 p.z += low * sin(beat * 1.6 + p.x * 6. + p.y * 7.) * .06;
-float hands = smoothstep(.25, .5, p.x) * smoothstep(.6, .8, p.y);
+float hands = smoothstep(.25, .5, q.x) * smoothstep(.6, .8, q.y);
 p.y += hands * sin(beat * 1.7 + side) * .05;
-if (p.y > 1.17 && length(p.xz) < .3) p.xz = turn(p.xz, vec2(0.), glance * .6);
+p.xz = turn(p.xz, vec2(0.), glance * .3 * HEAD_TURNS);
 p.x += walk * (p.y - .5) * .18;
 p.y += sin(beat * 1.4) * .04;`,
   // Held by its roots, so the higher the further.
   plant: `
-float high = smoothstep(.08, 1.2, p.y);
-float jaw = smoothstep(.12, .5, p.x) * smoothstep(.75, .95, p.y);
-p.y += jaw * (p.y > 1.02 ? 1. : -1.) * (sin(beat * 1.1) * .5 + .5) * .05;
+float high = smoothstep(.08, 1.2, q.y);
+float jaw = smoothstep(.12, .5, q.x) * smoothstep(.75, .95, q.y);
+p.y += jaw * (q.y > 1.02 ? 1. : -1.) * (sin(beat * 1.1) * .5 + .5) * .05;
 p.x += high * sin(beat * .9 + p.y) * .07;
 p.z += high * (sin(beat * .7 + p.y * 1.5) * .07 + glance * .09);
-float arms = smoothstep(.3, .5, length(p.xz)) * (1. - smoothstep(.7, .9, p.y));
+float arms = smoothstep(.3, .5, length(q.xz)) * (1. - smoothstep(.7, .9, q.y));
 p.y += arms * (sin(beat * 1.6 + p.x * 5. + p.z * 7.) * .5 + .5) * .05;`,
   statue: '',
+  // A machine that stamps, a lift that creaks up and down, and somebody at the top trying to look steady.
+  stilts: `
+float legs = 1. - smoothstep(.8, .92, q.y);
+float which = clamp(q.z / .06, -1., 1.);
+float bent = max(0., cos(stride) * which) * walk * legs;
+p.xy = turn(p.xy, vec2(0., .88), sin(stride) * which * .32 * walk * legs);
+p.y += bent * .1 * (1. - smoothstep(.44, .84, q.y));
+float top = smoothstep(.8, .92, q.y);
+p.y += top * walk * abs(cos(stride)) * .03;
+float lift = smoothstep(1.02, 1.21, q.y);
+p.y += lift * (sin(beat * .8) * .5 + .5) * .05;
+float man = smoothstep(1.21, 1.3, q.y);
+p.yz = turn(p.yz, vec2(1.235, 0.), man * (sin(beat * 1.3) * .03 + walk * sin(stride) * .1));
+p.xy = turn(p.xy, vec2(0., 1.235), man * (sin(beat * .9) * .025 + walk * .05));
+p.xz = turn(p.xz, vec2(0.), man * sin(beat * .7) * .08);
+p.xz = turn(p.xz, vec2(0.), glance * .5 * smoothstep(1.71, 1.8, q.y) * (1. - smoothstep(.12, .22, length(q.xz))));`,
   // Too round to walk, so it rocks from one short leg to the other. The face is the body, so all of it looks about.
   egg: `
-if (p.y < .34 && abs(p.z) < .33) {
-  p.xy = turn(p.xy, vec2(0., .4), sin(stride) * side * .6 * walk);
-  p.y += max(0., cos(stride) * side) * walk * .09;
-}
-float top = smoothstep(.28, .5, p.y);
+float foot = (1. - smoothstep(.27, .44, q.y)) * (1. - smoothstep(.33, .42, abs(q.z))) * clamp(q.z / .06, -1., 1.);
+p.xy = turn(p.xy, vec2(0., .4), sin(stride) * foot * .6 * walk);
+p.y += max(0., cos(stride) * foot) * walk * .09;
+float top = smoothstep(.28, .5, q.y);
 float tip = sin(beat * 1.1) * .035 + walk * sin(stride) * .17;
 p.yz = turn(p.yz, vec2(.2, 0.), top * tip);
 p.xy = turn(p.xy, vec2(0., .2), top * (sin(beat * .8) * .03 - walk * .07));
 p.y += top * (sin(beat * 1.9) * .012 + walk * abs(cos(stride)) * .04);
 p.xz = turn(p.xz, vec2(0.), top * (glance * .3 + walk * sin(stride) * .12));
-float arms = smoothstep(.5, .6, abs(p.z)) * (1. - smoothstep(1.3, 1.5, p.y));
+float arms = smoothstep(.5, .6, abs(q.z)) * (1. - smoothstep(1.3, 1.5, q.y));
 p.y += arms * sin(beat * 1.9 - 1.) * .025;`,
   crawler: `
-float legs = smoothstep(.15, .34, abs(p.z)) * step(p.x, .34);
-float when = stride + p.x * 9. + side * 1.57;
+float legs = smoothstep(.15, .34, abs(q.z)) * (1. - smoothstep(.3, .38, q.x) * (1. - smoothstep(.22, .34, abs(q.z))));
+float when = stride + q.x * 9. + side * 1.57;
 p.y += legs * walk * max(0., sin(when)) * .13;
 p.x += legs * walk * cos(when) * .1;
 // Now and then a foot taps.
-p.y += legs * (1. - walk) * max(0., sin(beat * 7. + p.x * 9.)) * .035 * smoothstep(.55, .7, noise3(vec3(beat * .7, floor(p.x * 4.), side)));
+p.y += legs * (1. - walk) * max(0., sin(beat * 7. + q.x * 9.)) * .035 * smoothstep(.55, .7, noise3(vec3(beat * .7, q.x * 4., side)));
 float body = 1. - legs;
 p.y += body * (sin(beat * 2.1) * .016 + walk * sin(stride * 2.) * .015);
-if (p.x < .05) p.yz *= 1. + body * sin(beat * 2.1 + .8) * .035;
-float head = smoothstep(.28, .6, p.x);
+p.yz *= 1. + body * smoothstep(.12, -.12, q.x) * sin(beat * 2.1 + .8) * .035;
+float head = smoothstep(.28, .6, q.x);
 p.z += head * glance * .16;
 p.y += head * sin(beat * 1.3) * .012;
-if (p.x > .54) p.z += side * max(0., sin(beat * 5.)) * .035 * smoothstep(.54, .72, p.x);
-float tail = step(p.x, -.42) * max(smoothstep(.5, .9, -p.x), smoothstep(.55, .85, p.y));
-p.z += tail * sin(beat * 1.4 + p.y * 3.) * .11;
+p.z += side * max(0., sin(beat * 5.)) * .035 * smoothstep(.54, .72, q.x);
+float tail = smoothstep(-.34, -.46, q.x) * max(smoothstep(.5, .9, -q.x), smoothstep(.55, .85, q.y));
+p.z += tail * sin(beat * 1.4 + q.y * 3.) * .11;
 p.y += tail * sin(beat * 2.3) * .02;`,
   brute: `
-float arm = smoothstep(.32, .42, abs(p.z)) * (1. - smoothstep(1., 1.15, p.y));
-if (arm > 0.) p.xy = turn(p.xy, vec2(0., 1.12), arm * (-sin(stride) * side * .45 * walk + sin(beat * 1.2 + side * .4) * .05));
-else if (p.y < .5) {
-  float lift = max(0., cos(stride) * side) * walk;
-  p.xy = turn(p.xy, vec2(0., .6), sin(stride) * side * .42 * walk);
-  p.y += lift * .07;
-}
-float top = smoothstep(.45, .85, p.y);
+float arm = smoothstep(.34, .43, abs(q.z)) * (1. - smoothstep(1., 1.15, q.y));
+p.xy = turn(p.xy, vec2(0., 1.12), arm * (-sin(stride) * side * .45 * walk + sin(beat * 1.2 + side * .4) * .05));
+float leg = (1. - arm) * (1. - smoothstep(.4, .62, q.y)) * clamp(q.z / .06, -1., 1.);
+p.xy = turn(p.xy, vec2(0., .6), sin(stride) * leg * .42 * walk);
+p.y += max(0., cos(stride) * leg) * walk * .07;
+float top = smoothstep(.45, .85, q.y);
 p.y += top * (sin(beat * 1.2) * .022 + walk * abs(cos(stride)) * .04);
 p.xz *= 1. + top * (1. - arm) * sin(beat * 1.2) * .022;
-p.z += smoothstep(.1, 1.2, p.y) * (sin(beat * .6) * .025 + walk * sin(stride) * .06);
-if (p.x > .12 && p.y > 1.02 && abs(p.z) < .3) p.xz = turn(p.xz, vec2(.05, 0.), glance * .5);`,
+p.z += smoothstep(.1, 1.2, q.y) * (sin(beat * .6) * .025 + walk * sin(stride) * .06);
+float face = smoothstep(.1, .24, q.x) * smoothstep(1., 1.12, q.y) * (1. - smoothstep(.24, .32, abs(q.z)));
+p.xz = turn(p.xz, vec2(.05, 0.), glance * .4 * face);`,
 };
+
+/** The code that bends a model, by itself, so that `lab/bends.ts` can measure what it does. */
+export const bendCode = (build: Build): string => `uniform float beat, walk, stride;
+uniform vec2 swing;
+attribute vec3 about;
+${NOISE}
+vec2 turn(vec2 p, vec2 about, float a) { p -= about; return about + vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)); }
+#define HEAD_TURNS smoothstep(1.17, 1.29, q.y) * (1. - smoothstep(.2, .3, length(q.xz)))
+// q says whom a point goes along with: itself if it is soft, or the middle or grip of something solid.
+vec3 bend(vec3 p, vec3 q, float loose) {
+  float side = q.z < 0. ? -1. : 1.;
+  // Looks one way for a while, then another.
+  float look = beat * .45;
+  float glance = mix(hash31(vec3(floor(look), 3., 1.)), hash31(vec3(floor(look) + 1., 3., 1.)), smoothstep(.8, 1., fract(look))) * 2. - 1.;
+  glance *= 1. - walk;
+  ${BENDS[build]}
+  return p;
+}`;
 
 export class Pose {
   readonly material: MeshStandardMaterial = realMaterial();
@@ -172,20 +202,8 @@ export class Pose {
       Object.assign(s.uniforms, { beat: this.beat, walk: this.walk, stride: this.stride, swing: this.swing });
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
-uniform float beat, walk, stride;
-uniform vec2 swing;
-${NOISE}
-vec2 turn(vec2 p, vec2 about, float a) { p -= about; return about + vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)); }
-vec3 bend(vec3 p, float loose) {
-  float side = p.z < 0. ? -1. : 1.;
-  // Looks one way for a while, then another.
-  float look = beat * .45;
-  float glance = mix(hash31(vec3(floor(look), 3., 1.)), hash31(vec3(floor(look) + 1., 3., 1.)), smoothstep(.8, 1., fract(look))) * 2. - 1.;
-  glance *= 1. - walk;
-  ${BENDS[build]}
-  return p;
-}`)
-        .replace('#include <begin_vertex>\n', '#include <begin_vertex>\ntransformed = bend(position, surface.w < 0. ? 1. : 0.);\n');
+${bendCode(build)}`)
+        .replace('#include <begin_vertex>\n', '#include <begin_vertex>\ntransformed = bend(position, about, surface.w < 0. ? 1. : 0.);\n');
       // Light falls on it the way it is turned.
       if (build === 'crab') s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.xz = turn(objectNormal.xz, vec2(0.), walk * 1.57);');
     };
@@ -205,7 +223,7 @@ vec3 bend(vec3 p, float loose) {
     this.last = { x, z };
     // A long jump is an undo or a shove, not a step.
     const walking = far > 0.001 && far < 0.8;
-    if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : this.build === 'egg' ? 2 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
+    if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : this.build === 'egg' ? 2 : this.build === 'stilts' ? 1.3 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
     this.walk.value += ((walking ? 1 : 0) - this.walk.value) * Math.min(1, dt * 14);
     this.beat.value = Math.floor((now / 1000 + this.own) * POSES_A_SECOND) / POSES_A_SECOND % 3600;
   }

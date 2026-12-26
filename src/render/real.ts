@@ -1,6 +1,7 @@
 /** The gritty look: worn metal, wet hide and lamps, all made in code. */
 import {
   AdditiveBlending,
+  Box3,
   BoxGeometry,
   BufferAttribute,
   type BufferGeometry,
@@ -22,6 +23,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GunKind, MeleeKind, Nature } from '../engine/types';
+import type { Build } from './pose';
 
 /** Colour, roughness, metalness, glow, and how bumpy. Less than no bumps marks a part that moves by itself, such as a wing: see `pose.ts`. */
 export type Stuff = [color: string, rough: number, metal: number, glow: number, bump: number];
@@ -152,8 +154,64 @@ const grenadeParts = (): Part[] => [
   [at(new TorusGeometry(0.026, 0.005, 6, 16), -0.05, 0.215, 0), STEEL],
   [ball(0.014, 0, 0.235, 0), glow('#ff3b2a', 6)],
 ];
-export const move = (parts: Part[], how: Matrix4): Part[] => parts.map(([g, s]) => [g.applyMatrix4(how), s]);
+export const move = (parts: Part[], how: Matrix4): Part[] => parts.map(([g, s]) => {
+  (g.userData.about as Vector3 | undefined)?.applyMatrix4(how);
+  return [g.applyMatrix4(how), s];
+});
+/** Makes parts one solid thing, which goes wherever that point goes when a model bends: see `pose.ts`. */
+export const pin = (parts: Part[], about: Vector3): Part[] => {
+  for (const [g] of parts) g.userData.about = about.clone();
+  return parts;
+};
+/** Something solid in a hand, which is where `how` puts its middle. */
+export const held = (parts: Part[], how: Matrix4): Part[] => pin(move(parts, how), new Vector3().setFromMatrixPosition(how));
 export const posed = (x: number, y: number, z: number, tilt = 0, roll = 0) => new Matrix4().makeRotationZ(tilt).multiply(new Matrix4().makeRotationX(roll)).setPosition(x, y, z);
+
+const HEADS: Partial<Record<Build, { about: Vector3; has: (c: Vector3) => boolean }>> = {
+  person: { about: V(0.03, 1.335, 0), has: (c) => c.y > 1.2 && Math.hypot(c.x, c.z) < 0.26 },
+  brute: { about: V(0.3, 1.22, 0), has: (c) => c.y > 1.05 && c.x > 0.15 && Math.abs(c.z) < 0.3 },
+};
+for (const build of ['big', 'huge', 'ghost'] as const) HEADS[build] = HEADS.person;
+const box = new Box3();
+/**
+ * Writes down for each point whom it goes along with. A head and everything on it are one piece, and so is
+ * anything pinned. The rest is soft: each point moves by itself. `by` is how much larger the model will be made.
+ */
+export function settle(parts: Part[], build: Build, by = 1): Part[] {
+  const head = HEADS[build];
+  const walks = ['person', 'big', 'huge', 'egg', 'brute', 'stilts'].includes(build);
+  for (const [g] of parts) {
+    const p = g.getAttribute('position');
+    const c = box.setFromBufferAttribute(p as BufferAttribute).getCenter(V(0, 0, 0));
+    const size = box.getSize(V(0, 0, 0));
+    const { min, max } = box;
+    let about = g.userData.about as Vector3 | undefined;
+    if (!about && head?.has(c)) about = head.about;
+    // Teeth go with their own jaw, and whatever hangs under a drone looks about with it.
+    if (build === 'plant' && c.x > 0.2 && Math.max(size.x, size.y, size.z) < 0.26) about ??= c;
+    if (build === 'drone' && max.y < 0.88) about ??= V(0, 0.6, 0);
+    const to = new Float32Array(p.count * 3);
+    // Legs pull one way each. A leg or a boot belongs to one of them, and cloth across both is pulled gently from side to side.
+    const low = walks && min.y < 0.75;
+    const apart = Math.min(Math.abs(min.z), Math.abs(max.z)) < 0.035 && Math.max(size.x, size.z) > Math.max(0.24, size.y / 1.5) && c.y > 0.3;
+    const across = low && (Math.abs(c.z) < 0.04 || apart);
+    const s = Math.sign(c.z);
+    // Broad parts belong to an arm or to the body, never to both.
+    const side = (z: number) =>
+      build === 'brute' && Math.abs(c.z) > 0.36 ? s * Math.max(0.45, z * s)
+      : build === 'brute' && Math.abs(z) > 0.33 ? Math.sign(z) * 0.33
+      : low && max.y < 0.9 && Math.abs(c.z) > 0.05 ? s * Math.max(0.065, z * s)
+      : z;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      to[i * 3] = (about ? about.x : p.getX(i)) * by;
+      to[i * 3 + 1] = (about ? about.y : build === 'egg' && c.y > 0.36 ? Math.max(0.46, y) : y) * by;
+      to[i * 3 + 2] = (about ? about.z : across ? p.getZ(i) * 0.25 : side(p.getZ(i))) * by;
+    }
+    g.setAttribute('about', new BufferAttribute(to, 3));
+  }
+  return parts;
+}
 
 /** A person in armour. `lean` is how far forward they stoop. */
 export function soldier({ suit, plate, trim, light, hands, hunched = 0 }: { suit: string; plate: string; trim: string; light: string; hands: Part[]; hunched?: number }): Part[] {
@@ -313,8 +371,8 @@ function person(look: 'player' | Nature, melee: MeleeKind, gun: GunKind): Part[]
     return soldier({ suit, plate, trim: '#a39b8a', light: '#7fe9ff', hands: [
       ...arm(suit, plate, V(0, 1.12, 0.25), V(0.08, 0.88, 0.33), V(0.32, long ? 0.86 : 0.98, 0.24)),
       ...arm(suit, plate, V(0, 1.12, -0.25), V(0.04, 0.86, -0.35), V(0.3, 0.88, -0.33)),
-      ...move(GUN_PARTS[gun](), posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0)),
-      ...move(MELEE_PARTS[melee](), posed(0.32, 0.88, -0.33, melee === 'axe' ? 0.9 : 0.35)),
+      ...held(GUN_PARTS[gun](), posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0)),
+      ...held(MELEE_PARTS[melee](), posed(0.32, 0.88, -0.33, melee === 'axe' ? 0.9 : 0.35)),
     ] });
   }
   const sniper = look === 'marksman';
@@ -323,12 +381,12 @@ function person(look: 'player' | Nature, melee: MeleeKind, gun: GunKind): Part[]
     ? [
         ...arm(suit, plate, V(0, 1.12, 0.25), V(0.1, 0.9, 0.28), V(0.26, 1.0, 0.12)),
         ...arm(suit, plate, V(0, 1.12, -0.25), V(0.24, 0.93, -0.2), V(0.56, 1.06, 0.06)),
-        ...move(GUN_PARTS.rifle(), posed(0.26, 1.07, 0.11)),
+        ...held(GUN_PARTS.rifle(), posed(0.26, 1.07, 0.11)),
       ]
     : [
         ...arm(suit, plate, V(0.08, 1.08, 0.25), V(0.12, 0.84, 0.32), V(0.36, 0.84, 0.16)),
         ...arm(suit, plate, V(0.08, 1.08, -0.25), V(0.24, 0.83, -0.26), V(0.52, 0.87, 0.06)),
-        ...move(GUN_PARTS.carbine(), posed(0.37, 0.9, 0.14)),
+        ...held(GUN_PARTS.carbine(), posed(0.37, 0.9, 0.14)),
       ] });
 }
 
@@ -338,12 +396,13 @@ export const kept = (key: string, make: () => Part[]) => {
   if (!g) cache.set(key, (g = forge(make())));
   return g;
 };
+export const unitParts = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun'): Part[] =>
+  look === 'charger' ? settle(crawler('#4a5228', '#77704a', '#23260f', '#ff9a1e', false), 'crawler')
+  : look === 'flanker' ? settle(crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true), 'crawler')
+  : look === 'smasher' ? settle(brute(), 'brute')
+  : settle(person(look, melee, gun), 'person');
 export const realUnit = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun') =>
-  kept(look === 'player' ? `player ${melee} ${gun}` : look, () =>
-    look === 'charger' ? crawler('#4a5228', '#77704a', '#23260f', '#ff9a1e', false)
-    : look === 'flanker' ? crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true)
-    : look === 'smasher' ? brute()
-    : person(look, melee, gun));
+  kept(look === 'player' ? `player ${melee} ${gun}` : look, () => unitParts(look, melee, gun));
 
 /** A weapon by itself, for looking at. */
 export const realWeapon = (kind: MeleeKind | GunKind | 'grenade') =>

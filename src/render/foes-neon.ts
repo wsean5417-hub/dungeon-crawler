@@ -3,7 +3,7 @@ import { Matrix4, SphereGeometry } from 'three';
 import { both, type Bump, loft, loose, lump, paint, range, sheet, slab, tube } from './clay';
 import type { Foe } from './foes';
 import { figure, fist, head, HEAD, jacket, mop, neck, skinAt, skirts, sleeve, strap } from './folk';
-import { ball, glow, GUNMETAL, LEATHER, move, type Part, posed, RUBBER, STEEL, type Stuff, taper, V } from './real';
+import { ball, glow, GUNMETAL, LEATHER, held, move, type Part, posed, RUBBER, STEEL, type Stuff, taper, V } from './real';
 
 const GOLD: Stuff = ['#c9963a', 0.25, 0.95, 0, 0.3];
 const PINK = '#ff1590';
@@ -69,7 +69,7 @@ function thug(pig: boolean): Part[] {
       [loft([[-0.012, 1.13, 0, 0.1, 0.09], [-0.008, 1.18, 0, 0.078, 0.074]], { sides: 20, fine: 2, hollow: 0.012 }), ['#d8267f', 0.85, 0, 0, 1.2]],
       ...range(4).map((i): Part => { const p = body(1.07 - i * 0.075, 0.45, 0.034); return [ball(0.0105, p.x, p.y, p.z, [0.6, 1, 1], 7), STEEL]; }),
       ...[[-0.5, 0.0], [-0.95, 0.0]].map(([a]): Part => strap(body, [[1.055, a!], [0.955, a!]], 0.02, hide, 0.04)), strap(body, [[1.0, -0.5], [1.0, -0.95]], 0.024, hide, 0.04),
-      ...sleeve(V(-0.01, 1.085, -0.195), elbow, V(0.22, 0.97, -0.27), hide, { size: 1.12 }), ...fist(V(0.27, 1.0, -0.26), V(0.35, 1, -0.15), elbow, tan), ...move(bat(true), posed(0.27, 1.0, -0.26, 1.2, 0.1)),
+      ...sleeve(V(-0.01, 1.085, -0.195), elbow, V(0.22, 0.97, -0.27), hide, { size: 1.12 }), ...fist(V(0.27, 1.0, -0.26), V(0.35, 1, -0.15), elbow, tan), ...held(bat(true), posed(0.27, 1.0, -0.26, 1.2, 0.1)),
       ...sleeve(V(-0.01, 1.085, 0.195), other, V(0.28, 0.96, 0.24), hide, { size: 1.12 }), ...fist(V(0.33, 0.99, 0.23), V(0.1, 1, 0.3), other, tan, 1.05),
       ...both((s): Part[] => [[s < 0 ? taper(V(0.185, 0.955, -0.275), V(0.215, 0.968, -0.27), 0.044, 0.042, 12) : taper(V(0.24, 0.942, 0.25), V(0.27, 0.957, 0.242), 0.044, 0.042, 12), ['#d8267f', 0.85, 0, 0, 1.2]]]),
     ];
@@ -95,7 +95,7 @@ function thug(pig: boolean): Part[] {
     ...[[V(0.19, 1.0, -0.283), V(0.225, 1.027, -0.276)], [V(0.12, 0.842, 0.327), V(0.155, 0.836, 0.33)]].map(([a, b]): Part => [taper(a!, b!, 0.045, 0.042, 12), hide]),
     ...chain([V(0.23, 0.9, 0.33), V(0.26, 0.76, 0.34), V(0.33, 0.6, 0.36), V(0.36, 0.42, 0.37), V(0.3, 0.3, 0.38)], 19, STEEL, 0.019),
     // A bottle ready to go, a rag alight in its neck, and more at the belt.
-    ...move(bottle('#3f8f3a', true), posed(0.31, 1.06, -0.258, 1.35)),
+    ...held(bottle('#3f8f3a', true), posed(0.31, 1.06, -0.258, 1.35)),
     ...[[0.12, 0.12], [0.0, 0.165], [-0.1, 0.14]].map(([x, z], i): Part[] => move(bottle(['#8a4a1a', '#3f8f3a', '#4a86a8'][i]!, false), posed(x!, 0.7, z!, 1.45 + i * 0.12, 0.1).multiply(new Matrix4().makeScale(0.8, 0.8, 0.8)))).flat(),
     ...chain([V(0.09, 0.71, -0.07), V(0.1, 0.62, -0.14), V(0.0, 0.7, -0.16)], 11, STEEL, 0.009),
   ];
@@ -175,7 +175,7 @@ function bouncer(velvet: boolean): Part[] {
       [taper(wrist.clone().lerp(elbow, 0.12), wrist.clone().lerp(elbow, -0.04), 0.054, 0.05, 12), shirt]);
     const out = grip.clone().sub(elbow).normalize();
     if (!velvet || s > 0) parts.push(neon(range(5).map((i) => grip.clone().addScaledVector(out, 0.052).addScaledVector(way.clone().normalize(), (i - 2) * 0.026)), CYAN, 0.013));
-    else parts.push(...move([
+    else parts.push(...held([
       [taper(V(-0.16, 0, 0), V(0.7, 0, 0), 0.022, 0.022, 12), GOLD], [loft([[0.66, 0, 0, 0.06], [0.69, 0, 0, 0.13], [0.72, 0, 0, 0.14], [0.725, 0, 0, 0.12]], { sides: 20, fine: 1, ends: 'flat' }), GOLD], [ball(0.042, -0.18, 0, 0, [1, 1, 1], 12), GOLD], [taper(V(-0.12, 0, 0), V(-0.09, 0, 0), 0.035, 0.035, 12), GOLD],
       [tube([V(-0.1, -0.03, 0), V(-0.02, -0.16, -0.05), V(0.02, -0.34, -0.09), V(-0.02, -0.46, -0.1)], 0.024, 0.024, 9, 4), ['#a8142c', 0.85, 0, 0, 1.4]], [ball(0.03, -0.022, -0.475, -0.1, [0.9, 1.1, 0.9], 9), GOLD],
     ] as Part[], posed(grip.x, grip.y, grip.z, 0.64)));

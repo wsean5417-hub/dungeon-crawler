@@ -3,7 +3,7 @@ import { type Vector3 } from 'three';
 import { both, loft, near, paint, range, sheet, step, tube } from './clay';
 import type { Foe } from './foes';
 import { hand, hood, mop, type Plate, plate, plateArm, skull, sleeve } from './folk';
-import { ball, blade, glow, LEATHER, move, type Part, posed, STEEL, type Stuff, taper, V } from './real';
+import { ball, blade, glow, LEATHER, held, pin, type Part, posed, STEEL, type Stuff, taper, V } from './real';
 
 const GOLD: Stuff = ['#b98a3c', 0.3, 0.95, 0, 0.4];
 /** Lit a little from inside, so that it never looks quite solid. */
@@ -62,9 +62,9 @@ function ghost(pale: string, dark: string, eyes: string, lady: boolean): Part[] 
     parts.push(...reach(1, V(0.12, 0.93, 0.28), V(0.34, 1.04, 0.23), V(0.5, 0.9, -0.2)), ...reach(-1, V(0.08, 0.92, -0.28), V(0.33, 0.87, -0.24), V(1, 0.05, 0.25)));
     // A lantern held out, with something still alight in it.
     const [x, y, z] = [0.4, 0.66, -0.23];
-    parts.push([ball(0.045, x, y, z, [1, 1.4, 1], 14), glow('#b98cff', 3)], [taper(V(x, y - 0.09, z), V(x, y - 0.07, z), 0.075, 0.07, 6), STEEL], [taper(V(x, y + 0.075, z), V(x, y + 0.14, z), 0.08, 0.012, 6), STEEL],
+    parts.push(...pin([[ball(0.045, x, y, z, [1, 1.4, 1], 14), glow('#b98cff', 3)], [taper(V(x, y - 0.09, z), V(x, y - 0.07, z), 0.075, 0.07, 6), STEEL], [taper(V(x, y + 0.075, z), V(x, y + 0.14, z), 0.08, 0.012, 6), STEEL],
       ...range(6).map((i): Part => { const a = (i / 6) * 6.28 + 0.52; return [taper(V(x + Math.cos(a) * 0.066, y - 0.07, z + Math.sin(a) * 0.066), V(x + Math.cos(a) * 0.07, y + 0.08, z + Math.sin(a) * 0.07), 0.006, 0.006, 5), STEEL]; }),
-      [tube(range(9).map((i) => { const a = (i / 8) * 6.28; return V(x, y + 0.17 + Math.sin(a) * 0.035, z + Math.cos(a) * 0.03); }), 0.006, 0.006, 5, 1), STEEL]);
+      [tube(range(9).map((i) => { const a = (i / 8) * 6.28; return V(x, y + 0.17 + Math.sin(a) * 0.035, z + Math.cos(a) * 0.03); }), 0.006, 0.006, 5, 1), STEEL]], V(0.4, 0.83, -0.24)));
   }
   return parts;
 }
@@ -133,10 +133,11 @@ function knight(lion: boolean): Part[] {
   const [elbow, wrist] = [V(0.03, 0.87, -0.33), V(0.25, 0.9, -0.33)];
   parts.push(...plateArm(V(-0.01, 1.09, -0.2), elbow, wrist, lion ? V(0.45, 1, 0.05) : V(1, 0.1, 0), suit));
   // A sword for standing behind a shield, a lance for coming at you.
-  if (lion) parts.push(...move(sword(0.72), posed(0.3, 0.907, -0.33, 1.05)));
-  else parts.push(...move(lance(main, other), posed(0.3, 0.907, -0.33, 0.1)));
+  if (lion) parts.push(...held(sword(0.72), posed(0.3, 0.907, -0.33, 1.05)));
+  else parts.push(...held(lance(main, other), posed(0.3, 0.907, -0.33, 0.1)));
   // Shield arm.
   parts.push(...plateArm(V(-0.01, 1.09, 0.2), V(0.07, 0.86, 0.32), V(0.24, 0.9, 0.24), V(0, 1, 0), suit));
+  const shield = parts.length;
   const face = sheet((u, v) => {
     const y = 1.2 - v * 0.62;
     const half = lion ? 0.2 * Math.min(1, (1 - v) * 2.1) ** 0.62 : 0.2 * Math.sqrt(Math.max(0.0, 1 - ((v - 0.5) * 2) ** 2));
@@ -154,6 +155,7 @@ function knight(lion: boolean): Part[] {
   });
   parts.push([tube(rim, 0.013, 0.013, 6, 1), trim], [ball(0.05, 0.385, 0.91, 0.25, [0.5, 1, 1], 14), trim]);
   if (lion) parts.push(...both((s): Part[] => [[loft([[0.375, 1.08, 0.25 + 0.05 * s, 0.01], [0.38, 1.03, 0.25 + 0.075 * s, 0.018, 0.01], [0.372, 0.97, 0.25 + 0.05 * s, 0.006]], { sides: 7 }), GOLD]]));
+  pin(parts.slice(shield), V(0.29, 0.91, 0.22));
   return parts;
 }
 /** Lying along x from the grip. */
@@ -193,11 +195,11 @@ function armour(awake: boolean): Part[] {
   if (awake) {
     parts.push(...plateArm(V(-0.01, 1.1, 0.215), V(0.1, 0.9, 0.34), V(0.27, 1.04, 0.24), V(0.1, 1, 0.3), suit, 1.12), ...plateArm(V(-0.01, 1.1, -0.215), V(0.1, 0.85, -0.3), V(0.29, 0.9, -0.12), V(0.1, 1, 0.3), suit, 1.12));
     const how = posed(0.33, 1.06, 0.2, 1.3, 0);
-    parts.push(...tall.map(([g, m]): Part => [g.applyMatrix4(how), m]));
+    parts.push(...held(tall, how));
   } else {
     parts.push(...plateArm(V(-0.01, 1.1, 0.215), V(0.06, 0.88, 0.33), V(0.25, 0.94, 0.09), V(0, 0, 1), suit, 1.12), ...plateArm(V(-0.01, 1.1, -0.215), V(0.06, 0.86, -0.33), V(0.25, 0.92, -0.09), V(0, 0, 1), suit, 1.12));
     const how = posed(0.3, 0.99, 0, -Math.PI / 2, Math.PI / 2);
-    parts.push(...tall.map(([g, m]): Part => [g.applyMatrix4(how), m]));
+    parts.push(...held(tall, how));
   }
   return parts;
 }

@@ -4,7 +4,7 @@ import { NATURES } from '../engine/scenarios';
 import type { Enemy } from '../engine/types';
 import { bosses } from './bosses';
 import { type Build, TALLER } from './pose';
-import { forge, move, type Part } from './real';
+import { forge, move, type Part, settle } from './real';
 import { castle } from './foes-castle';
 import { jungle } from './foes-jungle';
 import { mine, mound } from './foes-mine';
@@ -27,19 +27,25 @@ export interface Foe {
 const WORLDS: Record<string, Record<string, Foe>> = { station, castle, pirate: pirates, jungle, volcano, neon: neonRoofs, mine, bosses };
 const FOES: Record<string, Foe & { world: string }> = Object.fromEntries(Object.entries(WORLDS).flatMap(([world, kinds]) => Object.entries(kinds).map(([k, f]) => [k, { ...f, world: f.world ?? (world === 'bosses' ? 'station' : world) }])));
 
+/** For `lab`, where shapes nobody has chosen yet can be looked at. */
+export const FOR_NOW = FOES;
+
 const cache = new Map<string, BufferGeometry>();
 /** Where a burrower is under the floor. */
 export const realMound = () => cache.get('mound') ?? cache.set('mound', forge(mound())).get('mound')!;
 /** What it is made of, before it is joined. */
-export const partsOf = (kind: string, variant = 0): Part[] => FOES[kind]!.looks[variant]!();
+export function partsOf(kind: string, variant = 0): Part[] {
+  const by = scaleOf(kind, variant);
+  return move(settle(FOES[kind]!.looks[variant]!(), buildOf(kind, variant), by), new Matrix4().makeScale(by, by, by));
+}
+export const scaleOf = (kind: string, variant = 0): number => FOES[kind]!.size ?? TALLER[buildOf(kind, variant)] ?? 1;
 export function realFoe(kind: string, variant = 0): BufferGeometry {
-  const { looks, size } = FOES[kind]!;
+  const { looks } = FOES[kind]!;
   const n = variant % looks.length;
   const key = `${kind} ${n}`;
   let g = cache.get(key);
   if (!g) {
-    const by = size ?? TALLER[buildOf(kind, n)] ?? 1;
-    cache.set(key, (g = forge(move(looks[n]!(), new Matrix4().makeScale(by, by, by)))));
+      cache.set(key, (g = forge(partsOf(kind, n))));
   }
   return g;
 }

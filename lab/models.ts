@@ -6,8 +6,10 @@ import { ACESFilmicToneMapping, BufferAttribute, Color, DirectionalLight, Group,
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { type Build, Pose } from '../src/render/pose';
 import { realMaterial, realUnit, spot } from '../src/render/real';
-import { buildOf, partsOf, realFoe, realMound, worldOf } from '../src/render/foes';
+import { buildOf, partsOf, realFoe, FOR_NOW, realMound, worldOf } from '../src/render/foes';
+import { ideas } from '../src/render/bosses';
 
+for (const [k, f] of Object.entries(ideas)) FOR_NOW[k] = { ...f, world: 'castle' };
 const ask = new URLSearchParams(location.search);
 const size = Number(ask.get('size') ?? 300);
 const views = (ask.get('views') ?? 'front,side,back,game').split(',');

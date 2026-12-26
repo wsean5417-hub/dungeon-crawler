@@ -1,7 +1,7 @@
 /** People made of clay: faces, hands, clothes. They stand 1.5 tiles tall with their hips at .68 and their head at 1.34, as `person` in `pose.ts` expects. */
 import { Matrix4, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { both, type Bump, loft, lump, near, paint, range, type Ring, sheet, slab, step, tube } from './clay';
-import { ball, glow, LEATHER, move, type Part, plain, STEEL, type Stuff, V } from './real';
+import { ball, glow, held, LEATHER, move, type Part, plain, STEEL, type Stuff, V } from './real';
 
 const clothPanel = (f: (u: number, v: number) => Vector3, s: number) => sheet(s > 0 ? (u, v) => f(1 - u, v) : f, 11, 4, 0.012);
 export const HEAD = V(0.03, 1.335, 0);
@@ -82,7 +82,7 @@ export function head({ skin, hair = '#2a1d14', jaw = 1, nose = 1, gaunt = 0, ang
       { sides: 26, fine: 3, shape: (a, t) => 1 + (0.03 + 0.09 * t) * Math.sin(a * 9 + t * 5) * wild + 0.05 * Math.sin(a * 4 + 1) }), locks]);
   }
   if (snarl) parts.push(...range(5).map((i): Part => [slab(0.008, 0.011, 0.01, 0.119 - Math.abs(i - 2) * 0.003, -0.081, (i - 2) * 0.011, 0.003), ['#c9bb94', 0.35, 0, 0, 0.2]]));
-  return move(parts, new Matrix4().setPosition(HEAD));
+  return held(parts, new Matrix4().setPosition(HEAD));
 }
 /** Hair over the back and top of the skull. */
 export const mop = (color: string, long = 0, rough = 1): Part => [loft([[0.012, 1.505, 0, 0.012], [-0.002, 1.488, 0, 0.066, 0.075], [-0.01, 1.43, 0, 0.106, 0.112], [-0.032, 1.36, 0, 0.113, 0.1], [-0.052, 1.29, 0, 0.1, 0.082], [-0.06, 1.24 - long, 0, 0.085 + long * 0.12, 0.05]],
@@ -94,7 +94,7 @@ export function fist(grip: Vector3, way: Vector3, elbow: Vector3, stuff: Stuff, 
   const y = grip.clone().sub(elbow);
   y.addScaledVector(x, -y.dot(x)).normalize();
   const how = new Matrix4().makeBasis(x, y, x.clone().cross(y)).setPosition(grip).multiply(new Matrix4().makeScale(size, size, size));
-  return move([
+  return held([
     [slab(0.09, 0.05, 0.062, 0, -0.026, 0.004, 0.02), stuff],
     ...range(4).map((i): Part => [new TorusGeometry(0.03, 0.0135, 5, 9, 4.6).rotateY(Math.PI / 2).rotateX(i * 0.06 - 0.3).translate(-0.034 + i * 0.0225, 0, 0), stuff]),
     [tube([V(0.045, -0.03, 0.022), V(0.05, 0.002, 0.038), V(0.036, 0.026, 0.034)], 0.016, 0.012, 7), stuff],
@@ -115,7 +115,7 @@ export function hand(wrist: Vector3, way: Vector3, palm: Vector3, stuff: Stuff, 
     if (claw) parts.push([tube([tip, tip.clone().addScaledVector(dir, claw * 0.6).add(V(0, 0, claw * 0.35)), tip.clone().addScaledVector(dir, claw * 0.8).add(V(0, 0, claw))], 0.011, 0.001, 6), nails ?? stuff]);
   }
   parts.push([tube([V(0.02, 0.035, 0.005), V(0.05, 0.062, 0.02), V(0.082, 0.066, 0.035)], 0.017, 0.011, 7), stuff]);
-  return move(parts, how);
+  return held(parts, how);
 }
 
 /** An arm in a sleeve that creases at the elbow. `bare` is how much of it, from the hand up, has no sleeve. */
@@ -166,7 +166,7 @@ export function figure({ trousers, boots, shirt, belly = 1, chest = 1, legs = 1,
         [slab(0.07, 0.035, 0.09, -0.055, 0.022, z(0.13), 0.01), ['#0f0d0c', 0.9, 0, 0, 0.5]],
       ];
     }),
-    [loft([[-0.008, 0.645, 0, 0.128 * legs, 0.092], [0, 0.7, 0, 0.146 * Math.max(legs, belly * 0.95), 0.106 * belly], [0, 0.735, 0, 0.146 * Math.max(legs, belly * 0.95), 0.106 * belly]], { sides: 18, fine: 2 }), trousers],
+    [loft([[-0.008, 0.645, 0, 0.128 * legs, 0.092], [0, 0.7, 0, 0.146 * Math.max(legs, belly * 0.95), 0.106 * belly], [0, 0.735, 0, 0.12 * Math.max(legs, belly * 0.95), 0.086 * belly]], { sides: 18, fine: 2 }), trousers],
     [loft([[0, 0.7, 0, 0.13 * Math.max(legs, belly * 0.95), 0.092 * belly], [0, 0.75, 0, 0.142 * Math.max(legs, belly * 0.95), 0.102 * belly], [0.012 * belly, 0.82, 0, 0.135 * belly, 0.1 * belly], [0.005, 0.95, 0, 0.158 * chest * (0.6 + 0.4 * belly), 0.108 * chest], [-0.008, 1.06, 0, 0.18 * chest, 0.108 * chest], [-0.012, 1.13, 0, 0.13 * chest, 0.078], [0, 1.175, 0, 0.06, 0.058]],
       { sides: 20, fine: 3, shape: (a, t) => 1 + 0.018 * baggy * Math.sin(a * 6 + t * 22) + 0.02 * Math.cos(2 * a) }), shirt],
     ...(belt ? girdle(0.725, 0.147 * Math.max(legs, belly * 0.95), 0.108 * belly, belt, buckle) : []),
@@ -240,7 +240,7 @@ export function skull(bone: string, eyes: string | null, { open = 0.02, dark = '
     ...range(7).flatMap((i): Part[] => { const a = (i - 3) * 0.24; return [0, 1].map((j): Part => [plain(0.012, 0.022, 0.012, 0.036 + Math.cos(a) * 0.075, j ? -0.1 - open : -0.092, Math.sin(a) * 0.055), ['#b5a884', 0.45, 0, 0, 0.3]]); }),
   ];
   if (eyes) parts.push(...both((s): Part[] => [[ball(0.0145, 0.083, -0.004, 0.038 * s, [1, 1, 1], 10), glow(eyes, 5)]]));
-  return move(parts, new Matrix4().setPosition(HEAD));
+  return held(parts, new Matrix4().setPosition(HEAD));
 }
 
 /** Cloth round the head, open at the front. `peak` pulls it forwards and up. */
