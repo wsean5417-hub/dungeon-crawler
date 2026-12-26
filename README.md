@@ -2,7 +2,7 @@
 
 A turn-based co-op dungeon crawler for the browser. Clear six rooms and a boss, then move on to a harder level with a new theme.
 
-**Current stage: 2 of 6.** Solo runs of six random rooms with three lives, plus a practice fight, with placeholder art. A testing area on the start screen shows everything in a draft of the realistic look, and starts a fight with any weapons, enemies and surroundings.
+**Current stage: 2 of 6.** Solo runs of six random rooms with three lives, plus a practice fight. A testing area on the start screen shows each of the seven worlds with its enemies and bosses, and starts a fight with any weapons, upgrades, enemies and surroundings. Only the space station and its first three enemies are in ordinary runs so far.
 
 ## Run it
 
@@ -27,7 +27,7 @@ npm run dev
 | `src/render` | Three.js view. Plays back the events the engine returns and never decides rules |
 | `src/main.ts` | Controls and on-screen text |
 
-- The draft realistic look is in `src/render/real.ts` (models, floors, walls, lights) and `src/render/set.ts` (the stage). Fire, smoke, water and ice are in `src/render/effects.ts`, and move with the air in `src/render/air.ts`, a grid of small cubes of smoke and warmth. They are only for show, and are off for people who ask their device for less motion. The testing area is `src/ui/testing.ts`, and is to be removed before release.
+- The look is in `src/render/real.ts` (materials, the player and the first enemies), `src/render/foes*.ts` and `bosses.ts` (everyone else), `src/render/worlds/` (floors, walls, lights and props of each world), `src/render/stunts.ts` (attack animations) and `src/render/set.ts` (the stage). Fire, smoke, water and ice are in `src/render/effects.ts`, and move with the air in `src/render/air.ts`, a grid of small cubes of smoke and warmth. They are only for show, and are off for people who ask their device for less motion. New enemies are in `src/engine/foes.ts`, bosses in `src/engine/bosses.ts`, upgrades in `src/engine/upgrades.ts` and tougher worlds in `src/engine/scaling.ts`. How they are meant to play, and what was measured, is in `notes/`. The testing area is `src/ui/testing.ts`, and is to be removed before release.
 - Tuning numbers are in `src/engine/balance.ts`. Rooms are laid out in `src/engine/rooms.ts`, and the practice fights in `src/engine/scenarios.ts`.
 - `applyAction` is the only way to change a fight. It treats every action as untrusted.
 - Attacks never miss. The only chance is the seed passed to `createFight`, which decides how each enemy thinks.

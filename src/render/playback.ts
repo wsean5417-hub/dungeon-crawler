@@ -112,9 +112,10 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
       }
       case 'stance': {
         const u = view.units.get(e.id);
-        if (u && e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
+        if (!u) break;
+        if (e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
         view.stance(e.id, e.now);
-        if (e.now === 'burrow' || e.now === 'surface' || e.now === 'wake') view.effects.dust(u?.body.position.x! - 0.5, u?.body.position.z! - 0.5, 0.7);
+        if (e.now === 'burrow' || e.now === 'surface' || e.now === 'wake') view.effects.dust(u.body.position.x - 0.5, u.body.position.z - 0.5, 0.7);
         if (STANCES[e.now]) view.floatText(e.id, STANCES[e.now]!, '#ffd166');
         await view.wait(STANCES[e.now] ? 300 : 120);
         break;
@@ -339,7 +340,10 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
       face(u, b.x + 0.5, b.y + 0.5);
     }
     view.place(u, a.x + (b.x - a.x) * (at - i), a.y + (b.y - a.y) * (at - i));
-    u.body.position.y = Math.abs(Math.sin(at * Math.PI)) * 0.1;
+    // Up and over low crates. Ghosts go through them.
+    const [low, high] = u.kind === 'player' ? [view.ledge(a.x, a.y), view.ledge(b.x, b.y)] : [0, 0];
+    const k = at - i;
+    u.body.position.y = low + (high - low) * k + (low !== high ? Math.sin(k * Math.PI) * 0.35 : Math.abs(Math.sin(at * Math.PI)) * 0.1);
   });
   const end = path.at(-1)!;
   view.place(u, end.x, end.y);
@@ -387,7 +391,7 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
   if (!u) return;
   onHit(hit);
   view.setHealth(hit.target, hit.hp / (maxHp.get(hit.target) ?? hit.hp));
-  view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : hit.damage ? `-${hit.damage}` : 'Blocked', u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
+  view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : hit.damage ? `-${hit.damage}` : view.units.get(hit.target)?.kind === 'knight' || view.units.get(hit.target)?.kind === 'warden' ? 'Blocked! Shove it' : 'Blocked', u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
   await view.tween(260, (t) => {
     u.material.emissive.setScalar((1 - t) * 0.9);
     u.body.scale.set(1 + (1 - t) * 0.15, 1 - (1 - t) * 0.15, 1 + (1 - t) * 0.15);

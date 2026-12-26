@@ -63,6 +63,8 @@ export async function strike(view: View, e: Strike): Promise<void> {
       u.material.emissive.setScalar(0);
       u.body.scale.setScalar(1);
       void view.shake(0.7);
+      // Nothing is left of it, and no hit says so.
+      view.remove(e.id);
       await view.bang(middle.x, middle.y);
       return;
     case 'burst':

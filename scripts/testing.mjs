@@ -53,10 +53,11 @@ async function playOn([name, options, kit]) {
   };
 
   await page.goto(`http://127.0.0.1:${PORT}/`);
-  await press('#play-testing');
   // Few frames while nothing happens, because each one is slow here.
   await page.waitForFunction(() => window.__game);
-  await page.evaluate(() => window.__game.rest(700));
+  await page.evaluate(() => window.__game.rest(1500));
+  // Not a real tap: the first picture of the showroom takes so long without a graphics card that taps give up.
+  await page.evaluate(() => document.getElementById('play-testing').click());
   await page.waitForSelector('#testing:not([hidden])');
   await fits('#testing-top button, #tour');
   await shot('all');

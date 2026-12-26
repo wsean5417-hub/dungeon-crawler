@@ -7,7 +7,7 @@ import { type Levels, suits, UPGRADE_IDS, UPGRADES } from '../engine/upgrades';
 import { ABOUT as ABOUT_FOE, BOSSES, WORLDS, type WorldId } from '../engine/worlds';
 import { looksOf } from '../render/foes';
 import type { Exhibit } from '../render/set';
-import { type Look, THEMES } from '../render/theme';
+import { type Look, THEMES, barrelName } from '../render/theme';
 import type { View } from '../render/view';
 import { ROOM_NAMES } from './doors';
 
@@ -120,7 +120,7 @@ export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]
   const exhibits = EXHIBITS.flatMap((row, r) => row.map(([what], i): Exhibit => ({ what, x: column(i), y: ROWS[r]! })));
   const pins = [
     ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text: called(what, text), x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1 }))),
-    ...[...['fire', 'ice', 'water'].map((w) => `${names.barrel ?? 'Barrel'}: ${w}`), 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5 })),
+    ...[...(['fire', 'ice', 'water'] as const).map((leaves) => barrelName(setup.look.world, leaves)), 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5 })),
     { text: 'You', ...spot(0), up: 1.75 },
     ...everyone.map(({ kind, x, y }, i): Pin => {
       const nth = everyone.slice(0, i).filter((e) => e.kind === kind).length;

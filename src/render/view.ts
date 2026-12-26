@@ -91,10 +91,6 @@ interface DoorView {
 
 type Tween = { start: number; ms: number; step: (t: number) => void; done: () => void };
 
-/**
- * Draws the fight. It renders only when something has changed, so a player who is thinking costs
- * no GPU time or battery.
- */
 /** Things that fly through the air, and their colours. */
 export type Missile = 'acid' | 'cannonball' | 'dynamite' | 'pickaxe' | 'bottle' | 'shield' | 'egg' | 'keg';
 const MISSILES: Record<Missile, number> = { acid: 0x9be01a, cannonball: 0x1c1d20, dynamite: 0xb3261c, pickaxe: 0x8a8f96, bottle: 0x2f8a4a, shield: 0x9aa6b4, egg: 0xd9c98f, keg: 0xa8401f };
@@ -116,6 +112,10 @@ function missileShape(what: Missile): BufferGeometry {
   return g;
 }
 
+/**
+ * Draws the fight. It renders only when something has changed, so a player who is thinking costs
+ * no GPU time or battery.
+ */
 export class View {
   readonly units = new Map<string, UnitView>();
   private readonly renderer: WebGLRenderer;
@@ -364,6 +364,8 @@ export class View {
   private calm = 30;
   /** Only the playtest sets this, because without a graphics card every frame is slow. */
   rest = 0;
+  /** A menu is in front, so there is no hurry. */
+  covered = false;
   private posed = 0;
   /** How long the last frame meant to wait for this one, in ms. */
   private wanted = 0;
@@ -385,7 +387,7 @@ export class View {
     const airy = this.set.tick(now, this.movers());
     const alive = airy || (!this.reducedMotion && this.units.size > 0);
     // Enough for smoke, or just for the poses of those standing about.
-    this.calm = Math.max(airy ? 30 : 78, this.rest);
+    this.calm = Math.max(this.covered ? 400 : airy ? 30 : 78, this.rest);
     if (!this.reducedMotion) for (const { pose, body } of this.units.values()) pose.update(now, Math.min(0.1, (now - this.posed) / 1000), body.position.x, body.position.z);
     this.posed = now;
     // Nobody moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
@@ -446,6 +448,10 @@ export class View {
     });
   }
 
+  /** How high someone's feet are there: on top of a low crate, for those who can climb. */
+  ledge = (x: number, y: number): number => (this.low.has(Math.round(y) * GRID_W + Math.round(x)) ? 0.62 : 0);
+  private low = new Set<number>();
+
   wait = (ms: number) => this.tween(ms, () => {});
 
   /** Clears the last fight and sets up a new one. */
@@ -462,6 +468,7 @@ export class View {
       mesh.visible = crates.length > 0;
       mesh.instanceMatrix.needsUpdate = true;
     }
+    this.low = new Set(state.crates.filter((c) => !c.tall && !c.loose && !c.mirror).map((c) => c.y * GRID_W + c.x));
     this.doors.forEach((d, i) => {
       const at = this.doorAt[i];
       d.slab.visible = at !== undefined;
