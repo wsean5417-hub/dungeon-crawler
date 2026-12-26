@@ -1,3 +1,5 @@
+import type { Levels, Stats } from './upgrades';
+
 export interface Vec {
   x: number;
   y: number;
@@ -173,6 +175,8 @@ export interface Recruit {
   melee?: MeleeKind;
   gun?: GunKind;
   grenades?: number;
+  /** How many levels of each upgrade. */
+  upgrades?: Levels;
 }
 
 export interface Unit {
@@ -204,6 +208,19 @@ export interface Player extends Unit {
   ended: boolean;
   /** The exit this player is waiting at, or null. The team leaves once everyone standing has picked the same one. */
   leaving: string | null;
+  stats: Stats;
+  /** Shots left this turn for being ready to fire. */
+  snaps: number;
+  /** Damage their armour can still soak up in this room. */
+  plates: number;
+  /** Has been hit since their last turn. */
+  hit: boolean;
+  /** Has used this round's parry. */
+  parried: boolean;
+  /** Their second wind has been used up. */
+  saved: boolean;
+  /** Where they stood when their turn began. */
+  from: Vec;
   /** The enemy holding this player, who cannot walk until it is hurt or shoved. */
   held?: string;
   /** The drone that has marked this player. Every enemy hits harder until it falls or loses sight of them. */
@@ -226,6 +243,8 @@ export interface Enemy extends Unit {
   post: Vec;
   /** Got nowhere last turn, because of fire, a player's aim or its own side. It does not put up with that twice running. */
   waited: boolean;
+  /** Added to all its damage. Only in later worlds. */
+  might?: number;
   /** Everything below is only ever set for the kinds that use it. */
   /** What the wind-up is, for everyone but brutes. */
   trick?: Trick;
@@ -254,6 +273,13 @@ export interface Enemy extends Unit {
   calls?: number;
 }
 
+/** A grenade that has landed. */
+export interface Thrown extends Vec {
+  damage: number;
+  flash?: true;
+  napalm?: true;
+}
+
 /** Plain JSON, so it can be saved or sent over the network as is. */
 export interface FightState {
   /** Size of the room in tiles. */
@@ -266,7 +292,7 @@ export interface FightState {
   /** Med cells dropped by fallen enemies. */
   pickups: Vec[];
   /** Thrown grenades that have not gone off yet. */
-  grenades: Vec[];
+  grenades: Thrown[];
   players: Player[];
   enemies: Enemy[];
   round: number;
@@ -315,6 +341,10 @@ export interface Hit {
   hp: number;
   cover: boolean;
   defended: boolean;
+  /** A parry stopped it. */
+  parried?: true;
+  /** It would have put a player down, but for their second wind. */
+  saved?: true;
 }
 
 /** How an enemy just changed. `aside` is a shield knocked away, `flip` a crab on its back, and `ready` either of them back to normal. */

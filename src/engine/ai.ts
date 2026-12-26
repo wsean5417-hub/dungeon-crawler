@@ -1,10 +1,11 @@
-import { CHARGE, ENEMY, GRID_H, GRID_W, GUNS, READY, WEAPONS } from './balance';
+import { CHARGE, ENEMY, GRID_H, GRID_W, WEAPONS } from './balance';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, patrolSteps, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { dice, mix } from './random';
 import { burn, caught, explode, harmful, soak, touchFloor } from './hazards';
 import { clearFallen, hurt } from './damage';
 import { FOES, foeReach, foeTurn, soften } from './foes';
-import { tidy, wound } from './tricks';
+import { closeHit, tidy, wound } from './tricks';
+import { gunOf, topUp } from './upgrades';
 import { isHeavy } from './worlds';
 import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
 
@@ -123,7 +124,7 @@ function act(state: FightState, enemy: Enemy, crates: Uint8Array, events: GameEv
   if ((enemy.nature === 'flanker' || enemy.nature === 'hunter') && targets.some((p) => p.aiming)) {
     // The clever ones go round anywhere a player is aiming. With no way round, they sometimes hang back
     // for a turn, but never two running, and some turns they simply risk it.
-    const aimed = [...blocked.keys()].filter((i) => targets.some((p) => p.aiming && covers(state, p, p.aiming, tileAt(i), GUNS[p.gun].range)));
+    const aimed = [...blocked.keys()].filter((i) => targets.some((p) => p.aiming && covers(state, p, p.aiming, tileAt(i), gunOf(p).range)));
     const dodging = blocked.slice();
     for (const i of aimed) dodging[i] = 1;
     const safe = distanceField(enemy, dodging, stats.move);
@@ -191,7 +192,7 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
       }
     }
     if (victim) {
-      const hit = wound(victim, stats.damage, inCover(crates, enemy, victim));
+      const hit = wound(enemy, victim, stats.damage, inCover(crates, enemy, victim), 'shot');
       events.push({ type: 'attack', id: enemy.id, style: 'gun', hit });
       return;
     }
@@ -228,8 +229,11 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
     if (enemy.windup) events.push({ type: 'windup', id: enemy.id, tiles: enemy.windup });
     return;
   }
-  if (victim) events.push({ type: 'attack', id: enemy.id, style: 'bite', hit: wound(victim, stats.damage) });
+  if (victim) events.push({ type: 'attack', id: enemy.id, style: 'bite', hit: closeHit(enemy, victim, stats.damage) });
 }
+
+/** Damage an enemy does. More in later worlds. */
+export const mightOf = (enemy: Enemy) => ENEMY[enemy.kind].damage + (enemy.might ?? 0);
 
 /** Walks a path one tile at a time, past anyone who is ready to fire. Returns false if a shot ended the enemy's turn. */
 function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[]): boolean {
@@ -257,13 +261,15 @@ function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[
 
 /** The first player ready to fire at this tile. */
 export const watcher = (state: FightState, tile: Vec) =>
-  standing(state).find((p) => p.aiming && p.ammo > 0 && covers(state, p, p.aiming, tile, GUNS[p.gun].range));
+  standing(state).find((p) => p.aiming && p.ammo > 0 && covers(state, p, p.aiming, tile, gunOf(p).range));
 
 /** One shot. Cover counts, as it does for any handgun. */
 export function snap(state: FightState, shooter: Player, enemy: Enemy, events: GameEvent[]): void {
   shooter.ammo--;
-  shooter.aiming = null;
-  events.push({ type: 'snap', id: shooter.id, hit: hurt(enemy, soften(enemy, shooter, READY.damage), inCover(cratesOnly(state), shooter, enemy)) });
+  if (--shooter.snaps < 1 || !shooter.ammo) shooter.aiming = null;
+  const { stats } = shooter;
+  events.push({ type: 'snap', id: shooter.id, hit: hurt(enemy, soften(enemy, shooter, stats.ready[shooter.gun]), !stats.pierce && inCover(cratesOnly(state), shooter, enemy)) });
+  if (enemy.hp <= 0) topUp(shooter);
 }
 
 /** Scores tiles by how far round the target they are from the rest of the pack. */
@@ -335,13 +341,13 @@ function release(state: FightState, brute: Enemy, events: GameEvent[]): void {
   const tiles = brute.windup!;
   brute.windup = null;
   // Anyone who will still be there after the hit stops a charge.
-  const inWay = [...state.players, ...state.enemies.filter((e) => e !== brute && e.hp > ENEMY.brute.damage)];
+  const inWay = [...state.players, ...state.enemies.filter((e) => e !== brute && e.hp > mightOf(brute))];
   const stop = tiles.findIndex((t) => inWay.some((u) => u.x === t.x && u.y === t.y));
   const path = stop < 0 ? tiles : tiles.slice(0, stop);
   const strike = (on: Vec[]) =>
     [...standing(state), ...state.enemies.filter((e) => e !== brute && e.hp > 0)]
       .filter((u) => on.some((t) => t.x === u.x && t.y === u.y))
-      .map((u) => hurt(u, ENEMY.brute.damage, false));
+      .map((u) => (u.kind === 'player' ? wound(brute, u, ENEMY.brute.damage) : hurt(u, mightOf(brute), false)));
 
   if (!brute.charging) {
     events.push({ type: 'smash', id: brute.id, tiles, hits: strike(tiles) });

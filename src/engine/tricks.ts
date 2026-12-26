@@ -1,6 +1,6 @@
 import { snap, watcher } from './ai';
 import { ENEMY, GRID_H, GRID_W, KNOCKED, MARKED, SLIP } from './balance';
-import { clearFallen, hurt } from './damage';
+import { clearFallen, hurt, type Harm } from './damage';
 import { blockedTiles, cratesOnly, distance, distanceField, ground, inRoom, pathTo, pinched, strikes, tileIndex, UNREACHED } from './grid';
 import { explode, harmful, touchFloor } from './hazards';
 import type { Enemy, EnemyKind, FightState, FloorKind, GameEvent, Hit, Player, Stance, Trick, Unit, Vec } from './types';
@@ -50,13 +50,21 @@ export interface Turn {
   events: GameEvent[];
 }
 
-/** Hurts a player. Anyone a drone has marked takes more. */
-export const wound = (p: Player, damage: number, cover = false): Hit => hurt(p, damage + (p.marked ? MARKED : 0), cover);
+/** One enemy hurts a player. Later worlds and drones add to it, and the player's upgrades take off again. */
+export const wound = (me: Enemy, p: Player, damage: number, cover = false, harm: Harm = 'close'): Hit => hurt(p, damage + (me.might ?? 0) + (p.marked ? MARKED : 0), cover, harm);
+
+/** The same up close, unless the player is defending and knows how to parry the first one. */
+export function closeHit(me: Enemy, p: Player, damage: number): Hit {
+  if (!p.defending || !p.stats.parry || p.parried) return wound(me, p, damage);
+  p.parried = true;
+  me.stunned = true;
+  return { target: p.id, damage: 0, hp: p.hp, cover: false, defended: true, parried: true };
+}
 
 /** Hurts everyone on those tiles, whichever side they are on, except whoever did it. */
-export function hurtAll({ state, me }: Turn, tiles: Vec[], damage: number): Hit[] {
+export function hurtAll({ state, me }: Turn, tiles: Vec[], damage: number, harm: Harm = 'close'): Hit[] {
   const there = (u: Unit) => u.hp > 0 && has(tiles, u);
-  return [...state.players.filter(there).map((p) => wound(p, damage)), ...state.enemies.filter((e) => e !== me && there(e)).map((e) => hurt(e, damage, false))];
+  return [...state.players.filter(there).map((p) => wound(me, p, damage, false, harm)), ...state.enemies.filter((e) => e !== me && there(e)).map((e) => hurt(e, damage + (me.might ?? 0), false))];
 }
 
 /** Shows which tiles are about to be hit, for the players' next turn. */
@@ -97,13 +105,14 @@ export function setOffAll(state: FightState, tiles: Vec[], events: GameEvent[]):
   for (let b; (b = state.barrels.find((o) => has(tiles, o))); ) explode(state, b, events);
 }
 
+const BLASTS = new Set<Trick>(['cannonball', 'dynamite', 'barrage', 'selfdestruct']);
 /** Lands a wind-up where the enemy stands, or moves it to `to` first. */
 export function land(turn: Turn, damage: number, { to, floor, left = 3 }: { to?: Vec; floor?: FloorKind; left?: number } = {}): Hit[] {
   const { state, me, events } = turn;
   const tiles = me.windup!;
   const trick = me.trick!;
   calmDown(me);
-  const hits = hurtAll(turn, tiles, damage);
+  const hits = hurtAll(turn, tiles, damage, BLASTS.has(trick) ? 'blast' : 'close');
   // Dropped at his own feet.
   if (trick === 'dynamite' && has(tiles, me)) hits.push(hurt(me, damage, false));
   if (to) Object.assign(me, { x: to.x, y: to.y });
@@ -228,7 +237,10 @@ export const reaches = (state: FightState, a: Vec, b: Vec) => strikes(ground(sta
  */
 export function fling(turn: Turn, target: Player, dir: Vec, far: number, damage: number, how: 'throw' | 'knock' = 'throw'): void {
   const { state, me, events } = turn;
-  const hits: Hit[] = [wound(target, damage)];
+  const first = closeHit(me, target, damage);
+  // Parried, so they stay where they are.
+  if (first.parried) return void events.push({ type: 'attack', id: me.id, style: 'bite', hit: first });
+  const hits: Hit[] = [first];
   letGo(state, target, events);
   const walls = cratesOnly(state);
   let at: Vec = { x: target.x, y: target.y };
@@ -240,8 +252,8 @@ export function fling(turn: Turn, target: Player, dir: Vec, far: number, damage:
     const solid = !inRoom(state, next.x, next.y) || walls[tileIndex(next.x, next.y)] === 1 || pinched(walls, at, next) || state.players.some((p) => p !== target && same(p, next));
     if (solid || there || state.barrels.some((b) => same(b, next))) {
       into = next;
-      if (target.hp > 0) hits.push(wound(target, KNOCKED.damage));
-      if (there && there !== me) hits.push(there.kind === 'player' ? wound(there, KNOCKED.damage) : hurt(there, KNOCKED.damage, false));
+      if (target.hp > 0) hits.push(wound(me, target, KNOCKED.damage));
+      if (there && there !== me) hits.push(there.kind === 'player' ? wound(me, there, KNOCKED.damage) : hurt(there, KNOCKED.damage, false));
       break;
     }
     at = next;

@@ -1,10 +1,11 @@
 import { directDamage } from '../src/engine/foes';
 import { threatened } from '../src/engine/ai';
-import { BARREL, ENEMY, GRENADE, GRID_W, GUNS } from '../src/engine/balance';
+import { BARREL, ENEMY, GRENADE, GRID_W } from '../src/engine/balance';
 import { finalDamage } from '../src/engine/damage';
 import { applyAction, cannotThrow, inBang, moveField } from '../src/engine/fight';
 import { cone, cratesOnly, distance, inCover, tileIndex, touching, UNREACHED } from '../src/engine/grid';
 import type { Action, Enemy, FightState, Player } from '../src/engine/types';
+import { gunOf } from '../src/engine/upgrades';
 import { random } from './player';
 
 /**
@@ -106,7 +107,7 @@ export function appeal(s: FightState, id: string, h: Habits, zones: Zones): numb
     nearest = Math.min(nearest, distance(e, me) + (e.burrowed || e.inside ? 2 : 0));
   }
   const gun = h.gun !== false;
-  const tiles = me.aiming ? cone(s, me, me.aiming, GUNS[me.gun].range) : [];
+  const tiles = me.aiming ? cone(s, me, me.aiming, gunOf(me).range) : [];
   const catches = s.enemies.some((e) => !e.windup && !e.burrowed && !e.asleep && ENEMY[e.kind].weapon !== 'gun' && ENEMY[e.kind].move > 1 && !touching(e, me) && distance(e, me) <= 9 && tiles.some((t) => distance(t, e) <= 1));
   const friends = s.players.reduce((n, p) => n + (p.id === id ? 0 : p.hp * 0.8), 0);
   return me.hp * 0.8 + friends - left * 1.2 - damage * (h.care ?? 1.5) - (damage >= me.hp ? 1000 : 0) + (gun ? me.ammo * 0.5 : 0) + me.grenades * 2 + (catches ? 5 : 0) - nearest * (gun ? 0.15 : 0.6) * (1 + s.round / 10);

@@ -1,0 +1,143 @@
+/** What a world looks like: its floors, walls, lights and the things standing about in it. */
+import { BufferAttribute, type BufferGeometry, CanvasTexture, Matrix4, type MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
+import { dice } from '../engine/random';
+import type { WorldId } from '../engine/worlds';
+import type { Outside } from './outside';
+import { fill, type Pen, type Roll, SIZE } from './pens';
+import { forge, glow, GUNMETAL, kept, move, type Part, plain, type Prop, PROPS, realMaterial, slab, type Stuff } from './real';
+import { castle } from './worlds/castle';
+import { jungle } from './worlds/jungle';
+import { mine } from './worlds/mine';
+import { neon } from './worlds/neon';
+import { pirate } from './worlds/pirate';
+import { station } from './worlds/station';
+import { volcano } from './worlds/volcano';
+
+/** Which floor, walls and lights of a world, by number. 'all' shows one of each side by side. */
+export interface Look {
+  world: WorldId;
+  floor: number | 'all';
+  wall: number | 'all';
+  light: number | 'all';
+}
+
+export interface Floor {
+  name: string;
+  /** How much of a metal it is. */
+  metal: number;
+  /** All tiles lie one way, instead of each being turned at random so that the same marks do not repeat in rows. */
+  fixed?: boolean;
+  draw: (colour: Pen, height: Pen, rough: Pen, roll: Roll) => void;
+  /** What gives light, on black. */
+  shine?: (light: Pen) => void;
+  /** The colour a tile is tinted. */
+  tint?: (x: number, y: number) => string;
+}
+export interface Wall {
+  name: string;
+  /** One section of the back wall, `w` wide and 1.5 high, with its left edge at `x` and its face near z = 0. */
+  parts: (x: number, w: number) => Part[];
+}
+/** Lamp colour, how strong, the colour and strength of the light from above, and how much the room lights itself. */
+export interface Light {
+  name: string;
+  lamp: string;
+  power: number;
+  sky: string;
+  sun: number;
+  air: number;
+}
+export interface Theme {
+  name: string;
+  /** What is all around the room. */
+  outside: Outside;
+  floors: Floor[];
+  /** Rooms mix a main one with every second or fourth after it. */
+  walls: Wall[];
+  lights: Light[];
+  /** The edges of the room, and the posts beside the doors. */
+  lip: Stuff;
+  posts: Stuff;
+  /** What the light on the wall hangs in, around `x`. The usual one is a strip under a steel hood. */
+  lamp?: (x: number, color: string) => Part[];
+  /** Things that look different here. */
+  props?: Partial<Record<Prop, () => Part[]>>;
+  /** What those are called. */
+  names?: Partial<Record<Prop, string>>;
+}
+
+export const THEMES: Record<WorldId, Theme> = { station, pirate, mine, castle, jungle, volcano, neon };
+
+/** A wall section with a lamp on it is two tiles wide. */
+export const SECTION = 2;
+export const sectionsOf = (w: number) => Math.ceil(w / SECTION);
+export const pick = <T>(choice: number | 'all', section: number, of: T[]): T => of[choice === 'all' ? section % of.length : choice]!;
+export const lampsOf = ({ world, light }: Look, sections: number) => Array.from({ length: sections }, (_, i) => pick(light, i, THEMES[world].lights));
+/** With one of each lamp, the light from above is a neutral one. */
+export const moodOf = ({ world, light }: Look) => pick(light === 'all' ? 2 : light, 0, THEMES[world].lights);
+
+export const propOf = (world: WorldId, kind: Prop): BufferGeometry => {
+  const own = THEMES[world].props?.[kind];
+  return own ? kept(`${world} ${kind}`, own) : kept(`prop ${kind}`, PROPS[kind]);
+};
+
+const hood = (x: number, color: string): Part[] => [
+  [slab(1.05, 0.05, 0.2, x, 1.195, 0.04, 0.02), GUNMETAL],
+  [plain(0.94, 0.075, 0.05, x, 1.13, 0.11), glow(color, 5)],
+  ...[-1, 1].map((s): Part => [slab(0.05, 0.12, 0.14, x + s * 0.5, 1.12, 0.03, 0.015), GUNMETAL]),
+];
+
+/** Everything solid round the room. `doors` are the middles of the gaps in the right wall. */
+export function realRoom(w: number, h: number, doors: number[], look: Look): BufferGeometry {
+  const { walls, lip, posts, lamp = hood } = THEMES[look.world];
+  const parts: Part[] = [[plain(w + 0.9, 0.5, h + 0.9, w / 2, -0.3, h / 2), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
+  const lights = lampsOf(look, sectionsOf(w));
+  for (let i = 0; i < sectionsOf(w); i++) {
+    const x = i * SECTION;
+    const wide = Math.min(SECTION, w - x);
+    // Every other section is of another kind, so that a wall is not the same picture five times.
+    const kind = look.wall === 'all' ? i : (look.wall + (i % 2 ? 2 + (look.wall % 2) * 2 : 0)) % walls.length;
+    // Half a section squeezes to fit, rather than sticking out.
+    parts.push(...move(walls[kind % walls.length]!.parts(0, SECTION), new Matrix4().makeTranslation(x, 0, 0).multiply(new Matrix4().makeScale(wide / SECTION, 1, 1))));
+    parts.push(...lamp(x + wide / 2, lights[i]!.lamp));
+  }
+  parts.push([slab(w + 0.86, 0.14, 0.5, w / 2, 1.54, -0.2, 0.04), lip], [slab(w + 0.4, 0.09, 0.08, w / 2, 0.045, -0.01, 0.02), lip]);
+  parts.push([slab(0.32, 0.34, h + 0.86, -0.2, 0.05, h / 2, 0.05), lip], [slab(w + 0.86, 0.2, 0.3, w / 2, -0.06, h + 0.18, 0.05), lip]);
+  const edges = [-0.4, ...doors.flatMap((d) => [d - 1, d + 1]), h + 0.3];
+  for (let i = 0; i < edges.length; i += 2) parts.push([slab(0.32, 0.34, edges[i + 1]! - edges[i]!, w + 0.22, 0.05, (edges[i]! + edges[i + 1]!) / 2, 0.05), lip]);
+  for (const d of doors) for (const s of [-1.1, 1.1]) parts.push([slab(0.36, 1.35, 0.24, w + 0.24, 0.66, d + s, 0.04), posts], [plain(0.02, 0.4, 0.05, w + 0.055, 0.85, d + s), glow('#ff9a2e', 3)]);
+  return forge(parts);
+}
+
+const canvas = () => {
+  const el = document.createElement('canvas');
+  el.width = el.height = SIZE;
+  return el;
+};
+export function floorMaterial({ draw, shine }: Floor, seed: number): MeshStandardMaterial {
+  const [c, h, r] = [canvas(), canvas(), canvas()];
+  draw(c.getContext('2d')!, h.getContext('2d')!, r.getContext('2d')!, dice(seed + 5));
+  const texture = (el: HTMLCanvasElement) => {
+    const t = new CanvasTexture(el);
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  };
+  const map = texture(c);
+  map.colorSpace = SRGBColorSpace;
+  const options = { map, bumpMap: texture(h), bumpScale: 2.5, roughnessMap: texture(r) };
+  if (!shine) return realMaterial(options);
+  const e = canvas();
+  fill(e.getContext('2d')!, '#000');
+  shine(e.getContext('2d')!);
+  const emissiveMap = texture(e);
+  emissiveMap.colorSpace = SRGBColorSpace;
+  return realMaterial({ ...options, emissive: 0xffffff, emissiveMap, emissiveIntensity: 1.6 });
+}
+export const floorGeometry = ({ metal }: Floor) => {
+  const g = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const n = g.getAttribute('position').count;
+  g.setAttribute('color', new BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  g.setAttribute('surface', new BufferAttribute(new Float32Array(Array.from({ length: n }, () => [1, metal, 0, 0.35]).flat()), 4));
+  return g;
+};

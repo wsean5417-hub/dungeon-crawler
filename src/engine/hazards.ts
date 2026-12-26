@@ -1,10 +1,12 @@
 import { ACID, BARREL, BURN, ENEMY, FIRE_ROUNDS } from './balance';
 import { hurt } from './damage';
 import { cratesOnly, inRoom, tileIndex, touching } from './grid';
-import type { Barrel, Enemy, FightState, FloorTile, GameEvent, Player, Unit, Vec } from './types';
+import type { Barrel, Enemy, FightState, FloorKind, FloorTile, GameEvent, Player, Unit, Vec } from './types';
 
 type Fighter = Player | Enemy;
 const same = (a: Vec, b: Vec) => a.x === b.x && a.y === b.y;
+/** Good boots keep fire on the floor from burning whoever wears them. */
+const fireproof = (unit: Fighter) => (unit.kind === 'player' ? unit.stats.boots : ENEMY[unit.kind].fireproof === true);
 const inBlast = (barrel: Vec, tile: Vec) => same(barrel, tile) || touching(barrel, tile);
 
 /** A barrel and every other one it would set off, in the order they go. */
@@ -20,9 +22,21 @@ export function caught(state: FightState, barrel: Barrel, tile: Vec): boolean {
   return chain(state, barrel).some((b) => inBlast(b, tile));
 }
 
+/** Covers a tile and the four beside it. */
+export function spill(state: FightState, { x, y }: Vec, kind: FloorKind): void {
+  const walls = cratesOnly(state);
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    const t = { x: x + dx, y: y + dy };
+    if (!inRoom(state, t.x, t.y) || walls[tileIndex(t.x, t.y)]) continue;
+    const old = state.floor.find((f) => same(f, t));
+    // Nothing burns once the room is clear, because there are no turns for it to burn in.
+    if (kind === 'fire' && (state.status === 'exploring' || old?.kind === 'water')) continue;
+    state.floor = [...state.floor.filter((f) => f !== old), { ...t, kind, left: kind === 'fire' ? FIRE_ROUNDS : null }];
+  }
+}
+
 /** Sets off a barrel and any others in reach. Everyone standing nearby is hurt, whichever side they are on. */
 export function explode(state: FightState, first: Barrel, events: GameEvent[]): void {
-  const walls = cratesOnly(state);
   const calm = state.status === 'exploring';
   for (const barrel of chain(state, first)) {
     const { x, y, leaves } = barrel;
@@ -30,7 +44,7 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
     const near = [...state.players, ...state.enemies].filter((u) => u.hp > 0 && inBlast(barrel, u));
     const hits = near.map((u) => {
       const before = u.hp;
-      const hit = hurt(u, BARREL.damage, false);
+      const hit = hurt(u, BARREL.damage, false, 'blast');
       // Once the room is clear it can hurt, but never put anyone down.
       if (calm && hit.hp < 1) {
         u.hp = hit.hp = 1;
@@ -38,21 +52,12 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
       }
       return hit;
     });
-    // The spill is smaller than the blast: the barrel's own tile and the four beside it.
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const t = { x: x + dx, y: y + dy };
-      if (!inRoom(state, t.x, t.y) || walls[tileIndex(t.x, t.y)]) continue;
-      const old = state.floor.find((f) => same(f, t));
-      // Nothing burns once the room is clear, because there are no turns for it to burn in.
-      if (leaves === 'fire' && (calm || old?.kind === 'water')) continue;
-      state.floor = [...state.floor.filter((f) => f !== old), { ...t, kind: leaves, left: leaves === 'fire' ? FIRE_ROUNDS : null }];
-    }
+    spill(state, barrel, leaves);
     events.push({ type: 'blast', x, y, hits, floor: state.floor });
     for (const u of near) touchFloor(state, u, [u], events);
   }
 }
 
-const burnable = (unit: Fighter) => unit.kind === 'player' || !ENEMY[unit.kind].fireproof;
 /** False for anyone the floor cannot reach. */
 const grounded = (unit: Fighter) => unit.kind === 'player' || !(ENEMY[unit.kind].flies || (unit as Enemy).burrowed);
 
@@ -64,14 +69,14 @@ export function touchFloor(state: FightState, unit: Fighter, path: Vec[], events
   for (const t of path) {
     const kind = state.floor.find((f) => same(f, t))?.kind;
     acid ||= kind === 'acid';
-    if (kind === 'fire' && burnable(unit)) unit.burning = BURN.turns;
+    if (kind === 'fire' && !fireproof(unit)) unit.burning = BURN.turns;
     else if (kind === 'water' && unit.burning) unit.burning = 0;
     else continue;
     changed = true;
   }
   if (changed) events.push({ type: 'burning', target: unit.id, on: unit.burning > 0 });
   // One dose, however many tiles of it were crossed.
-  if (acid) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false) });
+  if (acid) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
 }
 
 /** Fire and acid, which enemies walk round if they can. */
@@ -79,15 +84,15 @@ export const harmful = (f: FloorTile) => f.kind === 'fire' || f.kind === 'acid';
 
 /** What acid does to anyone still standing in it. */
 export function soak(state: FightState, unit: Fighter, events: GameEvent[]): void {
-  if (unit.hp > 0 && grounded(unit) && state.floor.some((f) => f.kind === 'acid' && same(f, unit))) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false) });
+  if (unit.hp > 0 && grounded(unit) && state.floor.some((f) => f.kind === 'acid' && same(f, unit))) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
 }
 
 /** What fire does to a unit as its turn starts. */
 export function burn(state: FightState, unit: Fighter, events: GameEvent[]): void {
-  if (unit.hp > 0 && grounded(unit) && burnable(unit) && state.floor.some((f) => f.kind === 'fire' && same(f, unit))) unit.burning = BURN.turns;
+  if (unit.hp > 0 && grounded(unit) && !fireproof(unit) && state.floor.some((f) => f.kind === 'fire' && same(f, unit))) unit.burning = BURN.turns;
   if (unit.hp <= 0 || !unit.burning) return;
   unit.burning--;
-  events.push({ type: 'burn', hit: hurt(unit as Unit, BURN.damage, false) });
+  events.push({ type: 'burn', hit: hurt(unit as Unit, BURN.damage, false, 'burn') });
   if (!unit.burning && unit.hp > 0) events.push({ type: 'burning', target: unit.id, on: false });
 }
 

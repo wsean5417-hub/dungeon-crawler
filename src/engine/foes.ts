@@ -2,7 +2,7 @@ import { ACID, ENEMY, FIRE_ROUNDS, GRID_H, GRID_W } from './balance';
 import { bossReach, BOSSES_ACT, bossFallen } from './bosses';
 import { clearFallen } from './damage';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, inRoom, pathTo, sees, strikes, tileIndex, UNREACHED } from './grid';
-import { ahead, allTiles, area, calmDown, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, towards, type Turn, walkTo, ways, wound } from './tricks';
+import { ahead, allTiles, area, calmDown, closeHit, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, towards, type Turn, walkTo, ways, wound } from './tricks';
 import type { Enemy, EnemyKind, FightState, GameEvent, Player, Vec } from './types';
 
 /**
@@ -83,7 +83,7 @@ export function fallen(state: FightState, me: Enemy, events: GameEvent[]): void 
   if (me.kind === 'cinder') spread(state, cross(state, me), 'fire', FOE.fire.cinder, events);
   if (me.kind === 'miner' && me.trick === 'dynamite') {
     // He drops the stick he was about to throw.
-    const hits = hurtAll({ state, me, events }, area(state, me), FOE.miner.dynamite);
+    const hits = hurtAll({ state, me, events }, area(state, me), FOE.miner.dynamite, 'blast');
     events.push({ type: 'bang', x: me.x, y: me.y, hits });
     setOffAll(state, area(state, me), events);
   }
@@ -110,7 +110,7 @@ export function foeTurn(turn: Turn): void {
 const stats = (me: Enemy) => ENEMY[me.kind];
 /** Hits one player from up close or from afar. */
 function hit({ me, events }: Turn, victim: Player, damage: number, style: 'sword' | 'gun' | 'bite' | 'throw' = 'bite', cover = false): void {
-  events.push({ type: 'attack', id: me.id, style, hit: wound(victim, damage, cover) });
+  events.push({ type: 'attack', id: me.id, style, hit: style === 'bite' || style === 'sword' ? closeHit(me, victim, damage) : wound(me, victim, damage, cover, 'shot') });
 }
 /** Whoever is close enough to hit, the one it is after first. */
 const inReach = ({ state, me }: Turn, target: Player) => [target, ...standing(state)].find((p) => reaches(state, me, p));
@@ -536,7 +536,7 @@ function snapper(turn: Turn): void {
   if (!reaches(state, me, victim)) {
     const to = best(beside, (t) => -distance(t, victim))!;
     Object.assign(victim, { x: to.x, y: to.y });
-    events.push({ type: 'fling', id: me.id, target: victim.id, how: 'pull', to: { x: to.x, y: to.y }, hits: [wound(victim, FOE.snapper.lash)] });
+    events.push({ type: 'fling', id: me.id, target: victim.id, how: 'pull', to: { x: to.x, y: to.y }, hits: [wound(me, victim, FOE.snapper.lash)] });
     if (victim.hp <= 0) return;
   }
   victim.held = me.id;
