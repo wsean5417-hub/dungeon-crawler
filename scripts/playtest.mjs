@@ -24,7 +24,7 @@ const playing = [];
 
 async function playOn([name, options]) {
   const page = await browser.newPage(options);
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(30000);
   // Without a graphics card, every frame at full resolution takes a tenth of a second or more.
   await page.addInitScript(() => (window.rough = true));
   const errors = [];
