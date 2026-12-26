@@ -3,8 +3,9 @@ import { GRENADE } from '../engine/balance';
 import { MOST } from '../engine/rooms';
 import { setUp } from '../engine/scenarios';
 import type { EnemyKind, FightState, GunKind, MeleeKind } from '../engine/types';
-import { FLOORS, LIGHTS, type Look, WALLS } from '../render/real';
+import type { WorldId } from '../engine/worlds';
 import type { Exhibit } from '../render/set';
+import { type Look, THEMES } from '../render/theme';
 import type { View } from '../render/view';
 import { ROOM_NAMES } from './doors';
 
@@ -36,7 +37,7 @@ export const newSetup = (): Setup => ({
   grenades: GRENADE.count,
   enemies: { crawler: 2, trooper: 1, brute: 0 },
   room: 'plain',
-  look: { floor: 'all', wall: 'all', light: 'all' },
+  look: { world: 'station', floor: 'all', wall: 'all', light: 'all' },
 });
 export const lineupOf = ({ enemies }: Setup): EnemyKind[] => {
   const left = { ...enemies };
@@ -46,11 +47,11 @@ export const lineupOf = ({ enemies }: Setup): EnemyKind[] => {
   return list;
 };
 /** A fight needs one floor, one kind of wall and one light, so where all are shown it picks one at random. */
-export const settle = (look: Look): Look => ({
-  floor: look.floor === 'all' ? Math.floor(Math.random() * FLOORS.length) : look.floor,
-  wall: look.wall === 'all' ? Math.floor(Math.random() * WALLS.length) : look.wall,
-  light: look.light === 'all' ? Math.floor(Math.random() * LIGHTS.length) : look.light,
-});
+export const settle = ({ world, floor, wall, light }: Look): Look => {
+  const { floors, walls, lights } = THEMES[world];
+  const one = (choice: number | 'all', of: unknown[]) => (choice === 'all' ? Math.floor(Math.random() * of.length) : choice);
+  return { world, floor: one(floor, floors), wall: one(wall, walls), light: one(light, lights) };
+};
 
 interface Pin {
   text: string;
@@ -91,10 +92,13 @@ export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]
     0,
   );
   state.floor = [{ x: column(4), y: ROWS[1]!, kind: 'fire', left: null }, { x: 10, y: 3, kind: 'ice', left: null }, { x: 11, y: 3, kind: 'water', left: null }];
+  const { names = {} } = THEMES[setup.look.world];
+  const called = (what: string, text: string) => names[what as keyof typeof names] ?? text;
+  const barrel = names.barrel?.toLowerCase() ?? 'barrel';
   const exhibits = EXHIBITS.flatMap((row, r) => row.map(([what], i): Exhibit => ({ what, x: column(i), y: ROWS[r]! })));
   const pins = [
-    ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text, x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1 }))),
-    ...['Fuel barrel', 'Coolant barrel', 'Water barrel', 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5 })),
+    ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text: called(what, text), x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1 }))),
+    ...[`Fire ${barrel}`, `Ice ${barrel}`, `Water ${barrel}`, 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5 })),
     ...PEOPLE.map((text, i): Pin => ({ text, ...spot(i), up: i === 1 || i === 2 ? 1.05 : 1.75, ...(i && { yaw: -0.6 }) })),
   ];
   return { state, exhibits, pins };
@@ -168,10 +172,15 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
     line.append(name, change(-1, '−', 'Fewer'), n, change(1, '+', 'More'));
     return line;
   };
-  const numbered = (names: string[]): [number | 'all', string][] => [['all', 'All'], ...names.map((n, i): [number, string] => [i, `${i + 1} ${n}`])];
+  const numbered = (names: { name: string }[]): [number | 'all', string][] => [['all', 'All'], ...names.map(({ name: n }, i): [number, string] => [i, `${i + 1} ${n}`])];
   const { look } = setup;
+  const { floors, walls, lights } = THEMES[look.world];
   const top = el.scrollTop;
   el.replaceChildren(
+    group(
+      'World',
+      choice('world', (Object.keys(THEMES) as WorldId[]).map((w): [WorldId, string] => [w, THEMES[w].name]), look.world, (world) => Object.assign(look, { world, floor: 'all', wall: 'all', light: 'all' }), 'look'),
+    ),
     group(
       'Weapons',
       choice('melee', Object.entries(MELEE_NAMES) as [MeleeKind, string][], setup.melee, (v) => (setup.melee = v), 'kit'),
@@ -183,9 +192,9 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
     ),
     group(`Enemies, ${MOST} at most`, ...KINDS.map(counter)),
     group('Room', choice('room', (Object.keys(ROOMS) as TestRoom[]).map((r): [TestRoom, string] => [r, ROOM_NAMES[r]]), setup.room, (v) => (setup.room = v), 'fight'), note(ROOMS[setup.room])),
-    group('Floor', choice('floor', numbered(FLOORS), look.floor, (v) => (look.floor = v), 'look')),
-    group('Walls', choice('wall', numbered(WALLS), look.wall, (v) => (look.wall = v), 'look')),
-    group('Lights', choice('light', numbered(LIGHTS), look.light, (v) => (look.light = v), 'look')),
+    group('Floor', choice('floor', numbered(floors), look.floor, (v) => (look.floor = v), 'look')),
+    group('Walls', choice('wall', numbered(walls), look.wall, (v) => (look.wall = v), 'look')),
+    group('Lights', choice('light', numbered(lights), look.light, (v) => (look.light = v), 'look')),
     note('The fight uses these too. Anything left on All is picked at random.'),
   );
   el.scrollTop = top;

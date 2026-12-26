@@ -24,7 +24,9 @@ const playing = [];
 
 async function playOn([name, options]) {
   const page = await browser.newPage(options);
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(12000);
+  // Without a graphics card, every frame at full resolution takes a tenth of a second or more.
+  await page.addInitScript(() => (window.rough = true));
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -65,7 +67,7 @@ async function playOn([name, options]) {
   };
 
   await page.goto('http://127.0.0.1:4199/');
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => window.__game, null, { timeout: 40000 });
   await shot('start');
 
   // The fight behind the panel must be out of reach of the keyboard.

@@ -7,11 +7,13 @@ import { makeTest, ROOMS } from './engine/rooms';
 import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/puzzle';
 import { enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
 import { createFight } from './engine/scenarios';
+import type { WorldId } from './engine/worlds';
 import type { Action, Barrel, Crate, Enemy, FightState, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { goalHint, goalText, ROOM_NAMES, signIcon, SIGNS } from './ui/doors';
 import { nextTip } from './ui/tips';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
-import type { Look } from './render/real';
+import { lookFor } from './render/looks';
+import type { Look } from './render/theme';
 import { playEvents } from './render/playback';
 import { View } from './render/view';
 
@@ -35,6 +37,8 @@ let practice: ScenarioId = 'hard';
 const setup: Setup = newSetup();
 let test = false;
 let testLook: Look | null = null;
+/** What the room on screen looks like. */
+let look: Look;
 let tour: Tour;
 let selected: string | null = null;
 let hover = -1;
@@ -247,7 +251,8 @@ function init() {
 function showFirst() {
   state = createFight('standard', [{ id: ME, name: 'You' }], newSeed());
   named = '';
-  view.load(state);
+  look = lookFor('station', 1, 0, 'plain');
+  view.load(state, look);
   refresh();
 }
 
@@ -291,7 +296,8 @@ function startTest() {
   closeTesting();
   run = null;
   test = true;
-  begin(makeTest(setup.room, lineupOf(setup), newSeed(), { id: ME, name: 'You', melee: setup.melee, gun: setup.gun, grenades: setup.grenades }), testLook);
+  look = testLook;
+  begin(makeTest(setup.room, lineupOf(setup), newSeed(), { id: ME, name: 'You', melee: setup.melee, gun: setup.gun, grenades: setup.grenades }));
 }
 
 function startPractice(scenario: ScenarioId) {
@@ -299,12 +305,14 @@ function startPractice(scenario: ScenarioId) {
   run = null;
   test = false;
   practice = scenario;
+  look = lookFor('station', newSeed(), scenario === 'hard' ? 3 : 0, 'plain');
   begin(createFight(scenario, [{ id: ME, name: 'You' }], newSeed()));
 }
 
 /** Puts a fight on screen and hands over the controls. */
-function begin(fight: FightState, look: Look | null = null) {
+function begin(fight: FightState) {
   if (busy) return;
+  if (run) look = lookFor('station', run.seed, run.room, run.path[run.room]!);
   state = fight;
   keepTurn();
   tip = locked(fight) || test ? '' : nextTip(fight);
@@ -890,7 +898,7 @@ if (import.meta.env.MODE === 'e2e') {
         return run;
       },
       redraw: () => {
-        view.load(state!);
+        view.load(state!, look);
         refresh();
       },
       practise: startPractice,
@@ -903,6 +911,18 @@ if (import.meta.env.MODE === 'e2e') {
       visit: (room: number, seed: number, kind: RoomKind = 'plain') => {
         run = { ...startRun(seed, [{ id: ME, name: 'You' }]), room, path: [...Array<RoomKind>(room).fill('plain'), kind] };
         begin(enterRoom(run));
+      },
+      /** Shows a world's testing area. */
+      world: (world: WorldId) => {
+        Object.assign(setup.look, { world, floor: 'all', wall: 'all', light: 'all' });
+        openTesting();
+      },
+      /** The room on screen again, in another look. */
+      scene: (world: WorldId, floor: number, wall: number, light: number) => {
+        closeTesting();
+        run = null;
+        look = { world, floor, wall, light };
+        begin(makeTest('store', ['crawler', 'trooper', 'brute', 'crawler'], 5, { id: ME, name: 'You' }));
       },
       plan: () => botPlan(state!, ME).actions,
       /** The next thing to do in a puzzle room. */
@@ -937,6 +957,11 @@ try {
     $('tour-text').textContent = name || 'Drag to turn, scroll or pinch to zoom, press anything for a close look';
     button('tour-back').hidden = !name;
   });
+  // The playtest runs on machines without a graphics card.
+  if (import.meta.env.MODE === 'e2e' && 'rough' in window) {
+    view.rough();
+    view.rest = 4000;
+  }
   init();
 } catch (error) {
   console.error(error);
