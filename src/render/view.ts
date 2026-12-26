@@ -197,8 +197,6 @@ export class View {
   private pins: { el: HTMLElement; x: number; y: number; up: number; size: { w: number; h: number } | null }[] = [];
   private puzzle: Puzzle | null = null;
   private world: WorldId = 'station';
-  /** Moves the arrows in the passages on. */
-  private readonly running = { value: 0 };
   private crateList: Crate[] = [];
   private cellList: Vec[] = [];
   private floorList: Vec[] = [];
@@ -303,7 +301,7 @@ void main() {
     for (let i = 0; i < 2; i++) {
       const paint = new MeshStandardMaterial({ transparent: true, depthWrite: false });
       const light = new MeshBasicMaterial({ map: glowing, blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
-      const door: DoorView = { slab: new Mesh(new BufferGeometry(), solid), strip: new Mesh(strip, light), lamps: new Mesh(lamps, new MeshBasicMaterial({ toneMapped: false })), light: DOORWAY.far.clone(), onDoor: new Mesh(new PlaneGeometry(1, 1).rotateY(-Math.PI / 2), paint), onFloor: new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), paint.clone()), sign: null, glow: 0, usable: false, way: new Mesh(way, wayOut(this.running)) };
+      const door: DoorView = { slab: new Mesh(new BufferGeometry(), solid), strip: new Mesh(strip, light), lamps: new Mesh(lamps, new MeshBasicMaterial({ toneMapped: false })), light: DOORWAY.far.clone(), onDoor: new Mesh(new PlaneGeometry(1, 1).rotateY(-Math.PI / 2), paint), onFloor: new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), paint.clone()), sign: null, glow: 0, usable: false, way: new Mesh(way, wayOut()) };
       // It sinks into the floor with the door.
       door.onDoor.position.set(-0.125, 0.77, 0);
       door.slab.add(door.onDoor);
@@ -506,16 +504,15 @@ void main() {
       }
     }
     let fading = this.seeThrough();
-    this.running.value = (now / 1000) % 720;
     for (const { strip, light, lamps, way, usable } of this.doors) {
       const { color } = strip.material;
       if (strip.visible) {
         const { near, colour } = way.material.uniforms as { near: { value: number }; colour: { value: Color } };
         const goal = usable ? 1 : 0;
-        near.value = this.reducedMotion ? goal : near.value + (goal - near.value) * 0.15;
+        const still = this.reducedMotion || Math.abs(goal - near.value) < 0.02;
+        near.value = still ? goal : near.value + (goal - near.value) * 0.15;
         colour.value.copy(color);
-        // The arrows keep running, for as long as there is a way out.
-        fading ||= !this.reducedMotion;
+        fading ||= !still;
       }
       // They switch over at once, like the lamp on a lock.
       lamps.visible = color.g > DOORWAY.far.g * 0.3;

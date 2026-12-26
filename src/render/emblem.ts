@@ -232,26 +232,21 @@ export function spill(): CanvasTexture {
 
 /** How long the lit part of a passage is, in tiles. */
 export const WAY = 2.9;
-/** The floor of the passage behind an open door: a line round it like the one round tiles to walk to, and arrows that run outwards. `near` goes from 0 to 1 as it comes within reach. */
-export const wayOut = (time: { value: number }): ShaderMaterial =>
+/** The floor of the passage behind an open door: a line round it like the one round tiles to walk to. `near` goes from 0 to 1 as it comes within reach. */
+export const wayOut = (): ShaderMaterial =>
   new ShaderMaterial({
-    uniforms: { time, near: { value: 0 }, colour: { value: new Color() } },
+    uniforms: { near: { value: 0 }, colour: { value: new Color() } },
     blending: AdditiveBlending,
     transparent: true,
     depthWrite: false,
     toneMapped: false,
     vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `
-varying vec2 at; uniform float time, near; uniform vec3 colour;
+varying vec2 at; uniform float near; uniform vec3 colour;
 void main() {
   vec2 p = vec2(at.x * ${WAY.toFixed(1)}, (at.y - .5) * 1.9);
   float edge = min(min(p.x, ${WAY.toFixed(1)} - p.x), .95 - abs(p.y));
   float line = smoothstep(.0, .015, edge) * (1. - smoothstep(.05, .07, edge)) + .3 * (1. - smoothstep(.05, .32, edge)) * step(.05, edge);
-  // Arrows, one every .72 tiles.
-  float along = p.x + abs(p.y) * .62;
-  float row = fract((along - time * .55) / .72);
-  float arrow = smoothstep(.0, .05, row) * (1. - smoothstep(.2, .26, row)) * (1. - smoothstep(.62, .68, abs(p.y)));
-  float fade = smoothstep(.1, .4, p.x) * (1. - smoothstep(${(WAY - 0.5).toFixed(1)}, ${(WAY - 0.1).toFixed(1)}, along));
-  gl_FragColor = vec4(colour * (line * mix(.95, 1., near) + arrow * fade * mix(.75, .6, near) + .07), 1.);
+  gl_FragColor = vec4(colour * (line * mix(.95, 1., near) + .07), 1.);
 }`,
   });
