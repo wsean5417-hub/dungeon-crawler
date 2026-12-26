@@ -43,6 +43,8 @@ export interface Stats {
   lunge: boolean;
   rest: boolean;
   dodge: boolean;
+  /** Times they can ask what to do next in every puzzle room. */
+  hints: number;
 }
 
 export interface Upgrade {
@@ -86,6 +88,7 @@ const list = {
   lunge: { name: 'Lunge', about: 'Your sword or dagger reaches 2 tiles in a straight line', max: 1, needs: ['sword', 'dagger'], apply: (s) => (s.lunge = true) },
   rest: { name: 'Good sleeper', about: 'Heal two thirds of your missing health between rooms instead of one third', max: 1, apply: (s) => (s.rest = true) },
   dodge: { name: 'Moving target', about: 'End your turn 4 or more tiles from where it started, and shots do half damage', max: 1, apply: (s) => (s.dodge = true) },
+  hint: { name: 'Puzzle sense', about: '1 more hint in every puzzle room, showing the next step', max: 2, apply: (s, n) => (s.hints += n) },
 } satisfies Record<string, Upgrade>;
 
 export type UpgradeId = keyof typeof list;
@@ -149,6 +152,7 @@ export function statsFor(levels: Levels = {}): Stats {
     lunge: false,
     rest: false,
     dodge: false,
+    hints: 0,
   };
   for (const id of UPGRADE_IDS) if (levels[id]) UPGRADES[id].apply(stats, levels[id]);
   return stats;

@@ -189,6 +189,7 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
         plates: stats.armour,
         parried: null,
         saved: false,
+        hints: stats.hints,
         from: { ...layout.starts[i]! },
       };
     }),

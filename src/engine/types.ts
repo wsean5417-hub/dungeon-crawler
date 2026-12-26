@@ -219,6 +219,8 @@ export interface Player extends Unit {
   parried: string | null;
   /** Their second wind has been used up. */
   saved: boolean;
+  /** Hints left to ask for in this room. */
+  hints: number;
   /** Where they stood when their turn began. */
   from: Vec;
   /** The enemy holding this player, who cannot walk until it is hurt or shoved. */
@@ -344,6 +346,8 @@ export type Action =
   | { type: 'turn'; x: number; y: number }
   /** Put the puzzle back to how it was at first. */
   | { type: 'reset' }
+  /** Ask what to do next in a puzzle room. */
+  | { type: 'hint' }
   | { type: 'end' }
   /** `row` says which of the tiles of the exit to go through, if it matters. */
   | { type: 'exit'; exit: string; row?: number }
@@ -427,6 +431,8 @@ export type GameEvent =
   /** Finishing an enemy gave the action back. */
   | { type: 'momentum'; id: string }
   /** A player steps to `x`, `y`, and the crate that stood there moves on. `crate` is its place in the list. */
+  /** Stand there, and push or turn what is on that tile. */
+  | { type: 'hint'; id: string; stand: Vec; at: Vec; left: number }
   | { type: 'push'; id: string; crate: number; x: number; y: number; to: Vec }
   | { type: 'turn'; id: string; crate: number }
   /** Part or all of the puzzle was undone. */

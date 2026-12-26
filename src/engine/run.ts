@@ -1,9 +1,10 @@
-import { GOAL_HEALTH, LIVES } from './balance';
+import { GOAL_HEALTH, LIVES, XP } from './balance';
 import { dice, mix } from './random';
 import { makeRoom, makeTest, ROOMS, type Door, type Side } from './rooms';
-import { statsFor } from './upgrades';
+import { threatOf } from './scaling';
+import { statsFor, suits, UPGRADE_IDS } from './upgrades';
 import type { BossKind, FightState, Recruit, RoomKind, WorldId } from './types';
-import { BOSSES } from './worlds';
+import { BOSSES, WORLD_IDS } from './worlds';
 
 /** One attempt at a world. Plain JSON, so it can be saved or sent as is. */
 export interface Run {
@@ -16,6 +17,12 @@ export interface Run {
   players: (Recruit & { hp: number })[];
   /** Counts from 1, which is also what it is when left out. */
   level?: number;
+  /** How tough enemies are, which is more than `level` for players with many upgrades. The same as `level` if left out. */
+  threat?: number;
+  /** Worlds already cleared, oldest first. */
+  past?: WorldId[];
+  /** XP earned so far. */
+  earned?: number;
   /** Where this room can be entered, if the one before it had two doors. */
   side?: Side | undefined;
   /** Whose enemies live here. The space station if left out. */
@@ -26,6 +33,31 @@ export interface Run {
 const SAFER = ['quiet', 'medbay', 'store'] as const;
 const HARDER = ['nest', 'guards', 'lair'] as const;
 export const isHarder = (kind: RoomKind) => (HARDER as readonly RoomKind[]).includes(kind);
+
+/** Upgrades that make a player stronger in a fight, with what they carry now. */
+const power = (p: Recruit) => UPGRADE_IDS.reduce((n, id) => n + (id !== 'hint' && suits(id, p) ? (p.upgrades?.[id] ?? 0) : 0), 0);
+const threat = (world: number, players: Recruit[]) => threatOf(world, players.reduce((n, p) => n + power(p), 0) / players.length);
+
+/** Starts a player's run in earnest: in the space station, against enemies to match their upgrades. */
+export const startCampaign = (seed: number, players: Recruit[]): Run => ({ ...startRun(seed, players, 1), threat: threat(1, players), past: [], earned: 0 });
+
+/** On to the next world, with whatever the players carry by now: three new lives, full health, and a theme they have not seen this run. */
+export function nextWorld(run: Run, players: Recruit[]): Run {
+  if (run.status !== 'cleared') return run;
+  const past = [...(run.past ?? []), run.world ?? 'station'];
+  const level = (run.level ?? 1) + 1;
+  // Once all have been seen they come round again, but never twice in a row.
+  const fresh = WORLD_IDS.filter((w) => !past.includes(w));
+  const pool = fresh.length ? fresh : WORLD_IDS.filter((w) => w !== past.at(-1));
+  const world = pool[dice(mix(run.seed, 104))(pool.length)]!;
+  return { ...startRun(mix(run.seed, 105), players, level, world), threat: threat(level, players), past, earned: run.earned ?? 0 };
+}
+
+/** What leaving a cleared room is worth to each player. */
+export function xpFor(run: Run, fight: FightState): number {
+  const more = 1 + ((run.level ?? 1) - 1) * XP.more;
+  return Math.round(((run.room === ROOMS ? XP.boss : XP.room) + (fight.goal?.status === 'won' ? XP.goal : 0)) * more);
+}
 
 export const startRun = (seed: number, players: Recruit[], level?: number, world?: WorldId): Run => ({
   seed,
@@ -92,7 +124,7 @@ export function behind(seed: number, room: number): RoomKind[] {
 
 /** Sets up the room the run has reached. Trying a room again gives the same layout. */
 export function enterRoom(run: Run): FightState {
-  const state = run.path[run.room] === 'boss' ? makeTest('plain', [], mix(run.seed, run.room), run.players, { boss: bossOf(run), level: run.level, world: run.world }) : ordinary(run);
+  const state = run.path[run.room] === 'boss' ? makeTest('plain', [], mix(run.seed, run.room), run.players, { boss: bossOf(run), level: run.threat ?? run.level, world: run.world }) : ordinary(run);
   state.players.forEach((p, i) => {
     p.hp = run.players[i]!.hp;
     p.maxHp = Math.max(p.maxHp, p.hp);
@@ -106,7 +138,7 @@ function ordinary(run: Run): FightState {
     run.room < ROOMS - 1
       ? behind(run.seed, run.room).map((kind, i) => (kind === special ? { id: `door:${i}`, sign: meanings(run.seed).indexOf(kind) } : { id: `door:${i}` }))
       : undefined;
-  return makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.level, world: run.world, side: run.side });
+  return makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.threat ?? run.level, world: run.world, side: run.side });
 }
 
 /**
@@ -123,14 +155,15 @@ export function nextRoom(run: Run, fight: FightState): Run {
     const rested = Math.min(full.hp, hp + Math.ceil(Math.max(0, full.hp - hp) / (full.rest ? 1.5 : 3)));
     return { ...p, hp: rested + bonus };
   });
-  if (run.room === ROOMS) return { ...run, players, status: 'cleared' };
+  const earned = (run.earned ?? 0) + xpFor(run, fight);
+  if (run.room === ROOMS) return { ...run, players, earned, status: 'cleared' };
   const chosen = fight.players.find((p) => p.leaving)?.leaving;
   const door = Math.max(0, fight.exits.findIndex((e) => e.id === chosen));
   // Two passages part ways: the room behind the upper one lies further up, so it is entered near its lower end, and the other way round.
   // A tile stays free between it and the other passage.
   const [upper, lower] = fight.exits;
   const side: Side | undefined = upper && lower && { near: door ? 'top' : 'bottom', most: lower.tiles[0]!.y - upper.tiles[0]!.y - 2 };
-  return { ...run, players, side, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };
+  return { ...run, players, earned, side, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };
 }
 
 /** Costs a life. The room starts again at the health it was entered with, or half if that is more, so that losing never pays. */

@@ -127,6 +127,9 @@ export const LIVES = 3;
 /** Extra health for the next room, on top of full health, for reaching a room's goal. */
 export const GOAL_HEALTH = 4;
 
+/** What the first world pays, and how much more every world after it does, as a share. Kept whatever becomes of the run. */
+export const XP = { room: 10, goal: 5, boss: 30, more: 0.2 };
+
 /** Health it costs to start a puzzle over. It never puts anyone down. */
 export const RESET_COST = 2;
 /** How many tiles long the passage behind a door is. Stepping onto any of them leaves the room. */
