@@ -22,6 +22,7 @@ export interface Skill {
 }
 export const SKILLS = {
   careful: { mistakes: 3, care: 1.5, foresight: 0, blind: 0.05 },
+  average: { mistakes: 4.5, care: 1.35, foresight: 0, blind: 0.2 },
   sloppy: { mistakes: 6, care: 1.2, foresight: 0, blind: 0.35 },
   seer: { mistakes: 0, care: 1.5, foresight: 14, blind: 0 },
   kiter: { mistakes: 3, care: 2.2, foresight: 0, blind: 0.05, never: 'sword', kite: true },
