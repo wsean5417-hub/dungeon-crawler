@@ -47,7 +47,7 @@ export function head({ skin, hair = '#2a1d14', jaw = 1, nose = 1, gaunt = 0, ang
     [0.09, -0.128, 0, 0.036, 0.02 * jaw],
   ];
   const skull = lump([0.122, 0.15, 0.104], bumps, {
-    around: 38, up: 32, front: 1.35,
+    around: 40, up: 34, front: 1.35,
     before: (p) => {
       if (p.y < 0) p.z *= 1 + p.y * (0.42 - 0.2 * jaw);
       if (p.y < -0.15 && p.x < 0) p.x *= 1 + (p.y + 0.15) * 0.45;
@@ -194,7 +194,7 @@ export const jacket = (skin: Skin, stuff: Stuff, { from = 1.15, to = 0.74, gap =
 /** A strap or a sash across the body, through points given as height and angle. */
 export const strap = (skin: Skin, line: [y: number, angle: number][], wide: number, stuff: Stuff, out = 0.014): Part => {
   const at = (u: number) => { const k = u * (line.length - 1); const i = Math.min(line.length - 2, Math.floor(k)); const [a, b] = [line[i]!, line[i + 1]!]; return [a[0] + (b[0] - a[0]) * (k - i), a[1] + (b[1] - a[1]) * (k - i)] as const; };
-  return [sheet((u, v) => { const [y, a] = at(u); return skin(y + (v - 0.5) * wide, a, out); }, line.length * 5, 1, 0.014), stuff];
+  return [sheet((u, v) => { const [y, a] = at(u); return skin(y + (v - 0.5) * wide, a, out); }, Math.ceil(line.slice(1).reduce((n, b, i) => n + Math.max(2, Math.abs(b[1] - line[i]![1]) * 4.5), 0)), 1, 0.014), stuff];
 };
 
 /** A belt round the hips or anywhere else. */
