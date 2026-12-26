@@ -199,7 +199,7 @@ export class Effects {
       if (!f.lit || this.kinds.get(i) === 'fire') continue;
       f.lit = false;
       // Not all at the same moment, and at once when something wet lands on it.
-      f.dies = this.kinds.has(i) ? 0.35 : 2.6 + ((f.x * 5 + f.y * 3) % 5) * 0.3;
+      f.dies = this.kinds.has(i) ? 0.35 : 0.9 + ((f.x * 5 + f.y * 3) % 5) * 0.1;
       if (this.still) this.flames.delete(i);
     }
     this.fresh = false;
