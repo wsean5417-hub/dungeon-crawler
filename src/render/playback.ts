@@ -1,5 +1,5 @@
 import { isBoss, isHeavy } from '../engine/worlds';
-import type { GameEvent, Goal, Hit, Stance, Vec } from '../engine/types';
+import type { GameEvent, Goal, Hit, Pickup, Stance, Vec } from '../engine/types';
 import { enrage, strike, THROWN } from './stunts';
 import type { UnitView, View } from './view';
 
@@ -26,7 +26,7 @@ export interface Listeners {
 }
 
 /** Plays a list of events in order. Resolves once the last one has finished. */
-export async function playEvents(view: View, events: GameEvent[], cells: Vec[], maxHp: Map<string, number>, on: Listeners) {
+export async function playEvents(view: View, events: GameEvent[], cells: Pickup[], maxHp: Map<string, number>, on: Listeners) {
   let acting = '';
   // Whoever is attacked first notices when the blow lands, not when it is on its way.
   let unaware: string[] = [];
@@ -206,7 +206,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Vec[], 
         break;
       }
       case 'drop':
-        cells = [...cells, { x: e.x, y: e.y }];
+        cells = cells.some((c) => c.x === e.x && c.y === e.y) ? cells.map((c) => (c.x === e.x && c.y === e.y ? { ...c, count: (c.count ?? 1) + 1 } : c)) : [...cells, { x: e.x, y: e.y }];
         view.setMedCells(cells);
         break;
       case 'heal':

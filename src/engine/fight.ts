@@ -512,10 +512,10 @@ function explore(state: FightState, player: Player, a: Record<string, unknown>, 
 function collect(state: FightState, player: Player, path: Vec[], events: GameEvent[]): void {
   const { magnet, medCell } = player.stats;
   for (const t of path) {
-    for (const { x, y } of state.pickups.filter((p) => distance(p, t) <= magnet)) {
+    for (const { x, y, count = 1 } of state.pickups.filter((p) => distance(p, t) <= magnet)) {
       if (player.hp >= player.maxHp) return;
       state.pickups = state.pickups.filter((p) => p.x !== x || p.y !== y);
-      const amount = Math.min(medCell, player.maxHp - player.hp);
+      const amount = Math.min(medCell * count, player.maxHp - player.hp);
       player.hp += amount;
       events.push({ type: 'heal', id: player.id, x, y, amount, hp: player.hp });
     }

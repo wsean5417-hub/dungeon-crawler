@@ -104,6 +104,16 @@ describe('player actions', () => {
     expect(r.state.pickups).toEqual([{ x: 1, y: 0 }]);
   });
 
+  it('a med cell on top of another makes one that heals for both', () => {
+    const s = arena([4, 4], [['crawler', 5, 4], ['brute', 9, 7]]);
+    s.enemies[0]!.hp = 1;
+    s.pickups = [{ x: 5, y: 4 }];
+    s.players[0]!.hp = 5;
+    const r = ok(s, { type: 'attack', weapon: 'sword', target: 'e0' }).state;
+    expect(r.pickups).toEqual([{ x: 5, y: 4, count: 2 }]);
+    expect(ok(r, { type: 'move', x: 5, y: 4 }).state).toMatchObject({ pickups: [], players: [{ hp: 11 }] });
+  });
+
   it('med cells heal up to full, cannot be undone, and wait for someone who needs them', () => {
     const s = arena([0, 0], [['brute', 9, 7]]);
     s.pickups = [{ x: 1, y: 0 }];

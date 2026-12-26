@@ -80,6 +80,12 @@ export interface FloorTile extends Vec {
   left: number | null;
 }
 
+/** A med cell. When several enemies fall on one tile, theirs lie together and are picked up as one. */
+export interface Pickup extends Vec {
+  /** How many, if more than one. */
+  count?: number;
+}
+
 export interface Barrel extends Vec {
   id: string;
   /** What it spills when it goes off. */
@@ -304,7 +310,7 @@ export interface FightState {
   /** Tiles that are not plain floor. */
   floor: FloorTile[];
   /** Med cells dropped by fallen enemies. */
-  pickups: Vec[];
+  pickups: Pickup[];
   /** Thrown grenades that have not gone off yet. */
   grenades: Thrown[];
   players: Player[];
