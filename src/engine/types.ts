@@ -312,7 +312,7 @@ export interface FightState {
   status: 'fighting' | 'exploring' | 'left' | 'lost';
   /** The middle of the door in the left wall that the players came in by, from the top. */
   entry: number;
-  /** Ways out. Only one for now; secret doors can join the list later. */
+  /** Ways out: the ordinary door, sometimes a special one, and secret doors later. */
   exits: Exit[];
   /** The team's bonus goal, or null in rooms without one. */
   goal: Goal | null;

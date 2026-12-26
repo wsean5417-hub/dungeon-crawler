@@ -324,6 +324,12 @@ async function playOn([name, options]) {
   await shot('retry');
   await press('#play-run');
   if ((await run()).room !== 1 || (await game()).s.status !== 'fighting') errors.push('Could not try the room again');
+  // Quitting a run asks first.
+  await press('#quit');
+  await shot('quit');
+  if (!(await run()) || (await page.isVisible('#overlay'))) errors.push('Quit ended the run without asking');
+  await press('#quit');
+  if ((await run()) || !(await page.isVisible('#overlay'))) errors.push('A second press of Quit did not end the run');
   for (const [name, room, seed, kind] of [['tall', 5, 3, 'plain'], ['big', 4, 2, 'quiet'], ['lair', 3, 2, 'lair'], ['medbay', 2, 2, 'medbay'], ['boss', 6, 2, 'boss']]) {
     await page.evaluate(([room, seed, kind]) => window.__game.visit(room, seed, kind), [room, seed, kind]);
     await page.waitForTimeout(shots ? 1500 : 0);

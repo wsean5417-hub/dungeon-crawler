@@ -580,6 +580,7 @@ kbd {
   }
 }
 #reload.sure,
+#quit.sure,
 #end.sure {
   border-color: #ffd166;
   background: #ffd166;
