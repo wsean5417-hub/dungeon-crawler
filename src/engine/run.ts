@@ -1,7 +1,8 @@
-import { GOAL_HEALTH, LIVES, PLAYER } from './balance';
+import { GOAL_HEALTH, LIVES } from './balance';
 import { dice, mix } from './random';
 import { makeRoom, ROOMS, type Door } from './rooms';
-import type { FightState, RoomKind } from './types';
+import { statsFor } from './upgrades';
+import type { FightState, Recruit, RoomKind } from './types';
 
 /** One attempt at a world. Plain JSON, so it can be saved or sent as is. */
 export interface Run {
@@ -11,7 +12,9 @@ export interface Run {
   /** What the room is like, and those before it, in order. */
   path: RoomKind[];
   lives: number;
-  players: { id: string; name: string; hp: number }[];
+  players: (Recruit & { hp: number })[];
+  /** Counts from 1, which is also what it is when left out. */
+  world?: number;
   status: 'playing' | 'cleared' | 'over';
 }
 
@@ -19,13 +22,14 @@ const SAFER = ['quiet', 'medbay', 'store'] as const;
 const HARDER = ['nest', 'guards', 'lair'] as const;
 export const isHarder = (kind: RoomKind) => (HARDER as readonly RoomKind[]).includes(kind);
 
-export const startRun = (seed: number, players: { id: string; name: string }[]): Run => ({
+export const startRun = (seed: number, players: Recruit[], world?: number): Run => ({
   seed,
   room: 0,
   path: ['plain'],
   lives: LIVES,
-  players: players.map(({ id, name }) => ({ id, name, hp: PLAYER.hp })),
+  players: players.map((p) => ({ ...p, hp: statsFor(p.upgrades).hp })),
   status: 'playing',
+  ...(world && { world }),
 });
 
 function shuffled<T>(items: readonly T[], roll: (n: number) => number): T[] {
@@ -80,7 +84,7 @@ export function enterRoom(run: Run): FightState {
     run.room < ROOMS - 1
       ? behind(run.seed, run.room).map((kind, i) => (kind === special ? { id: `door:${i}`, sign: meanings(run.seed).indexOf(kind) } : { id: `door:${i}` }))
       : undefined;
-  const state = makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors);
+  const state = makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, run.world);
   state.players.forEach((p, i) => {
     p.hp = run.players[i]!.hp;
     p.maxHp = Math.max(p.maxHp, p.hp);
@@ -98,7 +102,8 @@ export function nextRoom(run: Run, fight: FightState): Run {
   const players = run.players.map((p) => {
     const hp = fight.players.find((q) => q.id === p.id)?.hp ?? p.hp;
     // Extra health lasts for one room.
-    const rested = Math.min(PLAYER.hp, hp + Math.ceil(Math.max(0, PLAYER.hp - hp) / 3));
+    const full = statsFor(p.upgrades);
+    const rested = Math.min(full.hp, hp + Math.ceil(Math.max(0, full.hp - hp) / (full.rest ? 2 : 3)));
     return { ...p, hp: rested + bonus };
   });
   if (run.room === ROOMS - 1) return { ...run, players, status: 'cleared' };
@@ -111,6 +116,5 @@ export function nextRoom(run: Run, fight: FightState): Run {
 export function loseLife(run: Run): Run {
   if (run.status !== 'playing') return run;
   const lives = run.lives - 1;
-  const half = Math.ceil(PLAYER.hp / 2);
-  return { ...run, lives, players: run.players.map((p) => ({ ...p, hp: Math.max(p.hp, half) })), status: lives > 0 ? 'playing' : 'over' };
+  return { ...run, lives, players: run.players.map((p) => ({ ...p, hp: Math.max(p.hp, Math.ceil(statsFor(p.upgrades).hp / 2)) })), status: lives > 0 ? 'playing' : 'over' };
 }

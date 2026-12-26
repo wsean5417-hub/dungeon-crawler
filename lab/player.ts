@@ -1,0 +1,216 @@
+import { ENEMY, GRID_W, WEAPONS } from '../src/engine/balance';
+import { mightOf } from '../src/engine/ai';
+import { dodging } from '../src/engine/damage';
+import { applyAction, cannotShove, cannotThrow, carefulField, inBang, moveField, previewAttack } from '../src/engine/fight';
+import { covers, cratesOnly, distance, inCover, sees, touching, UNREACHED } from '../src/engine/grid';
+import { gunOf } from '../src/engine/upgrades';
+import type { Action, Enemy, FightState, Player, Vec } from '../src/engine/types';
+
+/** A stand-in for a person. It judges by eye, as the game never says what enemies will do. */
+export interface Skill {
+  /** Size of its misjudgements. 3 is roughly the cost of one bite. */
+  mistakes: number;
+  care: number;
+  /** Plays this many of its best ideas forward by one enemy turn before choosing. 0 for people, more for a machine that sees the future. */
+  foresight: number;
+  /** How often it overlooks what one enemy could do to it, each turn. */
+  blind: number;
+  /** Parts of the kit it leaves alone. */
+  never?: 'sword' | 'gun';
+  /** Would rather stay out of reach. */
+  kite?: boolean;
+}
+export const SKILLS = {
+  careful: { mistakes: 3, care: 1.5, foresight: 0, blind: 0.05 },
+  sloppy: { mistakes: 6, care: 1.2, foresight: 0, blind: 0.35 },
+  seer: { mistakes: 0, care: 1.5, foresight: 14, blind: 0 },
+  kiter: { mistakes: 3, care: 2.2, foresight: 0, blind: 0.05, never: 'sword', kite: true },
+} satisfies Record<string, Skill>;
+export type SkillName = keyof typeof SKILLS;
+
+export function luck(seed: number) {
+  let s = seed >>> 0;
+  const next = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  for (let i = 0; i < 4; i++) next();
+  return next;
+}
+const gauss = (next: () => number) => () => Math.sqrt(-2 * Math.log(next() + 1e-9)) * Math.cos(2 * Math.PI * next());
+
+const AIMS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
+const NEXT = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+const isHeavy = (e: Enemy) => e.kind === 'brute';
+const shoots = (e: Enemy) => WEAPONS[ENEMY[e.kind].weapon].melee === false;
+
+/** Whether being ready to fire that way could catch this enemy as it comes closer. */
+const catches = (s: FightState, me: Player, dir: Vec, range: number, e: Enemy) =>
+  !shoots(e) && !touching(e, me) && distance(e, me) <= ENEMY[e.kind].move + range && NEXT.some(([dx, dy]) => covers(s, me, dir, { x: e.x + dx, y: e.y + dy }, range));
+
+/** Everything worth considering, leaving out what is bound to be refused or pointless. */
+function* options(s: FightState, k: Skill): Generator<Action> {
+  const p = s.players[0]!;
+  const { range, clip } = gunOf(p);
+  if (p.ap > 0) {
+    if (p.ammo < clip && k.never !== 'gun') yield { type: 'reload' };
+    if (!p.defending) yield { type: 'defend' };
+    if (k.never !== 'gun' && p.ammo) {
+      for (const [x, y] of AIMS) if (s.enemies.some((e) => catches(s, p, { x, y }, range, e))) yield { type: 'aim', x: p.x + x, y: p.y + y };
+    }
+  }
+  for (const t of [...s.enemies, ...s.barrels]) {
+    if (k.never !== 'sword' && previewAttack(s, p, t, 'sword').ok) yield { type: 'attack', weapon: 'sword', target: t.id };
+    if (k.never !== 'gun' && previewAttack(s, p, t, 'gun').ok) yield { type: 'attack', weapon: 'gun', target: t.id };
+  }
+  if (p.ap < 1) return;
+  for (const e of s.enemies) if (!cannotShove(s, p, e)) yield { type: 'shove', target: e.id };
+  if (p.grenades) {
+    const done = new Set<string>();
+    for (const e of s.enemies) {
+      for (const at of [e, guess(e, p)]) for (let x = at.x - 1; x <= at.x + 1; x++) for (let y = at.y - 1; y <= at.y + 1; y++) {
+        if (x < 0 || y < 0 || x >= s.w || y >= s.h || done.has(`${x} ${y}`)) continue;
+        done.add(`${x} ${y}`);
+        if (!cannotThrow(s, p, { x, y })) yield { type: 'throw', x, y };
+      }
+    }
+  }
+}
+
+/** Every place to walk to. Where nothing can happen on the way it leaves out the rules of the game, which take far longer to ask. */
+function* walks(s: FightState): Generator<FightState> {
+  const p = s.players[0]!;
+  if (p.ap < 1) return;
+  const field = moveField(s, p);
+  const calm = p.burning === 0 && !s.pickups.length && !s.floor.some((f) => f.kind === 'fire');
+  const safe = !calm ? null : s.alertedAt === null ? carefulField(s, p) : field;
+  for (let i = 0; i < field.length; i++) {
+    if (field[i] === UNREACHED || field[i] === 0) continue;
+    const to = { x: i % GRID_W, y: Math.floor(i / GRID_W) };
+    if (safe && safe[i] !== UNREACHED) yield { ...s, players: [{ ...p, ...to, ap: p.ap - 1 }], undo: [...s.undo, { id: p.id, x: p.x, y: p.y }] };
+    else {
+      const r = applyAction(s, p.id, { type: 'move', ...to });
+      if (r.ok) yield r.state;
+    }
+  }
+}
+
+/** Where a close fighter will probably be after its next turn. */
+function guess(e: Enemy, me: Vec): Vec {
+  if (shoots(e) || touching(e, me)) return e;
+  const { move } = ENEMY[e.kind];
+  const gap = distance(e, me);
+  const t = gap <= move + 2 ? 1 / Math.max(Math.abs(e.x - me.x), Math.abs(e.y - me.y)) : (gap - move) / gap;
+  return { x: Math.round(me.x + (e.x - me.x) * t), y: Math.round(me.y + (e.y - me.y) * t) };
+}
+
+/** Health it expects to lose before its next turn: everyone close enough to hurt it does. */
+function threat(s: FightState, crates: Uint8Array, unseen: Set<string>): number {
+  const me = s.players[0]!;
+  const { stats } = me;
+  let total = 0;
+  let parry = me.defending && stats.parry;
+  let fresh = true;
+  const hit = (base: number, cover: boolean, shot: boolean) => {
+    if (!shot && parry) return void (parry = false);
+    let d = base / ((cover ? 2 : 1) * (me.defending ? 2 : 1));
+    if (shot && dodging(me)) d /= 2;
+    total += Math.max(1, d - stats.armour.flat - (fresh ? stats.armour.first : 0));
+    fresh = false;
+  };
+  for (const e of s.enemies) {
+    if (unseen.has(e.id)) continue;
+    const { move } = ENEMY[e.kind];
+    const gap = distance(e, me);
+    if (isHeavy(e)) {
+      if (e.windup?.some((t) => t.x === me.x && t.y === me.y)) hit(mightOf(e), false, true);
+    } else if (shoots(e)) {
+      if (!e.stunned && gap <= WEAPONS.gun.range && sees(s, e, me)) hit(mightOf(e), inCover(crates, e, me), true);
+    } else if (e.stunned ? touching(e, me) : gap <= move + 2) hit(mightOf(e), false, false);
+  }
+  return Math.max(0, total - me.plates) * (s.alertedAt === null ? 0.2 : 1);
+}
+
+export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): number {
+  if (s.status === 'exploring') return 1e6;
+  if (s.status === 'lost') return -1e6;
+  const me = s.players[0]!;
+  const crates = cratesOnly(s);
+  let damage = threat(s, crates, unseen) + me.burning * 2;
+  let left = 0;
+  let nearest = Infinity;
+  for (const e of s.enemies) {
+    left += Math.max(1, e.hp - e.burning * 2) + 6;
+    nearest = Math.min(nearest, distance(e, me));
+  }
+  for (const g of s.grenades) {
+    if (inBang(g, me)) damage += g.damage / (me.stats.padding ? 2 : 1);
+    for (const e of s.enemies) if (inBang(g, guess(e, me))) left -= 0.6 * (Math.min(g.damage, e.hp) + (g.damage >= e.hp ? 6 : 0) + (g.flash ? 3 : 0) + (g.napalm ? 2 : 0));
+  }
+  const gun = k.never !== 'gun';
+  let ready = 0;
+  if (me.aiming) {
+    const { range } = gunOf(me);
+    const caught = s.enemies.filter((e) => catches(s, me, me.aiming!, range, e)).length;
+    ready = caught ? 6 + 4 * (Math.min(caught + s.enemies.filter(isHeavy).length, me.snaps, me.ammo) > 1 ? 1 : 0) : 0;
+  }
+  const deadly = damage >= me.hp ? (me.stats.secondWind && !me.saved ? 12 : 1000) : 0;
+  return me.hp * 0.8 - left * 1.2 - damage * k.care - deadly + (gun ? me.ammo * 0.5 : 0) + me.grenades * 5 + ready - nearest * (k.kite ? -0.3 : gun ? 0.05 : 0.4);
+}
+
+/** Everywhere a turn can end up, chains of bonus actions included. */
+function outcomes(start: FightState, k: Skill): FightState[] {
+  const id = start.players[0]!.id;
+  const seen = new Set<string>();
+  const all: FightState[] = [];
+  const add = (s: FightState) => {
+    const p = s.players[0]!;
+    let key = `${p.x},${p.y},${p.ammo},${p.defending},${p.aiming?.x},${p.aiming?.y},${p.ap},${p.hp},${p.burning},${p.struck},${s.barrels.length},${s.alertedAt}`;
+    for (const e of s.enemies) key += `|${e.number},${e.hp},${e.x},${e.y},${e.stunned},${e.burning}`;
+    for (const g of s.grenades) key += `/${g.x},${g.y}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    all.push(s);
+  };
+  add(start);
+  // The list grows as it is walked.
+  for (const s of all) {
+    if (s.status !== 'fighting') continue;
+    for (const w of walks(s)) add(w);
+    for (const a of options(s, k)) {
+      const r = applyAction(s, id, a);
+      if (r.ok) add(r.state);
+    }
+  }
+  return all;
+}
+
+/** Plays one turn, up to but not including ending it. */
+export function turn(s: FightState, k: Skill, noise: () => number, chance: () => number): FightState {
+  const all = outcomes(s, k);
+  // More to choose from should not mean more mistakes, so the more there is, the smaller each one.
+  const size = k.mistakes * Math.min(1, 3 / Math.sqrt(2 * Math.log(all.length + 1)));
+  const unseen = new Set(s.enemies.filter(() => k.blind && chance() < k.blind).map((e) => e.id));
+  const scored = all.map((state) => ({ state, value: appeal(state, k, unseen) + (size ? noise() * size : 0) }));
+  if (k.foresight) {
+    scored.sort((a, b) => b.value - a.value);
+    for (const o of scored.slice(k.foresight)) o.value = -Infinity;
+    for (const o of scored.slice(0, k.foresight)) {
+      if (o.state.status !== 'fighting') continue;
+      const r = applyAction(o.state, s.players[0]!.id, { type: 'end' });
+      if (r.ok) o.value = appeal(r.state, k) + r.state.players[0]!.hp * 1.5;
+    }
+  }
+  return scored.reduce((a, b) => (b.value > a.value ? b : a)).state;
+}
+
+export const TOO_LONG = 40;
+/** Plays a fight to its end, and then picks up whatever med cells are left. */
+export function fight(s: FightState, k: Skill, seed: number): FightState {
+  const [noise, chance] = [gauss(luck(seed)), luck(seed + 99)];
+  while (s.status === 'fighting' && s.round <= TOO_LONG) {
+    s = turn(s, k, noise, chance);
+    const r = applyAction(s, s.players[0]!.id, { type: 'end' });
+    if (r.ok) s = r.state;
+  }
+  if (s.status !== 'exploring') return s;
+  const p = s.players[0]!;
+  return { ...s, pickups: [], players: [{ ...p, hp: Math.min(p.maxHp, p.hp + s.pickups.length * p.stats.medCell) }] };
+}
