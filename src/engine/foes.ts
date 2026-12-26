@@ -15,7 +15,7 @@ export const FOE = {
   /** A crab's shell lets a third through. */
   shell: 3,
   spitter: { slap: 2, wide: 1 },
-  snapper: { lash: 3 },
+  snapper: { lash: 3, starves: 3, shuffle: 2 },
   cutlass: { damage: 4 },
   ramrod: { damage: 3 },
   burrower: { bite: 4 },
@@ -531,7 +531,7 @@ function wasp(turn: Turn): void {
   if (to) go(turn, path(to));
 }
 
-/** Rooted to the spot. Lashes out four tiles, reels you in and bites a turn later. Counter: any hit makes it let go, and it cannot follow you. */
+/** Lashes out six tiles, reels you in and bites a turn later. Counter: any hit makes it let go, and it cannot see round corners. Left alone for long, it shuffles closer. */
 function snapper(turn: Turn): void {
   const { state, me, events } = turn;
   const { damage, range } = stats(me);
@@ -545,7 +545,13 @@ function snapper(turn: Turn): void {
   const beside = allTiles.filter((t, i) => taken[i] !== 1 && reaches(state, me, t));
   const victims = standing(state).filter((p) => !p.held && inSight(turn, p, range) && (reaches(state, me, p) || beside.length));
   const victim = best(victims, (p) => -distance(p, me));
-  if (!victim) return;
+  if (!victim) {
+    // Starved for long enough, it pulls up its roots and shuffles closer.
+    me.calls = (me.calls ?? 0) + 1;
+    if (me.calls > FOE.snapper.starves) seek(turn, prey(turn), () => false, FOE.snapper.shuffle);
+    return;
+  }
+  me.calls = 0;
   if (!reaches(state, me, victim)) {
     const to = best(beside, (t) => -distance(t, victim))!;
     Object.assign(victim, { x: to.x, y: to.y });

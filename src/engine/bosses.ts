@@ -280,7 +280,7 @@ function warden(turn: Turn): void {
     face(turn, towards(me, target));
     return ready(turn, 'lunge', run);
   }
-  if (rings(me, target) > 2 && !closeIn(turn, target, move)) return;
+  if (!has(thrust(state, me), target) && !closeIn(turn, target, move)) return;
   const spear = thrust(state, me);
   if (has(spear, target)) return ready(turn, 'thrust', spear);
 }
@@ -358,11 +358,12 @@ function twin(turn: Turn): void {
 // ---- The Foreman ----
 
 const LEAVES = ['fire', 'ice', 'fire', 'water'] as const;
-/** Throws barrels beside you that go off by themselves a turn later, then hurries after them. Counter: set them off while he is close, because his own barrels hurt him twice as much. Angry, he throws two at a time. */
+/** Throws barrels beside you that go off by themselves a turn later, then hurries after them. Counter: set them off while he is close, because his own barrels hurt him twice as much. Angry, he throws one more and walks faster. */
 function foreman(turn: Turn): void {
   const { state, me, events } = turn;
-  const { move, range } = statsOf('foreman');
+  const { range } = statsOf('foreman');
   const angry = halfway(turn);
+  const move = statsOf('foreman').move + (angry ? 1 : 0);
   if (me.windup) land(turn, BOSS.foreman.hammer);
   if (me.hp <= 0 || !standing(state).length) return;
   me.clock = (me.clock ?? 0) + 1;

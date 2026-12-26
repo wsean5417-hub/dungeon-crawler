@@ -60,7 +60,7 @@ export interface EnemyStats {
   loot?: true;
 }
 
-/** Every enemy is slower than the player, so keeping your distance and picking your ground pays off. */
+/** Hardly any enemy keeps up with the player, so keeping your distance and picking your ground pays off. */
 export const ENEMY: Record<EnemyKind, EnemyStats> = {
   crawler: { hp: 8, move: 3, damage: 4, weapon: 'claws', loot: true },
   trooper: { hp: 12, move: 2, damage: WEAPONS.gun.damage, weapon: 'gun' },
@@ -73,7 +73,7 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   miner: { hp: 10, move: 3, damage: 6, range: 5, weapon: 'fists' },
   yeti: { hp: 22, move: 2, damage: 7, range: 5, weapon: 'fists', heavy: true, loot: true },
   ghost: { hp: 8, move: 3, damage: 4, weapon: 'claws', loot: true, flies: true },
-  knight: { hp: 9, move: 2, damage: 5, weapon: 'fists' },
+  knight: { hp: 9, move: 2, damage: 6, weapon: 'fists' },
   armour: { hp: 20, move: 2, damage: 7, weapon: 'fists', heavy: true, loot: true },
   beetle: { hp: 9, move: 3, damage: 7, weapon: 'claws', loot: true },
   wasp: { hp: 8, move: 4, damage: 5, weapon: 'claws', loot: true, flies: true },
