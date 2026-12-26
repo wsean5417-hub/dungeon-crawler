@@ -1,6 +1,6 @@
 /** What a world looks like: its floors, walls, lights and the things standing about in it. */
 import type { FloorKind } from '../engine/types';
-import { BufferAttribute, type BufferGeometry, CanvasTexture, Matrix4, type MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
+import { BufferAttribute, type BufferGeometry, CanvasTexture, Color, Matrix4, type MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
 import { dice } from '../engine/random';
 import type { WorldId } from '../engine/worlds';
 import type { Outside } from './outside';
@@ -54,7 +54,7 @@ export interface Theme {
   /** What is all around the room. */
   outside: Outside;
   floors: Floor[];
-  /** Rooms mix a main one with every second or fourth after it. */
+  /** Rooms mix a main one with the second or fourth after it. */
   walls: Wall[];
   lights: Light[];
   /** The edges of the room, and the posts beside the doors. */
@@ -78,6 +78,8 @@ export const THEMES: Record<WorldId, Theme> = { station, pirate, mine, castle, j
 
 /** A wall section with a lamp on it is two tiles wide. */
 export const SECTION = 2;
+/** How far from the end of a section its colours start to change into those of the next. */
+const FADE = 0.9;
 export const sectionsOf = (w: number) => Math.ceil(w / SECTION);
 export const pick = <T>(choice: number | 'all', section: number, of: T[]): T => of[choice === 'all' ? section % of.length : choice]!;
 export const lampsOf = ({ world, light }: Look, sections: number) => Array.from({ length: sections }, (_, i) => pick(light, i, THEMES[world].lights));
@@ -118,18 +120,70 @@ export const realHall = (world: WorldId): BufferGeometry =>
     return parts;
   });
 
+/** A room has one kind of wall, with another in every second section, so that it is not the same picture five times. */
+const kindOf = (main: number, i: number, count: number, kinds: number) => (main + (i % 2 && i < count - 1 ? 2 + (main % 2) * 2 : 0)) % kinds;
+
+const tones = new Map<Wall, Color>();
+/** The colour a kind of wall has seen from afar. */
+function toneOf(walls: Wall[], kind: number): Color {
+  const wall = walls[kind]!;
+  let tone = tones.get(wall);
+  if (tone) return tone;
+  tone = new Color(0);
+  const [one, size] = [new Color(), new Vector3()];
+  let all = 0;
+  for (const [g, [hex, , , shine]] of wall.parts(0, SECTION)) {
+    g.computeBoundingBox();
+    const { x, y } = g.boundingBox!.getSize(size);
+    g.dispose();
+    if (shine) continue;
+    all += x * y;
+    tone.add(one.set(hex).multiplyScalar(x * y));
+  }
+  tone.multiplyScalar(1 / (all || 1));
+  tones.set(wall, tone);
+  return tone;
+}
+
+/** Shifts the colours of a section, which is `own` from afar, towards the `main` wall of the room, and towards its neighbours at either end, so that there is no edge between them. */
+function blend(section: Part[], from: number, to: number, own: Color, left: Color, right: Color, main: Color): void {
+  const [color, goal, shift] = [new Color(), new Color(), new Color()];
+  for (const [g, [hex, , , shine]] of section) {
+    if (shine || g.hasAttribute('color')) continue;
+    const at = g.getAttribute('position');
+    const colors = new Float32Array(at.count * 3);
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i);
+      const [a, b] = [Math.max(0, 1 - (x - from) / FADE), Math.max(0, 1 - (to - x) / FADE)];
+      // Halfway to the neighbour at the very edge, where the neighbour comes halfway too.
+      goal.copy(own).lerp(main, 0.55);
+      if (left !== own) goal.lerp(shift.copy(left).lerp(main, 0.5), a);
+      if (right !== own) goal.lerp(shift.copy(right).lerp(main, 0.5), b);
+      color.set(hex);
+      // By how much rather than to what, so that light and dark parts stay so.
+      for (const c of ['r', 'g', 'b'] as const) color[c] *= Math.max(0.3, Math.min(3, goal[c] / Math.max(own[c], 0.004)));
+      color.toArray(colors, i * 3);
+    }
+    g.setAttribute('color', new BufferAttribute(colors, 3));
+  }
+}
+
 /** Everything solid round the room. `doors` are the middles of the gaps in the right wall, and `entry` of the one in the left wall, if there is one. */
 export function realRoom(w: number, h: number, doors: number[], look: Look, entry: number | null): BufferGeometry {
   const { walls, lip, posts, lamp = hood } = THEMES[look.world];
   const parts: Part[] = [[plain(w + 0.9, 0.5, h + 0.9, w / 2, -0.3, h / 2), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
-  const lights = lampsOf(look, sectionsOf(w));
+  const count = sectionsOf(w);
+  const lights = lampsOf(look, count);
+  const kinds = Array.from({ length: count }, (_, i) => (look.wall === 'all' ? i % walls.length : kindOf(look.wall, i, count, walls.length)));
   for (let i = 0; i < sectionsOf(w); i++) {
     const x = i * SECTION;
     const wide = Math.min(SECTION, w - x);
-    // Every other section is of another kind, so that a wall is not the same picture five times.
-    const kind = look.wall === 'all' ? i : (look.wall + (i % 2 ? 2 + (look.wall % 2) * 2 : 0)) % walls.length;
     // Half a section squeezes to fit, rather than sticking out.
-    parts.push(...move(walls[kind % walls.length]!.parts(0, SECTION), new Matrix4().makeTranslation(x, 0, 0).multiply(new Matrix4().makeScale(wide / SECTION, 1, 1))));
+    const section = move(walls[kinds[i]!]!.parts(0, SECTION), new Matrix4().makeTranslation(x, 0, 0).multiply(new Matrix4().makeScale(wide / SECTION, 1, 1)));
+    if (look.wall !== 'all') blend(section, x, x + wide, toneOf(walls, kinds[i]!), toneOf(walls, kinds[i - 1] ?? kinds[i]!), toneOf(walls, kinds[i + 1] ?? kinds[i]!), toneOf(walls, look.wall));
+    parts.push(...section);
+    // A pillar where one kind ends against another, so that pipes and planks run into something.
+    if (i && kinds[i] !== kinds[i - 1]) parts.push([slab(0.26, 1.5, 0.3, x, 0.75, -0.06, 0.04), posts], [slab(0.36, 0.2, 0.38, x, 0.1, -0.05, 0.04), lip], [slab(0.36, 0.12, 0.38, x, 1.42, -0.06, 0.04), lip]);
     parts.push(...lamp(x + wide / 2, lights[i]!.lamp));
   }
   parts.push([slab(w + 0.86, 0.14, 0.5, w / 2, 1.54, -0.2, 0.04), lip], [slab(w + 0.4, 0.09, 0.08, w / 2, 0.045, -0.01, 0.02), lip]);
