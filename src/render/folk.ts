@@ -127,7 +127,7 @@ export function sleeve(from: Vector3, elbow: Vector3, wrist: Vector3, stuff: Stu
   const folds = (a: number, t: number) => 1 + 0.045 * Math.sin(t * 40 + Math.sin(a) * 2);
   if (!bare) return [[loft(rings(1, 6), { sides: 12, fine: 4, shape: folds }), stuff]];
   const cut = bare > 0.6 ? 3 : 4;
-  return [[loft(rings(0.93, 6), { sides: 12 }), skin!], [loft(rings(1.09, cut), { sides: 14, fine: 4, ends: 'flat', shape: folds }), stuff]];
+  return [[loft(rings(0.93, 6).slice(2), { sides: 12 }), skin!], [new SphereGeometry(0.0725 * size, 12, 8).translate(top.x, top.y, top.z), stuff], [loft(rings(1.09, cut), { sides: 14, fine: 4, ends: 'flat', shape: folds }), stuff]];
 }
 
 export interface Outfit {

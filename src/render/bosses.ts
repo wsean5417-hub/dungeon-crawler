@@ -1,8 +1,9 @@
 /** The five bosses. Drawn a third larger than a person, or shaped to their own size. */
 import { both, loft, loose, lump, near, paint, range, type Ring, sheet, slab, step, tube } from './clay';
+import { Matrix4, type Vector3 } from 'three';
 import type { Foe } from './foes';
-import { figure, fist, girdle, head, mop, neck, skirts, sleeve } from './folk';
-import { ball, glow, GUNMETAL, type Part, STEEL, type Stuff, taper, V } from './real';
+import { figure, fist, girdle, hand, head, HEAD, jacket, mop, neck, skinAt, skirts, sleeve, strap } from './folk';
+import { ball, blade, glow, GUNMETAL, LEATHER, move, type Part, posed, STEEL, type Stuff, taper, V } from './real';
 
 const GOLD: Stuff = ['#c08a35', 0.3, 0.95, 0, 0.35];
 
@@ -152,7 +153,198 @@ function commander(): Part[] {
   return parts;
 }
 
+/** Stone and bronze, older than whoever it was set to guard. Its shield faces one way, and so must you. */
+function warden(): Part[] {
+  const stone: Stuff = ['#fff', 0.8, 0.05, 0, 1.6];
+  const bronze: Stuff = ['#8f6a34', 0.36, 0.9, 0, 0.7];
+  const blue: Stuff = ['#1f4f9a', 0.35, 0.1, 0, 0.5];
+  const eye = '#36e0c8';
+  // Sandstone, darker where the weather never reached, green where the bronze has wept on it.
+  const worn = (g: ReturnType<typeof loft>) => paint(g, '#b39a6e', ['#5e4c33', (p) => 0.75 - p.y * 0.8], ['#4f7d68', (p) => 0.55 * Math.max(0, Math.sin(p.y * 9 + p.z * 21) * Math.sin(p.x * 17 + 2) - 0.35) * 2]);
+  const parts: Part[] = [
+    ...both((s): Part[] => [
+      [worn(loft([[-0.01, 0.7, 0.085 * s, 0.1, 0.11], [0.02, 0.55, 0.115 * s, 0.1, 0.11], [0.04, 0.4, 0.125 * s, 0.078, 0.088], [0.005, 0.26, 0.13 * s, 0.085, 0.095], [-0.01, 0.1, 0.135 * s, 0.062, 0.07]], { sides: 14, fine: 4 })), stone],
+      [worn(loft([[-0.09, 0.045, 0.14 * s, 0.06, 0.045], [0.02, 0.06, 0.142 * s, 0.07, 0.06], [0.14, 0.04, 0.15 * s, 0.07, 0.038], [0.19, 0.03, 0.15 * s, 0.05, 0.026]], { sides: 12, fine: 2, ends: 'flat' })), stone],
+      ...range(4).map((i): Part => [ball(0.019, 0.21, 0.03, (0.15 + (i - 1.5) * 0.027) * s, [1.5, 0.9, 0.9], 7), ['#a58c62', 0.8, 0, 0, 1]]),
+      [loft([[0.012, 0.32, 0.13 * s, 0.1, 0.11], [0.0, 0.17, 0.133 * s, 0.083, 0.092]], { sides: 16, fine: 5, ends: 'flat', shape: (_, t) => 1 + 0.05 * ((t * 4) % 1) }), bronze],
+      [ball(0.066, 0.09, 0.4, 0.125 * s, [0.8, 1, 1], 11), bronze],
+    ]),
+    [worn(loft([[0, 0.64, 0, 0.165, 0.12], [0.01, 0.76, 0, 0.16, 0.12], [0.015, 0.92, 0, 0.22, 0.155], [0, 1.06, 0, 0.27, 0.17], [-0.01, 1.14, 0, 0.18, 0.12], [0, 1.2, 0, 0.09, 0.08]], { sides: 26, fine: 4, shape: (a, t) => 1 + 0.03 * Math.cos(2 * a) + 0.01 * Math.sin(a * 5 + t * 9) })), stone],
+    // A kilt of folded linen turned to stone, and a long apron down the front.
+    [paint(loft([[0, 0.8, 0, 0.17, 0.13], [0, 0.66, 0, 0.2, 0.165], [0, 0.47, 0, 0.24, 0.215]], { sides: 44, fine: 3, hollow: 0.015, shape: (a, t) => 1 + 0.045 * t * Math.sin(a * 22) }), '#cdb98c', ['#6b5638', (p) => 0.8 - (p.y - 0.42) * 2.6]), stone],
+    [sheet((u, v) => V(0.135 + v * 0.1, 0.8 - v * 0.42, (u - 0.5) * (0.12 + v * 0.06)), 4, 6, 0.018), blue], ...range(5).map((i): Part => [slab(0.016, 0.014, 0.125 + i * 0.012, 0.158 + i * 0.018, 0.74 - i * 0.078, 0, 0.004), bronze]),
+    ...girdle(0.79, 0.178, 0.14, bronze, bronze, 0.055),
+    // The collar: rows of blue and bronze.
+    ...range(4).map((i): Part => [loft([[0.004, 1.175 - i * 0.032, 0, 0.1 + i * 0.047, 0.094 + i * 0.03], [0.004, 1.148 - i * 0.034, 0, 0.142 + i * 0.045, 0.12 + i * 0.026]], { sides: 30, fine: 1, ends: 'flat' }), i % 2 ? bronze : blue]),
+    // Cracks with something alive behind them.
+    ...[[V(0.17, 0.98, -0.05), V(0.172, 0.93, -0.09), V(0.158, 0.9, -0.06), V(0.143, 0.84, -0.1)], [V(-0.135, 1.05, 0.05), V(-0.16, 0.97, 0.1), V(-0.135, 0.92, 0.03), V(-0.13, 0.85, 0.07)], [V(0.165, 0.95, 0.09), V(0.155, 0.9, 0.12), V(0.14, 0.87, 0.09)]].map((line): Part => [tube(line, 0.011, 0.004, 5), glow(eye, 1.4)]),
+  ];
+  // A jackal's head under a striped cloth, as on the walls.
+  const face = lump([0.12, 0.135, 0.1], [[0.05, 0.06, 0.05, 0.05, 0.012], [0.05, 0.06, -0.05, 0.05, 0.012], [0.085, 0.02, 0.05, 0.026, -0.018], [0.085, 0.02, -0.05, 0.026, -0.018]], { around: 26, up: 20 });
+  const black = (g: ReturnType<typeof loft>) => paint(g, '#2a2620', ['#6a5636', (p) => 0.6 * Math.max(0, Math.sin(p.x * 31 + p.y * 27) * Math.sin(p.z * 40 + 1) - 0.3)]);
+  parts.push([black(face.translate(0.02, 1.35, 0)), stone], [black(loft([[0.06, 1.335, 0, 0.082, 0.078], [0.15, 1.315, 0, 0.055, 0.052], [0.25, 1.295, 0, 0.038, 0.034], [0.3, 1.29, 0, 0.026, 0.022]], { sides: 16, fine: 4 })), stone], [ball(0.021, 0.318, 1.305, 0, [0.8, 0.8, 1.1], 9), ['#0a0908', 0.2, 0.2, 0, 0.2]],
+    [tube([V(0.13, 1.272, 0.045), V(0.24, 1.262, 0.034), V(0.31, 1.27, 0), V(0.24, 1.262, -0.034), V(0.13, 1.272, -0.045)], 0.006, 0.006, 5), bronze]);
+  const cloth = paint(sheet((u, v) => {
+    const a = Math.PI + (0.5 - u) * 4.5;
+    const low = v < 0.45 ? 0 : (v - 0.45) / 0.55;
+    const top = Math.sin(Math.min(1, v / 0.45) * 1.5);
+    const front = Math.abs(u - 0.5) * 2;
+    return V(0.0 + Math.cos(a) * top * 0.135 * (1 + low * 0.1) + low * 0.09 * front ** 3, 1.52 - (1 - Math.cos(Math.min(1, v / 0.45) * 1.5)) * 0.15 - low * (0.2 + 0.1 * front ** 4), Math.sin(a) * top * 0.128 * (1 + low * 0.5));
+  }, 34, 16, 0.016), '#c08a35', ['#1f4f9a', (p) => (Math.sin(p.y * 105) > 0.1 ? 1 : 0)]);
+  parts.push([cloth, ['#fff', 0.4, 0.35, 0, 0.6]], [tube(range(11).map((i) => { const a = (i / 10 - 0.5) * 2.7; return V(0.02 + Math.cos(a) * 0.125, 1.44 - 0.012 * Math.cos(a), Math.sin(a) * 0.118); }), 0.0165, 0.0165, 7), bronze],
+    [tube([V(0.14, 1.43, 0), V(0.175, 1.47, 0), V(0.16, 1.53, 0), V(0.195, 1.56, 0)], 0.019, 0.013, 8), bronze], [ball(0.021, 0.205, 1.56, 0, [1.4, 0.8, 1], 8), glow(eye, 1.2)]);
+  parts.push(...both((s): Part[] => [
+    [ball(0.019, 0.106, 1.37, 0.052 * s, [1, 0.62, 1.1], 10), glow(eye, 3)], [tube([V(0.122, 1.386, 0.03 * s), V(0.112, 1.39, 0.06 * s), V(0.05, 1.375, 0.104 * s)], 0.0075, 0.005, 5), bronze],
+    [black(loft([[0.0, 1.45, 0.07 * s, 0.028, 0.045], [-0.01, 1.57, 0.088 * s, 0.022, 0.042], [0.0, 1.7, 0.092 * s, 0.003, 0.004]], { sides: 11, fine: 4 })), stone], [loft([[0.034, 1.49, 0.076 * s, 0.013, 0.008], [0.028, 1.57, 0.088 * s, 0.013, 0.008], [0.008, 1.66, 0.092 * s, 0.002]], { sides: 7 }), blue],
+    [ball(0.115, -0.005, 1.1, 0.295 * s, [1, 0.85, 1], 14), bronze], ...[0, 1].map((i): Part => [loft([[0, 1.1 - i * 0.05, (0.345 + i * 0.02) * s, 0.105 - i * 0.012], [0, 1.05 - i * 0.05, (0.37 + i * 0.015) * s, 0.1 - i * 0.012]], { sides: 14, fine: 1, ends: 'flat' }), i ? blue : bronze]),
+  ]));
+  const upper = (s: number, elbow: Vector3, wrist: Vector3): Part[] => [
+    [worn(loft([[0, 1.09, 0.31 * s, 0.092], [elbow.x * 0.5, (1.09 + elbow.y) / 2, (0.31 * s + elbow.z) / 2, 0.088], [elbow.x, elbow.y, elbow.z, 0.068], [(elbow.x + wrist.x) / 2, (elbow.y + wrist.y) / 2, (elbow.z + wrist.z) / 2, 0.076], [wrist.x, wrist.y, wrist.z, 0.052]], { sides: 13, fine: 4 })), stone],
+    [loft([elbow.clone().lerp(wrist, 0.45), wrist].map((p, i): Ring => [p.x, p.y, p.z, 0.085 - i * 0.02]), { sides: 14, fine: 5, ends: 'flat', shape: (_, t) => 1 + 0.05 * ((t * 3) % 1) }), bronze],
+  ];
+  // The shield: as tall as you are, and only ever between the two of you.
+  const [elbow, wrist] = [V(0.08, 0.86, 0.41), V(0.3, 0.84, 0.3)];
+  parts.push(...upper(1, elbow, wrist), ...fist(V(0.35, 0.84, 0.27), V(0, 1, 0), elbow, bronze, 1.35));
+  const [mid, tall, broad] = [V(0.44, 0.74, 0.14), 0.56, 0.35];
+  const half = (v: number) => (v < 0.35 ? broad * (0.62 + 0.38 * Math.sin((v / 0.35) * 1.571)) : broad);
+  const shieldAt = (u: number, v: number, out = 0) => { const z = (u - 0.5) * 2 * half(v); return V(mid.x - z * z * 0.85 + out, mid.y + tall - v * tall * 2 + (v < 0.2 ? 0.09 * (1 - (z / broad) ** 2) * (1 - v / 0.2) : 0), mid.z - z); };
+  const front = paint(sheet((u, v) => shieldAt(1 - u, v), 18, 18, 0.05), '#a98f63', ['#5e4c33', (p) => 0.7 - (p.y - 0.2) * 1.2], ['#4f7d68', (p) => 0.5 * Math.max(0, Math.sin(p.y * 11 + p.z * 15) - 0.4)]);
+  parts.push([front, stone]);
+  const round = [...range(9).map((i) => shieldAt(0, 1 - i / 8, 0.012)), ...range(7).map((i) => shieldAt((i + 1) / 7, 0, 0.012)), ...range(8).map((i) => shieldAt(1, (i + 1) / 8, 0.012)), ...range(6).map((i) => shieldAt(1 - (i + 1) / 6, 1, 0.012))];
+  parts.push([tube(round, 0.028, 0.028, 7, 2), bronze]);
+  // On its face an eye that is always open, over rows of old writing.
+  const onShield = (z: number, y: number, out = 0.03) => V(mid.x - z * z * 0.85 + out, mid.y + y, mid.z + z);
+  const lid = (k: number) => range(13).map((i) => { const z = (i / 12 - 0.5) * 0.44; return onShield(z, 0.2 + k * 0.105 * Math.cos((z / 0.22) * 1.571), 0.034); });
+  parts.push([tube(lid(1), 0.017, 0.017, 7, 2), bronze], [tube(lid(-0.75), 0.014, 0.014, 7, 2), bronze], [ball(0.075, mid.x + 0.012, mid.y + 0.205, mid.z, [0.42, 1, 1], 16), glow(eye, 1.5)], [ball(0.036, mid.x + 0.034, mid.y + 0.205, mid.z, [0.42, 1.15, 0.8], 10), ['#06201c', 0.1, 0.2, 0, 0]],
+    [tube([onShield(0.05, 0.11), onShield(0.06, 0.02), onShield(0.03, -0.04)], 0.016, 0.006, 6), bronze], [tube([onShield(-0.08, 0.1), onShield(-0.13, 0.03), onShield(-0.19, 0.03), onShield(-0.19, 0.075), onShield(-0.15, 0.075)], 0.014, 0.007, 6), bronze]);
+  for (const [r, y] of [-0.14, -0.24, -0.34, -0.44].entries()) for (const i of range(6)) {
+    const z = (i - 2.5) * 0.088;
+    const kind = (i * 5 + r * 3) % 4;
+    const p = onShield(z, y, 0.026);
+    parts.push([kind === 0 ? ball(0.02, p.x, p.y, p.z, [0.4, 1, 1], 8) : kind === 1 ? slab(0.014, 0.05, 0.016, p.x, p.y, p.z, 0.004) : kind === 2 ? slab(0.014, 0.016, 0.052, p.x, p.y, p.z, 0.004) : taper(V(p.x, p.y - 0.022, p.z), V(p.x, p.y + 0.03, p.z), 0.022, 0.002, 4), r % 2 ? blue : bronze]);
+  }
+  // The other hand has a hooked sword.
+  const [low, hold] = [V(0.0, 0.85, -0.42), V(0.22, 0.82, -0.41)];
+  parts.push(...upper(-1, low, hold), ...fist(V(0.285, 0.82, -0.405), V(0.5, 1, 0), low, bronze, 1.35),
+    ...move([[taper(V(-0.12, 0, 0), V(0.16, 0, 0), 0.021, 0.021, 9), ['#3a2a1c', 0.6, 0, 0, 1]], [ball(0.032, -0.13, 0, 0, [1, 1, 1], 10), GOLD], [taper(V(0.13, 0, 0), V(0.2, 0, 0), 0.028, 0.03, 8), GOLD],
+      [blade([[0.17, -0.022], [0.3, -0.02], [0.4, -0.085], [0.55, -0.12], [0.7, -0.09], [0.8, 0.0], [0.83, 0.07], [0.74, 0.03], [0.62, -0.015], [0.5, -0.015], [0.4, 0.03], [0.3, 0.032], [0.17, 0.022]], 0.012, 0.014), ['#b08a4a', 0.26, 0.95, 0, 0.4]]], posed(0.285, 0.82, -0.405, 1.12)));
+  return parts;
+}
+
+/** One of two brothers, alike but for what they chose to wear. Heads is silver and fire, tails is a black suit and ice. */
+function twin(heads: boolean): Part[] {
+  const skin = '#b98a72';
+  const pale: Stuff = [skin, 0.55, 0, 0, 0.9];
+  const [belly, chest] = [1.2, 1.4];
+  const body = skinAt(belly, chest);
+  const main: Stuff = heads ? ['#a8231c', 0.6, 0, 0, 0.8] : ['#1c3f7a', 0.6, 0, 0, 0.8];
+  const second: Stuff = heads ? ['#e2b23a', 0.5, 0.1, 0, 0.7] : ['#d9dfe6', 0.5, 0.1, 0, 0.7];
+  const metal: Stuff = heads ? GOLD : ['#b9c2cc', 0.25, 0.95, 0, 0.3];
+  const light = heads ? '#ff6a1a' : '#2aa8ff';
+  // Half a mask each. Together they would make one whole face.
+  const own = heads ? 1 : -1;
+  const face = head({ skin, hair: '#17110f', jaw: 1.5, nose: 1.2, angry: 1.5, gaunt: 0.5, moustache: 'waxed', snarl: true });
+  const mask = lump([0.137, 0.162, 0.119], [[0.115, 0.045, 0.038 * own, 0.03, 0.012], [0.118, 0.008, 0.042 * own, 0.024, -0.016], [0.13, -0.03, 0, 0.022, 0.035]], { around: 34, up: 26, front: 1.2 });
+  const spots = mask.getAttribute('position');
+  for (let i = 0; i < spots.count; i++) { if (spots.getZ(i) * own < 0.002) spots.setXYZ(i, spots.getX(i) * 0.8, spots.getY(i) * 0.8, 0.004 * own); if (spots.getX(i) < 0) spots.setX(i, spots.getX(i) * 0.4); }
+  mask.computeVertexNormals();
+  const parts: Part[] = [
+    ...figure({ trousers: heads ? ['#d8c9a4', 0.8, 0, 0, 0.8] : ['#20242c', 0.8, 0, 0, 0.8], boots: ['#120f10', 0.2, 0.1, 0, 0.4], shirt: second, belly, chest, legs: 1.12, shaft: 0.36, belt: null, baggy: 0.6 }),
+    neck(skin, 1.5), ...face, [mask.translate(HEAD.x, HEAD.y, 0), metal], [ball(0.02, HEAD.x + 0.118, HEAD.y + 0.008, 0.042 * own, [0.7, 0.8, 1.2], 9), glow(light, 3)],
+    ...jacket(body, main, { gap: 0.4, to: 0.76, out: 0.026 }),
+    // Tails on the coat of one, a short fighting skirt on the other.
+    ...(heads ? skirts(0.78, 0.55, main, { wide: 0.19, deep: 0.145, flare: 1.18, gap: 0.55, folds: 1.2 }) : skirts(0.78, 0.36, main, { wide: 0.19, deep: 0.145, flare: 1.22, gap: 1.25, folds: 0.6 })),
+    strap(body, [[0.77, -3.1], [0.77, -1], [0.77, 1], [0.77, 3.1]], 0.085, second, 0.036),
+    // The coin on his belt, with his own side showing.
+    [taper(V(0.155, 0.77, 0), V(0.178, 0.77, 0), 0.062, 0.062, 22), metal], ...(heads ? [[ball(0.034, 0.178, 0.775, 0, [0.4, 1.1, 0.8], 10), metal] as Part] : range(4).map((i): Part => [tube([V(0.183, 0.735, 0), V(0.183, 0.77, (i - 1.5) * 0.02), V(0.18, 0.81, (i - 1.5) * 0.034)], 0.007, 0.003, 5), metal])),
+    [loft([[-0.006, 1.13, 0, 0.115, 0.1], [-0.002, 1.2, 0, 0.1, 0.095]], { sides: 22, fine: 2, hollow: 0.014 }), second],
+    // Braid across the chest.
+    ...range(4).flatMap((i): Part[] => both((s): Part[] => { const y = 1.06 - i * 0.07; return [[tube([0.42, 0.62, 0.85].map((a, k) => body(y + (k === 1 ? 0.012 : 0), a * s, 0.038)), 0.0085, 0.0085, 5, 2), metal], [ball(0.0145, ...(body(y, 0.41 * s, 0.042).toArray() as [number, number, number]), [1, 1, 1], 7), metal]]; })),
+  ];
+  // Hair: a crest like fire, or slicked back into a tail.
+  if (heads) parts.push(...range(15).map((i): Part => { const [row, k] = [Math.floor(i / 5), i % 5]; const [x, z] = [HEAD.x + 0.07 - row * 0.075, (k - 2) * 0.042]; const y = 1.465 - z * z * 6 - row * row * 0.012; return [paint(loft([[x, y - 0.03, z, 0.034], [x - 0.02, y + 0.05, z * 1.25, 0.026], [x - 0.065 - row * 0.02, y + 0.13 + (i % 3) * 0.018, z * 1.35, 0.002]], { sides: 7, fine: 2 }), '#5a1410', ['#ff8a1e', (p) => (p.y - 1.5) * 9]), ['#fff', 0.6, 0, 0, 1.3]]; }), mop('#5a1410', -0.02, 1.4));
+  else parts.push(mop('#cfd8e2', 0.02, 0.7), [loft([[-0.09, 1.42, 0, 0.04], [-0.17, 1.44, 0, 0.036], [-0.22, 1.3, 0.01, 0.045], [-0.2, 1.1, 0.02, 0.034], [-0.25, 0.94, 0.02, 0.003]], { sides: 11, fine: 4, shape: (a, t) => 1 + 0.1 * Math.sin(a * 5 + t * 12) }), ['#cfd8e2', 0.4, 0, 0, 1.4]], [ball(0.043, -0.125, 1.43, 0, [0.6, 1, 1], 10), metal]);
+  // Shoulders: a lion's worth of gold on one side, plates on the other.
+  parts.push(...both((s): Part[] => heads
+    ? [[ball(0.1, -0.01, 1.125, 0.255 * s, [1.05, 0.6, 1.05], 14), GOLD], ...range(9).map((i): Part => { const a = -1.4 + (i / 8) * 2.8; const p = V(Math.sin(a) * 0.1 - 0.01, 1.115, (0.27 + Math.cos(a) * 0.09) * s); return [taper(p, p.clone().add(V(0, -0.09, 0.012 * s)), 0.013, 0.01, 5), second]; })]
+    : range(3).map((i): Part => [loft([[-0.01, 1.16 - i * 0.045, (0.21 + i * 0.045) * s, 0.1], [-0.01, 1.135 - i * 0.05, (0.25 + i * 0.045) * s, 0.112]], { sides: 14, fine: 1, ends: 'flat' }), i === 1 ? main : metal])));
+  // Each carries one of a pair of clubs, in the hand the other does not.
+  const arms = both((s): Part[] => {
+    const armed = s === own;
+    const elbow = armed ? V(0.02, 0.88, 0.4 * s) : V(0.05, 0.87, 0.39 * s);
+    const wrist = armed ? V(0.26, 0.96, 0.37 * s) : V(0.29, 0.98, 0.25 * s);
+    const way = armed ? V(0.35, 1, 0.12 * s) : V(0.1, 1, -0.3 * s);
+    const grip = wrist.clone().add(wrist.clone().sub(elbow).normalize().multiplyScalar(0.065));
+    const list: Part[] = [...sleeve(V(-0.015, 1.085, 0.255 * s), elbow, wrist, main, { size: 1.42 }), ...fist(grip, way, elbow, pale, 1.35), [taper(wrist.clone().lerp(elbow, 0.3), wrist.clone().lerp(elbow, -0.02), 0.068, 0.062, 13), second]];
+    if (!armed) return [...list, [loft(range(9).map((i): Ring => { const a = (i / 8) * Math.PI * 2; return [grip.x + 0.05 + Math.cos(a) * 0.012, grip.y + Math.cos(a) * 0.055, grip.z + Math.sin(a) * 0.045, 0.012]; }), { sides: 6, fine: 1 }), metal]];
+    const club: Part[] = [
+      [taper(V(-0.17, 0, 0), V(0.34, 0, 0), 0.02, 0.024, 10), ['#2a1a14', 0.4, 0, 0, 0.7]], ...[-0.17, 0.09, 0.31].map((x): Part => [ball(0.032, x, 0, 0, [0.7, 1, 1], 10), metal]),
+      ...(heads
+        ? [[ball(0.1, 0.44, 0, 0, [1.1, 1, 1], 14), metal] as Part, ...range(12).map((i): Part => { const a = i * 2.4; const c = 0.8 - (i / 11) * 1.4; const r = Math.sqrt(1 - c * c); const o = V(c, Math.cos(a) * r, Math.sin(a) * r); const p = V(0.44, 0, 0); return [taper(p.clone().addScaledVector(o, 0.09), p.clone().addScaledVector(o, 0.175), 0.022, 0.002, 6), GOLD]; }), [ball(0.106, 0.44, 0, 0, [0.35, 1, 1], 14), glow(light, 1.2)] as Part]
+        : [[loft([[0.36, 0, 0, 0.05, 0.05], [0.4, 0, 0, 0.085, 0.085], [0.52, 0, 0, 0.095, 0.095], [0.57, 0, 0, 0.06, 0.06]], { sides: 8, fine: 1, ends: 'flat' }), metal] as Part, ...range(4).map((i): Part => [taper(V(0.46, Math.cos(i * 1.571) * 0.09, Math.sin(i * 1.571) * 0.09), V(0.48, Math.cos(i * 1.571) * 0.2, Math.sin(i * 1.571) * 0.2), 0.036, 0.003, 4), metal]), [loft([[0.44, 0, 0, 0.101], [0.48, 0, 0, 0.101]], { sides: 8, fine: 1, ends: 'flat' }), glow(light, 1.2)] as Part]),
+    ];
+    const lined = V(way.x, way.y, way.z).normalize();
+    const z = V(0, 0, 1).addScaledVector(lined, -lined.z).normalize();
+    return [...list, ...move(club, new Matrix4().makeBasis(lined, z.clone().cross(lined), z).setPosition(grip))];
+  });
+  return [...parts, ...arms];
+}
+
+/** Thirty years at the same forge, and he would like a word about the noise. */
+function foreman(): Part[] {
+  const skin = '#a8674a';
+  const hide: Stuff = [skin, 0.55, 0, 0, 1.1];
+  const [belly, chest] = [1.66, 1.62];
+  const body = skinAt(belly, chest);
+  const shirt: Stuff = ['#8f8a7c', 0.9, 0, 0, 1.2];
+  const apron: Stuff = ['#fff', 0.7, 0, 0, 1.3];
+  const iron: Stuff = ['#3a3c40', 0.45, 0.85, 0, 0.9];
+  const parts: Part[] = [
+    ...figure({ trousers: ['#2f3a4a', 0.9, 0, 0, 1.3], boots: ['#33200f', 0.6, 0, 0, 1.2], shirt, belly, chest, legs: 1.3, shaft: 0.3, belt: null }),
+    neck(skin, 1.8), ...head({ skin, hair: '#5b2a14', jaw: 1.7, nose: 1.6, angry: 1.4, moustache: 'walrus', beard: 0.17, wild: 1.5, stubble: 0.4 }),
+    // A flat cap, and goggles pushed up on it.
+    [loft([[0.01, 1.415, 0, 0.114, 0.125], [0.01, 1.455, 0, 0.13, 0.142], [-0.005, 1.49, 0, 0.105, 0.115], [-0.01, 1.505, 0, 0.03, 0.035]], { sides: 22, fine: 3, shape: (a) => 1 + 0.02 * Math.sin(a * 8) }), ['#4a4438', 0.95, 0, 0, 1.4]],
+    [sheet((u, v) => { const a = (u - 0.5) * 2.1; const r = 0.12 + v * 0.07 * Math.cos(a * 0.9); return V(0.02 + Math.cos(a) * r, 1.43 - v * 0.018, Math.sin(a) * r * 0.95); }, 12, 3, 0.014), ['#4a4438', 0.95, 0, 0, 1.4]],
+    [tube(range(15).map((i) => { const a = (i / 14) * Math.PI * 2; return V(0.01 + Math.cos(a) * 0.142, 1.462, Math.sin(a) * 0.13); }), 0.011, 0.011, 5), LEATHER],
+    ...both((s): Part[] => [[taper(V(0.125, 1.468, 0.044 * s), V(0.168, 1.48, 0.05 * s), 0.042, 0.038, 14), GOLD], [ball(0.031, 0.163, 1.479, 0.0495 * s, [0.4, 1, 1], 11), ['#1d3a30', 0.04, 0.5, 0, 0]]]),
+  ];
+  // The apron: one hide, burnt and patched, from the chest to the shins.
+  const front = sheet((u, v) => {
+    const y = 1.1 - v * 0.78;
+    const a = (u - 0.5) * 2 * (v < 0.28 ? 0.62 + v * 2.2 : 1.24);
+    const out = 0.03 + Math.max(0, 0.72 - y) * 0.22 + 0.012 * Math.sin(u * 15 + 1) * v;
+    const p = body(Math.max(y, 0.68), a, out);
+    p.y = y - (v > 0.95 ? 0.012 * Math.sin(u * 30) : 0);
+    return p;
+  }, 18, 16, 0.018);
+  parts.push([paint(front, '#7a4a26', ['#22140c', (p) => 0.8 - (p.y - 0.3) * 1.8], ['#1a100a', (p) => 1.4 * near(0.26, 0.62, -0.13, 0.1)(p)], ['#1a100a', (p) => 1.3 * near(0.2, 0.95, 0.1, 0.055)(p)]), apron],
+    ...both((s): Part[] => [strap(body, [[1.07, 0.55 * s], [1.13, 0.9 * s], [1.14, 1.9 * s], [1.0, 2.9 * s]], 0.045, LEATHER, 0.024), [ball(0.02, ...(body(1.075, 0.52 * s, 0.045).toArray() as [number, number, number]), [1, 1, 1], 9), GOLD]]),
+    strap(body, [[0.8, -3.1], [0.79, -1.2], [0.78, 0], [0.79, 1.2], [0.8, 3.1]], 0.06, LEATHER, 0.05), [slab(0.02, 0.085, 0.1, 0.236, 0.78, 0, 0.008), GOLD]);
+  // Tongs and a rag at the belt.
+  parts.push(...[1, -1].map((k): Part => [tube([V(0.12 + k * 0.012, 0.86, -0.25), V(0.13 - k * 0.012, 0.68, -0.275), V(0.13 - k * 0.028, 0.5, -0.28), V(0.13 + k * 0.004, 0.42, -0.28)], 0.0115, 0.0115, 6), iron]), [sheet((u, v) => V(0.14 - u * 0.08, 0.76 - v * 0.2 - 0.02 * Math.sin(u * 5), 0.245 + 0.015 * Math.sin(u * 12 + v * 4)), 4, 4, 0.012), ['#a83a22', 0.9, 0, 0, 1.2]]);
+  // Bare forearms like other people's legs. One hand has the hammer.
+  const [elbow, wrist] = [V(0.02, 0.86, -0.43), V(0.27, 0.95, -0.38)];
+  const rolled = (e: Vector3, w: Vector3, s: number) => sleeve(V(-0.02, 1.08, 0.285 * s), e, w, shirt, { size: 1.72, bare: 0.5, skin: hide });
+  const grip = V(0.35, 0.98, -0.365);
+  parts.push(...rolled(elbow, wrist, -1), ...fist(grip, V(0.3, 1, 0), elbow, hide, 1.5),
+    ...move([[taper(V(-0.24, 0, 0), V(0.5, 0, 0), 0.024, 0.027, 10), ['#6b4a2c', 0.6, 0, 0, 1]], [taper(V(0.42, 0, 0), V(0.6, 0, 0), 0.042, 0.042, 8), iron], [slab(0.19, 0.27, 0.19, 0.51, 0, 0, 0.03), iron],
+      ...both((s): Part[] => [[loft([[0.51, 0.12 * s, 0, 0.09], [0.51, 0.165 * s, 0, 0.115], [0.51, 0.2 * s, 0, 0.115]], { sides: 8, fine: 1, ends: 'flat' }), STEEL]]), [slab(0.196, 0.035, 0.196, 0.51, 0.04, 0, 0.01), GOLD]], posed(grip.x, grip.y, grip.z, 1.28)));
+  // The other has a barrel on its shoulder, ready to throw.
+  const [up, palm] = [V(0.1, 1.02, 0.47), V(0.12, 1.24, 0.4)];
+  parts.push(...rolled(up, palm, 1), ...hand(V(0.12, 1.26, 0.39), V(-0.5, 1, -0.1), V(0, 0.2, -1), hide, { size: 1.5, curl: 0.4 }));
+  const [bx, by, bz] = [-0.06, 1.3, 0.3];
+  const staves = loft([[bx - 0.25, by, bz, 0.115], [bx - 0.12, by, bz, 0.145], [bx + 0.0, by, bz, 0.152], [bx + 0.12, by, bz, 0.145], [bx + 0.25, by, bz, 0.115]], { sides: 28, fine: 2, ends: 'flat', shape: (a) => 1 - 0.03 * (Math.abs(Math.sin(a * 7)) < 0.25 ? 1 : 0) });
+  parts.push([paint(staves, '#a8331c', ['#4a160c', (p) => (Math.sin(Math.atan2(p.y - by, p.z - bz) * 14) > 0.75 ? 0.8 : 0)]), ['#fff', 0.6, 0.05, 0, 1]], ...[-0.2, -0.07, 0.07, 0.2].map((x): Part => [loft([[bx + x - 0.014, by, bz, 0.133 + (0.2 - Math.abs(x)) * 0.17], [bx + x + 0.014, by, bz, 0.133 + (0.2 - Math.abs(x)) * 0.17]], { sides: 22, fine: 1, ends: 'flat' }), iron]),
+    [taper(V(bx + 0.245, by + 0.05, bz), V(bx + 0.275, by + 0.05, bz), 0.028, 0.024, 9), ['#8a6a44', 0.8, 0, 0, 1]], [tube([V(bx + 0.27, by + 0.05, bz), V(bx + 0.33, by + 0.07, bz + 0.01), V(bx + 0.34, by + 0.12, bz)], 0.009, 0.007, 5), ['#cfc4a8', 0.9, 0, 0, 1]], [ball(0.022, bx + 0.342, by + 0.135, bz, [1, 1.3, 1], 8), glow('#ffb02e', 4)]);
+  // Work under the nails: soot, burns, and a mended elbow.
+  parts.push(...range(5).map((i): Part => { const p = elbow.clone().lerp(wrist, 0.35 + i * 0.12).add(V(0, 0.077 - i * 0.004, (i % 2 ? 0.01 : -0.012))); return [ball(0.013, p.x, p.y, p.z, [1.6, 0.35, 1], 7), ['#4a1c12', 0.6, 0, 0, 0.6]]; }));
+  return parts;
+}
+
 export const bosses: Record<string, Foe> = {
   queen: { build: 'queen', bulk: 1.9, looks: [queen] },
   commander: { build: 'huge', bulk: 1.3, looks: [commander] },
+  warden: { build: 'huge', bulk: 1.5, looks: [warden] },
+  twin: { build: 'big', size: 1.24, bulk: 1.3, looks: [() => twin(true), () => twin(false)] },
+  foreman: { build: 'huge', bulk: 1.55, looks: [foreman] },
 };

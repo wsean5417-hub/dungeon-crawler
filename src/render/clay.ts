@@ -2,6 +2,7 @@
 import { BufferAttribute, BufferGeometry, Color, SphereGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { dice } from '../engine/random';
 import { type Part, type Stuff, V } from './real';
 
 /** Middle, half its width (towards z, or x for a tube along z), and half its thickness if that differs. */
@@ -37,8 +38,12 @@ export function loft(rings: Ring[], { sides: wanted = 12, fine: between = 3, end
   }
   path.push(full[last]!);
   const mids = path.map((p) => V(p[0]!, p[1]!, p[2]!));
-  const run = mids[mids.length - 1]!.clone().sub(mids[0]!);
-  const across = Math.abs(run.z) > 0.8 * run.length() ? V(1, 0, 0) : V(0, 0, 1);
+  // Rings are lined up with an axis the tube never runs along: z if possible.
+  const along = (axis: Vector3) => Math.max(...mids.slice(1).map((m, i) => { const d = m.clone().sub(mids[i]!); return Math.abs(d.dot(axis)) / (d.length() || 1); }));
+  const axes = [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)];
+  const worst = axes.map(along);
+  const steady = worst[0]! < 0.85;
+  const across = steady ? axes[0]! : axes[worst.indexOf(Math.min(...worst))]!;
   const spots: number[] = [];
   const faces: number[] = [];
   let count = 0;
@@ -46,9 +51,9 @@ export function loft(rings: Ring[], { sides: wanted = 12, fine: between = 3, end
   let side = across.clone();
   const frames = mids.map((m, i) => {
     const t = mids[Math.min(i + 1, mids.length - 1)]!.clone().sub(mids[Math.max(0, i - 1)]!).normalize();
-    const next = across.clone().addScaledVector(t, -across.dot(t));
-    if (next.length() < 0.25) next.copy(side).addScaledVector(t, -side.dot(t));
-    side = next.normalize();
+    // Otherwise each carries on from the one before, so that nothing twists.
+    const next = steady ? across : side;
+    side = next.clone().addScaledVector(t, -next.dot(t)).normalize();
     return { m, t, side, up: t.clone().cross(side) };
   });
   const ring = (i: number, along: number, scale: number, less = 0) => {
@@ -174,6 +179,36 @@ export function push(g: BufferGeometry, bumps: Bump[]): BufferGeometry {
   }
   g.computeVertexNormals();
   return g;
+}
+
+/** Locks of hair all over a shape, following its surface and drooping. `where` leaves out bare places. */
+export function fur(g: BufferGeometry, count: number, long: number, thick: number, droop = 0.6, where: (p: Vector3) => boolean = () => true): BufferGeometry {
+  g.computeVertexNormals();
+  const [p, normals] = [g.getAttribute('position'), g.getAttribute('normal')];
+  const roll = dice(count);
+  const spots: number[] = [];
+  const faces: number[] = [];
+  const [v, n] = [V(0, 0, 0), V(0, 0, 0)];
+  for (let i = 0, tries = 0; i < count && tries < count * 6; tries++) {
+    const k = roll(p.count);
+    v.fromBufferAttribute(p, k);
+    n.fromBufferAttribute(normals, k);
+    if (!where(v)) continue;
+    i++;
+    const size = 0.7 + roll(60) / 100;
+    const way = n.clone().multiplyScalar(0.45).add(V((roll(40) - 20) / 100, -droop, (roll(40) - 20) / 100)).normalize();
+    const side = way.clone().cross(n).normalize();
+    if (side.length() < 0.5) side.set(0, 0, 1);
+    const up = side.clone().cross(way);
+    const root = v.clone().addScaledVector(n, -thick * 0.5);
+    const mid = root.clone().addScaledVector(way, long * size * 0.5).addScaledVector(n, thick * 0.8);
+    const tip = root.clone().addScaledVector(way, long * size);
+    const at = spots.length / 3;
+    for (const [c, r] of [[root, thick], [mid, thick * 0.75]] as const) for (const a of [0, 2.09, 4.19]) spots.push(...c.clone().addScaledVector(side, Math.cos(a) * r * size).addScaledVector(up, Math.sin(a) * r * size * 0.7).toArray());
+    spots.push(...tip.toArray());
+    for (const j of [0, 1, 2]) { const m = (j + 1) % 3; faces.push(at + j, at + 3 + j, at + m, at + m, at + 3 + j, at + 3 + m, at + 3 + j, at + 6, at + 3 + m); }
+  }
+  return finish(spots, faces);
 }
 
 const shades = new Map<string, Color>();
