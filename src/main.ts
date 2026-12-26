@@ -195,7 +195,7 @@ function init() {
       keepTurn();
       quitting = true;
       ending = window.setTimeout(keepTurn, 3000);
-      button('quit').textContent = 'End this run?';
+      button('quit').textContent = 'Sure?';
       button('quit').classList.add('sure');
       return;
     }
