@@ -17,6 +17,10 @@ export const value = (id: UpgradeId) => WORTH[id] ?? 1;
 /** Other ways an upgrade could work, only to compare them. */
 const IDEAS: Record<string, Omit<Upgrade, 'name' | 'about'>> = {
   plates: { max: 20, apply: (s, n) => (s.armour += n) },
+  health5: { max: 3, apply: (s, n) => (s.hp += 5 * n) },
+  health6: { max: 3, apply: (s, n) => (s.hp += 6 * n) },
+  armour5: { max: 3, apply: (s, n) => (s.armour += 5 * n) },
+  armour6: { max: 3, apply: (s, n) => (s.armour += 6 * n) },
   sword1: { max: 9, apply: (s, n) => (s.damage.sword += n) },
 };
 const REAL = UPGRADE_IDS.slice();
