@@ -4,10 +4,12 @@ import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
 
+/** Can be changed, so that two copies can run at once. */
+const PORT = +(process.env.PORT ?? 4198);
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
-const server = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: 4198, strictPort: true, host: '127.0.0.1' } });
+const server = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: PORT, strictPort: true, host: '127.0.0.1' } });
 const browser = await chromium.launch();
 const phone = { hasTouch: true, isMobile: true };
 /** Screen, then weapons and room by their place in the panel. */
@@ -50,7 +52,7 @@ async function playOn([name, options, kit]) {
     if (out.length) errors.push(`Off the screen: ${out}`);
   };
 
-  await page.goto('http://127.0.0.1:4198/');
+  await page.goto(`http://127.0.0.1:${PORT}/`);
   await press('#play-testing');
   // Few frames while nothing happens, because each one is slow here.
   await page.waitForFunction(() => window.__game);
@@ -59,7 +61,7 @@ async function playOn([name, options, kit]) {
   await fits('#testing-top button, #tour');
   await shot('all');
   // Press the brute for a close look, then step back.
-  await point(10.5, 5.2, 0.7);
+  await point(10.17, 4.9, 0.7);
   await page.waitForSelector('#tour-back:not([hidden])');
   if ((await page.textContent('#tour-text')) !== 'Brute') errors.push('Pressing the brute did not go up to it');
   await shot('close');

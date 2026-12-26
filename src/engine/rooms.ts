@@ -6,7 +6,7 @@ import { dice } from './random';
 import { scaleFor } from './scaling';
 import { setUp } from './scenarios';
 import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, Recruit, RoomKind, Vec, WorldId } from './types';
-import { BOSSES, isHeavy } from './worlds';
+import { BOSSES, isHeavy, WORLDS } from './worlds';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
 const LINEUPS: EnemyKind[][][] = [
@@ -56,7 +56,6 @@ const SMALL = [{ w: 10, h: 8 }, { w: 11, h: 8 }, { w: 12, h: 8 }];
 /** Big enough to creep around in. */
 const LARGE = { w: 12, h: 10 };
 
-/** One door in the middle of the right wall, or two spread along it. */
 /** Which world it is: its theme, and how many worlds in, which makes everyone tougher. */
 export interface Place {
   world?: WorldId;
@@ -71,7 +70,7 @@ export interface Door {
 /**
  * Lays out a room at random. The same seed always gives the same room. Layouts are thrown away until one
  * is fair: everything can be reached, there is space around the players, and danger is spread evenly.
- * `lineup` replaces the usual enemies.
+ * `lineup` replaces the usual enemies. `level` makes them tougher the further the run has got.
  */
 export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], { level = 1, world }: Place = {}): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
@@ -80,9 +79,11 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
   const quiet = kind === 'quiet';
   const hard = kind === 'nest' || kind === 'guards' || kind === 'lair';
   const { w, h } = quiet ? LARGE : SMALL[roll(SMALL.length)]!;
-  const usual = hard && room > 0 ? HARD[kind][room - 1]! : LINEUPS[room]![roll(LINEUPS[room]!.length)]!;
-  const count = lineup?.length ?? Math.round(usual.length * ENEMY_COUNT[players.length - 1]!);
-  const kinds = lineup ?? Array.from({ length: count }, (_, i) => usual[i % usual.length]!);
+  const scale = scaleFor(level);
+  const like = Math.min(room + scale.ahead, ROOMS - 1);
+  const usual = hard && like > 0 ? HARD[kind][like - 1]! : LINEUPS[like]![roll(LINEUPS[like]!.length)]!;
+  const count = lineup?.length ?? Math.round((usual.length + scale.extra) * ENEMY_COUNT[players.length - 1]!);
+  const kinds = lineup ?? Array.from({ length: count }, (_, i) => native(usual[i % usual.length]!, world));
 
   for (;;) {
     const middle = Math.floor(h / 2) - roll(2);
@@ -142,12 +143,18 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       if (at) pickups.push(at);
     }
 
-    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, quiet, ...(world && { world }) }, players, seed, scaleFor(level));
+    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, quiet, ...(world && { world }) }, players, seed, scale);
     if (!isFair(state)) continue;
     // The first room has a goal too, so that an easy start still gives something to think about. So have some plain ones.
     if (hard || room === 0 || (kind === 'plain' && room < ROOMS - 1 && dice(seed ^ 0x2f1d)(2))) state.goal = pickGoal(state, room, seed);
     return state;
   }
+}
+
+/** Who takes the place of a crawler, trooper or brute in another world: its small one, its middle one and its heavy one. */
+function native(kind: EnemyKind, world: WorldId = 'station'): EnemyKind {
+  const { kinds } = WORLDS[world];
+  return world === 'station' ? kind : kind === 'crawler' ? kinds[0]! : kind === 'trooper' ? kinds[1]! : kinds.at(-1)!;
 }
 
 /** The most enemies a room in the testing area can hold. */
@@ -165,6 +172,7 @@ export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: 
 
 const startTiles = (middle: number, count: number) => [0, -2, 2, -3].map((dy, i): Vec => ({ x: i % 2, y: middle + dy })).slice(0, count);
 
+/** One door in the middle of the right wall, or two spread along it. */
 function placeDoors(doors: Door[], w: number, h: number): Exit[] {
   const tops = doors.length > 1 ? [1, h - 3] : [h / 2 - 1];
   return doors.map((d, i) => ({ ...d, tiles: [0, 1].map((dy) => ({ x: w - 1, y: tops[i]! + dy })) }));

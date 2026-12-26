@@ -16,12 +16,9 @@ export const dodging = ({ stats, x, y, from }: Player) => stats.dodge && Math.ab
 
 /** What is left of a hit on a player after their upgrades. Uses up plates, so it is only called when the hit lands. */
 function soften(player: Player, damage: number, harm: Harm): number {
-  const { armour, padding } = player.stats;
-  if ((padding && harm === 'blast') || (harm === 'shot' && dodging(player))) damage = Math.ceil(damage / 2);
+  if ((player.stats.hazard && harm === 'blast') || (harm === 'shot' && dodging(player))) damage = Math.ceil(damage / 2);
   // Armour does nothing about being on fire.
   if (harm === 'burn') return damage;
-  damage = Math.max(1, damage - armour.flat - (player.hit ? 0 : armour.first));
-  player.hit = true;
   const soaked = Math.min(player.plates, damage);
   player.plates -= soaked;
   return damage - soaked;

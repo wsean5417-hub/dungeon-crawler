@@ -3,7 +3,7 @@ import { type Vector3 } from 'three';
 import { both, loft, near, paint, range, sheet, step, tube } from './clay';
 import type { Foe } from './foes';
 import { hand, hood, mop, type Plate, plate, plateArm, skull, sleeve } from './folk';
-import { ball, blade, glow, LEATHER, type Part, posed, STEEL, type Stuff, taper, V } from './real';
+import { ball, blade, glow, LEATHER, move, type Part, posed, STEEL, type Stuff, taper, V } from './real';
 
 const GOLD: Stuff = ['#b98a3c', 0.3, 0.95, 0, 0.4];
 /** Lit a little from inside, so that it never looks quite solid. */
@@ -131,10 +131,10 @@ function knight(lion: boolean): Part[] {
   if (lion) parts.push(plume('#a3201f', '#5c0f12', V(0.02, 1.5, 0)));
   // Sword arm.
   const [elbow, wrist] = [V(0.03, 0.87, -0.33), V(0.25, 0.9, -0.33)];
-  parts.push(...plateArm(V(-0.01, 1.09, -0.2), elbow, wrist, V(0.45, 1, 0.05), suit));
-  const at = posed(0.3, 0.907, -0.33, 1.05);
-  if (lion) parts.push(...sword(0.72).map(([g, m]): Part => [g.applyMatrix4(at), m]));
-  else parts.push(...mace().map(([g, m]): Part => [g.applyMatrix4(at), m]));
+  parts.push(...plateArm(V(-0.01, 1.09, -0.2), elbow, wrist, lion ? V(0.45, 1, 0.05) : V(1, 0.1, 0), suit));
+  // A sword for standing behind a shield, a lance for coming at you.
+  if (lion) parts.push(...move(sword(0.72), posed(0.3, 0.907, -0.33, 1.05)));
+  else parts.push(...move(lance(main, other), posed(0.3, 0.907, -0.33, 0.1)));
   // Shield arm.
   parts.push(...plateArm(V(-0.01, 1.09, 0.2), V(0.07, 0.86, 0.32), V(0.24, 0.9, 0.24), V(0, 1, 0), suit));
   const face = sheet((u, v) => {
@@ -164,12 +164,16 @@ const sword = (long: number, wide = 0.036): Part[] => [
   [taper(V(-0.11, 0, 0), V(0.05, 0, 0), 0.015, 0.017, 9), LEATHER],
   [ball(0.03, -0.13, 0, 0, [1, 1, 0.7], 12), GOLD],
 ];
-const mace = (): Part[] => [
-  [taper(V(-0.13, 0, 0), V(0.44, 0, 0), 0.016, 0.017, 9), ['#4a3524', 0.7, 0, 0, 0.8]],
-  [ball(0.05, 0.47, 0, 0, [1.3, 1, 1], 12), STEEL],
-  ...range(7).map((i): Part => { const a = (i / 7) * 6.28; return [blade([[0.39, 0.03], [0.45, 0.1], [0.51, 0.1], [0.55, 0.03]], 0.008, 0.008).rotateX(a), STEEL]; }),
-  [ball(0.024, 0.56, 0, 0, [1, 1, 1], 10), GOLD], [ball(0.024, -0.14, 0, 0, [1, 1, 1], 10), GOLD],
-];
+const lance = (main: string, other: string): Part[] => {
+  const pole = loft([[-0.42, 0, 0, 0.022], [-0.1, 0, 0, 0.024], [0.1, 0, 0, 0.034], [0.55, 0, 0, 0.024], [0.86, 0, 0, 0.013]], { sides: 11, fine: 8, ends: 'flat' });
+  // Striped like a barber's pole.
+  return [
+    [paint(pole, main, [other, (p) => Math.sin(p.x * 34 + Math.atan2(p.z, p.y)) * 3]), ['#fff', 0.5, 0.05, 0, 0.7]],
+    [loft([[0.075, 0, 0, 0.03], [0.1, 0, 0, 0.075], [0.14, 0, 0, 0.09]], { sides: 18, fine: 3, hollow: 0.012 }), STEEL],
+    [loft([[0.84, 0, 0, 0.022], [0.87, 0, 0, 0.026], [0.98, 0, 0, 0.002]], { sides: 7, fine: 1 }), STEEL],
+    [sheet((u, v) => V(0.8 - u * 0.24, -0.015 - v * 0.13 * (1 - Math.abs(v - 0.5) * u * 0.8) - u * 0.02, 0.025 * Math.sin(u * 7 + v)), 7, 3, 0.008), [other, 0.85, 0, 0, 0.8]],
+  ];
+};
 
 /** Drawn at the size of a person and made larger. Asleep it leans on its sword; awake, something looks out. */
 function armour(awake: boolean): Part[] {

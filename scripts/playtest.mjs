@@ -4,11 +4,13 @@ import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
 
+/** Can be changed, so that two copies can run at once. */
+const PORT = +(process.env.PORT ?? 4199);
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
-const server = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: 4199, strictPort: true, host: '127.0.0.1' } });
+const server = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: PORT, strictPort: true, host: '127.0.0.1' } });
 const browser = await chromium.launch();
 const DEVICES = {
   desktop: { viewport: { width: 1280, height: 800 } },
@@ -24,7 +26,7 @@ const playing = [];
 
 async function playOn([name, options]) {
   const page = await browser.newPage(options);
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(30000);
   // Without a graphics card, every frame at full resolution takes a tenth of a second or more.
   await page.addInitScript(() => (window.rough = true));
   const errors = [];
@@ -66,7 +68,7 @@ async function playOn([name, options]) {
     if (left) await press('#end');
   };
 
-  await page.goto('http://127.0.0.1:4199/');
+  await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.waitForFunction(() => window.__game, null, { timeout: 40000 });
   await shot('start');
 
@@ -308,7 +310,11 @@ async function playOn([name, options]) {
   if (second?.room !== 1 || (await page.isVisible('#overlay'))) errors.push('Leaving did not lead to room 2');
   if (second?.path[1] !== offered) errors.push(`The first door led to ${second?.path[1]}, not ${offered}`);
   // Pressing End turn once too often on the way out must not cost the first turn here.
-  await endTurn();
+  await page.evaluate(() => {
+    window.__game.arrive();
+    document.getElementById('end').click();
+    document.getElementById('end').click();
+  });
   await settle();
   if ((await game()).s.round !== 1) errors.push('A late press ended the first turn of the next room');
   await shot('room2');

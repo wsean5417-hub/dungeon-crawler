@@ -20,20 +20,23 @@ export interface Stats {
   /** How many tiles a shove sends someone. */
   throws: number;
   notice: number;
+  /** Hits on those who have not noticed them do double. */
+  ambush: boolean;
   medCell: number;
   /** How far away med cells can be picked up from. */
   magnet: number;
-  /** Damage armour takes off. */
-  armour: Armour;
+  /** Damage their armour soaks up in every room before their health goes. */
+  armour: number;
   parry: boolean;
   vault: boolean;
-  /** Neither fire nor ice on the floor bothers them. */
-  boots: boolean;
-  /** Finishing an enemy puts a shot back in the gun. */
+  /** Neither fire, acid nor ice on the floor bothers them, and blasts do half. */
+  hazard: boolean;
+  /** Finishing an enemy reloads the gun. */
   reload: boolean;
   secondWind: boolean;
+  /** Rooms begin with nobody having noticed them. */
+  sneak: boolean;
   salvage: boolean;
-  padding: boolean;
   flash: boolean;
   napalm: boolean;
   pierce: boolean;
@@ -42,50 +45,40 @@ export interface Stats {
   dodge: boolean;
 }
 
-export interface Armour {
-  /** Off every hit. */
-  flat: number;
-  /** Off the first hit of each round. */
-  first: number;
-  /** Damage soaked up in each room before health goes. */
-  plates: number;
-}
-
 export interface Upgrade {
   name: string;
   /** One line, for what each level does. */
   about: string;
   max: number;
+  /** Only one level for each world cleared, or enemies would fall too fast. */
+  perWorld?: true;
   /** What the player has to carry for it to do anything. */
   needs?: MeleeKind[] | GunKind[] | 'grenades';
   apply: (stats: Stats, level: number) => void;
 }
 
-/** How far one grenade upgrade, or being ready for one more, goes. Everything else about upgrades is in the list below. */
 const list = {
-  sword: { name: 'Sharper sword', about: '+2 sword damage', max: 3, needs: ['sword'], apply: (s, n) => (s.damage.sword += 2 * n) },
-  dagger: { name: 'Sharper dagger', about: '+1 dagger damage', max: 3, needs: ['dagger'], apply: (s, n) => (s.damage.dagger += n) },
-  axe: { name: 'Heavier axe', about: '+2 axe damage', max: 3, needs: ['axe'], apply: (s, n) => (s.damage.axe += 2 * n) },
-  handgun: { name: 'Better bullets', about: '+1 handgun damage, and +2 when ready to fire', max: 3, needs: ['handgun'], apply: (s, n) => ((s.damage.handgun += n), (s.ready.handgun += 2 * n)) },
-  shotgun: { name: 'Bigger shells', about: '+2 shotgun damage', max: 3, needs: ['shotgun'], apply: (s, n) => ((s.damage.shotgun += 2 * n), (s.ready.shotgun += 2 * n)) },
-  grenade: { name: 'Bigger bang', about: '+3 grenade damage', max: 3, needs: 'grenades', apply: (s, n) => (s.damage.grenade += 3 * n) },
+  sword: { name: 'Sharper sword', about: '+2 sword damage', max: 3, perWorld: true, needs: ['sword'], apply: (s, n) => (s.damage.sword += 2 * n) },
+  dagger: { name: 'Sharper dagger', about: '+1 dagger damage', max: 3, perWorld: true, needs: ['dagger'], apply: (s, n) => (s.damage.dagger += n) },
+  axe: { name: 'Heavier axe', about: '+2 axe damage', max: 3, perWorld: true, needs: ['axe'], apply: (s, n) => (s.damage.axe += 2 * n) },
+  handgun: { name: 'Better bullets', about: '+1 handgun damage, and +2 when ready to fire', max: 3, perWorld: true, needs: ['handgun'], apply: (s, n) => ((s.damage.handgun += n), (s.ready.handgun += 2 * n)) },
+  shotgun: { name: 'Bigger shells', about: '+2 shotgun damage', max: 3, perWorld: true, needs: ['shotgun'], apply: (s, n) => ((s.damage.shotgun += 2 * n), (s.ready.shotgun += 2 * n)) },
+  grenade: { name: 'Bigger bang', about: '+3 grenade damage', max: 3, perWorld: true, needs: 'grenades', apply: (s, n) => (s.damage.grenade += 3 * n) },
   health: { name: 'Tougher', about: '+4 health', max: 3, apply: (s, n) => (s.hp += 4 * n) },
-  armour: { name: 'Armour', about: 'Every hit does 1 less damage', max: 2, apply: (s, n) => (s.armour.flat += n) },
+  armour: { name: 'Armour', about: 'Soaks up the first 4 damage in every room', max: 3, apply: (s, n) => (s.armour += 4 * n) },
   move: { name: 'Light feet', about: 'Move 1 tile further', max: 2, apply: (s, n) => (s.move += n) },
   range: { name: 'Long barrel', about: 'Your gun reaches 1 tile further', max: 2, apply: (s, n) => (s.range += n) },
   clip: { name: 'Bigger clip', about: '+1 shot before reloading', max: 2, apply: (s, n) => (s.clip += n) },
-  parry: { name: 'Parry', about: 'While you defend, the first close attack does nothing and stuns the attacker', max: 1, apply: (s) => (s.parry = true) },
-  vault: { name: 'Vault', about: 'Climb over low crates. Each one takes 2 steps', max: 1, apply: (s) => (s.vault = true) },
-  boots: { name: 'Good boots', about: 'Fire on the floor cannot burn you, and ice does not slow you', max: 1, apply: (s) => (s.boots = true) },
+  parry: { name: 'Parry', about: 'While you defend, the first close attack does nothing. The attacker is stunned, and you strike back', max: 1, apply: (s) => (s.parry = true) },
+  vault: { name: 'Vault', about: 'Climb over low crates as if they were not there', max: 1, apply: (s) => (s.vault = true) },
+  hazard: { name: 'Hazard suit', about: 'Fire, acid and ice on the floor do nothing to you, and blasts hurt half as much', max: 1, apply: (s) => (s.hazard = true) },
   shove: { name: 'Strong arm', about: 'Shoves send enemies 1 tile further and hurt 2 more', max: 2, apply: (s, n) => ((s.throws += n), (s.shove += 2 * n)) },
   double: { name: 'Double tap', about: 'Being ready to fire gives you two shots a turn instead of one', max: 1, apply: (s) => (s.readyShots = 2) },
-  reload: { name: 'Quick hands', about: 'Finishing an enemy puts a shot back in your gun', max: 1, apply: (s) => (s.reload = true) },
+  reload: { name: 'Quick hands', about: 'Finishing an enemy reloads your gun', max: 1, apply: (s) => (s.reload = true) },
   secondwind: { name: 'Second wind', about: 'Once a room, a hit that would put you down leaves you on 1 health', max: 1, apply: (s) => (s.secondWind = true) },
-  quiet: { name: 'Soft shoes', about: 'Enemies notice you from 1 tile less, and hits on those who have not do double', max: 2, apply: (s, n) => (s.notice -= n) },
-  salvage: { name: 'Scavenger', about: 'Every enemy leaves a med cell, not just some', max: 1, apply: (s) => (s.salvage = true) },
+  quiet: { name: 'Soft shoes', about: 'Nobody hears you come into a room. At level 2 you can get 1 tile closer, and hits on those who have not noticed you do double', max: 2, apply: (s, n) => ((s.sneak = true), n > 1 && ((s.notice -= 1), (s.ambush = true))) },
+  salvage: { name: 'Scavenger', about: 'Every enemy leaves a med cell, and they come to you from 2 tiles away', max: 1, apply: (s) => ((s.salvage = true), (s.magnet = 2)) },
   cells: { name: 'Good medicine', about: 'Med cells heal 2 more', max: 2, apply: (s, n) => (s.medCell += 2 * n) },
-  magnet: { name: 'Med magnet', about: 'Med cells come to you from 2 tiles away', max: 1, apply: (s) => (s.magnet = 2) },
-  padding: { name: 'Blast padding', about: 'Barrels and grenades do half damage to you', max: 1, apply: (s) => (s.padding = true) },
   pouch: { name: 'Grenade pouch', about: '1 more grenade in every room', max: 2, apply: (s, n) => (s.grenades += n) },
   flash: { name: 'Flash grenades', about: 'Your grenades also stun whoever they hurt', max: 1, needs: 'grenades', apply: (s) => (s.flash = true) },
   napalm: { name: 'Fire grenades', about: 'Your grenades leave fire where they land', max: 1, needs: 'grenades', apply: (s) => (s.napalm = true) },
@@ -117,6 +110,13 @@ export function suits(id: UpgradeId, { melee = 'sword', gun = 'handgun', grenade
   return !needs || (needs as string[]).some((w) => w === melee || w === gun);
 }
 
+/** Upgrades a player could take next, on their way into a world, which count from 1. */
+export function open(recruit: Omit<Recruit, 'id' | 'name'>, level: number): UpgradeId[] {
+  const has = recruit.upgrades ?? {};
+  return UPGRADE_IDS.filter((id) => (has[id] ?? 0) < (UPGRADES[id].perWorld ? Math.min(level - 1, UPGRADES[id].max) : UPGRADES[id].max) && suits(id, recruit));
+}
+
+/** What a player with these upgrades can do. */
 export function statsFor(levels: Levels = {}): Stats {
   const wrong = wrongUpgrades(levels);
   if (wrong) throw new Error(wrong);
@@ -132,16 +132,17 @@ export function statsFor(levels: Levels = {}): Stats {
     shove: SHOVE.damage,
     throws: 1,
     notice: NOTICE,
+    ambush: false,
     medCell: MED_CELL,
     magnet: 0,
-    armour: { flat: 0, first: 0, plates: 0 },
+    armour: 0,
     parry: false,
     vault: false,
-    boots: false,
+    hazard: false,
     reload: false,
     secondWind: false,
+    sneak: false,
     salvage: false,
-    padding: false,
     flash: false,
     napalm: false,
     pierce: false,
@@ -156,7 +157,7 @@ export function statsFor(levels: Levels = {}): Stats {
 /** The gun a player holds, upgrades included. */
 export const gunOf = ({ gun, stats }: Player) => ({ range: GUNS[gun].range + stats.range, clip: GUNS[gun].clip + stats.clip, damage: stats.damage[gun], ready: stats.ready[gun] });
 
-/** Quick hands: a shot goes back in the gun for every enemy this player finishes. */
+/** Quick hands: the gun is reloaded whenever this player finishes an enemy. */
 export function topUp(player: Player): void {
-  if (player.stats.reload && player.ammo < gunOf(player).clip) player.ammo++;
+  if (player.stats.reload) player.ammo = gunOf(player).clip;
 }

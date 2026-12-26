@@ -87,41 +87,42 @@ describe('plain upgrades', () => {
 });
 
 describe('armour', () => {
-  it('takes damage off hits, but never all of it, and does nothing about burning', () => {
-    const hit = (armour: number, floor: [number, number, FloorKind][] = []) => 20 - me(ok(room({ armour }, [['crawler', 5, 4]], { floor }), end).state).hp;
-    expect([hit(0), hit(1), hit(2)]).toEqual([4, 3, 2]);
-    expect(hit(1, [[4, 4, 'fire']])).toBe(5);
-    expect(20 - me(ok(room({ armour: 2 }, [['crawler', 5, 4]]), defend, end).state).hp).toBe(1);
+  it('soaks up the first damage of a room, but not burning, and is not repaired until the next', () => {
+    const after = (armour: number, floor: [number, number, FloorKind][] = []) => me(ok(room({ armour }, [['trooper', 9, 4], ['crawler', 5, 4]], { floor }), end).state);
+    expect([after(0), after(1), after(2), after(3)].map((p) => [p.hp, p.plates])).toEqual([[12, 0], [16, 0], [20, 0], [20, 4]]);
+    expect(after(3, [[4, 4, 'fire']]).hp).toBe(18);
   });
 });
 
 describe('tricks', () => {
-  it('parry stops the first close attack and stuns the attacker, but only while defending', () => {
+  it('parry stops the first close attack, stuns the attacker and strikes back, but only while defending', () => {
     const two: Spot[] = [['crawler', 5, 4], ['crawler', 3, 4]];
     const r = ok(room({ parry: 1 }, two), defend, end);
     expect(me(r.state).hp).toBe(18);
-    expect(r.state.enemies.map((e) => e.stunned)).toEqual([true, false]);
+    expect(r.state.enemies.map((e) => [e.hp, e.stunned])).toEqual([[2, true], [8, false]]);
+    // The blow struck back can finish the attacker.
+    expect(ok(room({ parry: 1, sword: 1 }, two), defend, end).state.enemies.map((e) => e.id)).toEqual(['enemy:1']);
     expect(me(ok(room({ parry: 1 }, two), end).state).hp).toBe(12);
     // And again the next round.
     expect(me(ok(r.state, defend, end).state).hp).toBe(16);
   });
 
-  it('vault crosses low crates for 2 steps, but not tall ones, and never stops on one', () => {
+  it('vault crosses low crates, but not tall ones, and never stops on one', () => {
     const wall = (tall: boolean) => ({ crates: Array.from({ length: 8 }, (_, y) => ({ x: 5, y, ...(tall && { tall }) })) });
     const s = room({ vault: 1 }, [['trooper', 9, 0]], wall(false));
-    expect([steps(s, 6, 4), steps(s, 5, 4), steps(s, 7, 4)]).toEqual([3, UNREACHED, 4]);
+    expect([steps(s, 6, 4), steps(s, 5, 4), steps(s, 7, 4)]).toEqual([2, UNREACHED, 3]);
     expect(ok(s, move(6, 4)).events[0]).toMatchObject({ path: [{ x: 5, y: 4 }, { x: 6, y: 4 }] });
     expect(applyAction(s, 'p0', move(5, 4)).ok).toBe(false);
     expect(steps(room({ vault: 1 }, [['trooper', 9, 0]], wall(true)), 6, 4)).toBe(UNREACHED);
     expect(steps(room({}, [['trooper', 9, 0]], wall(false)), 6, 4)).toBe(UNREACHED);
   });
 
-  it('good boots do not burn, and are not slowed by ice', () => {
+  it('a hazard suit does not burn, and is not slowed by ice', () => {
     const floor: [number, number, FloorKind][] = [[5, 4, 'fire'], [6, 4, 'ice']];
-    const walk = (boots: number) => ok(room({ boots }, [['brute', 9, 0]], { floor }), move(5, 4)).state;
+    const walk = (hazard: number) => ok(room({ hazard }, [['brute', 9, 0]], { floor }), move(5, 4)).state;
     expect([me(walk(0)).burning, me(walk(1)).burning]).toEqual([2, 0]);
     expect(me(ok(walk(1), end).state).hp).toBe(20);
-    expect([steps(room({ boots: 1 }, [['brute', 9, 0]], { floor }), 6, 4), steps(room({}, [['brute', 9, 0]], { floor }), 6, 4)]).toEqual([2, 3]);
+    expect([steps(room({ hazard: 1 }, [['brute', 9, 0]], { floor }), 6, 4), steps(room({}, [['brute', 9, 0]], { floor }), 6, 4)]).toEqual([2, 3]);
   });
 
   it('a strong arm sends enemies further, up to whatever is in the way', () => {
@@ -141,12 +142,12 @@ describe('tricks', () => {
     expect(me(wait(1).state)).toMatchObject({ ammo: 1, aiming: null });
   });
 
-  it('quick hands put a shot back for a kill', () => {
+  it('quick hands reload for a kill', () => {
     const s = room({ reload: 1 }, [['crawler', 5, 4], ['brute', 9, 0]]);
     s.enemies[0]!.hp = 1;
     me(s).ammo = 1;
-    expect(me(ok(s, use('sword')).state).ammo).toBe(2);
-    expect(me(ok(s, use('gun')).state).ammo).toBe(1);
+    expect(me(ok(s, use('sword')).state).ammo).toBe(3);
+    expect(me(ok(s, use('gun')).state).ammo).toBe(3);
   });
 
   it('a second wind saves you once a room', () => {
@@ -157,8 +158,9 @@ describe('tricks', () => {
     expect(ok(once, end).state.status).toBe('lost');
   });
 
-  it('soft shoes are heard from less far away, and hit twice as hard before that', () => {
-    const s = room({ quiet: 1 }, [['trooper', 9, 4], ['brute', 9, 7]], { quiet: true });
+  it('soft shoes let you into any room unnoticed, and at level 2 closer, and hit twice as hard until then', () => {
+    expect([room({}, [['trooper', 9, 4]]), room({ quiet: 1 }, [['trooper', 9, 4]]), room({ quiet: 1 }, [['queen', 9, 4]])].map((s) => s.alertedAt)).toEqual([1, null, 1]);
+    const s = room({ quiet: 2 }, [['trooper', 9, 4], ['brute', 9, 7]]);
     expect([noticed(s, me(s))[tileIndex(5, 4)], noticed(s)[tileIndex(5, 4)]]).toEqual([0, 1]);
     expect(carefulField(s, me(s))[tileIndex(5, 4)]).toBe(1);
     const shot = ok(s, use('gun')).state;
@@ -167,7 +169,7 @@ describe('tricks', () => {
     expect(enemy(ok(shot, use('gun')).state)).toBeUndefined();
   });
 
-  it('a scavenger gets a med cell from everyone, a magnet draws them in, and good medicine makes them heal more', () => {
+  it('a scavenger gets a med cell from everyone, from 2 tiles away, and good medicine makes them heal more', () => {
     const drop = (upgrades: Levels) => {
       const s = room(upgrades, [['trooper', 6, 4], ['brute', 9, 0]]);
       s.enemies[0]!.hp = 1;
@@ -175,13 +177,12 @@ describe('tricks', () => {
       return ok(s, use('gun')).state;
     };
     expect([drop({}).pickups.length, drop({ salvage: 1 }).pickups.length]).toEqual([0, 1]);
-    expect(me(ok(drop({ salvage: 1 }), move(4, 5)).state).hp).toBe(10);
-    expect(me(ok(drop({ salvage: 1, magnet: 1, cells: 1 }), move(5, 5)).state).hp).toBe(15);
+        expect(me(ok(drop({ salvage: 1, cells: 1 }), move(5, 5)).state).hp).toBe(15);
   });
 
-  it('padding halves blasts, and grenades can flash, burn and be carried by anyone', () => {
+  it('a hazard suit halves blasts, and grenades can flash, burn and be carried by anyone', () => {
     const bang = (upgrades: Levels) => ok(room({ pouch: 1, ...upgrades }, [['trooper', 5, 5], ['brute', 9, 0]]), throwAt(5, 4), end).state;
-    expect([20 - me(bang({ grenade: 1 })).hp, 20 - me(bang({ grenade: 1, padding: 1 })).hp].map((n) => n - 4)).toEqual([11, 6]);
+    expect([20 - me(bang({ grenade: 1 })).hp, 20 - me(bang({ grenade: 1, hazard: 1 })).hp].map((n) => n - 4)).toEqual([11, 6]);
     expect(enemy(bang({}))).toMatchObject({ hp: 4, stunned: false });
     expect(enemy(bang({ flash: 1 }))!.stunned).toBe(true);
     const fire = bang({ napalm: 1 });

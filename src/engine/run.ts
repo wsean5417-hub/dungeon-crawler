@@ -2,7 +2,7 @@ import { GOAL_HEALTH, LIVES } from './balance';
 import { dice, mix } from './random';
 import { makeRoom, ROOMS, type Door } from './rooms';
 import { statsFor } from './upgrades';
-import type { FightState, Recruit, RoomKind } from './types';
+import type { FightState, Recruit, RoomKind, WorldId } from './types';
 
 /** One attempt at a world. Plain JSON, so it can be saved or sent as is. */
 export interface Run {
@@ -15,6 +15,8 @@ export interface Run {
   players: (Recruit & { hp: number })[];
   /** Counts from 1, which is also what it is when left out. */
   level?: number;
+  /** Whose enemies live here. The space station if left out. */
+  world?: WorldId;
   status: 'playing' | 'cleared' | 'over';
 }
 
@@ -22,7 +24,7 @@ const SAFER = ['quiet', 'medbay', 'store'] as const;
 const HARDER = ['nest', 'guards', 'lair'] as const;
 export const isHarder = (kind: RoomKind) => (HARDER as readonly RoomKind[]).includes(kind);
 
-export const startRun = (seed: number, players: Recruit[], level?: number): Run => ({
+export const startRun = (seed: number, players: Recruit[], level?: number, world?: WorldId): Run => ({
   seed,
   room: 0,
   path: ['plain'],
@@ -30,6 +32,7 @@ export const startRun = (seed: number, players: Recruit[], level?: number): Run 
   players: players.map((p) => ({ ...p, hp: statsFor(p.upgrades).hp })),
   status: 'playing',
   ...(level && { level }),
+  ...(world && { world }),
 });
 
 function shuffled<T>(items: readonly T[], roll: (n: number) => number): T[] {
@@ -84,7 +87,7 @@ export function enterRoom(run: Run): FightState {
     run.room < ROOMS - 1
       ? behind(run.seed, run.room).map((kind, i) => (kind === special ? { id: `door:${i}`, sign: meanings(run.seed).indexOf(kind) } : { id: `door:${i}` }))
       : undefined;
-  const state = makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.level });
+  const state = makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.level, world: run.world });
   state.players.forEach((p, i) => {
     p.hp = run.players[i]!.hp;
     p.maxHp = Math.max(p.maxHp, p.hp);
