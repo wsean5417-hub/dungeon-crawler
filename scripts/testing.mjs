@@ -59,7 +59,7 @@ async function playOn([name, options, kit]) {
   await fits('#testing-top button, #tour');
   await shot('all');
   // Press the brute for a close look, then step back.
-  await point(10.5, 5.2, 0.7);
+  await point(10.17, 4.9, 0.7);
   await page.waitForSelector('#tour-back:not([hidden])');
   if ((await page.textContent('#tour-text')) !== 'Brute') errors.push('Pressing the brute did not go up to it');
   await shot('close');
