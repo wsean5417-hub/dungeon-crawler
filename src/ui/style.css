@@ -580,7 +580,6 @@ kbd {
   }
 }
 #reload.sure,
-#quit.sure,
 #end.sure {
   border-color: #ffd166;
   background: #ffd166;
@@ -735,6 +734,127 @@ kbd {
 #panel li b {
   color: var(--ink);
 }
+#panel details {
+  margin-top: 4px;
+}
+#panel :is(#progress, #for-testing) summary {
+  padding: 8px 0;
+  color: var(--dim);
+  cursor: pointer;
+}
+#panel details p {
+  margin: 4px 0 8px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.line :is(output, input) {
+  flex: 1;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: #0b181b;
+  color: var(--ink);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.line output {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.line input {
+  font-size: 16px;
+}
+#play-quit.sure,
+#code-use.sure,
+#test-wipe.sure {
+  border-color: #ffd166;
+  background: #ffd166;
+  color: #14282c;
+}
+
+/* The shop: a list of everything on offer, with what is left to spend always in sight. */
+#shop {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  height: min(760px, 100%);
+  border-radius: 20px;
+  background: var(--panel);
+  overflow: hidden;
+}
+#shop header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 2px solid var(--line);
+}
+#shop h1 {
+  margin: 0;
+  font-size: 28px;
+}
+#shop .xp {
+  margin-right: auto;
+  color: #ffd166;
+  font-size: 20px;
+  white-space: nowrap;
+}
+.goods {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 20px 20px;
+  touch-action: pan-y;
+}
+.goods h2 {
+  margin: 18px 0 4px;
+  font-size: 18px;
+}
+.goods .note {
+  margin: 18px 0 0;
+  color: #ffd166;
+}
+.good {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.good b {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.good p {
+  margin: 2px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+.good .pips i {
+  width: 10px;
+  height: 10px;
+  border-color: #ffd166;
+}
+.good .pips i.on {
+  background: #ffd166;
+}
+.good button {
+  padding: 0 8px;
+  background: var(--bg);
+  font-size: 15px;
+}
+.good button[aria-pressed='true'] {
+  border-color: #ffd166;
+  color: #ffd166;
+  opacity: 1;
+}
 .choices {
   display: flex;
   flex-wrap: wrap;
@@ -869,11 +989,6 @@ kbd {
   #status .quiet {
     padding: 0;
   }
-  /* Room for the question beside Restart. */
-  #menu:has(.sure) {
-    gap: 2px;
-    letter-spacing: -0.3px;
-  }
   /* Over the other buttons, so that it hides little of the room. */
   #target {
     position: fixed;
@@ -929,6 +1044,9 @@ kbd {
     flex: 0 0 auto;
     min-height: 44px;
     padding: 0 8px;
+  }
+  #shop header {
+    padding: 8px 16px;
   }
   #panel {
     width: min(680px, 100%);

@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 
+
 /** Only allows the game's own files to load. Skipped in dev, where Vite injects inline styles. */
 const csp: Plugin = {
   name: 'csp',
@@ -20,5 +21,7 @@ const csp: Plugin = {
 export default defineConfig({
   base: './',
   plugins: [csp],
+  // Tells versions of the game apart, for saved rooms.
+  define: { __BUILD__: JSON.stringify(Date.now().toString(36)) },
   build: { target: 'es2022', chunkSizeWarningLimit: 700 },
 });

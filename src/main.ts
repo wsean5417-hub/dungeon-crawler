@@ -6,12 +6,15 @@ import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, ri
 import { makeTest, ROOMS } from './engine/rooms';
 import { cannotPush, cannotTurn, canReset, locked, resetCost } from './engine/puzzle';
 import { gunOf } from './engine/upgrades';
-import { bossOf, enterRoom, loseLife, nextRoom, startRun, type Run, behind } from './engine/run';
+import { bossOf, enterRoom, loseLife, nextRoom, nextWorld, startCampaign, startRun, type Run, behind, xpFor } from './engine/run';
+import { fromCode, kitOf, newProfile, type Profile, toCode, xpOf } from './engine/profile';
 import { createFight } from './engine/scenarios';
-import { ABOUT, BOSSES, isBoss, type WorldId } from './engine/worlds';
+import { ABOUT, BOSSES, isBoss, type WorldId, WORLDS } from './engine/worlds';
 import { barrelName, THEMES } from './render/theme';
 import type { Action, Barrel, BossKind, Crate, Enemy, EnemyKind, FightState, GameEvent, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
-import { goalHint, goalText, ROOM_NAMES, SIGNS } from './ui/doors';
+import { goalHint, goalText, puzzleHint, roomName, SIGNS } from './ui/doors';
+import { keeps, load, type Save, store, watchOthers } from './ui/save';
+import { Shop } from './ui/shop';
 import { nextTip } from './ui/tips';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
 import { lookFor } from './render/looks';
@@ -34,6 +37,13 @@ let view: View;
 let state: FightState | null = null;
 /** The run in progress, or null in a practice fight. */
 let run: Run | null = null;
+/** What this browser keeps: XP and what it bought, and the run in progress. */
+let saved: Save = load();
+/** What becomes of the run once the room on screen has been left or lost. Decided and saved at once, and shown after the animations. */
+let settled: Run | null = null;
+let shop: Shop;
+/** The hint asked for in a puzzle room, until the next push or turn. */
+let told: { stand: Vec; at: Vec } | null = null;
 let practice: ScenarioId = 'hard';
 /** What was chosen in the testing area, and whether the current fight came from there. */
 const setup: Setup = newSetup();
@@ -60,8 +70,6 @@ let bonus = false;
 let bonusBefore = false;
 /** Set while End turn waits for a second press, because there are actions left. */
 let ending = 0;
-/** Set while Quit waits for a second press, as it ends the run for good. */
-let quitting = false;
 /** One thing worth knowing about this room, shown until the first turn ends. */
 let tip = '';
 /** What the bonus goal asks for, shown until the first action. */
@@ -156,6 +164,7 @@ function init() {
     setAiming(!aiming || throwing);
     canvas.focus({ preventScroll: true });
   };
+  button('hint-ask').onclick = () => void act({ type: 'hint' });
   button('throw').onclick = () => {
     setAiming(!throwing, true);
     canvas.focus({ preventScroll: true });
@@ -172,10 +181,60 @@ function init() {
   button('play-run').onclick = () => {
     if (busy) return;
     if (test) return startTest();
-    // After losing a life, this goes back into the same room.
-    if (run?.status !== 'playing') run = startRun(newSeed(), [{ id: ME, name: 'You' }]);
-    begin(enterRoom(run));
-    showTitle(run);
+    play();
+  };
+  button('play-shop').onclick = openShop;
+  button('play-quit').onclick = () => {
+    if (sure('play-quit', 'Lose this run?')) return;
+    keep({ run: null, fight: null });
+    showMenu();
+  };
+  $('code').onclick = () => {
+    getSelection()?.selectAllChildren($('code'));
+  };
+  button('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($('code').textContent!);
+      button('copy').textContent = 'Copied';
+    } catch {
+      getSelection()?.selectAllChildren($('code'));
+      button('copy').textContent = 'Copy it by hand';
+    }
+  };
+  $<HTMLFormElement>('restore').onsubmit = (e) => {
+    e.preventDefault();
+    const field = $<HTMLInputElement>('code-in');
+    const profile = fromCode(field.value);
+    if (!profile) {
+      $('restore-says').textContent = 'That is not a whole code. Check it for slips.';
+      return;
+    }
+    // Whatever is here now is lost, so that takes a second press.
+    if (saved.profile.earned && sure('code-use', 'Replace?')) {
+      $('restore-says').textContent = 'This replaces the progress in this browser.';
+      return;
+    }
+    field.value = '';
+    saved = { profile, run: null, fight: null };
+    store(saved);
+    showMenu();
+    $('restore-says').textContent = `Welcome back. You have ${xpOf(profile)} XP to spend.`;
+  };
+  button('test-xp').onclick = () => {
+    keep({ profile: { ...saved.profile, earned: saved.profile.earned + 100 } });
+    showMenu();
+  };
+  button('test-world').onclick = () => {
+    if (busy) return;
+    // As if the first world had just been beaten.
+    const profile = { ...saved.profile, best: Math.max(1, saved.profile.best) };
+    keep({ profile, run: { ...startCampaign(newSeed(), team(profile)), status: 'cleared' }, fight: null });
+    play();
+  };
+  button('test-wipe').onclick = () => {
+    if (sure('test-wipe', 'Lose it all?')) return;
+    keep({ profile: newProfile(), run: null, fight: null });
+    showMenu();
   };
   button('play-practice').onclick = () => startPractice('hard');
   button('play-testing').onclick = openTesting;
@@ -184,24 +243,16 @@ function init() {
     closeTesting();
     test = false;
     showFirst();
-    showPanel('Clear the ship', 'Start a new run whenever you like.', 'menu');
+    showMenu();
   };
   button('tour-back').onclick = () => tour.seeAll();
   button('restart').onclick = () => (test ? startTest() : run ? begin(enterRoom(run)) : startPractice(practice));
   button('quit').onclick = () => {
     if (busy) return;
     if (test) return openTesting();
-    if (run && !quitting) {
-      keepTurn();
-      quitting = true;
-      ending = window.setTimeout(keepTurn, 3000);
-      button('quit').textContent = 'Sure?';
-      button('quit').classList.add('sure');
-      return;
-    }
-    keepTurn();
+    // The run is kept, to go on with later.
     run = null;
-    showPanel('Clear the ship', 'Start a new run whenever you like.', 'menu');
+    showMenu();
   };
   $('banner').addEventListener('animationend', () => ($('banner').hidden = true));
   // Pointing at the turn order lights up that enemy in the room.
@@ -259,7 +310,82 @@ function init() {
     tour.resized();
   }).observe($('stage'));
 
+  shop = new Shop($('shop'), saved.profile, (profile) => keep({ profile }), () => {
+    $('shop').hidden = true;
+    $('panel').hidden = false;
+    if (saved.run?.status === 'cleared') showCleared(saved.run);
+    else showMenu();
+  });
+  watchOthers(() => {
+    // Two at once would undo each other's progress, so the one in front starts again from what was saved last.
+    saved = load();
+    run = null;
+    state = null;
+    location.reload();
+  });
   showFirst();
+  if (saved.run?.status === 'cleared') showCleared(saved.run);
+  else showMenu();
+}
+
+/** Changes some of what is saved. */
+function keep(change: Partial<Save>) {
+  saved = { ...saved, ...change };
+  store(saved);
+}
+const team = (profile: Profile) => [{ id: ME, name: 'You', ...kitOf(profile) }];
+
+let asked = 0;
+/** Turns a button into a question for a moment. False once it is pressed again. */
+function sure(id: string, question: string): boolean {
+  const b = button(id);
+  if (b.classList.contains('sure')) {
+    clearTimeout(asked);
+    b.classList.remove('sure');
+    b.textContent = b.dataset.text!;
+    return false;
+  }
+  b.dataset.text = b.textContent!;
+  b.textContent = question;
+  b.classList.add('sure');
+  asked = window.setTimeout(() => {
+    b.classList.remove('sure');
+    b.textContent = b.dataset.text!;
+  }, 3000);
+  return true;
+}
+
+/** Goes on with the run where it was, on to the next world, or starts afresh. */
+function play() {
+  let next = saved.run;
+  let fight = saved.fight;
+  if (next?.status !== 'playing') {
+    next = next?.status === 'cleared' ? nextWorld(next, team(saved.profile)) : startCampaign(newSeed(), team(saved.profile));
+    fight = null;
+  }
+  run = next;
+  test = false;
+  begin(fight ?? enterRoom(next));
+  if (!fight) showTitle(next);
+}
+
+function showMenu() {
+  const now = saved.run;
+  const xp = xpOf(saved.profile);
+  if (now) showPanel('Welcome back', `${WORLDS[now.world ?? 'station'].name}, ${now.room < ROOMS ? `room ${now.room + 1} of ${ROOMS}` : 'the boss'}, with ${count(now.lives, 'life', 'lives')} left.`, 'menu');
+  else if (!saved.profile.earned) showPanel('Clear the ship', 'Six rooms and a boss, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.', 'menu');
+  else showPanel('Clear the ship', `Every run starts on the space station. You have ${xp} XP to spend.`, 'menu');
+}
+
+/** After a boss, with the shop open before the next world. */
+function showCleared(now: Run) {
+  showPanel(`${WORLDS[now.world ?? 'station'].name} cleared`, `${bossName(now)} beaten, with ${count(now.lives, 'life', 'lives')} to spare. Spend your XP, then on to the next world: a new place, tougher enemies, three new lives.`, 'cleared');
+}
+
+function openShop() {
+  $('panel').hidden = true;
+  $('shop').hidden = false;
+  shop.open(saved.profile);
 }
 
 /** Shown behind the start panel. */
@@ -329,11 +455,13 @@ function startPractice(scenario: ScenarioId) {
 /** Puts a fight on screen and hands over the controls. */
 async function begin(fight: FightState, through?: number) {
   if (busy) return;
-  if (run) look = lookFor('station', run.seed, run.room, run.path[run.room]!);
+  if (run) look = lookFor(run.world ?? 'station', run.seed, run.room, run.path[run.room]!);
   state = fight;
+  told = null;
+  if (run) keep({ run, fight });
   keepTurn();
   tip = locked(fight) || test ? '' : nextTip(fight);
-  goalNote = fight.goal ? goalHint(fight.goal, GOAL_HEALTH) : '';
+  goalNote = fight.puzzle ? puzzleHint(fight.puzzle.kind, fight.goal) : fight.goal ? goalHint(fight.goal, me(fight).melee) : '';
   selected = null;
   hover = cursor = -1;
   aiming = throwing = bonus = false;
@@ -377,7 +505,6 @@ const lock = () => {
 /** Asks once more if there are actions left. */
 function endTurn() {
   const left = state ? me(state).ap : 0;
-  if (quitting) keepTurn();
   if (busy || !left || ending) return void act({ type: 'end' });
   ending = window.setTimeout(keepTurn, 3000);
   $('end-label').textContent = `End with ${left} left?`;
@@ -387,7 +514,6 @@ function endTurn() {
 /** Asks once more if it costs health. */
 function startOver(s: FightState) {
   const cost = resetCost(s, me(s));
-  if (quitting) keepTurn();
   if (busy || !cost || ending) return void act({ type: 'reset' });
   ending = window.setTimeout(keepTurn, 3000);
   button('reload').firstChild!.textContent = `Lose ${cost} health?`;
@@ -398,9 +524,6 @@ function startOver(s: FightState) {
 function keepTurn() {
   clearTimeout(ending);
   ending = 0;
-  quitting = false;
-  button('quit').textContent = 'Quit';
-  button('quit').classList.remove('sure');
   button('reload').classList.remove('sure');
   if (state && locked(state)) button('reload').firstChild!.textContent = 'Reset room';
   button('end').classList.remove('sure');
@@ -524,6 +647,11 @@ async function act(action: Action) {
   selected = null;
   state = result.state;
   const after = state;
+  record(before, after);
+  if (action.type === 'hint') {
+    const e = result.events.find((e) => e.type === 'hint');
+    if (e?.type === 'hint') told = { stand: e.stand, at: e.at };
+  } else if (action.type !== 'move') told = null;
   // Some browsers send no key presses while a disabled or hidden button has focus.
   if (document.activeElement instanceof HTMLButtonElement) $('view').focus({ preventScroll: true });
   $('target').hidden = true;
@@ -564,7 +692,7 @@ async function act(action: Action) {
       goal: (goal) => {
         showGoal(goal);
         if (after.puzzle && goal.status !== 'won') showBanner('Door open', '');
-        if (goal.status === 'won') showBanner('Bonus goal!', `+${GOAL_HEALTH} health next room`);
+        if (goal.status === 'won') showBanner('Bonus goal!', `+${GOAL_HEALTH} health next room${run ? `, +${xpFor(run, after) - xpFor(run, { ...after, goal: null })} XP` : ''}`);
       },
       phase: showPhase,
     });
@@ -580,23 +708,35 @@ async function act(action: Action) {
   if (state.status === 'lost') goDown(state);
 }
 
+/** Saves what an action led to. Leaving a room or losing it counts from this moment, so that closing the page takes nothing back. */
+function record(before: FightState, after: FightState) {
+  if (!run) return;
+  if (after.status === 'left' && before.status !== 'left') {
+    settled = nextRoom(run, after);
+    const best = settled.status === 'cleared' ? Math.max(saved.profile.best, run.level ?? 1) : saved.profile.best;
+    keep({ profile: { ...saved.profile, best, earned: saved.profile.earned + xpFor(run, after) }, run: settled, fight: null });
+  } else if (after.status === 'lost') {
+    settled = loseLife(run);
+    keep({ run: settled.status === 'over' ? null : settled, fight: null });
+  } else keep({ run, fight: after });
+}
+
 /** Through the door: on to the next room, or the end of the run. */
 async function moveOn(fight: FightState) {
   if (!run) {
     showPanel('Room cleared', `You left with ${me(fight).hp} of ${me(fight).maxHp} health.`, test ? 'test' : 'practice');
     return;
   }
-  run = nextRoom(run, fight);
-  if (run.status === 'cleared') {
-    showPanel('World cleared', `${bossName(run)} beaten, with ${count(run.lives, 'life', 'lives')} to spare.`, 'over');
-    return;
-  }
+  const gained = xpFor(run, fight);
+  run = settled!;
+  if (run.status === 'cleared') return showCleared(run);
   const healed = run.players[0]!.hp - me(fight).hp;
   const next = enterRoom(run);
   const tile = me(fight);
   const door = fight.exits.findIndex((e) => e.tiles.some((t) => t.x === tile.x && t.y === tile.y));
   await begin(next, Math.max(0, door));
-  if (healed > 0) view.floatText(ME, `+${healed}`, '#8fe07a');
+  view.floatText(ME, `+${gained} XP`, '#ffd166');
+  if (healed > 0) setTimeout(() => state === next && view.floatText(ME, `+${healed}`, '#8fe07a'), 900);
 }
 
 function goDown(fight: FightState) {
@@ -605,8 +745,8 @@ function goDown(fight: FightState) {
     showPanel('You went down', lasted, test ? 'test' : 'practice');
     return;
   }
-  run = loseLife(run);
-  if (run.status === 'over') showPanel('Run over', `${lasted} You reached ${run.room < ROOMS ? `room ${run.room + 1} of ${ROOMS}` : `the ${bossName(run)}`}.`, 'over');
+  run = settled!;
+  if (run.status === 'over') showPanel('Run over', `You reached ${run.room < ROOMS ? `room ${run.room + 1} of ${ROOMS}` : `the ${bossName(run)}`} in world ${run.level ?? 1}, the ${WORLDS[run.world ?? 'station'].name}. This run earned you ${run.earned ?? 0} XP, and you have ${xpOf(saved.profile)} to spend.`, 'over');
   else showPanel('You went down', `${lasted} You have ${count(run.lives, 'life', 'lives')} left. The room starts again, and you go in with ${run.players[0]!.hp} health.`, 'retry');
 }
 
@@ -617,8 +757,9 @@ const bossName = (now: Run) => BOSSES.find((b) => b.kind === bossOf(now))!.name.
 
 /** The room's name, which stays long enough to read and remember. */
 function showTitle(now: Run) {
-  const { room, path } = now;
-  if (room < ROOMS) showBanner(`Room ${room + 1}`, ROOM_NAMES[path[room]!], true);
+  const { room, path, world = 'station', level = 1 } = now;
+  if (!room && level > 1) showBanner(`World ${level}`, WORLDS[world].name, true);
+  else if (room < ROOMS) showBanner(`Room ${room + 1}`, roomName(world, path[room]!), true);
   else showBanner('Boss', bossName(now), true);
 }
 
@@ -735,7 +876,7 @@ const describeDoor = (i: number) => {
 
 const PRESS = matchMedia('(hover: none)').matches ? 'Tap' : 'Click';
 const restingHint = () => {
-  if (state && locked(state)) return goalNote;
+  if (state && locked(state)) return told ? `Stand on the gold tile, then ${state.puzzle!.kind === 'mirrors' ? 'turn the mirror' : 'push the crate'} that is lit up` : goalNote;
   if (state?.status === 'exploring') {
     const two = state.exits.length > 1;
     if (doorSteps(state).every((n) => n === Infinity)) return two ? 'Walk to a lit passage. The ordinary one, or the one with a sign?' : 'Room clear. Walk to the lit passage to leave';
@@ -855,6 +996,8 @@ function paint(s = state) {
     (i) =>
       zone ? (zone[i] ? 'threat' : null)
       : barrel ? (caught(s, barrel, at(i)) ? 'blast' : null)
+      : told && i === tileIndex(told.stand.x, told.stand.y) ? 'gun'
+      : told && i === tileIndex(told.at.x, told.at.y) ? 'aim'
       : (watched.has(i) && !from) || i === to ? 'aim'
       : throwing ? (aimTile && cannotThrow(s, me(s), aimTile) === null ? (inBang(aimTile, at(i)) ? 'blast' : null) : cannotThrow(s, me(s), at(i)) === null && i % GRID_W < s.w && i < s.h * GRID_W ? 'gun' : null)
       : aiming ? (!aimTile && distance(me(s), at(i)) > 0 && distance(me(s), at(i)) <= range && sees(s, me(s), at(i)) ? 'gun' : null)
@@ -894,6 +1037,9 @@ function refresh() {
   button('reload').disabled = shut ? !canReset(state) : !live || p.ap < 1 || p.ammo >= clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
   button('aim').disabled = !live || p.ammo < 1 || (p.ap < 1 && !p.aiming);
+  button('hint-ask').hidden = !shut || !p.stats.hints;
+  button('hint-ask').textContent = `Hint (${p.hints})`;
+  button('hint-ask').disabled = !p.hints;
   const carries = (test && setup.grenades > 0) || p.stats.grenades > 0;
   button('throw').hidden = !carries;
   $('actions').classList.toggle('carries', carries);
@@ -919,7 +1065,7 @@ function refresh() {
     view.setMood(e.id, state.alertedAt === null ? 'unaware' : e.burning ? 'burning' : 'normal');
   }
   view.setMood(ME, p.burning ? 'burning' : 'normal');
-  $('room').textContent = run ? (run.room < ROOMS ? `Room ${run.room + 1} of ${ROOMS}` : 'Boss room') : test ? 'Testing' : 'Practice';
+  $('room').textContent = run ? `${(run.level ?? 1) > 1 ? `World ${run.level}, ` : ''}${run.room < ROOMS ? `${(run.level ?? 1) > 1 ? 'room' : 'Room'} ${run.room + 1}${(run.level ?? 1) > 1 ? '' : ` of ${ROOMS}`}` : (run.level ?? 1) > 1 ? 'boss' : 'Boss room'}` : test ? 'Testing' : 'Practice';
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
   if (over(state)) hint('');
@@ -960,14 +1106,28 @@ function hint(text: string) {
 }
 
 /** `kind` decides what the buttons offer. */
-function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'retry' | 'over' | 'test') {
+function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'retry' | 'over' | 'test' | 'cleared') {
   select(null);
   $('panel-title').textContent = title;
   $('panel-text').textContent = text;
   $('howto').hidden = kind !== 'menu';
-  button('play-run').textContent = kind === 'retry' ? 'Try again' : kind === 'test' ? 'Fight again' : kind === 'over' ? 'New run' : 'Start a run';
-  button('play-practice').hidden = kind === 'retry' || kind === 'over' || kind === 'test';
-  button('play-testing').hidden = kind === 'retry' || kind === 'over';
+  button('play-run').textContent = kind === 'retry' ? 'Try again' : kind === 'cleared' ? 'Next world' : kind === 'menu' && saved.run ? 'Carry on' : kind === 'test' ? 'Fight again' : kind === 'over' ? 'New run' : 'Start a run';
+  $('panel').hidden = false;
+  $('shop').hidden = true;
+  // What a player carries is settled when they enter a world.
+  const free = kind === 'over' || kind === 'cleared' || (kind === 'menu' && !saved.run);
+  button('play-shop').hidden = !free || !saved.profile.earned;
+  button('play-shop').textContent = `Shop: ${xpOf(saved.profile)} XP`;
+  button('play-quit').hidden = !((kind === 'menu' || kind === 'cleared') && saved.run);
+  button('play-quit').textContent = 'End this run';
+  button('play-quit').classList.remove('sure');
+  $('progress').hidden = kind !== 'menu';
+  $('code').textContent = toCode(saved.profile);
+  $('keeps').hidden = keeps;
+  button('copy').textContent = 'Copy';
+  $('for-testing').hidden = kind !== 'menu';
+  button('play-practice').hidden = kind !== 'menu' && kind !== 'practice';
+  button('play-testing').hidden = kind !== 'menu' && kind !== 'practice' && kind !== 'test';
   button('play-testing').textContent = kind === 'test' ? 'Change the setup' : 'Testing area';
   $('overlay').hidden = false;
   view.covered = true;

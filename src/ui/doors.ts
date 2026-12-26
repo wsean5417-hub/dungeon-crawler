@@ -1,5 +1,5 @@
 import type { Symbol } from '../render/emblem';
-import type { Goal, GoalKind, RoomKind } from '../engine/types';
+import type { Goal, GoalKind, MeleeKind, Puzzle, RoomKind, WorldId } from '../engine/types';
 
 /** Drawn in the order the rules number them. The names never hint at what is behind a door. */
 export const SIGNS: ({ name: string } & Symbol)[] = [
@@ -11,7 +11,7 @@ export const SIGNS: ({ name: string } & Symbol)[] = [
   { name: 'Leaf', path: 'M4 20C2 9 9 3 21 3c0 12-6 19-15 16M4 22c2-6 6-10 11-13' },
 ];
 
-/** Shown on entering, and never on a door. These suit the space ship; other worlds need their own. */
+/** Shown on entering, and never on a door. */
 export const ROOM_NAMES: Record<RoomKind, string> = {
   plain: 'Cargo bay',
   quiet: 'Rest area',
@@ -24,23 +24,33 @@ export const ROOM_NAMES: Record<RoomKind, string> = {
   mirrors: 'Laser lab',
   boss: 'Boss room',
 };
+/** The same in other worlds. */
+const ELSEWHERE: Record<Exclude<WorldId, 'station'>, Record<Exclude<RoomKind, 'boss'>, string>> = {
+  pirate: { plain: 'Gun deck', quiet: 'Crew quarters', medbay: "Surgeon's cabin", store: 'Powder room', nest: 'Crab nest', guards: "Pirates' mess", lair: 'Cannon deck', crates: 'Cargo hold', mirrors: 'Lamp room' },
+  mine: { plain: 'Mine shaft', quiet: 'Frozen lake', medbay: 'First aid hut', store: 'Blasting store', nest: 'Burrows', guards: "Miners' camp", lair: 'Yeti den', crates: 'Ore depot', mirrors: 'Crystal cave' },
+  castle: { plain: 'Great hall', quiet: 'Dormitory', medbay: "Healer's room", store: 'Wine cellar', nest: 'Crypt', guards: "Knights' hall", lair: 'Armoury', crates: 'Pantry', mirrors: 'Hall of mirrors' },
+  jungle: { plain: 'Overgrown court', quiet: 'Sleeping garden', medbay: 'Herb garden', store: 'Offering room', nest: 'Beetle nest', guards: 'Wasp nest', lair: 'Snapper pit', crates: 'Stone works', mirrors: 'Sun temple' },
+  volcano: { plain: 'Furnace room', quiet: 'Cooling room', medbay: 'Burns ward', store: 'Fuel store', nest: 'Ember pit', guards: "Stokers' room", lair: 'Anvil hall', crates: 'Foundry', mirrors: 'Glassworks' },
+  neon: { plain: 'Dance floor', quiet: 'Chill-out room', medbay: 'First aid post', store: 'Bar cellar', nest: 'Back alley', guards: 'Drone bay', lair: 'VIP lounge', crates: 'Loading dock', mirrors: 'Light show' },
+};
+export const roomName = (world: WorldId, kind: RoomKind) => (world === 'station' || kind === 'boss' ? ROOM_NAMES[kind] : ELSEWHERE[world][kind]);
 
 /** `short` goes with the count at the top, `long` in the line at the bottom. Both have to fit a small phone. */
 const GOALS: Record<GoalKind, { short: string; long: string }> = {
   unhurt: { short: 'No damage', long: 'Lose no health' },
   barrel: { short: 'Barrel kill', long: 'Kill an enemy with a barrel' },
   turncoat: { short: 'Brute hits alien', long: 'Get the brute to hit an alien' },
-  stun: { short: 'Shove stuns', long: 'Shove 2 enemies into something solid' },
-  sword: { short: 'Sword kills', long: 'Kill 2 enemies by sword' },
+  stun: { short: 'Shove stuns', long: 'Shove an enemy into something solid' },
+  sword: { short: 'Close kills', long: 'Kill 2 enemies up close' },
   ready: { short: 'Aimed kill', long: 'Kill an enemy with an aimed shot' },
   pushes: { short: 'Pushes', long: 'pushes or fewer' },
   turns: { short: 'Turns', long: 'turns or fewer' },
 };
 
 export const goalText = (g: Goal) => `${GOALS[g.kind].short}${g.need > 1 ? ` ${g.done}/${g.need}` : ''}`;
-export const goalHint = (g: Goal, reward: number) => {
-  const { long } = GOALS[g.kind];
-  if (g.kind === 'pushes') return `Push the blue crates onto the plates. ☆ ${g.need} ${long}: +${reward} health`;
-  if (g.kind === 'turns') return `Turn mirrors to light the lamp. ☆ ${g.need} ${long}: +${reward} health`;
-  return `☆ ${long}: +${reward} health`;
+export const goalHint = (g: Goal, melee: MeleeKind) => `☆ Bonus goal: ${GOALS[g.kind].long.replace('up close', melee === 'sword' ? 'by sword' : `with your ${melee}`)}`;
+const PUZZLES: Record<Puzzle['kind'], string> = {
+  crates: 'Push the blue crates onto the plates.',
+  mirrors: 'Turn mirrors to light the lamp.',
 };
+export const puzzleHint = (kind: Puzzle['kind'], g: Goal | null) => `${PUZZLES[kind]}${g ? ` ☆ ${g.need} ${GOALS[g.kind].long}` : ''}`;

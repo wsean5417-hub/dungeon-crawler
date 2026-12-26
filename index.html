@@ -50,6 +50,7 @@
         <button id="reload" type="button">Reload<kbd>R</kbd></button>
         <button id="defend" type="button">Defend<kbd>F</kbd></button>
         <button id="aim" type="button" aria-pressed="false">Aim<kbd>Q</kbd></button>
+        <button id="hint-ask" type="button" hidden>Hint</button>
         <button id="throw" type="button" aria-pressed="false" hidden>Grenade<kbd>G</kbd></button>
         <button id="end" class="primary" type="button"><span id="end-label">End turn</span><kbd>E</kbd></button>
       </footer>
@@ -65,13 +66,34 @@
     <div id="overlay">
       <div id="panel">
         <h1 id="panel-title">Clear the ship</h1>
-        <p id="panel-text">Six rooms, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.</p>
+        <p id="panel-text">Six rooms and a boss, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.</p>
         <div class="choices">
           <button id="play-run" class="primary" type="button">Start a run</button>
-          <!-- For testing only: remove before release. -->
-          <button id="play-practice" type="button">Practice the harder fight</button>
-          <button id="play-testing" type="button">Testing area</button>
+          <button id="play-shop" type="button" hidden>Shop</button>
+          <button id="play-quit" type="button" hidden>End this run</button>
         </div>
+        <details id="progress">
+          <summary>Your progress</summary>
+          <p id="keeps" hidden>This browser is not keeping your progress. Write the code down before you leave.</p>
+          <p>XP and everything you bought, in one code. Use it on another device, or to get it all back. It changes whenever your progress does, and leaves out a run you are in the middle of.</p>
+          <p class="line"><output id="code"></output><button id="copy" type="button">Copy</button></p>
+          <form id="restore" class="line">
+            <input id="code-in" type="text" placeholder="Enter a code" aria-label="Enter a code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <button id="code-use" type="submit">Use it</button>
+          </form>
+          <p id="restore-says" role="status"></p>
+        </details>
+        <!-- For testing only: remove before release. -->
+        <details id="for-testing">
+          <summary>For testing</summary>
+          <div class="choices">
+            <button id="play-practice" type="button">Practice the harder fight</button>
+            <button id="play-testing" type="button">Testing area</button>
+            <button id="test-xp" type="button">100 more XP</button>
+            <button id="test-world" type="button">Skip to world 2</button>
+            <button id="test-wipe" type="button">Wipe my progress</button>
+          </div>
+        </details>
         <details id="howto">
           <summary>All the rules</summary>
           <ul>
@@ -80,17 +102,20 @@
             <li><b><span class="touch">Hold</span><span class="mouse">Hover over</span> an enemy</b> to see its reach in purple. Numbers show turn order.</li>
             <li><b>Aim</b> to be ready to fire. The first enemy to move into the gold tiles is shot for 8 and stopped, though a brute keeps coming.</li>
             <li><b>Crates</b> halve handgun damage from the far side, for you and for them. Tall steel ones stop shots completely.</li>
-            <li><b>Shove</b> an enemy beside you one tile back. A crate or wall hurts and stuns it, so it has one action less.</li>
+            <li><b>Shove</b> an enemy beside you one tile back. Into a crate, a wall or another enemy, that does 4 damage, and whoever is hit loses their next turn.</li>
+            <li><b>Defend</b> to take half damage until your next turn. Anyone but a boss who hits you up close takes 3 back and loses their next turn.</li>
             <li><b>Barrels</b> blow up when hit, hurting everyone within a tile. Red ones leave fire, white ones ice, blue ones water. Troopers will shoot one beside you.</li>
             <li><b>Greyed out, unaware enemies</b> have not noticed you. Get into position first: attacking, or stepping on a bright eye, wakes them all. They wander a tile a turn.</li>
             <li><b>Finish an enemy</b> for a bonus action. Fallen aliens drop med cells that heal 3.</li>
             <li><b>Doors with a sign</b> turn up now and then, beside the ordinary one. The room behind is safer than usual, or harder with a bonus goal. A sign means the same for the whole run, so remember what you found.</li>
-            <li><b>Bonus goals</b> are optional, and give 4 extra health in the next room.</li>
+            <li><b>Bonus goals</b> are rare and optional. They give XP, and 4 extra health in the next room.</li>
+            <li><b>XP</b> comes from every room you leave, and is yours whatever becomes of the run. Spend it between worlds and between runs. Enemies grow a little with your upgrades, but never as much as you do.</li>
             <li><b>Red tiles</b> are about to be hit by the brute. It hurts aliens too, so lure them in.</li>
             <li class="keys"><b>On a keyboard,</b> WASD or arrow keys choose a tile and Enter uses it.</li>
           </ul>
         </details>
       </div>
+      <div id="shop" hidden></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

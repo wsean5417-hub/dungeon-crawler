@@ -26,7 +26,7 @@ export interface Setup {
 }
 export const MELEE_NAMES: Record<MeleeKind, string> = { sword: 'Sword', dagger: 'Dagger', axe: 'Battle axe' };
 export const GUN_NAMES: Record<GunKind, string> = { handgun: 'Handgun', shotgun: 'Shotgun' };
-const ABOUT: Record<MeleeKind | GunKind | 'grenade', string> = {
+export const ABOUT: Record<MeleeKind | GunKind | 'grenade', string> = {
   sword: 'Sword: 6 damage to one enemy beside you.',
   dagger: 'Dagger: 3 damage, and the first stab each turn is free. Enemies who have not noticed you take 12, and die without waking the rest.',
   axe: 'Battle axe: 6 damage to every enemy around you, but only one swing a turn.',
