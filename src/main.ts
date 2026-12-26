@@ -842,7 +842,9 @@ function refresh() {
 
 function showHealth(hp: number) {
   const max = state ? me(state).maxHp : PLAYER.hp;
-  $('hp-text').textContent = `${hp}/${max}`;
+  // Armour comes on top, and is back in every room.
+  const plates = state ? me(state).plates : 0;
+  $('hp-text').textContent = `${hp}/${max}${plates ? ` +${plates}` : ''}`;
   $('hp-fill').style.transform = `scaleX(${hp / max})`;
 }
 
@@ -931,6 +933,8 @@ if (import.meta.env.MODE === 'e2e') {
         look = lookFor(world, 1, 1, 'plain');
         begin(makeTest('plain', kinds, 3, { id: ME, name: 'You' }, { world, ...(boss && { boss }) }));
       },
+      /** As if the room had been entered just now. */
+      arrive: () => (enteredAt = performance.now()),
       /** Shows made-up events. */
       play: (events: GameEvent[]) => void playEvents(view, events, [], new Map(), { hit() {}, turn() {}, bonus() {}, snap() {}, goal() {} }),
       /** The room on screen again, in another look. */

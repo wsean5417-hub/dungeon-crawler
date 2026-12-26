@@ -1,10 +1,10 @@
-import { ENEMY, GRID_W, WEAPONS } from '../src/engine/balance';
-import { mightOf } from '../src/engine/ai';
+import { ACID, ENEMY, GRID_W, MARKED, WEAPONS } from '../src/engine/balance';
+import { directDamage } from '../src/engine/foes';
 import { dodging } from '../src/engine/damage';
 import { applyAction, cannotShove, cannotThrow, carefulField, inBang, moveField, previewAttack } from '../src/engine/fight';
 import { covers, cratesOnly, distance, inCover, sees, touching, UNREACHED } from '../src/engine/grid';
 import { gunOf } from '../src/engine/upgrades';
-import type { Action, Enemy, FightState, Player, Vec } from '../src/engine/types';
+import type { Action, Enemy, EnemyKind, FightState, Player, Vec } from '../src/engine/types';
 
 /** A stand-in for a person. It judges by eye, as the game never says what enemies will do. */
 export interface Skill {
@@ -22,6 +22,7 @@ export interface Skill {
 }
 export const SKILLS = {
   careful: { mistakes: 3, care: 1.5, foresight: 0, blind: 0.05 },
+  average: { mistakes: 4.5, care: 1.35, foresight: 0, blind: 0.2 },
   sloppy: { mistakes: 6, care: 1.2, foresight: 0, blind: 0.35 },
   seer: { mistakes: 0, care: 1.5, foresight: 14, blind: 0 },
   kiter: { mistakes: 3, care: 2.2, foresight: 0, blind: 0.05, never: 'sword', kite: true },
@@ -38,8 +39,13 @@ const gauss = (next: () => number) => () => Math.sqrt(-2 * Math.log(next() + 1e-
 
 const AIMS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
 const NEXT = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-const isHeavy = (e: Enemy) => e.kind === 'brute';
-const shoots = (e: Enemy) => WEAPONS[ENEMY[e.kind].weapon].melee === false;
+const isHeavy = (e: Enemy) => ENEMY[e.kind].heavy === true;
+/** Those who show a turn ahead where they will hit, and do little otherwise. */
+const SLOW = new Set<EnemyKind>(['brute', 'cannoneer', 'yeti', 'armour', 'beetle', 'stoker', 'hammerer', 'burrower']);
+const shows = (e: Enemy) => SLOW.has(e.kind) || (e.kind === 'miner' && e.nature === 'blaster') || (e.kind === 'cinder' && e.nature === 'sparker');
+/** Those who hit from afar without warning. */
+const shoots = (e: Enemy) => ['trooper', 'commander', 'spitter', 'drone'].includes(e.kind) || ((e.kind === 'pirate' || e.kind === 'miner') && e.armed === true) || (e.kind === 'thug' && e.nature === 'bottler');
+const rangeOf = (e: Enemy) => ENEMY[e.kind].range ?? WEAPONS.gun.range;
 
 /** Whether being ready to fire that way could catch this enemy as it comes closer. */
 const catches = (s: FightState, me: Player, dir: Vec, range: number, e: Enemy) =>
@@ -79,8 +85,18 @@ function* walks(s: FightState): Generator<FightState> {
   const p = s.players[0]!;
   if (p.ap < 1) return;
   const field = moveField(s, p);
-  const calm = p.burning === 0 && !s.pickups.length && !s.floor.some((f) => f.kind === 'fire');
-  const safe = !calm ? null : s.alertedAt === null ? carefulField(s, p) : field;
+  const cells = p.hp < p.maxHp ? s.pickups : [];
+  const calm = !cells.length && s.alertedAt !== null && !s.floor.some((f) => f.left !== null);
+  // Med cells count as in the way here, as walking over one changes things.
+  const safe = p.burning ? null : calm ? field : carefulField(cells.length ? { ...s, crates: [...s.crates, ...cells.map(({ x, y }) => ({ x, y, tall: true }))] } : s, p);
+  if (safe === field) {
+    // Walking twice in a row was already covered from where the first walk began.
+    if (s.undo.length) return;
+    if (p.ap === 2) {
+      const far = moveField(s, { ...p, stats: { ...p.stats, move: p.stats.move * 2 } });
+      for (let i = 0; i < far.length; i++) if (far[i] !== UNREACHED && far[i]! > p.stats.move) yield { ...s, players: [{ ...p, x: i % GRID_W, y: Math.floor(i / GRID_W), ap: 0 }] };
+    }
+  }
   for (let i = 0; i < field.length; i++) {
     if (field[i] === UNREACHED || field[i] === 0) continue;
     const to = { x: i % GRID_W, y: Math.floor(i / GRID_W) };
@@ -107,23 +123,23 @@ function threat(s: FightState, crates: Uint8Array, unseen: Set<string>): number 
   const { stats } = me;
   let total = 0;
   let parry = me.defending && stats.parry;
-  let fresh = true;
   const hit = (base: number, cover: boolean, shot: boolean) => {
     if (!shot && parry) return void (parry = false);
     let d = base / ((cover ? 2 : 1) * (me.defending ? 2 : 1));
     if (shot && dodging(me)) d /= 2;
-    total += Math.max(1, d - stats.armour.flat - (fresh ? stats.armour.first : 0));
-    fresh = false;
+    total += Math.max(1, d);
   };
   for (const e of s.enemies) {
     if (unseen.has(e.id)) continue;
     const { move } = ENEMY[e.kind];
     const gap = distance(e, me);
-    if (isHeavy(e)) {
-      if (e.windup?.some((t) => t.x === me.x && t.y === me.y)) hit(mightOf(e), false, true);
-    } else if (shoots(e)) {
-      if (!e.stunned && gap <= WEAPONS.gun.range && sees(s, e, me)) hit(mightOf(e), inCover(crates, e, me), true);
-    } else if (e.stunned ? touching(e, me) : gap <= move + 2) hit(mightOf(e), false, false);
+    const might = directDamage(e) + (e.might ?? 0) + (me.marked ? MARKED : 0);
+    if (e.windup) {
+      if (e.windup.some((t) => t.x === me.x && t.y === me.y)) hit(might, false, true);
+    } else if (e.asleep || shows(e)) continue;
+    else if (shoots(e)) {
+      if (!e.stunned && gap <= rangeOf(e) && sees(s, e, me)) hit(might, inCover(crates, e, me), true);
+    } else if (e.stunned ? touching(e, me) : gap <= move + 2) hit(might, false, false);
   }
   return Math.max(0, total - me.plates) * (s.alertedAt === null ? 0.2 : 1);
 }
@@ -133,15 +149,15 @@ export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): num
   if (s.status === 'lost') return -1e6;
   const me = s.players[0]!;
   const crates = cratesOnly(s);
-  let damage = threat(s, crates, unseen) + me.burning * 2;
+  let damage = threat(s, crates, unseen) + me.burning * 2 + (!me.stats.hazard && s.floor.some((f) => f.kind === 'acid' && f.x === me.x && f.y === me.y) ? ACID.damage : 0) + (me.held ? 3 : 0);
   let left = 0;
   let nearest = Infinity;
   for (const e of s.enemies) {
-    left += Math.max(1, e.hp - e.burning * 2) + 6;
+    left += Math.max(1, e.hp - e.burning * 2) + 6 - (e.exposed ? 3 : 0);
     nearest = Math.min(nearest, distance(e, me));
   }
   for (const g of s.grenades) {
-    if (inBang(g, me)) damage += g.damage / (me.stats.padding ? 2 : 1);
+    if (inBang(g, me)) damage += g.damage / (me.stats.hazard ? 2 : 1);
     for (const e of s.enemies) if (inBang(g, guess(e, me))) left -= 0.6 * (Math.min(g.damage, e.hp) + (g.damage >= e.hp ? 6 : 0) + (g.flash ? 3 : 0) + (g.napalm ? 2 : 0));
   }
   const gun = k.never !== 'gun';
@@ -150,6 +166,12 @@ export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): num
     const { range } = gunOf(me);
     const caught = s.enemies.filter((e) => catches(s, me, me.aiming!, range, e)).length;
     ready = caught ? 6 + 4 * (Math.min(caught + s.enemies.filter(isHeavy).length, me.snaps, me.ammo) > 1 ? 1 : 0) : 0;
+  }
+  // A parry is worth more than the health it saves.
+  if (me.defending && me.stats.parry && !me.parried) {
+    const near = s.enemies.filter((e) => !shoots(e) && !shows(e) && !e.stunned && distance(e, me) <= ENEMY[e.kind].move + 2);
+    const back = me.stats.damage[me.melee];
+    if (near.length) ready += 3 + 1.2 * Math.min(...near.map((e) => Math.min(back, e.hp) + (back >= e.hp ? 6 : 0)));
   }
   const deadly = damage >= me.hp ? (me.stats.secondWind && !me.saved ? 12 : 1000) : 0;
   return me.hp * 0.8 - left * 1.2 - damage * k.care - deadly + (gun ? me.ammo * 0.5 : 0) + me.grenades * 5 + ready - nearest * (k.kite ? -0.3 : gun ? 0.05 : 0.4);

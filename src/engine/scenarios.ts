@@ -141,6 +141,7 @@ export function makeEnemy(kind: EnemyKind, { x, y }: Vec, i: number, nth: number
  */
 export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: Scale): FightState {
   if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error('Player ids must be unique');
+  const sneaking = players.some((p) => p.upgrades?.quiet) && !layout.enemies.some((e) => isBoss(e.kind));
   const made = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<EnemyKind, number>;
   return {
     w: layout.w,
@@ -172,20 +173,19 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
         leaving: null,
         stats,
         snaps: 0,
-        plates: stats.armour.plates,
-        hit: false,
-        parried: false,
+        plates: stats.armour,
+        parried: null,
         saved: false,
         from: { ...layout.starts[i]! },
       };
     }),
     enemies: layout.enemies.map(({ kind, x, y }, i) => {
-      const enemy = makeEnemy(kind, { x, y }, i, made[kind]++, seed, scale?.might, scale?.hp[kind]);
+      const enemy = makeEnemy(kind, { x, y }, i, made[kind]++, seed, scale?.might, Math.round(ENEMY[kind].hp * (scale?.hp ?? 1)));
       if (isBoss(kind)) enemy.hp = enemy.maxHp = Math.round(enemy.hp * BOSS_HEALTH[players.length - 1]!);
       return enemy;
     }),
     round: 1,
-    alertedAt: layout.quiet ? null : 1,
+    alertedAt: layout.quiet || sneaking ? null : 1,
     status: 'fighting',
     exits: layout.doors,
     goal: null,

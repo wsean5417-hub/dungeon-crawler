@@ -308,7 +308,11 @@ async function playOn([name, options]) {
   if (second?.room !== 1 || (await page.isVisible('#overlay'))) errors.push('Leaving did not lead to room 2');
   if (second?.path[1] !== offered) errors.push(`The first door led to ${second?.path[1]}, not ${offered}`);
   // Pressing End turn once too often on the way out must not cost the first turn here.
-  await endTurn();
+  await page.evaluate(() => {
+    window.__game.arrive();
+    document.getElementById('end').click();
+    document.getElementById('end').click();
+  });
   await settle();
   if ((await game()).s.round !== 1) errors.push('A late press ended the first turn of the next room');
   await shot('room2');

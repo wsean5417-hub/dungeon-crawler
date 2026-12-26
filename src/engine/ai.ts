@@ -35,11 +35,13 @@ export function runEnemies(state: FightState, events: GameEvent[]): void {
 export function takeTurn(state: FightState, enemy: Enemy, events: GameEvent[]): void {
   if (FOES[enemy.kind]) {
     foeTurn({ state, me: enemy, events });
+    strikeBack(state, enemy, events);
     return tidy(state, events);
   }
   if (enemy.windup) release(state, enemy, events);
   if (standing(state).length === 0 || enemy.hp <= 0) return;
   act(state, enemy, cratesOnly(state), events);
+  strikeBack(state, enemy, events);
 }
 
 /** Enemies who have noticed nobody each take one step, never far from where they started. */
@@ -236,6 +238,15 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
 
 /** Damage an enemy does. More in later worlds. */
 export const mightOf = (enemy: Enemy) => ENEMY[enemy.kind].damage + (enemy.might ?? 0);
+
+/** Whoever parries strikes back, if the attacker is still beside them. */
+function strikeBack(state: FightState, enemy: Enemy, events: GameEvent[]): void {
+  const p = standing(state).find((q) => q.parried === enemy.id);
+  if (!p || enemy.hp <= 0 || enemy.burrowed || enemy.inside || !strikes(ground(state), p, enemy)) return;
+  events.push({ type: 'attack', id: p.id, style: 'sword', hit: hurt(enemy, soften(enemy, p, p.stats.damage[p.melee]), false) });
+  if (enemy.hp <= 0) topUp(p);
+  clearFallen(state, events);
+}
 
 /** Walks a path one tile at a time, past anyone who is ready to fire. Returns false if a shot ended the enemy's turn. */
 function travel(state: FightState, enemy: Enemy, path: Vec[], events: GameEvent[]): boolean {

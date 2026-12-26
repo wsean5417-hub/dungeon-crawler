@@ -56,7 +56,7 @@ export const wound = (me: Enemy, p: Player, damage: number, cover = false, harm:
 /** The same up close, unless the player is defending and knows how to parry the first one. */
 export function closeHit(me: Enemy, p: Player, damage: number): Hit {
   if (!p.defending || !p.stats.parry || p.parried) return wound(me, p, damage);
-  p.parried = true;
+  p.parried = me.id;
   me.stunned = true;
   return { target: p.id, damage: 0, hp: p.hp, cover: false, defended: true, parried: true };
 }
