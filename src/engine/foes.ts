@@ -20,13 +20,13 @@ export const FOE = {
   ramrod: { damage: 3 },
   burrower: { bite: 4 },
   miner: { fists: 2, swing: 5, dynamite: 6 },
-  yeti: { swat: 4, ice: 4 },
+  yeti: { swat: 5, ice: 4 },
   lancer: { damage: 4 },
   /** How close is too close for a suit of armour, and how far off before it dozes off again. */
   armour: { wakes: 3, bored: 5 },
   beetle: { roll: 8, horn: 4 },
   cinder: { sear: 3 },
-  hammerer: { outer: 4 },
+  hammerer: { outer: 5 },
   thug: { alone: 2, near: 3, bottle: 3, nerve: 3 },
   drone: { zap: 1 },
   bouncer: { far: 4, patch: 5 },
@@ -502,10 +502,12 @@ function wasp(turn: Turn): void {
   const { move, damage } = stats(me);
   const target = prey(turn);
   const { tiles, path } = flight(turn, move);
-  // The pest waits until somebody else is keeping you busy.
-  const busy = me.nature === 'darter' || !others(turn).some((e) => e.kind !== 'wasp') || others(turn).some((e) => rings(e, target) <= 2);
+  // The pest waits until somebody else is keeping you busy, though not for ever.
+  me.clock = (me.clock ?? 0) + 1;
+  const busy = me.clock > 4 || me.nature === 'darter' || !others(turn).some((e) => e.kind !== 'wasp') || others(turn).some((e) => rings(e, target) <= 2);
   const spot = busy ? best(tiles.filter((t) => rings(t, target) === 1), (t) => -distance(t, me)) : undefined;
   if (spot) {
+    me.clock = 0;
     if (!go(turn, path(spot))) return;
     hit(turn, target, damage);
     const away = flight(turn, move);
