@@ -6,7 +6,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
 page.on('pageerror', (e) => console.log(String(e)));
 page.on('console', (m) => m.type() === 'error' && console.log(m.text()));
-await page.goto(new URL('./dist/index.html', import.meta.url).href);
+await page.goto(process.env.PAGE ?? new URL('./dist/index.html', import.meta.url).href);
 await page.waitForFunction(() => window.__stage);
 const wanted = process.argv.slice(2);
 for (const { id, versions } of await page.evaluate(() => window.__entries)) {
@@ -24,12 +24,16 @@ for (const { id, versions } of await page.evaluate(() => window.__entries)) {
         await 0;
         await new Promise((r) => setTimeout(r));
         ms += 20;
-        for (const [what, deep] of Object.entries(window.__stage.faults())) if (!(found[what]?.[0] > deep)) found[what] = [+deep.toFixed(3), ms];
+        for (const [what, deep] of Object.entries(window.__stage.faults())) {
+          const f = (found[what] ??= [0, 0, 0]);
+          f[2] += 20;
+          if (deep > f[0]) [f[0], f[1]] = [+deep.toFixed(3), ms];
+        }
       }
       window.__stage.finished = null;
       return { found, ms };
     }, [id, v]);
-    console.log(`${id}/${v} ${ms} ms ${Object.entries(found).map(([w, [d, at]]) => `| ${w} ${d} at ${at}`).join(' ')}`);
+    console.log(`${id}/${v} ${ms} ms ${Object.entries(found).map(([w, [d, at, long]]) => `| ${w} ${d} at ${at} for ${long}`).join(' ')}`);
   }
 }
 await browser.close();

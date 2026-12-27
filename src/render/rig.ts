@@ -937,6 +937,33 @@ export class Rig {
     });
   }
 
+  joints(sk: Skeleton): Partial<Record<Side, Joints>> {
+    const out: Partial<Record<Side, Joints>> = {};
+    const deg = 180 / Math.PI;
+    for (const s of ['R', 'L'] as const) {
+      const arm = sk.arms[s];
+      if (!arm) continue;
+      const [lower, hand] = [1, 2].map((i) => new Quaternion().setFromRotationMatrix(this.all[ARM[s] + i]!));
+      const axis = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize();
+      const by = lower!.clone().invert().multiply(hand!);
+      // Bent first, then rolled about the forearm.
+      const along = axis.clone().multiplyScalar(axis.dot(V(by.x, by.y, by.z)));
+      const twist = new Quaternion(along.x, along.y, along.z, by.w);
+      if (twist.lengthSq() > 1e-9) twist.normalize();
+      const roll = 2 * Math.atan2(V(twist.x, twist.y, twist.z).dot(axis), twist.w);
+      const shoulder = V(0, 0, 0).copy(arm.from).applyMatrix4(this.all[CHEST]!);
+      const elbow = V(0, 0, 0).copy(arm.elbow).applyMatrix4(this.all[ARM[s]]!);
+      const v = elbow.clone().lerp(shoulder, 0.25).applyMatrix4(this.all[CHEST]!.clone().invert());
+      const deep = v.y > sk.waist.y && v.y < sk.neck.y ? (1 - Math.hypot((v.x + 0.02) / 0.13, v.z / (Math.abs(arm.from.z) * 0.72))) * 0.13 : 0;
+        out[s] = {
+        bend: Math.acos(Math.max(-1, Math.min(1, axis.dot(axis.clone().applyQuaternion(by))))) * deg,
+        roll: Math.abs(Math.atan2(Math.sin(roll), Math.cos(roll))) * deg,
+        high: elbow.y - shoulder.y, inside: deep,
+      };
+    }
+    return out;
+  }
+
   /** Where it bites or spits, in the model. */
   mouth(sk: Skeleton, out = V(0, 0, 0)): Vector3 {
     return out.copy(sk.beast?.mouth ?? sk.neck).applyMatrix4(this.all[sk.beast ? HEAD : SKULL]!).multiplyScalar(sk.by);
@@ -986,6 +1013,18 @@ export function faults(r: Rig, sk: Skeleton): { head: number; chest: number; str
   }
   return out;
 }
+/** How the joints of one arm stand, in degrees away from how it was drawn, for finding what no arm can do. */
+export interface Joints {
+  /** The hand out of line with the forearm, and rolled round it. */
+  bend: number;
+  roll: number;
+  /** How high the elbow is above the shoulder, and how deep in the chest, in tiles. */
+  high: number;
+  inside: number;
+}
+/** The same for every arm that is really there. Only for checking animations. */
+export const jointsOf = (r: Rig, sk: Skeleton): Partial<Record<Side, Joints>> => (r.rigged.value && !sk.beast ? r.joints(sk) : {});
+
 export const skeletonOf = (g: BufferGeometry): Skeleton | null => (g.userData.skeleton as Skeleton | undefined) ?? null;
 /** How far forwards, up and aside all of it has gone. */
 export const gone = (n: Numbers): P3 => (n.length === M ? [n[BT.go]!, n[BT.up]!, n[BT.aside]!] : [n[AT.go]!, n[AT.up]!, n[AT.aside]!]);
