@@ -99,7 +99,7 @@ export function build(parts: Piece[]): BufferGeometry {
       const shade = 0.42 + 0.58 * open;
       color.set([paint.r * shade, paint.g * shade, paint.b * shade], at * 3);
       surface.set([look.rough, look.metal, look.glow ?? 0, look.bump ?? 0], at * 4);
-      detail.set([look.kind * 16, Math.round(clamp(s.e[i]!) * 255), Math.round(open * 255), 0], at * 4);
+      detail.set([look.kind * 16, Math.round(clamp(s.e[i]!) * 255), Math.round((1 - open) * 255), 0], at * 4);
       about.set(middle ? middle.toArray() : soft(v), at * 3);
       if (where) bone.set(typeof where === 'function' ? where(v) : where, at * 3);
     }

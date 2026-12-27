@@ -11,7 +11,7 @@ export function worn(s: Pick<WebGLProgramParametersWithUniforms, 'uniforms' | 'v
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec4 vDetail; varying vec3 vRest; uniform vec3 team;')
     .replace('#include <roughnessmap_fragment>', `
-float kind = floor(vDetail.x * 15.9375 + .5), edge = vDetail.y, crease = 1. - vDetail.z;
+float kind = floor(vDetail.x * 15.9375 + .5), edge = vDetail.y, crease = vDetail.z;
 // How large a pixel is on the model. What is smaller than that fades out rather than sparkles.
 float pixel = length(fwidth(vSpot)), near = 1. - smoothstep(.0016, .0065, pixel), nearer = 1. - smoothstep(.0007, .0024, pixel);
 float bare = 0., high = 0., rougher = 0.;

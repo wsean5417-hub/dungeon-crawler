@@ -93,7 +93,7 @@ function suitField(arms: Record<Side, Limb>) {
     if (d < 0.04) d += 0.0035 * Math.exp(-(((y - 0.8) / 0.06) ** 2)) * Math.sin(y * 140 + Math.sin(z * 22 + x * 9) * 1.3);
     if (y > 1.05) d = melt(d, neck(x, y, z), 0.04);
     if (y < 0.8) d = melt(d, leg(x, y, z), 0.035);
-    if (y > 0.8) d = melt(d, armFields[z > 0 ? 0 : 1]!(x, y, z), 0.045);
+    if (y > 0.8) d = melt(d, armFields[z > 0 ? 0 : 1]!(x, y, z), 0.03);
     return d;
   };
   return { all, armFields, leg };
@@ -114,7 +114,7 @@ const armBone = (s: Side, { from, elbow, to }: Limb) => {
   const half = to.clone().sub(elbow).normalize().add(upper).normalize();
   return (v: Vector3): Bound => {
     const far = v.clone().sub(from).dot(upper);
-    if (far < from.distanceTo(elbow) * 0.5) return [CHEST, ARM[s], smooth(-0.05, 0.035, far)];
+    if (far < from.distanceTo(elbow) * 0.5) return [CHEST, ARM[s], smooth(-0.045, 0.02, far)];
     return [ARM[s], ARM[s] + 1, smooth(-0.05, 0.05, v.clone().sub(elbow).dot(half))];
   };
 };
@@ -372,10 +372,6 @@ function trunkParts(fine: number, field: Field): Piece[] {
   pouch(-1.0, 0.046, 0.068, 0.03, CANVAS);
   pouch(1.92, 0.07, 0.074, 0.036, but(CANVAS, { color: '#453a2b' }));
   pouch(-2.2, 0.06, 0.07, 0.036, CANVAS);
-  // A rolled blanket of cable at the back, and a torch on the hip.
-  const hip = trunk(0.705, 1.35, 0.032);
-  add(turned(hip.clone().add(V(0, -0.05, 0.002)), hip.clone().add(V(0, 0.05, 0)), [[0, 0], [0.012, 0], [0.0135, 0.08], [0.0135, 0.62], [0.0185, 0.72], [0.0185, 0.95], [0.016, 1], [0, 1]], k(10)), GUN, onHips);
-
   // The pack.
   const P: Bound = onChest;
   const X = -0.186;
@@ -701,7 +697,7 @@ export function suit(melee: MeleeKind, gun: GunKind, fine = 1): Piece[] {
     const own = trunkField(v.x, v.y, v.z);
     if (v.y > 0.8 && arm < own + 0.03) {
       const b = inArm[s](v);
-      return b[0] === CHEST ? [b[0], b[1], b[2] * smooth(0.03, -0.012, arm - own)] : b;
+      return b[0] === CHEST ? [b[0], b[1], b[2] * smooth(0.016, -0.014, arm - own)] : b;
     }
     // The waist and the lap overlap a little: whichever pulls harder wins.
     const [hips, legs] = [trunkBone(v), legBone(s)(v)];
