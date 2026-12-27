@@ -1,7 +1,7 @@
 /** A forge inside a volcano: burnt rock, iron, chains and rivers of fire. */
 import { ConeGeometry, TorusGeometry } from 'three';
 import { dice } from '../../engine/random';
-import { blobs, blotches, bolts, CUTS, cracks, fill, seams, SIZE, specks, stones } from '../pens';
+import { floors, ground } from '../floors/volcano';
 import { at, ball, flesh, frame, glow, type Part, plain, slab, type Stuff, taper, V } from '../real';
 import type { Theme } from '../theme';
 
@@ -42,22 +42,8 @@ export const volcano: Theme = {
   lip: BASALT,
   posts: IRON,
   names: { crate: 'Ore box', tall: 'Coke furnace', barrel: 'Gas drum' },
-  floors: [
-    {
-      name: 'Cooling crust', metal: 0,
-      draw: (c, h, r, roll) => { fill(c, '#2f2a28'); fill(h, '#909090'); fill(r, '#d0d0d0'); blotches(c, h, roll, 12, ['rgba(64,54,50,.5)', 'rgba(16,12,11,.5)'], 20, 60, 0.12); specks(c, h, roll, 900); cracks([[c, '#7a2a0c'], [h, '#101010']], dice(9), 4, 3.4); seams(c, h, 2); },
-      shine: (e) => cracks([[e, '#8a2404']], dice(9), 4, 3.4),
-    },
-    { name: 'Basalt columns', metal: 0.05, draw: (c, h, r, roll) => { fill(c, '#151211'); fill(h, '#181818'); fill(r, '#e0e0e0'); for (let row = -1; row < 6; row++) for (let i = -1; i < 5; i++) { const [x, y, level] = [i * 64 + (row % 2 ? 32 : 0) + 16, row * 55 + 22, 120 + roll(110)]; for (const [pen, col] of [[c, ['#3d3835', '#35302e', '#46403c', '#2f2b2a'][roll(4)]!], [h, `rgb(${level},${level},${level})`], [r, '#a8a8a8']] as const) { pen.fillStyle = col; pen.beginPath(); for (let k = 0; k < 6; k++) pen.lineTo(x + Math.sin(k * 1.0472) * 34, y + Math.cos(k * 1.0472) * 34); pen.fill(); } } specks(c, h, roll, 700); seams(c, h, 1.8); } },
-    { name: 'Forge plates', metal: 0.7, draw: (c, h, r, roll) => { fill(c, '#46403d'); fill(h, '#989898'); fill(r, '#8c8c8c'); blotches(c, r, roll, 12, ['rgba(110,54,26,.45)', 'rgba(20,17,16,.5)', 'rgba(70,64,74,.35)'], 16, 60); for (const [pen, col] of [[c, 'rgba(12,10,9,.75)'], [h, '#383838']] as const) { pen.strokeStyle = col; pen.lineWidth = 4; pen.strokeRect(34, 34, 188, 188); } specks(c, h, roll, 400); seams(c, h, 4); bolts(c, h); } },
-    {
-      name: 'Fire grate', metal: 0.6, fixed: true,
-      draw: (c, h, r) => { fill(c, '#200c06'); fill(h, '#101010'); fill(r, '#e0e0e0'); for (const [pen, col] of [[c, '#4c4643'], [h, '#d0d0d0'], [r, '#808080']] as const) { pen.fillStyle = col; for (let i = 0; i < 9; i++) pen.fillRect(8 + i * 28.5, 0, 15, SIZE); pen.fillRect(0, 118, SIZE, 20); pen.strokeStyle = col; pen.lineWidth = 18; pen.strokeRect(0, 0, SIZE, SIZE); } seams(c, h, 4); },
-      shine: (e) => { const g = e.createRadialGradient(128, 128, 10, 128, 128, 170); g.addColorStop(0, '#9c3407'); g.addColorStop(1, '#330a02'); e.fillStyle = g; e.fillRect(0, 0, SIZE, SIZE); e.fillStyle = '#000'; for (let i = 0; i < 9; i++) e.fillRect(8 + i * 28.5, 0, 15, SIZE); e.fillRect(0, 118, SIZE, 20); e.strokeStyle = '#000'; e.lineWidth = 18; e.strokeRect(0, 0, SIZE, SIZE); },
-    },
-    { name: 'Ash', metal: 0, draw: (c, h, r, roll) => { fill(c, '#5b5552'); fill(h, '#808080'); fill(r, '#fafafa'); blotches(c, h, roll, 16, ['rgba(110,104,100,.35)', 'rgba(38,33,31,.4)'], 18, 64, 0.14); specks(c, h, roll, 1300); blobs([[c, '#2a2422'], [h, '#d0d0d0']], roll, 9, 5, 0.8); seams(c, h, 1.2); } },
-    { name: 'Fire bricks', metal: 0, draw: (c, h, r, roll) => { stones(c, h, r, roll, CUTS.bond, ['#6b3526', '#5b2c20', '#763f2c', '#4a2720'], { gap: 2.6, round: 4, mortar: '#1c1412' }); blotches(c, h, roll, 6, ['rgba(14,10,9,.5)'], 16, 50); specks(c, h, roll, 500); seams(c, h, 2.2); } },
-  ],
+  floors,
+  ground,
   walls: [
     { name: 'Lava falls', once: true, parts: (x, w) => [...cliff(x, w, 4), ...flow(x + 0.62, 0, 1.46, 0.1, 2), ...flow(x + 1.42, 0, 1.0, 0.06, 5), ...[0.45, 0.8, 1.3, 1.55].map((dx, i): Part => [flesh(0.12, x + dx, 0.05, 0.1, [1.3, 0.7, 1], 0, 10), i % 2 ? ROCK : BASALT])] },
     {

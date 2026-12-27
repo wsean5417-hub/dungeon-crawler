@@ -1,7 +1,7 @@
 /** An old wooden pirate ship on a rough sea. */
 import { TorusGeometry } from 'three';
 import { dice } from '../../engine/random';
-import { blobs, blotches, fill, planks, seams, SIZE, specks, stones } from '../pens';
+import { floors, ground } from '../floors/pirate';
 import { at, ball, flesh, frame, glow, type Part, plain, slab, type Stuff, taper, V } from '../real';
 import type { Theme } from '../theme';
 
@@ -35,41 +35,8 @@ export const pirate: Theme = {
   lip: DARK_OAK,
   posts: OAK,
   names: { crate: 'Rum crate', tall: 'Cargo stack', barrel: 'Powder keg' },
-  floors: [
-    { name: 'Deck boards', metal: 0, fixed: true, draw: (c, h, r, roll) => { planks(c, h, r, roll, 5, ['#6b4a2c', '#5f4127', '#755334', '#573b24']); seams(c, h, 1.6); } },
-    {
-      name: 'Wet boards', metal: 0.12, fixed: true,
-      draw: (c, h, r, roll) => {
-        planks(c, h, r, roll, 5, ['#46301f', '#3d2a1c', '#4e3724']);
-        blotches(c, h, roll, 5, ['rgba(22,34,36,.55)'], 30, 80);
-        for (let i = 0; i < 6; i++) blotches(r, r, roll, 1, ['rgba(12,12,12,.85)'], 34, 80);
-        seams(c, h, 1.6);
-      },
-    },
-    {
-      name: 'Hatch grating', metal: 0, fixed: true,
-      draw: (c, h, r, roll) => {
-        fill(c, '#0b0806'); fill(h, '#0c0c0c'); fill(r, '#e8e8e8');
-        for (const [pen, one, two] of [[c, '#6a492b', '#7a5736'], [h, '#b0b0b0', '#dcdcdc'], [r, '#a8a8a8', '#989898']] as const) {
-          pen.fillStyle = one; for (let i = 0; i < 6; i++) pen.fillRect(0, 12 + i * 42, SIZE, 20);
-          pen.fillStyle = two; for (let i = 0; i < 6; i++) pen.fillRect(12 + i * 42, 0, 20, SIZE);
-        }
-        specks(c, h, roll, 500); seams(c, h, 5);
-      },
-    },
-    { name: 'Hold planks', metal: 0, fixed: true, draw: (c, h, r, roll) => { planks(c, h, r, roll, 3, ['#4a3323', '#54392a', '#3f2b1f']); blotches(c, h, roll, 9, ['rgba(74,92,58,.32)', 'rgba(20,14,10,.4)'], 14, 50); specks(c, h, roll, 300); seams(c, h, 2); } },
-    {
-      name: 'Beach sand', metal: 0,
-      draw: (c, h, r, roll) => {
-        fill(c, '#a08a62'); fill(h, '#808080'); fill(r, '#f4f4f4');
-        blotches(c, h, roll, 14, ['rgba(210,186,138,.3)', 'rgba(96,76,48,.3)'], 20, 70, 0.12);
-        specks(c, h, roll, 1500, 'rgba(70,52,34,.35)', 'rgba(255,245,220,.3)');
-        blobs([[c, 'rgba(228,214,190,.85)'], [h, '#d0d0d0']], roll, 7, 5, 0.7);
-        seams(c, h, 1);
-      },
-    },
-    { name: 'Captain’s parquet', metal: 0.05, draw: (c, h, r, roll) => { stones(c, h, r, roll, [[0, 0, 4, 12], [4, 0, 12, 4], [4, 4, 4, 12], [8, 4, 8, 4], [8, 8, 4, 8], [12, 8, 4, 8], [0, 12, 4, 4]], ['#7a3f22', '#6a3520', '#8a4c2a', '#5b2c1b'], { gap: 1.6, round: 2, mortar: '#1a0e08' }); fill(r, '#707070'); seams(c, h, 1.6); } },
-  ],
+  floors,
+  ground,
   walls: [
     { name: 'Hull boards', parts: (x, w) => [...boards(x, w, ['#5d3d22', '#523620', '#684628'], 3), ...post(x + 0.09), ...post(x + w - 0.09), ...swag(x + 0.2, x + w - 0.2, 1.05, 0.3), ...[0.2, w - 0.2].map((dx): Part => [taper(V(x + dx, 1.05, -0.04), V(x + dx, 1.07, 0.12), 0.025, 0.02), PALE_OAK])] },
     {

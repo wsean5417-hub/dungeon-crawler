@@ -1,7 +1,7 @@
 /** Rooftops and dance floors in an eighties city that never goes to bed. */
 import { TorusGeometry } from 'three';
 import { dice } from '../../engine/random';
-import { blobs, blotches, cracks, fill, planks, type Pen, seams, SIZE, specks } from '../pens';
+import { floors, ground } from '../floors/neon';
 import { at, ball, frame, glow, GUNMETAL, type Part, plain, RUBBER, slab, STEEL, type Stuff, taper, V } from '../real';
 import type { Theme } from '../theme';
 
@@ -16,7 +16,6 @@ const tube = (points: [number, number][], stuff: Stuff, z = -0.03, r = 0.017): P
 const ring = (x: number, y: number, r: number, stuff: Stuff, part = 6.283, turn = 0, z = -0.03): Part => [at(new TorusGeometry(r, 0.017, 7, 28, part).rotateZ(turn), x, y, z), stuff];
 
 /** Squares of light under glass. */
-const squares = (pen: Pen, colors: string[]) => { colors.forEach((color, i) => { const [x, y] = [(i % 2) * 128, Math.floor(i / 2) * 128]; const g = pen.createRadialGradient(x + 64, y + 64, 8, x + 64, y + 64, 84); g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,.25)'); pen.fillStyle = g; pen.beginPath(); pen.roundRect(x + 7, y + 7, 114, 114, 8); pen.fill(); }); };
 
 export const neon: Theme = {
   name: 'Neon rooftops',
@@ -24,22 +23,8 @@ export const neon: Theme = {
   lip: ['#28222f', 0.6, 0.2, 0, 0.6],
   posts: BLACK,
   names: { crate: 'Speaker', tall: 'Arcade machine', barrel: 'Beer keg' },
-  floors: [
-    {
-      name: 'Dance floor', metal: 0.1, tint: (x, y) => ['#ff5fa8', '#5fd0ff', '#a06bff', '#ff9a5f'][(x + y * 2 + (x * y) % 3) % 4]!,
-      draw: (c, h, r) => { fill(c, '#0b0a10'); fill(h, '#505050'); fill(r, '#585858'); squares(c, Array(4).fill('#4a4a55')); squares(h, Array(4).fill('#d0d0d0')); seams(c, h, 3); },
-      shine: (e) => squares(e, ['#4a4a4a', '#1c1c1c', '#222222', '#3a3a3a']),
-    },
-    { name: 'Roof gravel', metal: 0, draw: (c, h, r, roll) => { fill(c, '#34323b'); fill(h, '#707070'); fill(r, '#f0f0f0'); for (const col of ['#45434d', '#2a2831', '#54515c', '#3a3742']) blobs([[c, col], [h, 'rgba(255,255,255,.35)']], roll, 130, 5, 0.75); blotches(c, r, roll, 3, ['rgba(12,11,18,.6)'], 26, 70); seams(c, h, 1.4); } },
-    { name: 'Diner tiles', metal: 0.05, tint: (x, y) => ((x + y) % 2 ? '#8d8894' : '#2a2433'), draw: (c, h, r, roll) => { fill(c, '#e8e4ee'); fill(h, '#b0b0b0'); fill(r, '#3c3c3c'); blotches(c, r, roll, 5, ['rgba(60,50,70,.25)'], 20, 60); cracks([[c, 'rgba(40,34,50,.35)']], roll, 1, 1.2); seams(c, h, 2.2); } },
-    {
-      name: 'Laser grid', metal: 0.2, fixed: true,
-      draw: (c, h, r) => { fill(c, '#0f0b1c'); fill(h, '#808080'); fill(r, '#4a4a4a'); lines(c, '#3a1c5a'); seams(c, h, 1.5); },
-      shine: (e) => lines(e, '#7a1f86'),
-    },
-    { name: 'Club carpet', metal: 0, draw: (c, h, r, roll) => { fill(c, '#251d3a'); fill(h, '#909090'); fill(r, '#fafafa'); for (const col of ['#8a2a62', '#23708a', '#8a7a2a', '#5a2f8a']) { c.strokeStyle = c.fillStyle = col; c.lineWidth = 5; for (let i = 0; i < 4; i++) { const [x, y, a] = [20 + roll(216), 20 + roll(216), roll(6)]; c.beginPath(); if (i % 3 === 0) c.arc(x, y, 13, 0, 7); else if (i % 3 === 1) { c.moveTo(x - 18, y); c.lineTo(x - 6, y - 12); c.lineTo(x + 6, y + 6); c.lineTo(x + 18, y - 8); } else c.arc(x, y, 12, a, a + 3.2); c.stroke(); } } specks(c, h, roll, 1500, 'rgba(0,0,0,.3)', 'rgba(255,255,255,.05)'); seams(c, h, 1.6); } },
-    { name: 'Pool deck', metal: 0, fixed: true, draw: (c, h, r, roll) => { planks(c, h, r, roll, 5, ['#6b5560', '#5f4a56', '#75606a']); blotches(c, r, roll, 5, ['rgba(20,40,56,.5)'], 14, 46); seams(c, h, 1.8); } },
-  ],
+  floors,
+  ground,
   walls: [
     { name: 'Neon palm', once: true, parts: (x, w) => [back(x, w), ...[0, 1, 2, 3, 4, 5].map((i): Part => [slab(w + 0.01, 0.235, 0.05, x + w / 2, 0.13 + i * 0.247, -0.1, 0.01), ['#352c42', 0.75, 0, 0, 0.8]]), ring(x + 1.36, 0.88, 0.32, PINK), ...[0.74, 0.84, 0.94].map((y): Part => [taper(V(x + 1.36 - Math.sqrt(0.1024 - (y - 0.88) ** 2), y, -0.03), V(x + 1.36 + Math.sqrt(0.1024 - (y - 0.88) ** 2), y, -0.03), 0.012, 0.012, 6), PINK]), ...tube([[x + 0.58, 0.28], [x + 0.62, 0.55], [x + 0.58, 0.85]], CYAN), ...[[-0.3, 0.02], [-0.22, 0.2], [0.24, 0.2], [0.3, 0.02], [0.02, 0.28]].flatMap(([dx, dy]) => tube([[x + 0.58, 0.85], [x + 0.58 + dx! * 0.55, 0.87 + dy! * 0.9 + 0.05], [x + 0.58 + dx!, 0.85 + dy! - 0.04]], glow('#3dff9a', 2.4)))] },
     {
@@ -84,7 +69,3 @@ export const neon: Theme = {
   },
 };
 
-function lines(pen: Pen, color: string) {
-  pen.strokeStyle = color; pen.lineWidth = 3;
-  for (const i of [0, 64, 128, 192, 256]) { pen.beginPath(); pen.moveTo(i, 0); pen.lineTo(i, SIZE); pen.moveTo(0, i); pen.lineTo(SIZE, i); pen.stroke(); }
-}
