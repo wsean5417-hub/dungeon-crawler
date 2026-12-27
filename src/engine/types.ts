@@ -55,6 +55,8 @@ export type Puzzle = {
   log: { crate: number; by: string; x: number; y: number; lit?: number[] }[];
   /** Steps that can no longer be undone, or were. They still count for the goal. */
   dropped: number;
+  /** Every step ever taken in this room, resets or not. After enough of them hints are free. */
+  tried?: number;
   /** How the room looked at first. */
   start: { crates: Crate[]; players: Vec[] };
 } & (

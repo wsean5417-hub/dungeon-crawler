@@ -1,4 +1,4 @@
-import { GRID_H, GRID_W, RESET_COST } from './balance';
+import { GRID_H, GRID_W, RESET_COST, STUCK } from './balance';
 import { cratesOnly, distance, tileIndex, touching } from './grid';
 import type { Beam, Crate, FightState, GameEvent, Player, Puzzle, PuzzleKind, RoomKind, Vec } from './types';
 
@@ -119,12 +119,16 @@ export function cannotPush(state: FightState, player: Vec, crate: Crate): string
 /** Why a mirror cannot be turned, or a lamp pressed, or null if it can. */
 export const cannotTurn = (player: Vec, crate: Crate) => (touching(player, crate) ? null : crate.mirror ? 'Stand beside it to turn it' : 'Stand beside it to press it');
 
+/** Steps still to take before hints are free in this room. */
+export const untilFree = ({ kind, tried = 0 }: Puzzle) => Math.max(0, (kind === 'circuit' ? STUCK.circuit : STUCK.steps) - tried);
+
 /**
  * Carries out an action on the puzzle. `state` is a copy that may be changed, but the lists in it may not.
  * Returns the reason if it is not possible.
  */
 export function solve(state: FightState, player: Player, a: Record<string, unknown>, events: GameEvent[]): string | null {
   const reason = step(state, player, a, events);
+  if (reason === null && a.type !== 'undo' && a.type !== 'reset') state.puzzle = { ...state.puzzle!, tried: (state.puzzle!.tried ?? 0) + 1 };
   if (state.goal?.status === 'open') state.goal = { ...state.goal, done: taken(state.puzzle!) };
   return reason;
 }

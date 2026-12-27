@@ -4,7 +4,7 @@ import { caught } from './engine/hazards';
 import { applyAction, cannotShove, cannotThrow, carefulField, inBang, intoPassage, lunges, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
 import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, UNREACHED } from './engine/grid';
 import { makeTest, ROOMS } from './engine/rooms';
-import { cannotPush, cannotTurn, canReset, locked, resetCost, ways, wired } from './engine/puzzle';
+import { cannotPush, cannotTurn, canReset, locked, resetCost, untilFree, ways, wired } from './engine/puzzle';
 import { gunOf } from './engine/upgrades';
 import { bossOf, enterRoom, loseLife, nextRoom, nextWorld, startCampaign, startRun, type Run, behind, xpFor } from './engine/run';
 import { fromCode, kitOf, newProfile, type Profile, toCode, xpOf } from './engine/profile';
@@ -1086,9 +1086,12 @@ function refresh() {
   button('reload').disabled = shut ? !canReset(state) : !live || p.ap < 1 || p.ammo >= clip;
   button('defend').disabled = !live || p.ap < 1 || p.defending;
   button('aim').disabled = !live || p.ammo < 1 || (p.ap < 1 && !p.aiming);
-  button('hint-ask').hidden = !shut || !p.stats.hints;
-  button('hint-ask').textContent = `Hint (${p.hints})`;
-  button('hint-ask').disabled = !p.hints;
+  // Whoever has bought no hints, or used them up, gets free ones after enough tries.
+  const wait = state.puzzle ? untilFree(state.puzzle) : 0;
+  button('hint-ask').hidden = !shut;
+  button('hint-ask').textContent = !wait ? 'Free hint' : p.hints ? `Hint (${p.hints})` : `Hint in ${wait}`;
+  button('hint-ask').title = !wait || p.hints ? '' : `Free hints after ${wait} more ${wait === 1 ? 'step' : 'steps'}`;
+  button('hint-ask').disabled = !p.hints && wait > 0;
   const carries = (test && setup.grenades > 0) || p.stats.grenades > 0;
   button('throw').hidden = !carries;
   $('actions').classList.toggle('carries', carries);

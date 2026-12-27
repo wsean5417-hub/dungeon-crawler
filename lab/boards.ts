@@ -239,7 +239,7 @@ function circuit(): [number, string] | null {
 /** Lamps two tiles apart, of which some are missing. */
 function lamps(): [number, string] | null {
   const rows = blank('.');
-  const count = late ? between(12, 14) : between(8, 10);
+  const count = late ? between(8, 9) : between(5, 7);
   const spots: Vec[] = [];
   while (spots.length < count) {
     const t = { x: 2 * roll(4), y: 2 * roll(4) };
@@ -252,11 +252,13 @@ function lamps(): [number, string] | null {
   const free = spots.filter(({ x, y }) => x < 6 && rows[y]![x + 2] !== '.' && !roll(5));
   for (const { x, y } of free.slice(0, 3)) rows[y]![x + 1] = '#';
   const steps = solve(`${join(rows)} 0`);
-  if (!steps || steps.length < (late ? 6 : 4) || steps.length > (late ? 8 : 5)) return null;
+  if (!steps || steps.length !== (late ? 4 : 3)) return null;
   const off = rows.flat().filter((c) => c === '0').length;
-  // Not simply every lamp that is off.
+  // Pressing lamps that are off is what everyone tries first, so that has to be right: the answer
+  // never needs one that is on. But it is never simply every lamp that is off either.
   const pressedOn = steps.filter(({ at }) => rows[at.y - INNER.y]![at.x - INNER.x] === '1').length;
-  return [steps.length * 3 + pressedOn * 2 - off / 2 + rnd(), `${join(rows)} ${steps.length}`];
+  if (pressedOn || off <= steps.length) return null;
+  return [rnd(), `${join(rows)} ${steps.length}`];
 }
 
 const make = { crates, mirrors, ice, circuit, lamps }[kind];

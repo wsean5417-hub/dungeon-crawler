@@ -133,6 +133,9 @@ export const GOAL_HEALTH = 4;
 /** What the first world pays, and how much more every world after it does, as a share. Kept whatever becomes of the run. */
 export const XP = { room: 10, goal: 5, boss: 30, more: 0.2 };
 
+/** Steps in a puzzle room before hints are free, so that nobody stays stuck. Walking a circuit takes many more for one go. */
+export const STUCK = { steps: 12, circuit: 40 };
+
 /** Health it costs to start a puzzle over. It never puts anyone down. */
 export const RESET_COST = 2;
 /** How many tiles long the passage behind a door is. Stepping onto any of them leaves the room. */

@@ -1,8 +1,9 @@
+import { solution } from '../src/engine/hint';
 import { describe, expect, it } from 'vitest';
 import { applyAction } from '../src/engine/fight';
-import { XP } from '../src/engine/balance';
+import { STUCK, XP } from '../src/engine/balance';
 import { buy, buyItem, cannotBuy, carry, checkProfile, CODE_ORDER, fromCode, itemPrice, ITEMS, kitOf, newProfile, type Profile, spent, toCode, upgradePrice, xpOf } from '../src/engine/profile';
-import { PUZZLES } from '../src/engine/puzzle';
+import { PUZZLES, untilFree } from '../src/engine/puzzle';
 import { actionFor } from './solver';
 import { dice } from '../src/engine/random';
 import { makeRoom, ROOMS } from '../src/engine/rooms';
@@ -175,6 +176,31 @@ describe('puzzle hints', () => {
     expect({ ...r.state, players: [] }).toEqual({ ...s, players: [] });
     expect(applyAction(r.state, 'p', { type: 'hint' })).toMatchObject({ ok: false });
     expect(applyAction(room('crates', 4, 0), 'p', { type: 'hint' })).toMatchObject({ ok: false });
+  });
+  it('are free and without end once someone has tried for long enough, and then always lead out', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      let s = room('lamps', seed, 0);
+      expect(applyAction(s, 'p', { type: 'hint' })).toMatchObject({ ok: false });
+      const lamp = s.crates.find((c) => c.lamp !== undefined)!;
+      Object.assign(s.players[0]!, solution(s, s.players[0]!)!.find(() => true)!.stand);
+      const near = s.crates.find((c) => c.lamp !== undefined && Math.max(Math.abs(c.x - s.players[0]!.x), Math.abs(c.y - s.players[0]!.y)) === 1) ?? lamp;
+      // Resets do not start the count again.
+      for (let i = 0; i < STUCK.steps; i++) {
+        const r = applyAction(s, 'p', { type: 'turn', x: near.x, y: near.y });
+        if (!r.ok) throw new Error(r.reason);
+        s = r.state;
+        if (i === 4) s = (applyAction(s, 'p', { type: 'reset' }) as { state: FightState }).state;
+        if (i === 4) Object.assign(s.players[0]!, r.state.players[0]!);
+      }
+      expect(untilFree(s.puzzle!)).toBe(0);
+      for (let n = 0; !s.puzzle!.solved; n++) {
+        expect(n).toBeLessThan(6);
+        const [told] = ask(s).events;
+        if (told?.type !== 'hint') throw new Error('No hint');
+        s = { ...s, players: [{ ...s.players[0]!, ...told.stand }] };
+        s = (applyAction(s, 'p', actionFor(s, told)) as { state: FightState }).state;
+      }
+    }
   });
   it('say so when there is no way left, and do not charge for it', () => {
     const s = room('crates', 4);

@@ -3,7 +3,7 @@ import { BACKSTAB, blastOf, GRENADE, MELEE, PASSAGE, PLAYER } from './balance';
 import { clearFallen, finalDamage, hurt } from './damage';
 import { trackGoal } from './goals';
 import { nextStep } from './hint';
-import { closeOff, locked, solve } from './puzzle';
+import { closeOff, locked, solve, untilFree } from './puzzle';
 import { burn, explode, fadeFires, harmful, soak, spill, touchFloor } from './hazards';
 import { jolt, soften, untouchable } from './foes';
 import { tidy } from './tricks';
@@ -476,10 +476,11 @@ function explore(state: FightState, player: Player, a: Record<string, unknown>, 
   }
   if (a.type === 'hint') {
     if (!locked(state)) return fail('Nothing to solve here');
-    if (player.hints < 1) return fail('No hints left in this room');
+    const free = untilFree(state.puzzle!) === 0;
+    if (player.hints < 1 && !free) return fail('No hints left in this room');
     const step = nextStep(state, player);
     if (!step) return fail('It cannot be solved from here. Reset the room');
-    player.hints--;
+    if (!free) player.hints--;
     events.push({ type: 'hint', id: player.id, ...step, left: player.hints });
     return { ok: true, state, events };
   }
