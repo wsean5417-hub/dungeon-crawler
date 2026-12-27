@@ -223,7 +223,11 @@ Lain pattern(vec2 uv, float layer, vec2 x, vec2 y) {
   vec2 s = textureGrad(shape, vec3(uv, layer), x, y).rg;
   Lain l;
   l.color = p.rgb; l.rough = p.a; l.high = s.r; l.light = vec3(s.g * s.g);
+#ifdef LEAN
+  l.slope = vec2(0.);
+#else
   l.slope = vec2(highAt(vec3(uv + x, layer), x, y), highAt(vec3(uv + y, layer), x, y)) - s.r;
+#endif
   return l;
 }
 Lain lain(int i, float n) {
@@ -326,13 +330,15 @@ class GroundMaterial extends MeshStandardMaterial {
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(g.rough + (dirt - .5) * -.4 + (fine1 - .5) * .18, .12, 1.);')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = g.metal * smoothstep(.15, .5, dirt);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#ifndef LEAN
 {
   vec3 sx = normalize(dFdx(-vViewPosition)), sy = normalize(dFdy(-vViewPosition));
   vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
   float d = dot(sx, r1);
   vec2 rise = clamp(g.slope + vec2(dFdx(extra), dFdy(extra)), -.22, .22) * 2.5;
   normal = normalize(abs(d) * normal - sign(d) * (rise.x * r1 + rise.y * r2));
-}`)
+}
+#endif`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += g.light * 1.6;');
     };
   }
@@ -341,6 +347,14 @@ class GroundMaterial extends MeshStandardMaterial {
   }
 }
 const materials: GroundMaterial[] = [];
+let lean = false;
+/** For slow machines: without the light catching on bumps, which takes most of the work. */
+export function leaner(): void {
+  if (lean) return;
+  lean = true;
+  for (const m of materials) thin(m);
+}
+const thin = (m: GroundMaterial) => { m.defines = { ...m.defines, LEAN: '' }; m.needsUpdate = true; };
 let grain: DataTexture | null = null;
 /** Random dots, once for all floors. */
 function dots(): DataTexture {
@@ -450,6 +464,7 @@ export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: P
   const { w, h } = plan;
   const roll = dice(mix(seed, 55));
   const material = own || materials.length < 2 ? new GroundMaterial() : materials.shift()!;
+  if (lean && material.defines?.LEAN === undefined) thin(material);
   if (!own) materials.push(material);
 
   // Which pictures there have to be.

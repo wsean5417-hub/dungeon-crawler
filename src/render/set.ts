@@ -30,7 +30,7 @@ import type { WorldId } from '../engine/worlds';
 import { Effects } from './effects';
 import { Backdrop } from './outside';
 import { clearTop, haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
-import { groundOf, lay, type Plan } from './ground';
+import { groundOf, lay, type Plan, leaner } from './ground';
 import { HALL, lampsOf, LEFT, type Look, moodOf, propOf, realHall, realRoom, RIGHT, SECTION, sectionsOf, THEMES } from './theme';
 import { furnish, type Job, middleOf, shining, WHEELS, wheelOf } from './works';
 
@@ -349,6 +349,7 @@ export class StageSet {
   simplify(dark = false): void {
     this.sun.castShadow = false;
     this.simple = true;
+    leaner();
     if (dark) for (const l of this.lamps) l.visible = false;
     this.dim();
   }
