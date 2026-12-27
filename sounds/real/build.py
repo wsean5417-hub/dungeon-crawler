@@ -6,7 +6,7 @@ import base64, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import dsp, mix, spec, music  # noqa: F401  music adds its sounds to spec's list
+import dsp, mix, spec, music, missing  # noqa: F401  music and missing add their sounds to spec's list
 
 OUT = sys.argv[1]; only = sys.argv[2:]
 ORDER = ['Slower corridors', 'Dark drum, as before', 'Deep relief, no beat', 'Double knock, brighter']
@@ -38,7 +38,7 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     jobs = [(i, n, None) for i, s in enumerate(spec.SOUNDS) for n in s['versions']]
     at = {s['id']: i for i, s in enumerate(spec.SOUNDS)}
-    made = list(edits())
+    made = [e for e in edits() if not only or e[0] in only]
     jobs += [(at[i], n, x) for i, n, x in made]
     if only: jobs = [j for j in jobs if spec.SOUNDS[j[0]]['id'] in only]
     jobs.sort(key=lambda j: spec.SOUNDS[j[0]]['kind'] != 'music')
@@ -53,5 +53,11 @@ if __name__ == '__main__':
         for _, n, r, u in mine: print(f"{s['id']:18}{n:28}{r['seconds']:6}s {r['loud']:6} pk{r['peak']:5}  {r['low']:5}{r['mid']:6}{r['high']:6} small{r['small']:6}")
     credits = {}
     for *_, u in done: credits.update(u)
+    # A run of only some sounds keeps what an earlier run into the same folder made of the others.
+    if only and os.path.exists(f'{OUT}/list.json'):
+        old = json.load(open(f'{OUT}/list.json')); now = {s['id'] for s in out}
+        credits = {**old['credits'], **credits}
+        order = {s['id']: n for n, s in enumerate(spec.SOUNDS)}
+        out = sorted(out + [s for s in old['sounds'] if s['id'] not in now], key=lambda s: order[s['id']])
     json.dump(dict(sounds=out, credits=credits), open(f'{OUT}/list.json', 'w'), indent=1)
     print(sum(len(s['versions']) for s in out), 'clips,', len(out), 'sounds,', len(credits), 'recordings')
