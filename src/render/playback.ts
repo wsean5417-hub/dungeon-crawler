@@ -238,7 +238,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
       case 'stance': {
         const u = view.units.get(e.id);
         if (!u) break;
-        if (e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
+        if (e.facing && u.kind === 'crab') await scuttle(view, u, -Math.atan2(e.facing.y, e.facing.x));
+        else if (e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
         view.stance(e.id, e.now);
         if ((e.now === 'angry' || e.now === 'draw') && u.kind !== 'player' && isBoss(u.kind)) {
           on.phase(e.id);
@@ -542,6 +543,20 @@ function face(u: UnitView, x: number, z: number): void {
   u.body.rotation.y = -Math.atan2(z - u.body.position.z, x - u.body.position.x);
 }
 
+/** A crab patters round on its feet, in little jerks, however far it has to turn. */
+async function scuttle(view: View, u: UnitView, to: number): Promise<void> {
+  const from = u.body.rotation.y;
+  const by = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  if (Math.abs(by) < 0.05) return;
+  const steps = Math.max(2, Math.round(Math.abs(by) / 0.4));
+  await view.tween(120 + Math.abs(by) * 190, (t) => {
+    u.body.rotation.y = from + by * (t - Math.sin(t * steps * Math.PI * 2) / (steps * Math.PI * 2.6));
+    u.body.position.y = Math.abs(Math.sin(t * steps * Math.PI)) * 0.03;
+  });
+  u.body.rotation.y = to;
+  u.body.position.y = 0;
+}
+
 async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110, hop = 0.1): Promise<void> {
   if (!u || !path.length) return;
   const points = [{ x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 }, ...path];
@@ -553,7 +568,8 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
     const b = points[i + 1]!;
     if (i !== segment) {
       segment = i;
-      face(u, b.x + 0.5, b.y + 0.5);
+      // Crabs go sideways, still looking where they looked before.
+      if (u.kind !== 'crab') face(u, b.x + 0.5, b.y + 0.5);
     }
     view.place(u, a.x + (b.x - a.x) * (at - i), a.y + (b.y - a.y) * (at - i));
     // Up and over low crates. Ghosts go through them.
@@ -565,7 +581,19 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
   view.place(u, end.x, end.y);
 }
 
-async function attack(
+/** A crab turns to whoever it pinches first, and then back again. */
+async function attack(...a: Parameters<typeof blow>): Promise<void> {
+  const [view, id, , hit] = a;
+  const [u, at] = [view.units.get(id), view.units.get(hit.target)?.body.position];
+  if (u?.kind !== 'crab' || !at) return blow(...a);
+  const { x, z } = u.body.position;
+  const home = u.body.rotation.y;
+  await scuttle(view, u, -Math.atan2(at.z - z, at.x - x));
+  await blow(...a);
+  if (view.units.get(id) === u) await scuttle(view, u, home);
+}
+
+async function blow(
   view: View,
   id: string,
   style: 'sword' | 'gun' | 'bite' | 'throw',

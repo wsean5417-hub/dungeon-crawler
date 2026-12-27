@@ -65,10 +65,10 @@ show.forEach((name, i) => {
   const build: Build = old ? (variant === 'smasher' ? 'brute' : variant === 'charger' || variant === 'flanker' ? 'crawler' : 'person') : kind === 'mound' || kind === 'prop' ? 'statue' : buildOf(kind, Number(variant));
   const pose = new Pose(build);
   (pose as unknown as { own: number }).own = i * 3.7;
-  pose.update(time * 1000, 0, 0, 0);
+  pose.update(time * 1000, 0, 0, 0, 0);
   if (ask.get('walk')) {
     let x = 0;
-    for (let k = 0; k < 40; k++) pose.update(time * 1000, 0.05, (x += Number(ask.get('walk')) * 0.04), 0);
+    for (let k = 0; k < 40; k++) pose.update(time * 1000, 0.05, (x += Number(ask.get('walk')) * 0.04), 0, 0);
   }
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox!;

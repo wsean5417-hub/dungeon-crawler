@@ -562,7 +562,7 @@ void main() {
     const alive = airy || (!this.reducedMotion && this.units.size > 0);
     // Enough for smoke, or just for the poses of those standing about.
     this.calm = Math.max(this.covered ? 400 : airy ? 30 : 78, this.rest);
-    if (!this.reducedMotion) for (const { pose, body } of this.units.values()) pose.update(now, Math.min(0.1, (now - this.posed) / 1000), body.position.x, body.position.z);
+    if (!this.reducedMotion) for (const { pose, body } of this.units.values()) pose.update(now, Math.min(0.1, (now - this.posed) / 1000), body.position.x, body.position.z, body.rotation.y);
     this.posed = now;
     // Nobody moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
     this.renderer.shadowMap.autoUpdate = this.stale && (!this.orbit || this.filming);

@@ -53,10 +53,9 @@ const BENDS: Record<Build, string> = {
   big: larger(TALLER.big!),
   huge: larger(TALLER.huge!),
   bug: BUG,
-  // Goes sideways, snapping its claws.
-  crab: `${BUG}
-p.y += body * max(0., sin(beat * 3. + side)) * .05 * smoothstep(.45, .6, q.x) * smoothstep(.3, .4, q.y);
-p.xz = turn(p.xz, vec2(0.), walk * 1.57);`,
+  // Its legs reach out to the sides, because that is where it goes. It snaps its claws.
+  crab: `${BUG.replace('p.x += reach * walk', 'p.z += reach * walk')}
+p.y += body * max(0., sin(beat * 3. + side)) * .05 * smoothstep(.45, .6, q.x) * smoothstep(.3, .4, q.y);`,
   // Stands on her legs. The swollen back swells and sinks, and the wings shiver.
   queen: `
 p.yz = mix(p.yz, turn(p.yz, vec2(1.18, .1 * side), side * sin(beat * 23. + p.x * 2.) * (.1 + .3 * walk)), loose);
@@ -208,7 +207,7 @@ export class Pose {
   held = false;
   /** So that no two breathe together. */
   private readonly own = Math.random() * 60;
-  private last: { x: number; z: number } | null = null;
+  private last: { x: number; z: number; yaw: number } | null = null;
 
   constructor(readonly build: Build) {
     const { material } = this;
@@ -244,7 +243,6 @@ if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fad
 #include <emissivemap_fragment>`)
           .replace('#include <opaque_fragment>', 'if (fade > 0.) outgoingLight = outgoingLight * (1. - fade * .7) + ember * smoothstep(.055, 0., left);\n#include <opaque_fragment>');
       }
-      if (build === 'crab') s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.xz = turn(objectNormal.xz, vec2(0.), walk * 1.57);');
     };
     if (!this.rig) return;
     const { bones, rigged, curl } = this.rig;
@@ -265,10 +263,12 @@ if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fad
     this.rig?.rest();
   }
 
-  /** `x` and `z` are where it stands now. */
-  update(now: number, dt: number, x: number, z: number): void {
-    const far = this.last ? Math.hypot(x - this.last.x, z - this.last.z) : 0;
-    this.last = { x, z };
+  /** `x` and `z` are where it stands now, and `yaw` which way it faces. */
+  update(now: number, dt: number, x: number, z: number, yaw: number): void {
+    // A crab's feet have to patter round when it turns on the spot.
+    const round = this.last && this.build === 'crab' ? Math.abs(yaw - this.last.yaw) : 0;
+    const far = this.last ? Math.hypot(x - this.last.x, z - this.last.z) + (round < 0.6 ? round * 1.3 : 0) : 0;
+    this.last = { x, z, yaw };
     // A long jump is an undo or a shove, not a step.
     const walking = far > 0.001 && far < 0.8 && !this.held;
     if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : this.build === 'egg' ? 2 : this.build === 'stilts' ? 1.3 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
