@@ -277,6 +277,22 @@ describe('the Twins', () => {
     const two = hp(end(room([['twin', 5, 4], ['twin', 3, 4]])).state);
     expect(20 - two).toBeGreaterThan(2 * (20 - one));
   });
+  it('runs at whoever is far away, but is too out of breath to punch', () => {
+    const far = room([['twin', 10, 4], ['twin', 4, 0]]);
+    foe(far, 1).stunned = true;
+    const r = end(far);
+    expect(distance(foe(r.state), { x: 10, y: 4 })).toBe(ENEMY.twin.move + BOSS.twin.run);
+    // Right beside you after a run, and nothing happens yet.
+    const near = room([['twin', 8, 4], ['twin', 11, 7]]);
+    foe(near, 1).stunned = true;
+    const s = end(near);
+    expect(rings(foe(s.state), { x: 4, y: 4 })).toBe(1);
+    expect(hp(s.state)).toBe(20);
+    // Close by, it walks and punches.
+    const close = room([['twin', 7, 4], ['twin', 11, 7]]);
+    foe(close, 1).stunned = true;
+    expect(hp(end(close).state)).toBe(20 - ENEMY.twin.damage);
+  });
   it('whoever is left gets angry, and leaps', () => {
     const s = ok(put(room([['twin', 5, 4], ['twin', 9, 4]]), 0, { hp: 3 }), slash()).state;
     expect(foe(s, 1).angry).toBe(true);

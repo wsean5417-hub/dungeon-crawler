@@ -54,6 +54,6 @@ export const ABOUT: Record<EnemyKind, string> = {
   queen: 'Dives at you, spits from afar, and lays eggs. Stand on an egg to squash it before it hatches.',
   commander: 'Calls in troops and guns, and shouts orders to whoever is left.',
   warden: 'His shield blocks all damage from the front, and turns slowly. Get round him or shove it aside. An attack that hits nobody leaves him open for a turn.',
-  twin: 'One throws the other at you if they stand close together, so keep them apart.',
+  twin: 'One throws the other at you if they stand close together, so keep them apart. They run if you are far away, but cannot punch on the turn they do.',
   foreman: 'Throws barrels with burning fuses. Set them off early, while he stands beside them. Any still burning explode when he dies.',
 };

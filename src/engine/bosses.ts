@@ -17,7 +17,7 @@ export const BOSS = {
   queen: { dive: 6, spit: 3, leap: 6, safe: 6 },
   commander: { barrage: 6, fires: 4, sabre: 6, lunge: 7 },
   warden: { bash: 8, quake: 7, thrown: 8, far: 6, rest: 1 },
-  twin: { fastball: 7, pincer: 2, rage: 3, rest: 2 },
+  twin: { fastball: 7, pincer: 2, rage: 3, rest: 2, run: 2 },
   foreman: { hammer: 8, shoulder: 5, fuse: 2 },
 } as const;
 
@@ -362,8 +362,13 @@ function twin(turn: Turn): void {
     me.clock = 0;
     return ready(turn, 'leap', cross(state, target));
   }
-  if (!closeIn(turn, target, move + (angry ? 1 : 0))) return;
-  const near = inReach(turn, target);
+  // Too far to punch: runs, and is out of breath when it gets there. Otherwise walking away would be all it takes. The last one leaps instead.
+  const pace = move + (angry ? 1 : 0);
+  const far = !angry && rings(me, target) > pace + 1;
+  // About to be thrown, so it stays where it can be picked up.
+  if (far && other?.trick === 'fastball' && rings(me, other) <= 2) return;
+  if (!closeIn(turn, target, far ? pace + BOSS.twin.run : pace)) return;
+  const near = far ? undefined : inReach(turn, target);
   if (near) hit(turn, near, damage + rage + (other && reaches(state, other, near) ? BOSS.twin.pincer : 0));
 }
 
