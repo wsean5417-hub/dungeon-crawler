@@ -235,7 +235,7 @@ export class Visor implements Overlay {
     this.app.dataset.level = String(level);
     this.glass.show(level);
     set(this.healthBox.firstElementChild as HTMLElement, String(hp));
-    set(this.healthBox.lastElementChild as HTMLElement, plates ? `Health, ${plates} armour` : `Health${WORDS[level]}`);
+    set(this.healthBox.lastElementChild as HTMLElement, plates ? (this.app.clientWidth > this.app.clientHeight ? `Health, ${plates} armour` : `+${plates} armour`) : `Health${WORDS[level]}`);
     set(this.shotsBox.firstElementChild as HTMLElement, String(shots));
     set(this.shotsBox.lastElementChild as HTMLElement, shots === 1 ? 'Shot' : 'Shots');
     const shape = [max, armour, of].join();

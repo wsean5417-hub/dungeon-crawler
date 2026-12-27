@@ -533,6 +533,9 @@
   & #moves.bonus {
     color: #ffd166;
   }
+  &.theirs #moves {
+    visibility: hidden;
+  }
 
   /* Weapons, beside whoever was chosen. */
   & #target {
@@ -773,6 +776,12 @@
     & #banner {
       font-size: 30px;
       padding-inline: 4%;
+    }
+  }
+  @media (orientation: portrait) and (max-width: 380px) {
+    & #moves {
+      gap: 5px;
+      font-size: 12.5px;
     }
   }
   /* Short as well: the hint lies over the far wall, or the floor would be too small to press. */

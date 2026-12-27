@@ -577,6 +577,7 @@ async function begin(fight: FightState, through?: number) {
   tip = locked(fight) || test ? '' : nextTip(fight);
   goalNote = fight.puzzle ? puzzleHint(fight.puzzle.kind, fight.goal) : fight.goal ? goalHint(fight.goal, me(fight).melee) : '';
   selected = null;
+  listed = '';
   hover = cursor = -1;
   aiming = throwing = bonus = false;
   aimTile = null;
