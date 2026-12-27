@@ -192,8 +192,8 @@ function sideWall(wall: Wall, lip: Stuff, right: boolean, w: number, from: numbe
   return [...parts, [slab(0.36, 0.14, to - from + 0.08, x, 1.54, middle + 0.09, 0.04), lip], [slab(0.08, 0.09, to - from, x + side * 0.19, 0.045, middle, 0.02), lip]];
 }
 
-/** Everything solid round the room. `doors` are the middles of the gaps in the right wall, and `entry` of the one in the left wall, if there is one. */
-export function realRoom(w: number, h: number, doors: number[], look: Look, entry: number | null): BufferGeometry {
+/** Everything solid round the room, and whatever `more` there is. `doors` are the middles of the gaps in the right wall, and `entry` of the one in the left wall, if there is one. */
+export function realRoom(w: number, h: number, doors: number[], look: Look, entry: number | null, more: Part[] = []): BufferGeometry {
   const { walls, lip, posts, lamp = hood } = THEMES[look.world];
   const parts: Part[] = [[plain(w + 0.9, 0.5, h + 0.9, w / 2, -0.3, h / 2), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
   const count = sectionsOf(w);
@@ -227,5 +227,5 @@ export function realRoom(w: number, h: number, doors: number[], look: Look, entr
     parts.push([plain(0.26, 0.02, 1.98, x, -0.045, z), ['#020303', 1, 0, 0, 0]]);
     for (const s of [-1, 1]) parts.push([slab(0.09, 0.07, 1.98, x + s * 0.17, -0.012, z, 0.015), posts]);
   }
-  return forge(parts);
+  return forge([...parts, ...more]);
 }

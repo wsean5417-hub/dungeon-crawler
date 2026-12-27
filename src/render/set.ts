@@ -32,6 +32,7 @@ import { Backdrop } from './outside';
 import { clearTop, haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
 import { groundOf, lay, type Plan } from './ground';
 import { HALL, lampsOf, LEFT, type Look, moodOf, propOf, realHall, realRoom, RIGHT, SECTION, sectionsOf, THEMES } from './theme';
+import { furnish, type Job, middleOf, shining, WHEELS, wheelOf } from './works';
 
 const TILES = GRID_W * GRID_H;
 const LAMPS = Math.ceil(GRID_W / SECTION);
@@ -78,6 +79,11 @@ export class StageSet {
   private readonly halls = this.many(new BufferGeometry(), this.solid, 3);
   private readonly ends = this.many(new BufferGeometry(), this.solid, 3);
   readonly gate = new Mesh(new BufferGeometry(), this.solid);
+  /** In puzzle rooms: what lights up and what turns once it is solved. */
+  private readonly glows = this.many(new BufferGeometry(), this.solid, 1);
+  private readonly wheels = this.many(new BufferGeometry(), this.solid, WHEELS.length);
+  private works: { on: boolean; since: number; turned: number; middle: number } | null = null;
+  private powers: number[] = [];
   private room: Mesh | null = null;
   private key = '';
   private world: WorldId | null = null;
@@ -85,7 +91,7 @@ export class StageSet {
   constructor(
     private readonly scene: Scene,
     renderer: WebGLRenderer,
-    still: boolean,
+    private readonly still: boolean,
   ) {
     this.effects = new Effects(still);
     this.backdrop = new Backdrop(still);
@@ -102,7 +108,7 @@ export class StageSet {
     this.contacts.renderOrder = 1;
     this.halo.renderOrder = 5;
     this.shafts.renderOrder = 6;
-    this.group.add(this.backdrop.mesh, this.contacts, this.halo, this.effects.group, this.shafts, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits, this.halls, this.ends, this.gate);
+    this.group.add(this.backdrop.mesh, this.contacts, this.halo, this.effects.group, this.shafts, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits, this.halls, this.ends, this.gate, this.glows, this.wheels);
     for (const m of [this.halls, this.ends, this.gate]) m.castShadow = m.receiveShadow = true;
     scene.add(this.group);
     scene.environment = this.environment.texture;
@@ -139,18 +145,30 @@ export class StageSet {
   }
 
   /** `standing` is where crates and barrels are, for the dark patch under each. */
-  show(look: Look, w: number, h: number, doors: number[], entry: number | null, standing: (Vec & { height: number })[], exhibits: Exhibit[]): void {
+  show(look: Look, w: number, h: number, doors: number[], entry: number | null, standing: (Vec & { height: number })[], exhibits: Exhibit[], job: Job | null = null): void {
     if (look.world !== this.world) this.backdrop.show(THEMES[(this.world = look.world)].outside);
     this.pave(look, { w, h, doors, entry });
-    const key = JSON.stringify([look.world, look.wall, look.light, w, h, doors, entry]);
+    const key = JSON.stringify([look.world, look.wall, look.light, w, h, doors, entry, job]);
     if (key !== this.key) {
       this.key = key;
       this.room?.geometry.dispose();
       if (this.room) this.group.remove(this.room);
-      this.room = new Mesh(realRoom(w, h, doors, look, entry), this.solid);
+      const { lip, posts } = THEMES[look.world];
+      const plan = { w, h, doors, entry };
+      this.room = new Mesh(realRoom(w, h, doors, look, entry, job ? furnish(look.world, job, plan, lip, posts, look.seed ?? 0) : []), this.solid);
+      const glows = job && shining(look.world, job, plan);
+      if (glows) {
+        this.glows.geometry = glows;
+        this.wheels.geometry = wheelOf(look.world);
+        this.room.geometry.addEventListener('dispose', () => glows.dispose());
+      }
       this.room.castShadow = this.room.receiveShadow = true;
       this.group.add(this.room);
     }
+
+    this.glows.count = job ? 1 : 0;
+    this.wheels.count = job ? WHEELS.length : 0;
+    this.works = job && { on: false, since: -1, turned: 0, middle: middleOf(w) };
 
     this.halls.geometry = realHall(look.world);
     this.ends.geometry = this.gate.geometry = propOf(look.world, 'door');
@@ -188,6 +206,8 @@ export class StageSet {
       this.shafts.setColorAt(n, new Color(m!.lamp));
     });
     this.dim();
+    this.powers = this.lamps.map((l) => l.intensity);
+    this.power(0);
     this.shafts.instanceMatrix.needsUpdate = true;
     if (this.shafts.instanceColor) this.shafts.instanceColor.needsUpdate = true;
     this.sun.color.set(mood.sky);
@@ -246,7 +266,7 @@ export class StageSet {
     const halls = StageSet.copy(this.halls);
     const ends = StageSet.copy(this.ends);
     for (const m of [halls, ends]) m.setMatrixAt(exit, matrix.makeScale(0, 0, 0));
-    old.add(halls, ends, ...[this.contacts, this.shafts, ...this.effects.marks()].filter((m) => m.count).map(StageSet.copy));
+    old.add(halls, ends, ...[this.contacts, this.shafts, this.glows, this.wheels, ...this.effects.marks()].filter((m) => m.count).map(StageSet.copy));
     for (const f of this.flares) if (f.visible) old.add(f.clone());
     for (const m of [this.room, this.ground]) if (m) old.add(m);
     this.room = this.ground = null;
@@ -286,6 +306,45 @@ export class StageSet {
     };
   }
 
+  /** Starts the machine of a puzzle room, or stops it. What was solved before anybody came in is running already. */
+  run(on: boolean, now: number): void {
+    const { works } = this;
+    if (!works || works.on === on) return;
+    works.on = on;
+    works.since = now;
+    if (!on || this.still || now < 0) this.power(on ? 1 : 0);
+  }
+  /** Lights and wheels, from 0 for dead to 1 for running. */
+  private power(t: number): void {
+    const { works } = this;
+    if (!works) return;
+    // It coughs twice before it catches.
+    const lit = t <= 0 || t >= 1 ? t : t < 0.34 ? (Math.sin(t * 74) > 0.35 ? 0.55 : 0.08) : 0.45 + 0.55 * ((t - 0.34) / 0.66);
+    this.glows.setMatrixAt(0, matrix.identity());
+    this.glows.setColorAt(0, new Color().setScalar(0.05 + 0.95 * lit));
+    this.glows.instanceColor!.needsUpdate = this.glows.instanceMatrix.needsUpdate = true;
+    this.lamps.forEach((l, i) => (l.intensity = this.powers[i]! * (0.86 + 0.34 * lit)));
+    this.turn(works);
+  }
+  private turn({ turned, middle }: { turned: number; middle: number }): void {
+    WHEELS.forEach(({ x, y, size, way }, i) => this.wheels.setMatrixAt(i, matrix.makeRotationZ(-turned * way).scale(new Vector3(size, size, 1)).setPosition(middle + x, y, 0.13)));
+    this.wheels.instanceMatrix.needsUpdate = true;
+  }
+  private last = 0;
+  /** Returns true while it is starting up. After that it turns slowly enough for fewer pictures. */
+  private work(now: number): boolean {
+    const { works } = this;
+    const gap = Math.min(0.12, (now - this.last) / 1000);
+    this.last = now;
+    if (!works?.on || this.still) return false;
+    const t = works.since < 0 ? 1 : Math.min(1, (now - works.since) / 2800);
+    works.turned += gap * 0.75 * t * t;
+    if (t < 1 || works.since > 0) this.power(t);
+    else this.turn(works);
+    if (t >= 1) works.since = -1;
+    return t < 1;
+  }
+
   /** For devices that cannot keep up even at the lowest resolution: no shadows, and one lamp in two. `dark` is only for the playtest: no lamps at all. */
   simplify(dark = false): void {
     this.sun.castShadow = false;
@@ -301,7 +360,8 @@ export class StageSet {
   /** Whatever moves by itself. */
   tick(now: number, movers: Parameters<Effects['tick']>[1]): boolean {
     this.backdrop.tick(now);
-    return this.effects.tick(now, movers);
+    const starting = this.work(now);
+    return this.effects.tick(now, movers) || starting;
   }
 
   /** Lights up the tiles that are not black in `colours`. */

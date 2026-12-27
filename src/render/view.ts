@@ -43,6 +43,7 @@ import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound, realShield } fr
 import { type Prop, realUnit, realWeapon, sizeAbove } from './real';
 import { type Exhibit, StageSet } from './set';
 import { HALL, LEFT, type Look, propOf, RIGHT } from './theme';
+import { complete, jobOf } from './works';
 
 const TILES = GRID_W * GRID_H;
 const DANGER = new Color(0xe5484d);
@@ -381,7 +382,7 @@ void main() {
       onDoor.position.x = slab.geometry.boundingBox!.min.x - 0.015;
     }
     const standing = [...state.crates.map((c) => ({ x: c.x, y: c.y, height: c.tall ? 1.4 : 0.75 })), ...state.barrels.map((b) => ({ x: b.x, y: b.y, height: BARREL_HEIGHT }))];
-    this.set.show(look, state.w, state.h, this.doorAt, exhibits.length ? null : state.entry, standing, exhibits);
+    this.set.show(look, state.w, state.h, this.doorAt, exhibits.length ? null : state.entry, standing, exhibits, jobOf(state.puzzle, state.puzzle?.start.crates ?? [], state.floor));
   }
 
   /** Moves the showroom's camera. */
@@ -1026,6 +1027,7 @@ void main() {
       }
     }
     for (const m of this.puzzleMeshes) m.visible = m.count > 0;
+    if (puzzle) this.set.run(complete(puzzle, crates, lit, this.w, this.h), puzzle.solved ? -1 : performance.now());
     this.invalidate();
   }
 
