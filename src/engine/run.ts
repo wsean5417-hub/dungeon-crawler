@@ -22,6 +22,8 @@ export interface Run {
   threat?: number;
   /** Worlds already cleared, oldest first. */
   past?: WorldId[];
+  /** Bosses already beaten, oldest first. */
+  bosses?: BossKind[];
   /** XP earned so far. */
   earned?: number;
   /** Where this room can be entered, if the one before it had two doors. */
@@ -53,7 +55,7 @@ export function nextWorld(run: Run, players: Recruit[]): Run {
   const fresh = WORLD_IDS.filter((w) => !past.includes(w));
   const pool = fresh.length ? fresh : WORLD_IDS.filter((w) => w !== past.at(-1));
   const world = pool[dice(mix(run.seed, 104))(pool.length)]!;
-  return { ...startRun(mix(run.seed, 105), players, level, world), threat: threat(level, players), past, earned: run.earned ?? 0 };
+  return { ...startRun(mix(run.seed, 105), players, level, world), threat: threat(level, players), past, bosses: [...(run.bosses ?? []), bossOf(run)], earned: run.earned ?? 0 };
 }
 
 /** What leaving a cleared room is worth to each player. */
@@ -81,9 +83,11 @@ function shuffled<T>(items: readonly T[], roll: (n: number) => number): T[] {
 /** What each sign means this run, by number. Players have to find out for themselves, so a server must never send this. */
 export const meanings = (seed: number): RoomKind[] => shuffled([...SAFER, ...HARDER], dice(mix(seed, 101)));
 
-/** Who waits at the end. The space station always has one of its own two, and any other world can have anybody. */
-export function bossOf({ seed, world = 'station' }: Pick<Run, 'seed' | 'world'>): BossKind {
-  const pool: BossKind[] = world === 'station' ? ['queen', 'commander'] : BOSSES.map((b) => b.kind);
+/** Who waits at the end. The space station always has one of its own two, and any other world can have anybody. Nobody comes twice until all have been beaten, and never twice in a row if that can be helped. */
+export function bossOf({ seed, world = 'station', bosses = [] }: Pick<Run, 'seed' | 'world' | 'bosses'>): BossKind {
+  const all: BossKind[] = world === 'station' ? ['queen', 'commander'] : BOSSES.map((b) => b.kind);
+  const fresh = all.filter((b) => !bosses.includes(b));
+  const pool = fresh.length ? fresh : all.filter((b) => b !== bosses.at(-1));
   return pool[dice(mix(seed, 103))(pool.length)]!;
 }
 

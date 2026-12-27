@@ -3,7 +3,7 @@ import { GOAL_HEALTH, LIVES } from '../src/engine/balance';
 import { isPuzzle, PUZZLES } from '../src/engine/puzzle';
 import { ROOMS } from '../src/engine/rooms';
 import type { WorldId } from '../src/engine/types';
-import { bossOf, enterRoom, behind, isHarder, loseLife, meanings, nextRoom, offer, startRun, type Run } from '../src/engine/run';
+import { bossOf, enterRoom, behind, isHarder, loseLife, meanings, nextRoom, nextWorld, offer, startCampaign, startRun, type Run } from '../src/engine/run';
 
 const solo = [{ id: 'p', name: '' }];
 const leave = (run: Run, hp: number, door = 0) => {
@@ -37,6 +37,19 @@ describe('a run', () => {
     // Never the last life, unless somebody was still standing.
     expect(loseLife({ ...run, lives: 1 }, { ...fight, enemies: [] })).toMatchObject({ lives: 1, status: 'playing', beaten: true });
     expect(loseLife({ ...run, lives: 1 }, fight)).toMatchObject({ lives: 0, status: 'over' });
+  });
+
+  it('never brings a boss back until all five have been beaten, nor twice in a row', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      let run = startCampaign(seed, solo);
+      const met: string[] = [];
+      for (let world = 0; world < 9; world++) {
+        met.push(bossOf(run));
+        run = nextWorld({ ...run, status: 'cleared' }, solo);
+      }
+      expect(new Set(met.slice(0, 5)).size).toBe(5);
+      expect(met.some((b, i) => b === met[i - 1])).toBe(false);
+    }
   });
 
   it('goes nowhere until the room has been left', () => {

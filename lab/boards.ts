@@ -239,7 +239,7 @@ function circuit(): [number, string] | null {
 /** Lamps two tiles apart, of which some are missing. */
 function lamps(): [number, string] | null {
   const rows = blank('.');
-  const count = late ? between(8, 9) : between(5, 7);
+  const count = late ? between(9, 10) : between(7, 8);
   const spots: Vec[] = [];
   while (spots.length < count) {
     const t = { x: 2 * roll(4), y: 2 * roll(4) };
@@ -252,13 +252,36 @@ function lamps(): [number, string] | null {
   const free = spots.filter(({ x, y }) => x < 6 && rows[y]![x + 2] !== '.' && !roll(5));
   for (const { x, y } of free.slice(0, 3)) rows[y]![x + 1] = '#';
   const steps = solve(`${join(rows)} 0`);
-  if (!steps || steps.length !== (late ? 4 : 3)) return null;
+  if (!steps || steps.length !== (late ? 5 : 4)) return null;
   const off = rows.flat().filter((c) => c === '0').length;
   // Pressing lamps that are off is what everyone tries first, so that has to be right: the answer
   // never needs one that is on. But it is never simply every lamp that is off either.
   const pressedOn = steps.filter(({ at }) => rows[at.y - INNER.y]![at.x - INNER.x] === '1').length;
   if (pressedOn || off <= steps.length) return null;
+  // Neither over in a moment nor a slog for somebody who just tries things.
+  const [least, most] = late ? [28, 50] : [12, 24];
+  const typical = stumble(rows);
+  if (typical < least || typical > most) return null;
   return [rnd(), `${join(rows)} ${steps.length}`];
+}
+
+/** How many presses it typically takes somebody who does not think ahead: they press what lights the most, and now and then anything. */
+function stumble(rows: string[][]): number {
+  const spots = rows.flatMap((r, y) => r.flatMap((c, x) => (c === '0' || c === '1' ? [{ x, y }] : [])));
+  const wired = spots.map((a) => spots.flatMap((b, i) => ([0, 2].includes(Math.abs(a.x - b.x) + Math.abs(a.y - b.y)) && (a.x === b.x || a.y === b.y) ? [i] : [])));
+  const all = Array.from({ length: 41 }, () => {
+    const on = spots.map(({ x, y }) => rows[y]![x] === '1');
+    let last = -1;
+    for (let n = 1; n <= 200; n++) {
+      const able = spots.map((_, i) => i).filter((i) => i !== last);
+      const gain = (i: number) => wired[i]!.reduce((g, j) => g + (on[j] ? -1 : 1), 0) + rnd() / 2;
+      last = rnd() < 0.25 ? able[roll(able.length)]! : able.map((i) => [gain(i), i] as const).reduce((a, b) => (b[0] > a[0] ? b : a))[1];
+      for (const j of wired[last]!) on[j] = !on[j];
+      if (on.every(Boolean)) return n;
+    }
+    return 200;
+  });
+  return all.sort((a, b) => a - b)[20]!;
 }
 
 const make = { crates, mirrors, ice, circuit, lamps }[kind];
