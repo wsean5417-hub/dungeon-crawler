@@ -1,6 +1,6 @@
 import { MeshDepthMaterial, type MeshStandardMaterial, RGBADepthPacking, Vector2 } from 'three';
 import { NOISE, realMaterial } from './real';
-import { Rig, RIG_CODE, rig } from './rig';
+import { CURL_CODE, Rig, RIG_CODE, rig } from './rig';
 
 /**
  * Makes one-piece models breathe, look about and walk, by bending them on the graphics card. Like clay figures
@@ -224,14 +224,14 @@ ${bendCode(build)}`)
 
       // Light falls on it the way it is turned.
       if (this.rig) {
-        Object.assign(s.uniforms, { bones: this.rig.bones, rigged: this.rig.rigged, limp: this.rig.limp });
+        Object.assign(s.uniforms, { bones: this.rig.bones, rigged: this.rig.rigged, limp: this.rig.limp, curl: this.rig.curl });
         s.vertexShader = s.vertexShader
-          .replace('#include <common>', `#include <common>\n${RIG_CODE}\n${DROOP(build)}`)
+          .replace('#include <common>', `#include <common>\n${RIG_CODE}\n${CURL_CODE}\n${DROOP(build)}`)
           .replace('glance *= 1. - walk;', 'glance *= (1. - walk) * (1. - rigged);')
           .replace('transformed = bend(position, about, surface.w < 0. ? 1. : 0.);', `float loosely = surface.w < 0. ? 1. : 0.;
-vec3 drawn = droop(position, loosely * limp);
+vec3 drawn = curled(droop(position, loosely * limp));
 transformed = mix(bend(rigTurn(drawn, 1.), about, loosely), rigTurn(drawn, 1.), limp);`)
-          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rigTurn(objectNormal, 0.);');
+          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rigTurn(curledNormal(objectNormal), 0.);');
         // The dead smoulder away in patches.
         Object.assign(s.uniforms, { fade: this.rig.fade, ember: this.rig.ember, singed: this.rig.singed });
         s.fragmentShader = s.fragmentShader
@@ -247,11 +247,11 @@ if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fad
       if (build === 'crab') s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.xz = turn(objectNormal.xz, vec2(0.), walk * 1.57);');
     };
     if (!this.rig) return;
-    const { bones, rigged } = this.rig;
+    const { bones, rigged, curl } = this.rig;
     this.depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
     this.depth.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { bones, rigged });
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG_CODE}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = rigTurn(position, 1.);');
+      Object.assign(s.uniforms, { bones, rigged, curl });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG_CODE}\n${CURL_CODE}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = rigTurn(curled(position), 1.);');
     };
   }
 

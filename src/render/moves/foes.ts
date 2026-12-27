@@ -4,6 +4,7 @@ import type { Vec } from '../../engine/types';
 import type { Pose4, Side } from '../rig';
 import { act, faceTo, facing, farTo, flash, handOf, type Key, letGo, mirror, mouthOf, thrown, tipOf } from './act';
 import { hurledLeft } from './shared';
+import { CURLED } from '../rig';
 import { bodyOf, gash, shoot, wayTo } from './hits';
 import type { Act, Move } from './types';
 
@@ -72,9 +73,9 @@ export function wounds(a: Act, much = 1, up = 0.2, aside = 0): void {
 const pounce: Move = (a) => does(a, stretch(a, [
   { at: 2, b: { at: [-0.12, -0.13, 0], tip: -0.1, headTip: 0.12, armR: [-0.7, 0.1], armL: [-0.7, 0.1], tail: [0.25, 0], jaw: 0.3 }, ease: 'out' },
   { at: 3, b: { at: [-0.14, -0.15, 0] } },
-  { at: 5, go: 0.1, up: 0.26, b: { at: [0, 0, 0], tip: -0.42, headTip: -0.15, tail: [-0.3, 0], splay: 0.2, footR: [0.08, 0, 0], footL: [0.08, 0, 0] }, ease: 'line' },
+  { at: 5, go: 0.02, up: 0.26, b: { at: [0, 0, 0], tip: -0.42, headTip: -0.15, tail: [-0.3, 0], splay: 0.2, footR: [0.08, 0, 0], footL: [0.08, 0, 0] }, ease: 'line' },
   // On your chest, and it bites.
-  { at: 6, go: 0.2, up: 0.27, b: { tip: -0.24, headTip: 0.2, armR: [0.75, 0], armL: [0.75, 0], footR: [0.2, 0, 0], footL: [0.2, 0, 0] }, ease: 'line' },
+  { at: 6, go: 0.06, up: 0.27, b: { tip: -0.24, headTip: 0.2, armR: [0.75, 0], armL: [0.75, 0], footR: [0.2, 0, 0], footL: [0.2, 0, 0] }, ease: 'line' },
   { at: 7, b: { headTurn: 0.3 } }, { at: 8, b: { headTurn: -0.3 } },
   { at: 10, go: 0, up: 0, b: { at: [0, -0.1, 0], tip: 0, headTip: 0, headTurn: 0, armR: [0, 0], armL: [0, 0], tail: [0, 0], splay: 0, footR: [0, 0, 0], footL: [0, 0, 0] }, ease: 'in' },
   { at: 12, rest: true },
@@ -264,7 +265,7 @@ class Hole {
   private readonly dark = new Mesh(new CircleGeometry(0.4, 22).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x050403 }));
   private readonly bits: Mesh[];
   constructor() {
-    const stone = new MeshStandardMaterial({ color: 0x6b6259, roughness: 0.95 });
+    const stone = new MeshStandardMaterial({ color: 0x8299ad, roughness: 0.6 });
     this.bits = Array.from({ length: 9 }, (_, i) => new Mesh(new BoxGeometry(0.2 + (i % 3) * 0.05, 0.07, 0.24 - (i % 2) * 0.06), stone));
     this.bits.forEach((b) => (b.castShadow = true));
     this.all.add(this.dark, ...this.bits);
@@ -376,7 +377,7 @@ const refill = (at: number): Key[] => [
 ];
 const overarm = (high = 0): Key[] => [{ at: 1, hip: [0, -0.05, 0], lean: 0.08 }, ...hurledLeft(4, high)];
 const underarm: Key[] = [
-  { at: 3, hip: [-0.04, -0.14, 0], turn: -0.25, twist: -0.4, lean: 0.22, footL: [0.14, 0, 0], footR: [-0.1, 0, 0.03], L: { p: [-0.36, 0.72, -0.36], way: [-0.6, 0.5, -0.1], free: true }, elbowL: [-0.4, 0.6, -0.6], ease: 'out' },
+  { at: 3, hip: [-0.04, -0.14, 0], turn: -0.25, twist: -0.4, lean: 0.22, footL: [0.14, 0, 0], footR: [-0.1, 0, 0.03], L: { p: [-0.52, 0.7, -0.32], way: [-0.6, 0.6, -0.1], free: true }, elbowL: [-0.5, -0.6, -0.4], ease: 'out' },
   { at: 4, twist: -0.46 },
   { at: 5, go: 0.05, hip: [0.02, -0.12, 0], turn: -0.05, twist: -0.05, lean: 0.18, footL: [0.24, 0, 0], L: { p: [0.12, 0.62, -0.34], way: [0.3, 1, 0], free: true }, elbowL: [-1, 0, -0.3], ease: 'in' },
   { at: 6, go: 0.08, hip: [0.05, -0.05, 0], turn: 0.1, twist: 0.15, lean: 0.04, footR: [0, 0, 0.03, 0.3], L: { p: [0.46, 0.98, -0.28], way: [-0.3, 1, 0], free: true }, ease: 'line' },
@@ -419,13 +420,13 @@ const reachesIn: Move = (a) => does(a, stretch(a, [
   // Draws itself up and far back, arms wide.
   { at: 3, go: -0.2, up: 0.16, tall: 1.12, b: { tip: -0.3, headTip: -0.4, armR: [-0.9, 1.15], armL: [-0.9, 1.15] }, ease: 'out' },
   { at: 5, go: -0.24, up: 0.2 },
-  { at: 7, go: 0.55, up: 0.02, tall: 0.98, b: { tip: 0.42, headTip: 0.05, armR: [0.3, 0.05], armL: [0.3, 0.05] }, ease: 'in' },
+  { at: 7, go: 0.38, up: 0.02, tall: 0.98, b: { tip: 0.2, headTip: -0.45, head: [-0.06, 0.02, 0], armR: [0.3, 0.05], armL: [0.3, 0.05], R: [0.1, 0, 0], L: [0.1, 0, 0] }, ease: 'in' },
   // In up to the elbows, and it feels about for something.
-  { at: 8, go: 0.66, b: { at: [0.05, 0, 0], armR: [0.2, -0.2], armL: [0.35, 0.2], headTurn: 0.3, headTip: -0.15 } },
-  { at: 10, go: 0.7, b: { armR: [0.4, 0.2], armL: [0.15, -0.2], headTurn: -0.3 } },
-  { at: 11, go: 0.68, b: { armR: [0.45, 0], armL: [0.45, 0], headTurn: 0 } },
+  { at: 8, go: 0.42, b: { at: [0.02, 0, 0], armR: [0.2, -0.2], armL: [0.35, 0.2], headTurn: 0.3 } },
+  { at: 10, go: 0.44, b: { armR: [0.4, 0.2], armL: [0.15, -0.2], headTurn: -0.3 } },
+  { at: 11, go: 0.42, b: { armR: [0.45, 0], armL: [0.45, 0], headTurn: 0 } },
   // And tears it out.
-  { at: 13, go: -0.16, up: 0.3, tall: 1.14, b: { at: [0, 0, 0], tip: -0.5, headTip: -0.7, armR: [0.3, 1.0], armL: [0.3, 1.0] }, ease: 'in' },
+  { at: 13, go: -0.16, up: 0.3, tall: 1.14, b: { at: [0, 0, 0], tip: -0.5, headTip: -0.7, head: [0, 0, 0], R: [0, 0, 0], L: [0, 0, 0], armR: [0.3, 1.0], armL: [0.3, 1.0] }, ease: 'in' },
   { at: 15, go: -0.2, up: 0.32 },
   { at: 20, go: 0, up: 0, rest: true },
 ], 7), 13, { on: { 7: () => { const p = bodyOf(a.target, a.to, 0.7); a.view.effects.puff(p.x, p.y, p.z, 0.3, 0.8, 0); void a.sting?.(); }, 10: () => void a.sting?.(), 13: () => { wounds(a, 1.2, 0.6); void a.view.shake(0.4); } } });
@@ -439,14 +440,14 @@ const lanceCharge: Move = (a) => does(a, [
   { at: 12, rest: true },
 ], 5, { on: { 5: () => { wounds(a, 1.1); void a.view.shake(0.3); }, 9: () => wounds({ ...a, u: a.u }, 0.6, 0.1) } });
 /** The sword that is taller than you, in both hands. */
-const SHOULDERED: Key = { at: 3, hip: [-0.04, -0.12, 0], turn: 0.35, twist: 0.5, lean: 0.08, footL: [0.12, 0, -0.06], footR: [-0.12, 0, 0.06], R: { p: [-0.02, 1.12, 0.36], way: [-0.5, 0.75, 0.45], free: true }, both: 1, ease: 'out' };
+const SHOULDERED: Key = { at: 3, hip: [-0.04, -0.12, 0], turn: 0.35, twist: 0.5, lean: 0.08, footL: [0.12, 0, -0.06], footR: [-0.12, 0, 0.06], R: { p: [0.02, 1.0, 0.28], way: [-0.5, 0.75, 0.45], free: true }, both: 1, on: [-0.12, 0, 0], ease: 'out' };
 const greatSweep = {
   'windup cleave': waits([{ at: 2, lean: 0.15, hip: [0, -0.06, 0] }, { ...SHOULDERED, at: 6, ease: 'soft' }, { at: 7 }]),
   cleave: ((a) => does(a, [
     SHOULDERED, { at: 4, twist: 0.6 },
     { at: 6, go: -0.24, hip: [0, -0.16, 0], turn: 0, twist: 0, lean: 0.22, footL: [0, 0, -0.06], footR: [-0.26, 0, 0.06], R: { p: [0.42, 0.95, 0.08], way: [0.95, 0.02, 0.2], free: true }, ease: 'in' },
     { at: 7, turn: -0.35, twist: -0.55, footR: [-0.26, 0, 0.06, 0.4], R: { p: [0.3, 0.92, -0.2], way: [0.3, 0, -0.95], free: true }, ease: 'line' },
-    { at: 8, twist: -0.7 }, { at: 10 }, { at: 14, rest: true },
+    { at: 8, twist: -0.7 }, { at: 10 }, { at: 14, both: 0, rest: true },
   ], 6, { trail: [{ side: 'R', from: 4, to: 7, root: 0.4 }], on: { 6: () => { void a.view.shake(0.8); wounds(a, 1.5, 0.2, -1); } } })) as Move,
 };
 // The jungle.
@@ -459,24 +460,22 @@ export function rolls(frames: number, turns: number, h: number, from: number, ex
   });
 }
 /** Plates shut over legs and head, so that nothing sticks out of the ball. */
-const BALL: Pose4 = { at: [0.1, 0, 0], splay: -1.35, head: [-0.2, -0.02, 0], headTip: 1.1, footR: [0, 0.2, -0.16], footL: [0, 0.2, 0.16] };
-/** How high the middle of that ball is when it lies on the floor. */
-const ROUND = 0.4;
+const BALL: Pose4 = { at: [0, 0, 0], tip: 0, turn: 0, roll: 0, head: [0, 0, 0], headTip: 0, headTurn: 0, armR: [0, 0], armL: [0, 0], footR: [0, 0, 0], footL: [0, 0, 0], splay: 0, curl: 1 };
 const bowl: Move = async (a) => {
   const dest = a.path[0]!;
   const far = farTo(a.u, dest);
   const long = Math.max(4, Math.round(far * 1.7));
   const wait = 6;
-  const lies = 0.06;
   const keys: Key[] = [
-    // Like an armadillo: the nose goes down and in, the back comes up over it.
-    { at: 2, b: { at: [-0.05, 0.03, 0], headTip: 0.4, tip: 0.1 } }, { at: 4, up: lies, b: { ...BALL, tip: 0 }, ease: 'in' },
-    { at: 5, go: -0.12, fall: [-0.3, 0, 0], up: lies + 0.02 }, { at: wait, go: 0, up: lies, fall: [0, 0, 0], ease: 'in' },
-    ...rolls(long, Math.max(1, Math.round(far / (ROUND * 6.28))), ROUND, wait, () => ({ up: lies })),
+    // Like an armadillo: the nose goes down and in, the legs are gone, and the plates close over them.
+    { at: 2, b: { at: [-0.05, 0.03, 0], headTip: 0.6, tip: 0.12, splay: -0.3 } }, { at: 3, b: { curl: 0.45, headTip: 0.9 }, ease: 'in' }, { at: 4, b: BALL, ease: 'in' },
+    // Rocks back once, and off it goes.
+    { at: 5, go: 0.13, fall: [-0.4, 0, 0], up: 0.025 }, { at: wait, go: 0, up: 0, fall: [0, 0, 0], ease: 'in' },
+    ...rolls(long, Math.max(1, Math.round(far / (CURLED * 6.28))), CURLED, wait),
   ];
   const end = wait + long;
   // A whole number of turns, so it can go on from none.
-  keys.push({ at: end + 0.01, fall: [0, 0, 0], go: 0, up: lies, ease: 'line' }, { at: end + 2, up: 0, b: { at: [0.04, -0.06, 0], head: [0, 0, 0], tip: 0.08, splay: 0.2, headTip: -0.2, footR: [0, 0, 0.05], footL: [0, 0, -0.05] }, ease: 'out' }, { at: end + 3, b: { headTurn: 0.3 } }, { at: end + 4, b: { headTurn: -0.3 } }, { at: end + 7, rest: true });
+  keys.push({ at: end + 0.01, fall: [0, 0, 0], go: 0, up: 0, ease: 'line' }, { at: end + 1, b: { curl: 1 } }, { at: end + 2, b: { curl: 0.45 } }, { at: end + 3, b: { at: [0.04, -0.06, 0], curl: 0, tip: 0.08, splay: 0.2, headTip: -0.2 }, ease: 'out' }, { at: end + 4, b: { headTurn: 0.3 } }, { at: end + 5, b: { headTurn: -0.3 } }, { at: end + 8, rest: true });
   const met = wait + Math.max(1, Math.round(long * (a.target ? Math.min(1, Math.max(0.3, (farTo(a.u, { x: a.target.body.position.x - 0.5, y: a.target.body.position.z - 0.5 }) - 0.5) / Math.max(1, far))) : 1)));
   const on: Record<number, () => void> = {};
   for (let i = wait; i < end; i++) on[i] = () => dustAt(a, 0.12, -0.3);

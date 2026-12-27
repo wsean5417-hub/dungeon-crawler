@@ -155,6 +155,8 @@ const GUN_PARTS: Record<GunKind | 'rifle' | 'carbine', () => Part[]> = {
 const grenadeParts = (): Part[] => [
   [ball(0.085, 0, 0.085, 0, [1, 1.15, 1]), ['#3f4a34', 0.6, 0.3, 0, 0.7]],
   ...[0.05, 0.1, 0.15].map((y): Part => [at(new TorusGeometry(0.083 - Math.abs(y - 0.1) * 0.25, 0.007, 6, 24).rotateX(Math.PI / 2), 0, y, 0), ['#2b3325', 0.6, 0.4, 0, 0.2]]),
+  // Lit, so that one lying on the floor is easy to see.
+  [at(new TorusGeometry(0.087, 0.012, 6, 24).rotateX(Math.PI / 2), 0, 0.1, 0), glow('#ff5a3c', 4)],
   [taper(V(0, 0.17, 0), V(0, 0.225, 0), 0.03, 0.026), STEEL],
   [slab(0.02, 0.12, 0.03, 0.05, 0.16, 0, 0.008), STEEL],
   [at(new TorusGeometry(0.026, 0.005, 6, 16), -0.05, 0.215, 0), STEEL],

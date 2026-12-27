@@ -217,7 +217,8 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
     /** The hand that holds it, if one does. */
     let holds: Side | null = null;
     if (about) {
-      let nearest = heavy ? 0.4 : 0.17;
+      // A big thing has its middle further from the hand.
+      let nearest = heavy ? 0.4 : g.userData.grip ? 0.32 : 0.17;
       for (const s of ['R', 'L'] as const) {
         const far = arms[s]?.to.distanceTo(about) ?? Infinity;
         if (far < nearest) [holds, nearest] = [s, far];
@@ -263,6 +264,9 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
     if (!one?.grip || !other || other.grip) continue;
     const v = other.to.clone().applyMatrix4(one.grip.clone().invert());
     if (Math.hypot(v.y, v.z) < 0.13 && v.x < one.tip) skeleton.both = true;
+    // Or it is drawn as taking hold of that very thing.
+    const grip = V(0, 0, 0).setFromMatrixPosition(one.grip);
+    if (own.some((o) => !o.item && o.about && o.about.distanceTo(grip) < 0.01 && o.min.clone().add(o.max).multiplyScalar(0.5).distanceTo(other.to) < 0.16)) skeleton.both = true;
   }
 
   const [hipY, kneeY, ankleY] = [like.leg.hip.y, like.leg.knee.y, like.leg.ankle.y];
@@ -313,6 +317,21 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
 }
 
 /** Goes into a vertex shader, before the bends. */
+/** The size of a beetle that has rolled up. */
+export const CURLED = 0.31;
+/** Shell all round a ball, and the legs in it. Runs before the bones do. */
+export const CURL_CODE = `
+uniform float curl;
+vec3 curled(vec3 p) {
+  if (curl <= 0.) return p;
+  vec3 d = (p - vec3(0., .33, 0.)) / vec3(1.25, 1., 1.);
+  float far = max(length(d), .001);
+  bool leg = int(bone.x + .5) == ${FOOT.R} || int(bone.x + .5) == ${FOOT.L};
+  float r = leg ? min(far, .12) : ${CURLED} * (.9 + .1 * smoothstep(.1, .45, far));
+  return mix(p, vec3(0., ${CURLED}, 0.) + d / far * r, curl);
+}
+vec3 curledNormal(vec3 n) { return curl <= 0. ? n : mix(n, normalize(position - vec3(0., .33, 0.)), curl * .75); }
+`;
 export const RIG_CODE = `
 uniform vec4 bones[${BONES * 3}];
 uniform float rigged;
@@ -404,11 +423,13 @@ export interface Pose4 {
   fuse?: number;
   /** How long its rotors have been off, in seconds. */
   apart?: number;
+  /** 1 is rolled up into a ball, with everything inside. The middle of it is `CURLED` above the floor. */
+  curl?: number;
 }
 const N = 60;
 /** The same for those who are not like a person. The two are told apart by how long they are. */
 const M = 48;
-const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37, fuse: 38, apart: 39 } as const;
+const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37, fuse: 38, apart: 39, curl: 40 } as const;
 const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46, apart: 50, empty: 51, on: 53, palms: 56 } as const;
 export type Numbers = Float64Array;
 
@@ -584,6 +605,8 @@ export class Rig {
   readonly singed = { value: 0 };
   /** 1 once nothing moves by itself any more: no breath, no beating wings. */
   readonly limp = { value: 0 };
+  /** Rolled up: see `Pose4`. */
+  readonly curl = { value: 0 };
   /** Where what is held ended up: takes a point of it, along its own sides, to the model. */
   readonly holds: Record<Side, Matrix4> = { R: new Matrix4(), L: new Matrix4() };
   /** The most that a hand or foot could not reach, for finding stances that are impossible. */
@@ -602,6 +625,7 @@ export class Rig {
     this.fade.value = 0;
     this.singed.value = 0;
     this.limp.value = 0;
+    this.curl.value = 0;
   }
 
   set(sk: Skeleton, given: Numbers): void {
@@ -747,6 +771,7 @@ export class Rig {
     on(HEAD, body, b.head, n[BT.headTurn]!, n[BT.headTip]!, three(BT.head));
     on(JAW, all[HEAD]!, b.jaw, 0, n[BT.jaw]!);
     on(TAIL, body, b.tail, n[BT.tail + 1]!, n[BT.tail]!);
+    this.curl.value = n[BT.curl]!;
     const burnt = n[BT.fuse]!;
     if (burnt && b.tail) {
       const { x, y, z } = b.tail;
@@ -761,6 +786,7 @@ export class Rig {
       const foot = three(BT[s === 'R' ? 'footR' : 'footL']);
       joint(all[FOOT[s]]!, spare[1]!.set(b.feet.x, b.feet.y, b.feet.z * sign(s)), 0, 0, -n[BT.splay]! * sign(s), foot[0] - n[BT.go]!, foot[1], foot[2] - n[BT.aside]!);
     }
+    if (this.curl.value > 0.5) for (const s of ['R', 'L'] as const) all[FOOT[s]]!.copy(body);
     this.topple(three(BT.fall), n[BT.tall]!);
     if (n[BT.apart]! > 0) this.throwOff(n[BT.apart]!, n[BT.up]!, sk.by);
     this.head.copy(b.mouth).applyMatrix4(all[HEAD]!);

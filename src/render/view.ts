@@ -39,7 +39,7 @@ import { Outline } from './outline';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId } from '../engine/worlds';
 import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound, realShield } from './foes';
-import { type Prop, realUnit } from './real';
+import { type Prop, realUnit, realWeapon } from './real';
 import { type Exhibit, StageSet } from './set';
 import { HALL, LEFT, type Look, propOf, RIGHT } from './theme';
 
@@ -197,7 +197,7 @@ export class View {
   private readonly outlined = new Outline(0x8fe8d6);
   /** Goes round the tile the pointer is on, in no colour that means anything else. */
   private readonly pointer = new Outline(0xffffff, true);
-  private readonly grenades = new InstancedMesh(new SphereGeometry(0.11, 12, 8), new MeshBasicMaterial({ color: 0xff5a3c }), 8);
+  private readonly grenades = new InstancedMesh<BufferGeometry>(new BufferGeometry(), new MeshBasicMaterial(), 8);
   private grenadeList: Vec[] = [];
   private readonly set: StageSet;
   /** Everything that looks different in every world. */
@@ -262,6 +262,8 @@ void main() {
     this.renderer.toneMappingExposure = 1.2;
     this.set = new StageSet(this.scene, this.renderer, this.reducedMotion);
     this.pointer.mesh.renderOrder = 5.6;
+    this.grenades.geometry = realWeapon('grenade').clone().translate(0, -0.1, 0).scale(1.3, 1.3, 1.3);
+    this.grenades.material = this.set.solid;
     this.scene.add(this.grenades, this.outlined.mesh, this.pointer.mesh);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -1091,7 +1093,7 @@ void main() {
     const up = at?.y ?? 0.7;
     this.setGrenades([...landed, to]);
     await this.tween(420, (t) => {
-      this.grenades.setMatrixAt(landed.length, matrix.makeTranslation(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * 1.3 + (0.12 - up) * t, z + (to.y + 0.5 - z) * t));
+      this.grenades.setMatrixAt(landed.length, matrix.makeRotationZ(-t * 14).setPosition(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * 1.3 + (0.12 - up) * t, z + (to.y + 0.5 - z) * t));
       this.grenades.instanceMatrix.needsUpdate = true;
     });
     this.setGrenades([...landed, to]);
