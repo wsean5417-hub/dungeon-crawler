@@ -10,7 +10,7 @@ interface Tip {
 /** Most useful first: something new in the room beats a general tip. */
 const TIPS: Tip[] = [
   { fits: (s) => s.enemies.some((e) => e.kind === 'queen'), text: 'Stand on an egg to squash it before it hatches.' },
-  { fits: (s) => s.alertedAt === null, text: 'They have not noticed you. Keep off the eyes, and get into position before you strike.' },
+  { fits: (s) => s.alertedAt === null, text: 'They have not noticed you. Strike from hiding for extra damage, or slip past them to the open door.' },
   { fits: (s) => s.barrels.some((b) => b.leaves === 'fire') && s.enemies.some((e) => ENEMY[e.kind].weak === 'fire'), text: 'Everything in the jungle is weak to fire. It takes more damage from fuel barrels, and burns harder.' },
   { fits: (s) => s.barrels.some((b) => b.leaves === 'water') && s.enemies.some((e) => ENEMY[e.kind].weak === 'water'), text: 'Everything in the volcano is weak to water. Burst a water barrel beside it, or shove it into a puddle.' },
   { fits: (s) => s.barrels.length > 0 && s.enemies.some((e) => e.kind === 'trooper'), text: 'Barrels explode when hit, and fuel ones break crates. Troopers will shoot one beside you.' },

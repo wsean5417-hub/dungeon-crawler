@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMY, GRID_H, GRID_W, PLAYER, READY, WEAPONS } from '../src/engine/balance';
+import { ENEMY, GRID_H, GRID_W, PLAYER, READY, WEAPONS, XP } from '../src/engine/balance';
 import { threatened } from '../src/engine/ai';
 import { applyAction, intoPassage, previewAttack } from '../src/engine/fight';
 import { blockedTiles, cone, cratesOnly, distanceField, ground, inCover, noticed, risky, sees, tileIndex, touching, UNREACHED } from '../src/engine/grid';
 import { createFight, isScenarioId, SCENARIOS } from '../src/engine/scenarios';
+import { startCampaign, xpFor } from '../src/engine/run';
 import { dice } from '../src/engine/random';
 import { makeRoom, ROOMS } from '../src/engine/rooms';
 import type { Enemy, EnemyKind, FightState, FloorKind, GoalKind, Nature, RoomKind, ScenarioId, Vec } from '../src/engine/types';
@@ -557,6 +558,9 @@ describe('barrels', () => {
     expect(ok(lit, { type: 'move', x: 5, y: 4 }).state.players[0]!.burning).toBe(0);
     const out = ok(ok(lit, { type: 'move', x: 3, y: 7 }).state, { type: 'end' });
     expect(out.events.filter((e) => e.type === 'burn')).toHaveLength(1);
+    // Running through it is enough.
+    const wet = { ...lit, floor: [3, 4, 5].map((y) => ({ x: 4, y, kind: 'water' as const, left: null })) };
+    expect(ok(wet, { type: 'move', x: 6, y: 4 }).state.players[0]!.burning).toBe(0);
     // Going past goes round.
     expect(ok(s, { type: 'move', x: 4, y: 4 }).state.players[0]!.burning).toBe(0);
   });
@@ -686,12 +690,13 @@ describe('unaware enemies', () => {
     expect(caught).toBeGreaterThan(10);
   });
 
-  it('wake when a player comes close, which cannot be undone', () => {
+  it('wake when a player comes close to them, which cannot be undone', () => {
     const s = ok(ok(quiet(0), { type: 'move', x: 2, y: 4 }).state, { type: 'move', x: 3, y: 4 }).state;
     expect(s.alertedAt).toBeNull();
     s.players[0]!.ap = 1;
     const r = ok(s, { type: 'move', x: 5, y: 4 });
-    expect(r.events.at(-1)).toEqual({ type: 'alert', ids: ['e0', 'e1'] });
+    expect(r.events.at(-1)).toEqual({ type: 'alert', ids: ['e0'] });
+    expect(r.state.enemies.map((e) => e.unaware)).toEqual([undefined, true]);
     expect(reason(r.state, { type: 'undo' })).toBe('Nothing to undo');
     expect(ok(r.state, { type: 'end' }).state.players[0]!.hp).toBe(16);
   });
@@ -716,10 +721,72 @@ describe('unaware enemies', () => {
     expect(ok(s, { type: 'move', x: 2, y: 1 }).state.alertedAt).toBe(1);
   });
 
-  it('all wake at the first attack', () => {
-    const r = ok(quiet(2), { type: 'attack', weapon: 'gun', target: 'e0' });
-    expect(r.state.alertedAt).toBe(1);
-    expect(r.events.filter((e) => e.type === 'alert')).toHaveLength(1);
+  /** One in the middle, one close to it, one further off, and one at the far end. */
+  const crowd = () => {
+    const s = arena([1, 4], [['trooper', 6, 4], ['crawler', 8, 5], ['crawler', 10, 5], ['trooper', 9, 0]]);
+    s.alertedAt = null;
+    s.foes = 4;
+    return s;
+  };
+  const awake = (s: FightState) => s.enemies.filter((e) => s.alertedAt !== null && !e.unaware).map((e) => e.id);
+
+  it('wake when hit, along with whoever stands close to them, and take half as much again until then', () => {
+    const r = ok(crowd(), { type: 'attack', weapon: 'gun', target: 'e0' });
+    expect(awake(r.state)).toEqual(['e0', 'e1']);
+    expect(r.state.enemies[0]!.hp).toBe(ENEMY.trooper.hp - WEAPONS.gun.damage * 1.5);
+    expect(ok(r.state, { type: 'attack', weapon: 'gun', target: 'e0' }).events.some((e) => e.type === 'alert')).toBe(false);
+    // The others go on as before.
+    const later = ok(r.state, { type: 'end' }).state;
+    expect(awake(later)).toEqual(['e0', 'e1']);
+  });
+
+  it('hear shots and explosions close by', () => {
+    const s = crowd();
+    s.players[0]!.x = 5;
+    s.players[0]!.y = 1;
+    expect(awake(ok(s, { type: 'attack', weapon: 'gun', target: 'e0' }).state)).toEqual(['e0', 'e1', 'e3']);
+  });
+
+  it('do not see over a crate that you are behind', () => {
+    const s = arena([0, 4], [['trooper', 6, 4]], [[4, 4]]);
+    s.alertedAt = null;
+    expect([noticed(s)[tileIndex(3, 4)], noticed(s)[tileIndex(3, 3)]]).toEqual([0, 1]);
+  });
+
+  it('settle once everyone who noticed you is dead', () => {
+    const s = crowd();
+    s.enemies[0]!.hp = 4;
+    s.enemies.splice(1, 1);
+    const { state } = ok(s, { type: 'attack', weapon: 'gun', target: 'e0' });
+    expect([state.alertedAt, state.enemies.length, state.status]).toEqual([null, 2, 'fighting']);
+  });
+
+  it('can be slipped past, but not while anyone has noticed you, and only the dead pay', () => {
+    const s = crowd();
+    s.players[0]!.x = 8;
+    s.players[0]!.y = 7;
+    s.exits = [{ id: 'door', tiles: [{ x: 9, y: 6 }, { x: 9, y: 7 }] }];
+    s.enemies = s.enemies.filter((e) => e.id === 'e3' || e.id === 'e0').map((e) => ({ ...e, x: e.id === 'e0' ? 1 : 9, y: 0 }));
+    const out = ok(s, { type: 'exit', exit: 'door' }).state;
+    expect([out.status, out.enemies.length]).toEqual(['left', 2]);
+    const run = startCampaign(5, team(1));
+    expect([xpFor(run, out), xpFor(run, { ...out, enemies: [] })]).toEqual([XP.room / 2, XP.room]);
+    s.alertedAt = 1;
+    expect(reason(s, { type: 'exit', exit: 'door' })).not.toBe('ok');
+    s.alertedAt = null;
+    s.enemies[0]!.kind = 'queen';
+    expect(reason(s, { type: 'exit', exit: 'door' })).not.toBe('ok');
+  });
+
+  it('nearly always leave a hidden way to the door', () => {
+    let open = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const s = makeRoom(1 + (seed % 5), 'quiet', seed, team(1));
+      const seen = noticed(s);
+      const way = distanceField(s.players[0]!, ground(s).map((b, i) => (seen[i] ? 1 : b)));
+      if (s.exits.some((e) => e.tiles.some((t) => way[tileIndex(t.x, t.y)] !== UNREACHED))) open++;
+    }
+    expect(open).toBeGreaterThan(97);
   });
 });
 

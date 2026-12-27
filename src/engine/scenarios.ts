@@ -204,6 +204,7 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
       return enemy;
     }),
     round: 1,
+    foes: layout.enemies.length,
     alertedAt: layout.quiet || sneaking ? null : 1,
     status: 'fighting',
     entry: layout.entry ?? layout.h / 2,

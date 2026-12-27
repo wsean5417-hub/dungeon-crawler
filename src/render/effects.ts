@@ -295,8 +295,10 @@ export class Effects {
   }
 
   /** Something goes up: a barrel, or a grenade when `leaves` is null. */
-  bang(x: number, y: number, leaves: FloorKind | null): void {
-    if (leaves === null || leaves === 'fire') {
+  /** One that reaches fewer than the 9 `tiles` around it blackens only those. */
+  bang(x: number, y: number, leaves: FloorKind | null, tiles?: Vec[]): void {
+    if (tiles && !tiles.some((t) => t.x !== x && t.y !== y)) this.char(tiles);
+    else if (leaves === null || leaves === 'fire') {
       this.blasts.set(y * GRID_W + x, { x, y, at: this.time.value });
       this.mark();
     }

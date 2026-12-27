@@ -61,7 +61,9 @@ export function nextWorld(run: Run, players: Recruit[]): Run {
 /** What leaving a cleared room is worth to each player. */
 export function xpFor(run: Run, fight: FightState): number {
   const more = 1 + ((run.level ?? 1) - 1) * XP.more;
-  return Math.round(((run.room === ROOMS ? XP.boss : XP.room) + (fight.goal?.status === 'won' ? XP.goal : 0)) * more);
+  // Whoever they slipped past is worth nothing.
+  const beaten = fight.foes ? Math.max(0, 1 - fight.enemies.length / fight.foes) : 1;
+  return Math.round(((run.room === ROOMS ? XP.boss : XP.room) * beaten + (fight.goal?.status === 'won' ? XP.goal : 0)) * more);
 }
 
 export const startRun = (seed: number, players: Recruit[], level?: number, world?: WorldId): Run => ({

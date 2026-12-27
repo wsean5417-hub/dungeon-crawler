@@ -130,6 +130,13 @@ export const FIRE_ROUNDS = 3;
 
 /** How close a player can come before enemies that have not noticed them do. */
 export const NOTICE = 4;
+/**
+ * Enemies notice each for themselves, and not over a crate that covers the player. How far, in tiles: `call`: whoever notices something
+ * warns those this close, who do not pass it on. `shot`: a gun is heard this far from whoever fires it. `blast`: anything exploding is.
+ * `sneak`: hits on the unaware do this many times the damage. A quiet room has `more` enemies than others, in two groups at least `packs`
+ * tiles apart, `door` tiles or more from the way out. Compare other numbers with lab/stealth.ts.
+ */
+export const STEALTH = { call: 3, shot: 5, blast: 5, sneak: 1.5, more: 1, packs: 5, door: 3 };
 /** How far an enemy who has noticed nobody wanders from its post, one tile a turn. */
 export const PATROL = 2;
 

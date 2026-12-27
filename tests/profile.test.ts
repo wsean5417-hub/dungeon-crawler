@@ -105,6 +105,7 @@ describe('a campaign', () => {
   const out = (run: Run, won: boolean) => {
     const fight = enterRoom(run);
     fight.status = 'left';
+    fight.enemies = [];
     if (fight.goal) fight.goal.status = won ? 'won' : 'failed';
     fight.players[0]!.leaving = fight.exits[0]!.id;
     return nextRoom(run, fight);
@@ -118,7 +119,7 @@ describe('a campaign', () => {
     expect(first).toMatchObject({ status: 'cleared', earned: ROOMS * XP.room + XP.boss });
     expect(Array.from({ length: 5 }, (_, i) => clear(startCampaign(i, me), true).earned!).some((n) => n > first.earned!)).toBe(true);
     const second = nextWorld(first, me);
-    expect(xpFor(second, enterRoom(second))).toBe(Math.round(XP.room * (1 + XP.more)));
+    expect(xpFor(second, { ...enterRoom(second), enemies: [] })).toBe(Math.round(XP.room * (1 + XP.more)));
     expect(second.earned).toBe(first.earned);
   });
   it('goes on to a world not seen yet, with new lives and full health', () => {

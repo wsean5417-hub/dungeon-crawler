@@ -143,26 +143,33 @@ function crosses(a: Vec, b: Vec, crate: Vec): boolean {
   return enter < leave;
 }
 
-/** Tiles where a player would be noticed. Empty once they have been. */
+/** Has not noticed anyone yet. */
+export const unaware = (state: FightState, enemy: Enemy): boolean => state.alertedAt === null || enemy.unaware === true;
+
+/** Tiles where a player would be noticed by someone who has not done so yet. */
 export function noticed(state: FightState, player?: Player): Uint8Array {
   const zone = new Uint8Array(SIZE);
-  if (state.alertedAt !== null) return zone;
+  const eyes = state.enemies.filter((e) => unaware(state, e));
+  if (!eyes.length) return zone;
   for (let y = 0; y < state.h; y++) {
     for (let x = 0; x < state.w; x++) {
-      if (state.enemies.some((e) => spots(state, e, { x, y }, player))) zone[tileIndex(x, y)] = 1;
+      if (eyes.some((e) => spots(state, e, { x, y }, player))) zone[tileIndex(x, y)] = 1;
     }
   }
   return zone;
 }
 
-const spots = (state: FightState, eye: Vec, tile: Vec, player?: Player) => distance(eye, tile) <= (player?.stats.notice ?? NOTICE) && sees(state, eye, tile);
+/** Those who would notice a player on one of those tiles. */
+export const spotters = (state: FightState, player: Player, tiles: Vec[]): Enemy[] => state.enemies.filter((e) => unaware(state, e) && tiles.some((t) => spots(state, e, t, player)));
+
+const spots = (state: FightState, eye: Vec, tile: Vec, player?: Player) => distance(eye, tile) <= (player?.stats.notice ?? NOTICE) && sees(state, eye, tile) && !inCover(cratesOnly(state), eye, tile);
 
 /** Tiles that are safe now, but where an enemy's next step could notice a player. */
 export function risky(state: FightState, player?: Player): Uint8Array {
   const zone = new Uint8Array(SIZE);
-  if (state.alertedAt !== null) return zone;
+  const eyes = state.enemies.filter((e) => unaware(state, e)).flatMap((e) => patrolSteps(state, e));
+  if (!eyes.length) return zone;
   const now = noticed(state, player);
-  const eyes = state.enemies.flatMap((e) => patrolSteps(state, e));
   for (let y = 0; y < state.h; y++) {
     for (let x = 0; x < state.w; x++) {
       const i = tileIndex(x, y);

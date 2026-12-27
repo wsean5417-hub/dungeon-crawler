@@ -1,5 +1,5 @@
 import { CHARGE, ENEMY, GUARD, GRID_H, GRID_W, WEAPONS } from './balance';
-import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, patrolSteps, sees, strikes, tileIndex, UNREACHED } from './grid';
+import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, pathTo, patrolSteps, sees, strikes, tileIndex, unaware, UNREACHED } from './grid';
 import { dice, mix } from './random';
 import { burn, caught, explode, harmful, soak, touchFloor } from './hazards';
 import { clearFallen, hurt } from './damage';
@@ -24,7 +24,7 @@ const standing = (state: FightState) => state.players.filter((p) => p.hp > 0);
 export function runEnemies(state: FightState, events: GameEvent[]): void {
   // A copy, because a brute can flatten its own side part-way through.
   for (const enemy of [...state.enemies]) {
-    if (enemy.hp <= 0) continue;
+    if (enemy.hp <= 0 || unaware(state, enemy)) continue;
     burn(state, enemy, events);
     soak(state, enemy, events);
     clearFallen(state, events);
@@ -52,7 +52,7 @@ export function takeTurn(state: FightState, enemy: Enemy, events: GameEvent[]): 
 /** Enemies who have noticed nobody each take one step, never far from where they started. */
 export function patrol(state: FightState, events: GameEvent[]): void {
   const steps: { id: string; to: Vec }[] = [];
-  for (const enemy of state.enemies) {
+  for (const enemy of state.enemies.filter((e) => unaware(state, e))) {
     const open = patrolSteps(state, enemy);
     if (!open.length) continue;
     // Looks aimless, but the same fight always plays out the same way.

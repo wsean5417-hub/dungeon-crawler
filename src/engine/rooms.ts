@@ -1,5 +1,5 @@
-import { ENEMY_COUNT, GRID_W, MAX_PLAYERS, NOTICE } from './balance';
-import { cratesOnly, distance, distanceField, ground, inCover, tileIndex, touching, UNREACHED } from './grid';
+import { ENEMY_COUNT, GRID_W, MAX_PLAYERS, NOTICE, STEALTH } from './balance';
+import { cratesOnly, distance, distanceField, ground, inCover, noticed, tileIndex, touching, UNREACHED } from './grid';
 import { boardFor } from './boards';
 import { isPuzzle } from './puzzle';
 import { pickGoal } from './goals';
@@ -92,11 +92,13 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
   const scale = scaleFor(level);
   const like = Math.min(room + scale.ahead, ROOMS - 1);
   const usual = hard && like > 0 ? HARD[kind][like - 1]! : LINEUPS[like]![roll(LINEUPS[like]!.length)]!;
-  const count = lineup?.length ?? Math.round((usual.length + scale.extra + (WORLDS[world ?? 'station'].extra ?? 0)) * ENEMY_COUNT[players.length - 1]!);
+  const count = lineup?.length ?? Math.round((usual.length + (quiet ? STEALTH.more : 0) + scale.extra + (WORLDS[world ?? 'station'].extra ?? 0)) * ENEMY_COUNT[players.length - 1]!);
   const { entry, exits } = placeDoors(doors, w, h, seed, side);
   const kinds = lineup ?? Array.from({ length: count }, (_, i) => native(usual[i % usual.length]!, world));
 
-  for (;;) {
+  // With a crowd in it a room cannot always have two groups, or a way past them.
+  for (let attempt = 0; ; attempt++) {
+    const [grouped, passable] = [quiet && attempt < 60, attempt < 120];
     const starts = startTiles(entry - roll(2), h, players.length);
     const taken = new Set<number>(starts.map((t) => tileIndex(t.x, t.y)));
     const place = (x: number, y: number): Vec | null => {
@@ -122,12 +124,22 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
     // Enemies take turns between the upper half, the lower half and the middle, so neither side is the safe one.
     const spots: Vec[] = [];
     const flip = roll(2);
+    const low = roll(4) ? door[0]!.y >= h / 2 : !flip;
     for (let tries = 0; spots.length < count && tries < 300; tries++) {
       const third = isHeavy(kinds[spots.length]!) ? 2 : (spots.length + flip) % 3;
       const band = Math.floor(h / 3);
-      const y = third === 0 ? roll(band + 1) : third === 1 ? h - 1 - roll(band + 1) : band + roll(h - 2 * band);
+      // One side is left free, most often the one the door is on.
+      const y = grouped ? roll(h - FREE) + (low ? 0 : FREE) : third === 0 ? roll(band + 1) : third === 1 ? h - 1 - roll(band + 1) : band + roll(h - 2 * band);
       const x = quiet ? Math.floor(w / 2) - 1 + roll(Math.ceil(w / 2) + 1) : w - 4 + roll(4);
       if (starts.some((s) => distance(s, { x, y }) < (quiet ? NOTICE + 2 : 7))) continue;
+      // They stand about in two groups, with a way past them and out.
+      if (grouped && door.some((d) => distance(d, { x, y }) < STEALTH.door)) continue;
+      if (grouped) {
+        const mates = spots.filter((_, n) => n % 2 === spots.length % 2);
+        const others = spots.filter((_, n) => n % 2 !== spots.length % 2);
+        if (mates.length && distance(mates[0]!, { x, y }) > 2) continue;
+        if (others.some((s) => distance(s, { x, y }) < STEALTH.packs)) continue;
+      }
       const at = place(x, y);
       if (at) spots.push(at);
     }
@@ -153,7 +165,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
     }
 
     const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, entry, quiet, ...(world && { world }) }, players, seed, scale);
-    if (!isFair(state)) continue;
+    if (!isFair(state, passable)) continue;
     // Most runs drop the goal of a plain room again, see `enterRoom`.
     if (hard || kind === 'plain') state.goal = pickGoal(state, room, seed);
     return state;
@@ -226,10 +238,20 @@ function isEven(state: FightState): boolean {
 }
 
 /** Nothing walled off, and never two tall crates in a row to hide behind for good. */
-function isFair(state: FightState): boolean {
+/** Rows that nobody stands in along one side of a quiet room. */
+const FREE = 4;
+/** Whether there is a way to a door that nobody is looking at. */
+function hiddenWay(state: FightState, blocked: Uint8Array): boolean {
+  const seen = noticed(state);
+  const way = distanceField(state.players[0]!, blocked.map((b, i) => (seen[i] ? 1 : b)));
+  return state.exits.some((e) => e.tiles.some((t) => way[tileIndex(t.x, t.y)] !== UNREACHED));
+}
+
+function isFair(state: FightState, passable: boolean): boolean {
   const blocked = ground(state);
   const walks = distanceField(state.players[0]!, blocked);
   if (blocked.some((wall, i) => !wall && walks[i] === UNREACHED)) return false;
+  if (passable && state.alertedAt === null && !hiddenWay(state, blocked)) return false;
   const tall = state.crates.filter((c) => c.tall);
   return tall.every((a) => tall.every((b) => a === b || distance(a, b) > 2));
 }

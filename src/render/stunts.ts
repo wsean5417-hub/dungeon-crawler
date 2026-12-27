@@ -93,7 +93,8 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
         await view.lob(u, middle, e.trick, e.trick === 'cannonball' ? 2.4 : 1.4);
       }
       void view.shake(0.8);
-      await view.bang(middle.x, middle.y);
+      if (e.broken) view.breakCrates(e.broken);
+      await view.bang(middle.x, middle.y, null, e.tiles);
       return;
     case 'barrage': {
       turnTo(u, centre);
@@ -121,6 +122,7 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
       void view.shake(0.7);
       // Nothing is left of it, and no hit says so.
       view.remove(e.id);
+      if (e.broken) view.breakCrates(e.broken);
       await view.bang(middle.x, middle.y);
       return;
     case 'burst':

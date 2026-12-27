@@ -398,7 +398,7 @@ const dynamiteUnder = {
       { at: 2, nod: 0.3, lean: 0.1, L: { p: [0.32, 1.02, -0.06], way: [0.1, 1, 0], free: true }, R: { p: [0.3, 1.12, 0.1], free: true } }, { at: 5 }, { ...underarm[0]!, at: 9, nod: 0, R: { p: [0.25, 0.9, 0.3], free: true } }, { at: 10 },
     ], { keep: true, each: (f) => { if (f >= 3) lit(a); } });
   }) as Move,
-  dynamite: ((a) => throws(a, 'dynamite', 1.6, [...underarm, ...refill(12)], 6, 'L', async () => { void a.view.shake(0.8); await a.view.bang(a.to.x, a.to.y); }, (f) => { if (f < 6) lit(a); })) as Move,
+  dynamite: ((a) => throws(a, 'dynamite', 1.6, [...underarm, ...refill(12)], 6, 'L', async () => { void a.view.shake(0.8); await a.view.bang(a.to.x, a.to.y, null, a.tiles); }, (f) => { if (f < 6) lit(a); })) as Move,
 };
 
 const CROUCHED: Key = { at: 2, hip: [-0.1, -0.26, 0], lean: 0.5, nod: -0.4, footL: [0.05, 0, -0.03], footR: [-0.05, 0, 0.03], R: { p: [0.42, 0.24, 0.4], way: [0.3, -1, 0], free: true }, L: { p: [0.42, 0.24, -0.4], way: [0.3, -1, 0], free: true }, ease: 'out' };

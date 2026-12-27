@@ -56,6 +56,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
   let unaware: string[] = [];
   const wake = () => {
     if (!unaware.length) return false;
+    void view.shutDoors();
     view.setEyes(new Map());
     for (const id of unaware) {
       view.setMood(id, 'normal');
@@ -176,6 +177,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         break;
       }
       case 'bang':
+        if (e.broken) view.breakCrates(e.broken);
         await view.bang(e.x, e.y);
         await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
         break;
@@ -400,7 +402,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         await Promise.all(e.steps.map((s) => walk(view, view.units.get(s.id), [s.to], 260)));
         break;
       case 'alert':
-        unaware = e.ids;
+        unaware = [...unaware, ...e.ids];
         if (BLOWS.has(events[n + 1]?.type ?? '')) continue;
         break;
       case 'burst': {
@@ -487,7 +489,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         break;
       case 'cleared':
         view.mark([]);
-        await view.openDoors();
+        if (!view.doorsUp) await view.openDoors();
         break;
       case 'goal':
         on.goal(e.goal);

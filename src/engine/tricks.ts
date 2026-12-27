@@ -41,6 +41,11 @@ export function area(state: FightState, middle: Vec, far = 1, near = 0): Vec[] {
   // The middle first, because that is where things land.
   return tiles.sort((a, b) => Number(same(b, middle)) - Number(same(a, middle)));
 }
+/** What an explosion reaches: the 9 tiles round where it lands, crates included, because it breaks those. The middle always comes first. */
+export const blast = (state: FightState, middle: Vec) =>
+  allTiles.filter((t) => inRoom(state, t.x, t.y) && rings(t, middle) <= 1).sort((a, b) => Number(same(b, middle)) - Number(same(a, middle)));
+/** The middle of that and the four tiles beside it. */
+export const stick = (state: FightState, middle: Vec) => blast(state, middle).filter((t) => distance(t, middle) <= 1);
 /** A tile and the four beside it, middle first. */
 export const cross = (state: FightState, middle: Vec) => area(state, middle).filter((t) => distance(t, middle) <= 1);
 
@@ -70,7 +75,7 @@ export function closeHit(me: Enemy, p: Player, damage: number): Hit {
 /** Hurts everyone on those tiles, whichever side they are on, except whoever did it. */
 export function hurtAll({ state, me }: Turn, tiles: Vec[], damage: number, harm: Harm = 'close'): Hit[] {
   const there = (u: Unit) => u.hp > 0 && has(tiles, u);
-  return [...state.players.filter(there).map((p) => wound(me, p, damage, false, harm)), ...state.enemies.filter((e) => e !== me && there(e)).map((e) => hurt(e, damage + (me.might ?? 0), false))];
+  return [...state.players.filter(there).map((p) => wound(me, p, damage, false, harm)), ...state.enemies.filter((e) => e !== me && !e.inside && there(e)).map((e) => hurt(e, damage + (me.might ?? 0), false))];
 }
 
 /** Shows which tiles are about to be hit, for the players' next turn. */
@@ -143,7 +148,8 @@ export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 
   if (to) Object.assign(me, { x: to.x, y: to.y });
   const after: GameEvent[] = [];
   if (floor) spread(state, tiles, floor, left, after, true);
-  const broken = fires > 0 && ignite(state, tiles, fires, after);
+  // The guns only break what a shell comes down on. Anything else that explodes breaks every crate it reaches.
+  const broken = trick === 'barrage' ? ignite(state, tiles, fires, after) : BLASTS.has(trick) && smash(state, (c) => has(tiles, c));
   events.push({ type: 'strike', id: me.id, trick, tiles, hits, to: { x: me.x, y: me.y }, floor: state.floor, ...(bounces && { bounces }), ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) }, ...after);
   if (broken) flushOut(state, events);
   setOffAll(state, tiles, events);

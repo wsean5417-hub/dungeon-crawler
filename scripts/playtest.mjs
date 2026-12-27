@@ -482,7 +482,7 @@ async function playOn([name, options]) {
     });
     if (!hidden) errors.push('Pressing something behind a brute chose the wrong one');
     if (after.alertedAt === null || after.barrels.some((b) => b.id === barrel.id) || !after.floor.length) errors.push('The barrel did not go off');
-    if (await page.locator('.status.unaware:visible').count()) errors.push('Enemies still look unaware after a blast');
+    if ((await page.locator('.status.unaware:visible').count()) !== (after.alertedAt === null ? after.enemies.length : after.enemies.filter((e) => e.unaware).length)) errors.push('The wrong enemies look unaware after a blast');
     await shot('blast');
   } else errors.push('Could not shoot a barrel in range');
   // Barrels still go off in a cleared room.

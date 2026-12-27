@@ -35,7 +35,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   spitter: 'Spits over cover, and leaves acid, which damages anyone who steps or stays in it. Backs away when you get close.',
   crab: 'Scuttles sideways in straight lines, and spends a turn turning round. Its shell absorbs most damage: shove it onto its back.',
   pirate: 'Fires one pistol shot, then attacks in melee with a cutlass. Defend against the blade and he is stunned.',
-  cannoneer: 'Lobs a cannonball over everything. It explodes on the red tiles a turn later, and damages anyone there. Harmless in melee.',
+  cannoneer: 'Lobs a cannonball over everything. It explodes on the red tiles a turn later, damages anyone there and breaks crates. Harmless in melee.',
   burrower: 'Digs in where only grenades reach it, then bursts out where the ground cracks. Step away, then hit it. A fire barrel forces it up early, and it throws off anyone standing on it.',
   miner: 'One throws his only pickaxe and has to fetch it, so stand on it. The other lights dynamite, and drops it if he falls or is shoved.',
   yeti: 'Leaps onto the red tiles and leaves ice that stays. Everyone who walks on ice is slowed to half. Up close it knocks you across the ice.',

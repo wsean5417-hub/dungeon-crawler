@@ -1,8 +1,8 @@
 import { GOAL_HEALTH, GRID_H, GRID_W, LIVES, PASSAGE, PLAYER } from './engine/balance';
 import { threatened } from './engine/ai';
 import { caught } from './engine/hazards';
-import { applyAction, cannotShove, cannotThrow, carefulField, inBang, intoPassage, lunges, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
-import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, UNREACHED } from './engine/grid';
+import { applyAction, cannotShove, cannotThrow, carefulField, doorsOpen, inBang, intoPassage, lunges, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
+import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, unaware, UNREACHED } from './engine/grid';
 import { makeTest, ROOMS } from './engine/rooms';
 import { cannotPush, cannotTurn, canReset, locked, resetCost, untilFree, ways, wired } from './engine/puzzle';
 import { gunOf } from './engine/upgrades';
@@ -582,7 +582,7 @@ const over = (s: FightState) => s.status === 'left' || s.status === 'lost';
 const spotIndex = ({ door, deep, row }: Spot) => DOOR + (door * PASSAGE + deep) * 2 + row;
 const spotAt = (i: number): Spot | null => (i < DOOR ? null : { door: Math.floor((i - DOOR) / 2 / PASSAGE), deep: Math.floor((i - DOOR) / 2) % PASSAGE, row: (i - DOOR) % 2 });
 /** The tile pointed at in a passage. Only where there is no tile of the room. */
-const atDoor = (e: PointerEvent, offGrid: boolean): Spot | null => (offGrid && state?.status === 'exploring' ? view.onDoor(e.clientX, e.clientY) : null);
+const atDoor = (e: PointerEvent, offGrid: boolean): Spot | null => (offGrid && state && doorsOpen(state) ? view.onDoor(e.clientX, e.clientY) : null);
 const leave = (door: number, row?: number) => {
   const exit = state?.exits[door];
   if (exit) void act({ type: 'exit', exit: exit.id, ...(row !== undefined && { row }) });
@@ -665,7 +665,7 @@ function moveCursor(dx: number, dy: number) {
   if (x < w) cursor = tileIndex(x, y);
   else {
     // On into a passage, if there is one here and it is open. Its walls are in the way on the other sides.
-    const door = state.status === 'exploring' && !locked(state) ? exits.findIndex((e) => e.tiles.some((t) => t.y === y)) : -1;
+    const door = doorsOpen(state) ? exits.findIndex((e) => e.tiles.some((t) => t.y === y)) : -1;
     if (door >= 0 && x < w + PASSAGE) cursor = spotIndex({ door, deep: x - w, row: exits[door]!.tiles.findIndex((t) => t.y === y) });
     else if (!spot) cursor = tileIndex(w - 1, y);
   }
@@ -688,7 +688,7 @@ async function act(action: Action) {
   }
   busy = true;
   keepTurn();
-  if (action.type === 'end') tip = '';
+  if (action.type === 'end' || (before.alertedAt === null && result.state.alertedAt !== null)) tip = '';
   // In puzzle rooms it says what to do, so it stays.
   if (!locked(before)) goalNote = '';
   aiming = throwing = false;
@@ -760,6 +760,8 @@ async function act(action: Action) {
       },
       phase: showPhase,
     });
+    // Nobody who noticed the player is left.
+    if (doorsOpen(after) && !view.doorsUp) await view.openDoors();
     for (const e of after.enemies) view.update(e);
     view.setDropped(after.enemies);
   } finally {
@@ -799,7 +801,7 @@ async function moveOn(fight: FightState) {
   const tile = me(fight);
   const door = fight.exits.findIndex((e) => e.tiles.some((t) => t.x === tile.x && t.y === tile.y));
   await begin(next, Math.max(0, door));
-  view.floatText(ME, `+${gained} XP`, '#ffd166');
+  view.floatText(ME, `${fight.enemies.length ? 'Slipped past, ' : ''}+${gained} XP`, '#ffd166');
   if (healed > 0) setTimeout(() => state === next && view.floatText(ME, `+${healed}`, '#8fe07a'), 900);
 }
 
@@ -934,7 +936,7 @@ const describeReach = (e: Enemy) =>
   e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : e.kind === 'crawler' || e.kind === 'trooper' ? `${e.name} can hit purple tiles` : `${e.name}: ${ABOUT[e.kind]}`;
 
 /** Steps to each door, or Infinity for those more than one move away. */
-const doorSteps = (s: FightState) => s.exits.map((e) => (s.status === 'exploring' && !locked(s) ? (pathToExit(s, me(s), e)?.length ?? Infinity) : Infinity));
+const doorSteps = (s: FightState) => s.exits.map((e) => (doorsOpen(s) ? (pathToExit(s, me(s), e)?.length ?? Infinity) : Infinity));
 /** The door in reach that is closest, or -1 if there is none, or two just as close. */
 function nearestDoor(s: FightState): number {
   const steps = doorSteps(s);
@@ -944,6 +946,7 @@ function nearestDoor(s: FightState): number {
 /** Never says what a sign led to before: remembering that is up to the player. */
 const describeDoor = (i: number) => {
   if (state && locked(state)) return 'The door is locked';
+  if (state?.status === 'fighting') return 'Slip out unseen. No XP for anyone still alive';
   const sign = state?.exits[i]?.sign;
   if (sign === undefined) return state && state.exits.length > 1 ? 'Ordinary door: more of the usual' : run?.room === ROOMS - 1 ? 'Something big is behind this door' : 'The way out';
   return `${SIGNS[sign]!.name} door: something special, good or bad`;
@@ -981,9 +984,9 @@ function showMoves(left: number) {
 function showCondition(s: FightState, id: string) {
   const e = s.enemies.find((u) => u.id === id);
   if (!e) return;
-  const unaware = s.alertedAt === null;
+  const calm = unaware(s, e);
   if (!e.stunned) view.resume.delete(id);
-  view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && (isBoss(e.kind) ? 'Phase 2' : 'Angry'), e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
+  view.setStatus(id, calm ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && (isBoss(e.kind) ? 'Phase 2' : 'Angry'), e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), calm);
 }
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
@@ -1039,12 +1042,12 @@ function paint(s = state) {
   if (shown !== named) {
     showCondition(s, named);
     const name = s.enemies.find((e) => e.id === shown)?.name ?? '';
-    view.setStatus(shown, name && s.alertedAt === null ? `${name}, unaware` : name);
+    view.setStatus(shown, name && s.enemies.some((e) => e.id === shown && unaware(s, e)) ? `${name}, unaware` : name);
     named = shown;
   }
   // Where the player would be noticed, straight away or once the enemies have moved.
   const eyes = new Map<number, 'now' | 'soon'>();
-  if (s.alertedAt === null && s.status === 'fighting') {
+  if (s.status === 'fighting' && s.enemies.some((e) => unaware(s, e))) {
     const [now, soon] = [noticed(s, me(s)), risky(s, me(s))];
     const walls = cratesOnly(s);
     for (let i = 0; i < now.length; i++) {
@@ -1070,7 +1073,7 @@ function paint(s = state) {
   const into = s.exits.map((e) => (walking ? intoPassage(s, me(s), e) : []));
   // Like the floor of the room, a passage lights up under the pointer only where it can be walked to. The keyboard's place always shows.
   const shows = spot && (cursor >= 0 || spot.deep < (into[spot.door]![spot.row] ?? 0));
-  view.paintDoors(s.status === 'exploring' && !locked(s), usable, into, shows ? spot : null);
+  view.paintDoors(doorsOpen(s), usable, into, shows ? spot : null);
   view.paint(
     (i) => walking && canReach(at(i)),
     (i) =>
@@ -1149,7 +1152,7 @@ function refresh() {
   showOrder(state);
   for (const e of state.enemies) {
     if (e.id !== named) showCondition(state, e.id);
-    view.setMood(e.id, state.alertedAt === null ? 'unaware' : e.burning ? 'burning' : 'normal');
+    view.setMood(e.id, unaware(state, e) ? 'unaware' : e.burning ? 'burning' : 'normal');
   }
   view.setMood(ME, p.burning ? 'burning' : 'normal');
   if (!p.aiming) endStance(view, ME);

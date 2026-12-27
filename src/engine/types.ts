@@ -277,6 +277,8 @@ export interface Enemy extends Unit {
   stunned: boolean;
   /** Where it stands guard. It wanders around here until it notices someone. */
   post: Vec;
+  /** Others here have noticed the players, but this one has not. */
+  unaware?: true;
   /** Got nowhere last turn, because of fire, a player's aim or its own side. It does not put up with that twice running. */
   waited: boolean;
   /** Its health on its last turn, to tell whether it has been hit since. Troopers only. */
@@ -344,7 +346,9 @@ export interface FightState {
   players: Player[];
   enemies: Enemy[];
   round: number;
-  /** The round the enemies noticed the players, or null while they have not. */
+  /** How many enemies the room began with. */
+  foes?: number;
+  /** The round the first of those who are left noticed the players, or null while none of them has. */
   alertedAt: number | null;
   /** After the last enemy falls, players explore freely until they leave through an exit. */
   status: 'fighting' | 'exploring' | 'left' | 'lost';
@@ -421,7 +425,7 @@ export type GameEvent =
   | { type: 'spray'; id: string; to: Vec; hits: Hit[] }
   | { type: 'throw'; id: string; x: number; y: number }
   /** A grenade goes off. */
-  | { type: 'bang'; x: number; y: number; hits: Hit[] }
+  | { type: 'bang'; x: number; y: number; hits: Hit[]; broken?: { crates: Crate[]; wrecks: Vec[] } }
   /** `shot` if a shotgun did it from afar. `to` is where the target ends up. `hits` is empty when it had room to move. `solid` if it hit a crate or wall, even if that finished it. */
   | { type: 'shove'; id: string; target: string; to: Vec; hits: Hit[]; solid: boolean; stunned: boolean; shot?: true }
   /** A stunned enemy lost an action, or a player is about to. */

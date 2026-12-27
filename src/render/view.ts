@@ -33,6 +33,7 @@ import { markOf, spill, type Symbol, wayOut } from './emblem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
 import { litOf, trace } from '../engine/puzzle';
+import { doorsOpen } from '../engine/fight';
 import type { Barrel, Crate, Enemy, EnemyKind, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import type { Moves } from './moves/types';
 import { Outline } from './outline';
@@ -757,6 +758,7 @@ void main() {
     this.doors.forEach((d, i) => {
       const at = this.doorAt[i];
       d.slab.visible = at !== undefined;
+      d.onFloor.material.opacity = 1;
       d.strip.visible = false;
       d.onDoor.visible = d.onFloor.visible = false;
       d.sign = null;
@@ -764,6 +766,8 @@ void main() {
       d.slab.position.set(state.w + 0.25, 0, at ?? 0);
       d.strip.position.set(state.w + 0.25, 0.04, at ?? 0);
     });
+    // A room that is clear already, or that can be slipped through, stands open.
+    if (doorsOpen(state)) for (const d of this.doors) this.sink(d, 1, 1);
     this.intoPassage = [];
     this.dress(state, look, exhibits);
     this.clear.array.fill(0);
@@ -1180,9 +1184,9 @@ void main() {
     this.setFloor(floor);
   }
 
-  async bang(x: number, y: number, leaves: FloorKind | null = null): Promise<void> {
+  async bang(x: number, y: number, leaves: FloorKind | null = null, tiles?: Vec[]): Promise<void> {
     this.setGrenades(this.grenadeList.filter((g) => g.x !== x || g.y !== y));
-    this.effects.bang(x, y, leaves);
+    this.effects.bang(x, y, leaves, tiles);
     this.singe();
     this.boom.position.set(x + 0.5, 0.35, y + 0.5);
     // Without moving smoke there has to be something else to see.
@@ -1308,15 +1312,31 @@ void main() {
       // A jolt as the locks let go, then steadily down.
       const down = t < 0.18 ? 0.05 * Math.sin((t / 0.18) * Math.PI * 0.5) : 0.05 + 0.95 * ((t - 0.18) / 0.82) ** 1.6;
       const lit = Math.max(0, (t - 0.45) / 0.55);
-      for (const d of open) {
-        d.slab.position.y = -1.2 * down;
-        d.light.copy(d.strip.material.color.copy(DOORWAY.far).multiplyScalar(lit));
-        // Seen from the front the door was hiding the symbol on the floor, so that comes up with the light.
-        this.placeSign(d);
-        d.onFloor.material.opacity = this.turned ? lit : 1;
-      }
+      for (const d of open) this.sink(d, down, lit);
     });
     dust(0.2);
+  }
+
+  /** They slam shut when somebody notices the player. */
+  async shutDoors(): Promise<void> {
+    if (!this.doorsUp) return;
+    const shut = this.doors.filter((_, i) => this.doorAt[i] !== undefined);
+    await this.tween(240, (t) => shut.forEach((d) => this.sink(d, 1 - t * t, 1 - t)));
+    for (const { strip } of shut) strip.visible = false;
+    void this.shake(0.2);
+  }
+
+  /** Whether the way out is open. */
+  get doorsUp(): boolean {
+    return this.doors.some((d, i) => this.doorAt[i] !== undefined && d.slab.position.y < -1);
+  }
+
+  private sink(d: DoorView, down: number, lit: number): void {
+    d.slab.position.y = -1.2 * down;
+    d.light.copy(d.strip.material.color.copy(DOORWAY.far).multiplyScalar(lit));
+    // Seen from the front the door was hiding the symbol on the floor, so that comes up with the light.
+    this.placeSign(d);
+    d.onFloor.material.opacity = this.turned ? lit : 1;
   }
 
   /** A glowing bolt that flies between two units. One mesh is reused for every shot. */

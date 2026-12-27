@@ -2,7 +2,7 @@ import { ACID, blastOf, blastOn, ENEMY, GRID_W, GUARD, MARKED, WEAPONS } from '.
 import { directDamage } from '../src/engine/foes';
 import { dodging } from '../src/engine/damage';
 import { applyAction, cannotShove, cannotThrow, carefulField, inBang, moveField, previewAttack } from '../src/engine/fight';
-import { covers, cratesOnly, distance, inCover, sees, touching, UNREACHED } from '../src/engine/grid';
+import { covers, cratesOnly, distance, inCover, sees, touching, unaware, UNREACHED } from '../src/engine/grid';
 import { gunOf } from '../src/engine/upgrades';
 import type { GameEvent, Action, Enemy, EnemyKind, FightState, Player, Vec } from '../src/engine/types';
 
@@ -126,15 +126,17 @@ function threat(s: FightState, crates: Uint8Array, unseen: Set<string>): number 
   const me = s.players[0]!;
   const { stats } = me;
   let total = 0;
+  let sure = 1;
   let parry = me.defending && stats.parry;
   const hit = (base: number, cover: boolean, shot: boolean) => {
     if (!shot && parry) return void (parry = false);
     let d = base / ((cover ? 2 : 1) * (me.defending ? 2 : 1));
     if (shot && dodging(me)) d /= 2;
-    total += Math.max(1, d);
+    total += Math.max(1, d) * sure;
   };
   for (const e of s.enemies) {
     if (unseen.has(e.id)) continue;
+    sure = unaware(s, e) ? 0.2 : 1;
     const { move } = ENEMY[e.kind];
     const gap = distance(e, me);
     const might = directDamage(e) + (e.might ?? 0) + (me.marked ? MARKED : 0);
@@ -145,7 +147,7 @@ function threat(s: FightState, crates: Uint8Array, unseen: Set<string>): number 
       if (!e.stunned && gap <= rangeOf(e) && sees(s, e, me)) hit(might, inCover(crates, e, me), true);
     } else if (e.stunned ? isHeavy(e) && touching(e, me) : gap <= move + 2) hit(might, false, false);
   }
-  return Math.max(0, total - me.plates) * (s.alertedAt === null ? 0.2 : 1);
+  return Math.max(0, total - me.plates);
 }
 
 export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): number {
@@ -195,7 +197,7 @@ function outcomes(start: FightState, k: Skill, came?: Map<FightState, [FightStat
   const add = (s: FightState, from?: FightState, by = 'move') => {
     const p = s.players[0]!;
     let key = `${p.x},${p.y},${p.ammo},${p.defending},${p.aiming?.x},${p.aiming?.y},${p.ap},${p.hp},${p.burning},${p.struck},${s.barrels.length},${s.alertedAt}`;
-    for (const e of s.enemies) key += `|${e.number},${e.hp},${e.x},${e.y},${e.stunned},${e.burning}`;
+    for (const e of s.enemies) key += `|${e.number},${e.hp},${e.x},${e.y},${e.stunned},${e.burning},${e.unaware}`;
     for (const g of s.grenades) key += `/${g.x},${g.y}`;
     if (seen.has(key)) return;
     seen.add(key);

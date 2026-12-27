@@ -93,6 +93,25 @@ describe('pirate', () => {
   });
 });
 
+describe('explosions', () => {
+  it('a cannonball aimed at a crate lands on it, breaks every crate on the red tiles and touches nothing else', () => {
+    const s = put(room([['cannoneer', 8, 4, 'gambler']], { at: [2, 4], crates: [crate(3, 4), { ...crate(4, 5), tall: true }, crate(6, 4)] }), 0, {});
+    const aimed = end(s).state;
+    const red = foe(aimed).windup!;
+    expect(red[0]).toEqual({ x: 3, y: 4 });
+    expect(red).toHaveLength(9);
+    const r = end(aimed);
+    expect(r.state.crates).toEqual([{ x: 4, y: 5, broken: true }, crate(6, 4)]);
+    expect(hp(r.state)).toBe(20 - ENEMY.cannoneer.damage);
+    expect(r.events.find((e) => e.type === 'strike')).toHaveProperty('broken');
+  });
+  it('grenades break crates as well', () => {
+    const s = room([['armour', 11, 0]], { crates: [crate(6, 4), crate(9, 4)] });
+    s.players[0]!.grenades = 1;
+    expect(end(ok(s, { type: 'throw', x: 5, y: 4 }).state).state.crates).toEqual([crate(9, 4)]);
+  });
+});
+
 describe('cannoneer', () => {
   it('hits nine tiles a turn later, his own side too', () => {
     const s = end(room([['cannoneer', 10, 4], ['armour', 0, 0]])).state;

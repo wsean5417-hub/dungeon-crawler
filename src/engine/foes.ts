@@ -2,7 +2,8 @@ import { ACID, ENEMY, FIRE_ROUNDS, GRID_H, GRID_W } from './balance';
 import { bossReach, BOSSES_ACT, bossFallen } from './bosses';
 import { clearFallen } from './damage';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, inRoom, pathTo, sees, strikes, tileIndex, UNREACHED } from './grid';
-import { ahead, allTiles, area, calmDown, closeHit, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, throwOff, towards, type Turn, walkTo, ways, wound } from './tricks';
+import { ahead, allTiles, area, blast, calmDown, closeHit, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, stick, throwOff, towards, type Turn, walkTo, ways, wound } from './tricks';
+import { flushOut, smash } from './hazards';
 import type { Enemy, EnemyKind, FightState, GameEvent, Player, Vec } from './types';
 
 /**
@@ -71,8 +72,8 @@ export function jolt(state: FightState, me: Enemy, events: GameEvent[]): void {
   }
   if (!me.windup || me.kind === 'warden') return;
   // A burning fuse or furnace does not stop for a shove, so it goes off wherever its owner ends up.
-  if (me.trick === 'selfdestruct') ready(turn, 'selfdestruct', area(state, me));
-  else if (me.trick === 'dynamite') ready(turn, 'dynamite', cross(state, me));
+  if (me.trick === 'selfdestruct') ready(turn, 'selfdestruct', blast(state, me));
+  else if (me.trick === 'dynamite') ready(turn, 'dynamite', stick(state, me));
   else if (me.trick === 'flames') ready(turn, 'flames', flames(state, me));
   else {
     calmDown(me);
@@ -85,9 +86,12 @@ export function fallen(state: FightState, me: Enemy, events: GameEvent[]): void 
   if (me.kind === 'cinder') spread(state, cross(state, me), 'fire', FOE.fire.cinder, events);
   if (me.kind === 'miner' && me.trick === 'dynamite') {
     // He drops the stick he was about to throw.
-    const hits = hurtAll({ state, me, events }, area(state, me), FOE.miner.dynamite, 'blast');
-    events.push({ type: 'bang', x: me.x, y: me.y, hits });
-    setOffAll(state, area(state, me), events);
+    const tiles = blast(state, me);
+    const hits = hurtAll({ state, me, events }, tiles, FOE.miner.dynamite, 'blast');
+    const broken = smash(state, (c) => tiles.some((t) => t.x === c.x && t.y === c.y));
+    events.push({ type: 'bang', x: me.x, y: me.y, hits, ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) });
+    flushOut(state, events);
+    setOffAll(state, tiles, events);
   }
   bossFallen(state, me, events);
 }
@@ -263,7 +267,7 @@ function cannoneer(turn: Turn): void {
     const lead = { x: target.x + by.x, y: target.y + by.y };
     if (inRoom(state, lead.x, lead.y) && rings(lead, me) > 1) middle = lead;
   }
-  ready(turn, 'cannonball', area(state, middle));
+  ready(turn, 'cannonball', blast(state, middle));
 }
 
 /** Tunnels under everything and bursts out beside you, one turn after the ground cracks. Counter: step off the cracks, then hit it before it digs in again. Anyone can walk over it, but whoever is still on top when it comes up is thrown off and stunned. */
@@ -311,7 +315,7 @@ function miner(turn: Turn): void {
     if (near) return hit(turn, near, FOE.miner.fists);
     if (distance(me, target) > range!) seek(turn, target, (t) => distance(t, target) <= range! && rings(t, target) > 2);
     else if (rings(me, target) < 3) walkTo(turn, ways(turn, target, move), (t) => (distance(t, target) <= range! ? rings(t, target) * 10 : 0));
-    if (me.hp > 0 && distance(me, target) <= range! && rings(me, target) > 1) ready(turn, 'dynamite', cross(state, target));
+    if (me.hp > 0 && distance(me, target) <= range! && rings(me, target) > 1) ready(turn, 'dynamite', stick(state, target));
     return;
   }
   if (!me.armed && me.dropped) {
@@ -589,7 +593,7 @@ function cinder(turn: Turn): void {
     return void fine;
   }
   if (!closeIn(turn, target)) return;
-  if (reaches(state, me, target)) ready(turn, 'selfdestruct', area(state, me));
+  if (reaches(state, me, target)) ready(turn, 'selfdestruct', blast(state, me));
 }
 
 /** The tiles a stoker would set alight, facing the way he does. */

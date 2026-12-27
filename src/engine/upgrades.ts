@@ -78,7 +78,7 @@ const list = {
   double: { name: 'Double tap', about: 'Aiming gives you two aimed shots a turn instead of one', max: 1, apply: (s) => (s.readyShots = 2) },
   reload: { name: 'Quick hands', about: 'Killing an enemy reloads your gun', max: 1, apply: (s) => (s.reload = true) },
   secondwind: { name: 'Second wind', about: 'Once per room, damage that would put you down leaves you on 1 health, and you take no more until your next turn', max: 1, apply: (s) => (s.secondWind = true) },
-  quiet: { name: 'Soft shoes', about: 'Enemies are unaware of you when you enter a room. At level 2 you can get 1 tile closer, and deal double damage to unaware enemies', max: 2, apply: (s, n) => ((s.sneak = true), n > 1 && ((s.notice -= 1), (s.ambush = true))) },
+  quiet: { name: 'Soft shoes', about: 'Enemies are unaware of you when you enter a room. At level 2 you can get 1 tile closer, and deal double damage to unaware enemies instead of half as much again', max: 2, apply: (s, n) => ((s.sneak = true), n > 1 && ((s.notice -= 1), (s.ambush = true))) },
   salvage: { name: 'Scavenger', about: 'Every enemy drops a med cell, and you pick them up from 2 tiles away', max: 1, apply: (s) => ((s.salvage = true), (s.magnet = 2)) },
   cells: { name: 'Good medicine', about: 'Med cells heal 2 more health', max: 2, apply: (s, n) => (s.medCell += 2 * n) },
   pouch: { name: 'Grenade pouch', about: '1 more grenade in every room', max: 2, apply: (s, n) => (s.grenades += n) },
