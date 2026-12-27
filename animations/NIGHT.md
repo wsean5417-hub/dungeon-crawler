@@ -11,7 +11,9 @@ Kept up to date while the work goes on. Started 27 December, 21:45 UTC. Main gam
 - [x] Main menu aboard the ship (`src/ship/`, `src/ui/aboard.ts`). The old start screen is behind a testing switch.
 - [ ] Fight screen: a helper, branch `hud` (`/home/user/dungeon-hud`).
 - [ ] Animation check, once the new body is in.
-- [ ] Small things (purple tiles, Twins being kept running, Animations page).
+- [x] Purple tiles: bright where it can hit this turn, faint where it has to get ready first (`strikesNow`, `lab/purple.ts`). Before, somebody on a purple tile was hit that turn about 28% of the time. Now 70 to 80% on bright ones from 3 tiles away and more, and never on faint ones. Also closed two holes: a tired knight and a beetle beside you could hit tiles that were not purple.
+- [x] The Twins being kept running: tried letting them punch after a run once they have been led about for 2 or 3 turns. No difference (34 to 36% of fights, for a player who looks two turns ahead and knows what they will do), so nothing was changed. Not worth more time.
+- [ ] Animations page (after the animation check).
 - [ ] Desert tomb.
 
 # Tonight, in this order
