@@ -96,6 +96,8 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
   const { entry, exits } = placeDoors(doors, w, h, seed, side);
   const kinds = lineup ?? Array.from({ length: count }, (_, i) => native(usual[i % usual.length]!, world));
 
+  // Dice of its own, so that nothing else about the room depends on it.
+  const free = dice(mix(seed, 307))(100) < STEALTH.open * 100;
   // With a crowd in it a room cannot always have two groups, or a way past them.
   for (let attempt = 0; ; attempt++) {
     const [grouped, passable] = [quiet && attempt < 60, attempt < 120];
@@ -129,7 +131,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       const third = isHeavy(kinds[spots.length]!) ? 2 : (spots.length + flip) % 3;
       const band = Math.floor(h / 3);
       // One side is left free, most often the one the door is on.
-      const y = grouped ? roll(h - FREE) + (low ? 0 : FREE) : third === 0 ? roll(band + 1) : third === 1 ? h - 1 - roll(band + 1) : band + roll(h - 2 * band);
+      const y = grouped && free ? roll(h - FREE) + (low ? 0 : FREE) : grouped ? roll(h) : third === 0 ? roll(band + 1) : third === 1 ? h - 1 - roll(band + 1) : band + roll(h - 2 * band);
       const x = quiet ? Math.floor(w / 2) - 1 + roll(Math.ceil(w / 2) + 1) : w - 4 + roll(4);
       if (starts.some((s) => distance(s, { x, y }) < (quiet ? NOTICE + 2 : 7))) continue;
       // They stand about in two groups, with a way past them and out.
@@ -165,7 +167,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
     }
 
     const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, entry, quiet, ...(world && { world }) }, players, seed, scale);
-    if (!isFair(state, passable)) continue;
+    if (!isFair(state) || (passable && quiet && !canSneak(state, free))) continue;
     // Most runs drop the goal of a plain room again, see `enterRoom`.
     if (hard || kind === 'plain') state.goal = pickGoal(state, room, seed);
     return state;
@@ -247,11 +249,17 @@ function hiddenWay(state: FightState, blocked: Uint8Array): boolean {
   return state.exits.some((e) => e.tiles.some((t) => way[tileIndex(t.x, t.y)] !== UNREACHED));
 }
 
-function isFair(state: FightState, passable: boolean): boolean {
+/** Either straight away, or only once one of them is out of the way, along with whoever they would warn. */
+function canSneak(state: FightState, free: boolean): boolean {
+  const blocked = ground(state);
+  if (free || hiddenWay(state, blocked)) return free && hiddenWay(state, blocked);
+  return state.enemies.some((e) => hiddenWay({ ...state, enemies: state.enemies.filter((o) => distance(o, e) > STEALTH.call) }, blocked));
+}
+
+function isFair(state: FightState): boolean {
   const blocked = ground(state);
   const walks = distanceField(state.players[0]!, blocked);
   if (blocked.some((wall, i) => !wall && walks[i] === UNREACHED)) return false;
-  if (passable && state.alertedAt === null && !hiddenWay(state, blocked)) return false;
   const tall = state.crates.filter((c) => c.tall);
   return tall.every((a) => tall.every((b) => a === b || distance(a, b) > 2));
 }

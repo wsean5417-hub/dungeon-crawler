@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMY, GRID_H, GRID_W, PLAYER, READY, WEAPONS, XP } from '../src/engine/balance';
+import { ENEMY, GRID_H, GRID_W, PLAYER, READY, STEALTH, WEAPONS, XP } from '../src/engine/balance';
 import { threatened } from '../src/engine/ai';
 import { applyAction, intoPassage, previewAttack } from '../src/engine/fight';
 import { blockedTiles, cone, cratesOnly, distanceField, ground, inCover, noticed, risky, sees, tileIndex, touching, UNREACHED } from '../src/engine/grid';
@@ -778,15 +778,21 @@ describe('unaware enemies', () => {
     expect(reason(s, { type: 'exit', exit: 'door' })).not.toBe('ok');
   });
 
-  it('nearly always leave a hidden way to the door', () => {
-    let open = 0;
-    for (let seed = 1; seed <= 100; seed++) {
+  it('now and then leave a hidden way to the door, and otherwise do once one of them and their friends are dead', () => {
+    let [open, later] = [0, 0];
+    for (let seed = 1; seed <= 200; seed++) {
       const s = makeRoom(1 + (seed % 5), 'quiet', seed, team(1));
-      const seen = noticed(s);
-      const way = distanceField(s.players[0]!, ground(s).map((b, i) => (seen[i] ? 1 : b)));
-      if (s.exits.some((e) => e.tiles.some((t) => way[tileIndex(t.x, t.y)] !== UNREACHED))) open++;
+      const passable = (left: Enemy[]) => {
+        const seen = noticed({ ...s, enemies: left });
+        const way = distanceField(s.players[0]!, ground(s).map((b, i) => (seen[i] ? 1 : b)));
+        return s.exits.some((e) => e.tiles.some((t) => way[tileIndex(t.x, t.y)] !== UNREACHED));
+      };
+      if (passable(s.enemies)) open++;
+      else if (s.enemies.some((e) => passable(s.enemies.filter((o) => Math.abs(o.x - e.x) + Math.abs(o.y - e.y) > STEALTH.call)))) later++;
     }
-    expect(open).toBeGreaterThan(97);
+    expect(open).toBeGreaterThan(25);
+    expect(open).toBeLessThan(65);
+    expect(open + later).toBeGreaterThan(195);
   });
 });
 
