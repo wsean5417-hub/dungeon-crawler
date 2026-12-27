@@ -2,11 +2,10 @@
  * The floor of a room: one main kind, with others laid into it where they make sense, all drawn in one go. Every tile
  * picks one of a few versions of its floor. Stains, cracks and changes of colour take no notice of the tiles.
  */
-import { Color, DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RepeatWrapping, RGBAFormat, RGFormat, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform } from 'three';
+import { Color, DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RedFormat, RepeatWrapping, RGBAFormat, RGFormat, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform } from 'three';
 import { GRID_H, GRID_W } from '../engine/balance';
 import { dice, mix } from '../engine/random';
 import { age, BROKEN, CLEAN, fill, type Pen, type Roll, SIZE, STAINED, type Stuffing, WORN } from './pens';
-import { NOISE } from './real';
 
 /** Where something is laid into the main floor: in front of the doors, from door to door, along the back wall, in the middle, in a corner, over one side of the room, here and there, or in one row right across. */
 export type Way = 'door' | 'path' | 'wall' | 'middle' | 'corner' | 'half' | 'spots' | 'row';
@@ -212,7 +211,9 @@ uniform float ragged[${MOST}];
 uniform vec3 glows[${MOST}];
 uniform vec4 lighter, darker, trimmed;
 uniform float trimMetal;
-${NOISE}
+uniform sampler2D grain;
+// Smooth noise from a small picture of random dots, which costs far less than working it out.
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); return texture2D(grain, (i + f * f * (3. - 2. * f) + .5) / 64.).r; }
 struct Lain { vec3 color; float rough, metal, high; vec2 slope; vec3 light; };
 vec2 gx, gy;
 float dot1;
@@ -238,10 +239,13 @@ Lain lain(int i, float n) {
   if (nature[i].y > .5) {
     // Two pictures at odd angles to the tiles, one or the other coming through.
     mat2 a = mat2(.848, .53, -.53, .848) * .83, b = mat2(.407, -.914, .914, .407) * .71;
-    l = pattern(a * vAt, layer, a * gx, a * gy);
-    Lain o = pattern(b * vAt + .37, layer + 1., b * gx, b * gy);
-    float t = smoothstep(-.12, .12, noise3(vec3(vAt * .9, 7.)) - .5 + (o.high - l.high) * .5);
-    l.color = mix(l.color, o.color, t); l.rough = mix(l.rough, o.rough, t); l.high = mix(l.high, o.high, t); l.slope = mix(l.slope, o.slope, t); l.light = mix(l.light, o.light, t);
+    float t = smoothstep(-.06, .06, noise(vAt * .9 + 7.7) + n * .22 - .5);
+    if (t < 1.) l = pattern(a * vAt, layer, a * gx, a * gy);
+    if (t > 0.) {
+      Lain o = pattern(b * vAt + .37, layer + 1., b * gx, b * gy);
+      if (t < 1.) { l.color = mix(l.color, o.color, t); l.rough = mix(l.rough, o.rough, t); l.high = mix(l.high, o.high, t); l.slope = mix(l.slope, o.slope, t); l.light = mix(l.light, o.light, t); }
+      else l = o;
+    }
   } else {
     vec2 q = p - .5, x = gx, y = gy;
     if (turn >= 4) { q.x = -q.x; x.x = -x.x; y.x = -y.x; turn -= 4; }
@@ -271,7 +275,7 @@ const MAIN = /* glsl */ `
 gx = dFdx(vAt); gy = dFdy(vAt);
 dot1 = max(length(gx), length(gy));
 vec4 mark = texture2D(marks, vAt / roomy);
-float small1 = noise3(vec3(vAt * 6.5, 3.)), fine1 = noise3(vec3(vAt * 21., 9.));
+float small1 = noise(vAt * 6.5 + 3.7), fine1 = noise(vAt * 21. + 9.7);
 float n1 = small1 * .62 + fine1 * .38 - .5;
 float edges[${MOST}];
 edges[0] = 9.; edges[1] = (mark.b - .5) * ${(2 * FAR).toFixed(1)}; edges[2] = (mark.a - .5) * ${(2 * FAR).toFixed(1)};
@@ -296,17 +300,17 @@ for (int i = from + 1; i < coats; i++) {
   // It stands up a little, so there is a shadow along it.
   g.color *= 1. - .5 * smoothstep(.13, .045, abs(edges[i])) * (1. - strip);
 }
-float crack = smoothstep(.8, .94, mark.g + (fine1 - .5) * .2) * smoothstep(.4, .6, hard);
-g.color *= 1. - .55 * crack; g.light *= 1. - crack; extra -= crack * .3;
+float crack = smoothstep(.8, .94, mark.g + (fine1 - .5) * .18 + (small1 - .5) * .22) * smoothstep(.4, .6, hard);
+g.color *= 1. - .55 * crack; g.light *= 1. - crack; extra -= crack * .05; g.rough = mix(g.rough, .95, crack);
 float got = (mark.r - .5) * 2., low = (.55 - g.high) * .5;
 float pale = smoothstep(.12, .95, got + n1 * .3 + low * .7) * .5, dull = smoothstep(.15, .85, -got + n1 * .35 + low * .5) * .55;
 g.color = mix(g.color, lighter.rgb * (.82 + fine1 * .36), pale); g.rough = mix(g.rough, lighter.a, pale); g.metal *= 1. - pale;
 g.color = mix(g.color, darker.rgb, dull); g.rough = mix(g.rough, darker.a, dull); g.metal *= 1. - dull * .7;
 // Large, slow changes of colour, and dirt.
-float broad = noise3(vec3(vAt * .42, 1.)) * .6 + noise3(vec3(vAt * 1.25, 5.)) * .4;
+float broad = noise(vAt * .42 + 1.7) * .6 + noise(vAt * 1.25 + 5.7) * .4;
 float dirt = broad * .4 + small1 * .35 + fine1 * .25;
 diffuseColor.rgb = g.color * mix(.62, 1.16, smoothstep(.2, .8, broad)) * mix(.66, 1.12, smoothstep(.25, .72, dirt));
-diffuseColor.rgb *= mix(vec3(1.05, 1., .94), vec3(.95, 1., 1.06), noise3(vec3(vAt.yx * .5, 2.)));`;
+diffuseColor.rgb *= mix(vec3(1.05, 1., .94), vec3(.95, 1., 1.06), noise(vAt.yx * .5 + 22.7));`;
 
 /** Of these there are two for a whole visit, as during the way to the next room both can be seen. */
 class GroundMaterial extends MeshStandardMaterial {
@@ -337,6 +341,17 @@ class GroundMaterial extends MeshStandardMaterial {
   }
 }
 const materials: GroundMaterial[] = [];
+let grain: DataTexture | null = null;
+/** Random dots, once for all floors. */
+function dots(): DataTexture {
+  if (grain) return grain;
+  const roll = dice(4);
+  grain = new DataTexture(Uint8Array.from({ length: 64 * 64 }, () => roll(256)), 64, 64, RedFormat, UnsignedByteType);
+  grain.wrapS = grain.wrapT = RepeatWrapping;
+  grain.magFilter = grain.minFilter = LinearFilter;
+  grain.needsUpdate = true;
+  return grain;
+}
 
 /** Stains, cracks and how far it is to the edges of what is laid in, for the whole room. */
 function marksOf(coats: Coat[], { w, h, doors, entry }: Plan, roll: Roll, plain: boolean): DataTexture {
@@ -460,12 +475,12 @@ export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: P
   const pictures = [new DataArrayTexture(paint, SIZE, SIZE, layers.length), new DataArrayTexture(shape, SIZE, SIZE, layers.length)] as const;
   pictures[0].colorSpace = SRGBColorSpace;
   pictures[1].format = RGFormat;
+  pictures[0].anisotropy = 4;
   for (const t of pictures) {
     t.wrapS = t.wrapT = RepeatWrapping;
     t.magFilter = LinearFilter;
     t.minFilter = LinearMipmapLinearFilter;
     t.generateMipmaps = true;
-    t.anisotropy = 8;
     t.needsUpdate = true;
   }
 
@@ -507,6 +522,7 @@ export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: P
     paint: pictures[0],
     shape: pictures[1],
     cells: cellMap,
+    grain: dots(),
     marks,
     roomy: new Vector2(w, h),
     coats: coats.length,
