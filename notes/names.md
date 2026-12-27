@@ -1,6 +1,6 @@
 # Names for the game
 
-The user, 27 December 2026: "start coming up with names for the game too, dungeon crawler is an apt description but it needs a name". Nothing is chosen yet.
+The user, 27 December 2026: "start coming up with names for the game too, dungeon crawler is an apt description but it needs a name". **Working title: Faint Pulse** ("I quite like faint pulse actually", the same day). A proper trademark check comes before anything is sold or announced.
 
 A quick web search for games with the same name. It is no trademark check: that comes before anything is sold.
 
