@@ -233,3 +233,8 @@ sound('rooms', 'drop', 'effect',
   Solid_little_bounce=lambda: mix(*[T(DROP[0], 0, .33, at=t, g=g, semi=2 + i, lp=4000) for i, (t, g) in enumerate(((0, 0), (.2, -7), (.32, -12), (.39, -17)))], verb=.1),
   Heavy_canister=lambda: mix(T(DROP[0], 0, .35, semi=-4), T(DROP[2], 0, .3, at=.24, g=-9, semi=-4, lp=3000), T('s:01328', .15, 1, at=.36, g=-15, lp=2500), verb=.1),
   Dull_clunk_and_roll=lambda: mix(T('g:kenney-impact-impact-tin-medium-000', 0, .2, semi=-3, lp=2500), T('g:kenney-impact-impact-tin-medium-000', 0, .2, at=.17, g=-8, semi=-2, lp=2500), T('s:01328', .2, 1.25, at=.28, g=-12, lp=2500), verb=.1))
+
+# Kept as they were made in code: render-entry.ts adds the version that was picked.
+for _s, _i, _k in (('you', 'sword-swing', 'effect'), ('you', 'shove', 'effect'), ('enemies', 'notice', 'sting'), ('enemies', 'idle-crawler', 'quiet'),
+                   ('rooms', 'undo', 'menu'), ('rooms', 'end-ask', 'menu'), ('music', 'music-menu', 'music'), ('music', 'music-fight', 'music')):
+    sound(_s, _i, _k)

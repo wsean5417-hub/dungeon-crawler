@@ -2,13 +2,20 @@
 import { Mixer, seeded, Stage } from '../kit';
 import { bake } from '../play';
 import { SHIP } from '../worlds';
+import { GROUPS } from '../catalog';
 import { EDITS } from './edits';
 
 const RATE = 44100;
-export const list = () => EDITS.flatMap((s) => s.versions.map((v) => [s.id, v.name] as const));
+/** Picked without a wish for anything else, so these stay as they are. */
+const KEPT: Record<string, string> = {
+  'sword-swing': 'Heavy whoosh', shove: 'Body check', notice: 'Low brass and drum', 'idle-crawler': 'Clicking to itself',
+  undo: 'Backwards blips', 'end-ask': 'Two dull knocks', 'music-menu': 'Signal in the dark', 'music-fight': 'Breakout',
+};
+const ALL = [...EDITS, ...GROUPS.flatMap((g) => g.sounds).filter((s) => KEPT[s.id]).map((s) => ({ ...s, versions: s.versions.filter((v) => v.name === KEPT[s.id]) }))];
+export const list = () => ALL.flatMap((s) => s.versions.map((v) => [s.id, v.name] as const));
 
 export async function render(id: string, name: string): Promise<{ rate: number; sides: string[] }> {
-  const s = EDITS.find((e) => e.id === id)!;
+  const s = ALL.find((e) => e.id === id)!;
   const v = s.versions.find((x) => x.name === name)!;
   let buffer: AudioBuffer;
   if (s.loop) buffer = await bake(s, v);
