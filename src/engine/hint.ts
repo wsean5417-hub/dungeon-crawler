@@ -11,6 +11,8 @@ export interface Step {
 }
 
 const SIZE = GRID_W * GRID_H;
+/** For tiles that a crate can never get to a plate from. */
+const NEVER = 255;
 const vec = (i: number): Vec => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) });
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 /** The tile next to one, or -1 outside the grid. */
@@ -65,23 +67,45 @@ function pushes(state: FightState, player: Player): Step[] | null {
   if (state.puzzle?.kind !== 'crates') return null;
   const walls = cratesOnly({ ...state, crates: state.crates.filter((c) => !c.loose) });
   const plates = state.puzzle.plates.map((p) => tileIndex(p.x, p.y));
-  // Tiles a crate can still get to a plate from, found by pulling one back from each plate.
-  const alive = new Uint8Array(SIZE);
-  const live = plates.slice();
-  for (const p of live) alive[p] = 1;
-  for (const i of live) for (const [dx, dy] of SIDES) {
-    const near = beside(i, dx, dy);
-    const far = near < 0 ? -1 : beside(near, dx, dy);
-    if (far < 0 || walls[near] || walls[far] || alive[near]) continue;
-    alive[near] = 1;
-    live.push(near);
-  }
-  interface Node { loose: number[]; at: number; from: Node | null; step: Step | null }
+  // How many pushes a crate needs at least from each tile to each plate, found by pulling one back from there.
+  const away = plates.map((plate) => {
+    const far = new Uint8Array(SIZE).fill(NEVER);
+    far[plate] = 0;
+    const line = [plate];
+    for (const i of line) for (const [dx, dy] of SIDES) {
+      const near = beside(i, dx, dy);
+      const hand = near < 0 ? -1 : beside(near, dx, dy);
+      if (hand < 0 || walls[near] || walls[hand] || far[near] !== NEVER) continue;
+      far[near] = far[i]! + 1;
+      line.push(near);
+    }
+    return far;
+  });
+  /** The least it can still take: a crate of its own for every plate, as if none were in the way of another. */
+  const least = (loose: number[], plate = 0, used = 0): number => {
+    if (plate === plates.length) return 0;
+    let best = Infinity;
+    for (let n = 0; n < loose.length; n++) {
+      const d = away[plate]![loose[n]!]!;
+      if ((used >> n) & 1 || d >= best || d === NEVER) continue;
+      best = Math.min(best, d + least(loose, plate + 1, used | (1 << n)));
+    }
+    return best;
+  };
+  interface Node { loose: number[]; at: number; done: number; from: Node | null; step: Step | null }
   const seen = new Set<number>();
   const solid = new Uint8Array(SIZE);
   const reach = new Uint8Array(SIZE);
-  const list: Node[] = [{ loose: state.crates.filter((c) => c.loose).map((c) => tileIndex(c.x, c.y)), at: tileIndex(player.x, player.y), from: null, step: null }];
-  for (const node of list) {
+  const start: Node = { loose: state.crates.filter((c) => c.loose).map((c) => tileIndex(c.x, c.y)), at: tileIndex(player.x, player.y), done: 0, from: null, step: null };
+  // By how many pushes the whole way would take at least, so that the likeliest ones come first and the first answer is the shortest.
+  const lists: Node[][] = [];
+  const add = (node: Node) => {
+    const whole = node.done + least(node.loose);
+    if (whole < Infinity) (lists[whole] ??= []).push(node);
+  };
+  add(start);
+  for (let whole = 0; whole < lists.length; whole++) while (lists[whole]?.length) {
+    const node = lists[whole]!.pop()!;
     const { loose, at } = node;
     if (plates.every((p) => loose.includes(p))) return wayBack(node);
     solid.set(walls);
@@ -94,10 +118,10 @@ function pushes(state: FightState, player: Player): Step[] | null {
       const crate = loose[n]!;
       const stand = beside(crate, -dx, -dy);
       const to = beside(crate, dx, dy);
-      if (stand < 0 || to < 0 || !reach[stand] || solid[to] || !alive[to]) continue;
+      if (stand < 0 || to < 0 || !reach[stand] || solid[to]) continue;
       const next = loose.slice();
       next[n] = to;
-      list.push({ loose: next, at: crate, from: node, step: { stand: vec(stand), at: vec(crate) } });
+      add({ loose: next, at: crate, done: node.done + 1, from: node, step: { stand: vec(stand), at: vec(crate) } });
     }
   }
   return null;
