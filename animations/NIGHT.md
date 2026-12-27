@@ -7,6 +7,12 @@
 5. The floors, and things to fill the lamp rooms (last two parts of this file).
 6. The missing sounds.
 
+Small things to take along:
+
+- The Animations page still shows the beetle's old roll. In the game it follows the red tiles since 27 December. Build the page again.
+- Try a fix for the Twins being kept running: `lab/loops.ts` can hit them for four turns or more without an answer in 41% of fights. Going after far players faster did not help. They are already the hardest boss for the simulated players, so it must not make a normal fight harder.
+- The user said on 27 December to use more agents as and when needed, for this and other jobs.
+
 # The big animation check and fix
 
 Asked for on 27 December: "There are still a lot of animations that involve weird wrist or arm movements like the hammer smash for the foreman, and then lots of clipping through other objects like the wardens shield charge. Get these fixes lined up to be an overnight big test and fix."
