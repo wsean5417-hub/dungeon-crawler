@@ -1,5 +1,7 @@
 # What the picks ask for
 
+All of it is done; kept to check against. See `STATUS.md`.
+
 Made from `PICKS.md`, which has the user's own words and wins if the two differ. Anything not listed here was picked without a note and can go in as it is.
 
 ## Fix once, use in many places

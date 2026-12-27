@@ -14,22 +14,16 @@ An entry with a wind-up has two moves (`{ 'windup smash': ..., smash: ... }`): c
 
 ## Done
 
-82 attacks and reactions. "New" does not count the present version, which is always there to compare with.
+81 attacks and reactions, each with the user's pick, changed to their notes (`PICKS.md`), beside the present version. The queen's eggs have four versions, because the user has not settled on one.
 
-- Trooper: aimed shot (3 new), shot from the hip (3), the orange trooper's shot (2), carrying the gun (2).
-- You: sword, dagger, axe, handgun (3 each), shove, grenade, shotgun, ready shot (2 each).
-- Crawler, brute (smash and charge), spitter, and the enemies of the six other worlds: 2 each, except the digger's claws (1).
-- Hive Queen, Commander, Warden, Twins, Foreman: 2 for each attack, except the shield coming back (1), one twin throwing the other (1), and how the queen and the Commander go down (1 each).
-- Being hit, blocking, stunned and going down, for each shape of body: 2 each, except the stunned crawlers (1).
-- Weapons that are only ideas (energy sword, machine gun, laser rifle, acid gun; 2 each): the models in `animations/armoury.ts` are rough and only on the page.
+Every pick was looked at frame by frame, and `probe.mjs` ran over all of them.
 
 ## Left
 
-The user has picked: `PICKS.md` has their words and `TODO.md` the work. Parked until they say go.
+- The user has to see them. Then name them in `chosen.ts`.
 
 ## Weak spots
 
-- A thrown pickaxe, bottle, dynamite or keg can still be seen in the hand while it flies. It is one piece with the hand, and it is like that now as well.
-- The Foreman and the Warden are so big that in the close-up their hands touch you at the end of some blows. From the game's camera it does not show.
-- When a knight sinks into a heap, or you drop to your knees, the blade goes a little into the floor for a moment.
-- The Twins still fall and crack as they do now.
+- `probe.mjs` still finds small things that do not show: a hilt a few hundredths inside a chest (sword, energy sword, sentinel), the foreman's hammer handle against his side as he throws the keg, a rifle butt by the trooper's cheek.
+- The models in `animations/armoury.ts` (energy sword, machine gun, laser rifle, acid gun) are rough and only on the page.
+- Not tried on a real phone or a computer with a graphics card.

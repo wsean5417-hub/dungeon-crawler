@@ -858,8 +858,8 @@ export class Rig {
     const pieces: [number[], Vector3, number, P3, number, number][] = [
       [[SKULL], V(sk.neck.x, sk.neck.y + 0.15, 0), 0.13, [0.55, 1.1, 0.25], -5, 1],
       [[HIPS, CHEST], V(0, 0.95, 0), 0.16, [-0.1, 0, 0], 1.35, 0.2],
-      [[ITEM.R, ARM.R, ARM.R + 1, ARM.R + 2], arm('R'), 0.08, [0.15, 0.5, 0.9], 0.15, 1.45],
-      [[ITEM.L, ARM.L, ARM.L + 1, ARM.L + 2], arm('L'), 0.08, [0.25, 0.3, -0.9], -0.12, -1.45],
+      [[ARM.R, ARM.R + 1, ARM.R + 2], arm('R'), 0.08, [0.15, 0.5, 0.9], 0.15, 1.45],
+      [[ARM.L, ARM.L + 1, ARM.L + 2], arm('L'), 0.08, [0.25, 0.3, -0.9], -0.12, -1.45],
       [[LEG.R, LEG.R + 1, LEG.R + 2], leg('R'), 0.09, [0.05, 0, 0.35], -0.3, 1.45],
       [[LEG.L, LEG.L + 1, LEG.L + 2], leg('L'), 0.09, [-0.05, 0, -0.3], 0.4, -1.45],
     ];
@@ -875,8 +875,26 @@ export class Rig {
       const k = Math.min(1, late / lands);
       joint(m2, middle, 0, -a * k, r * k, dx * far, up - high, dz * far);
       for (const n of bones) all[n]!.premultiply(m2);
-      if (bones.includes(ARM.R)) this.holds.R.premultiply(m2);
-      if (bones.includes(ARM.L)) this.holds.L.premultiply(m2);
+    }
+    // What the hands held slips out of them and ends up flat on the floor.
+    for (const s of ['R', 'L'] as const) {
+      const arm = sk.arms[s];
+      if (!arm?.grip) continue;
+      const held = this.holds[s];
+      const middle = V((arm.tail + arm.tip) / 2, 0, 0).applyMatrix4(held);
+      const way = V(0, 0, 0).setFromMatrixColumn(held, 0).normalize();
+      const flat = V(way.x, 0, way.z).normalize();
+      const low = 0.05;
+      const k = Math.min(1, t / Math.max(0.12, Math.sqrt((2 * Math.max(0, middle.y - low)) / 9)));
+      const turned = q1.identity().slerp(q2.setFromUnitVectors(way, flat), k);
+      const half = (arm.tip - arm.tail) / 2;
+      const steep = Math.abs(way.applyQuaternion(turned).y) * half;
+      m2.makeRotationFromQuaternion(turned);
+      const was = middle.clone().applyMatrix4(m2);
+      // Never lower than its lower end allows.
+      m2.setPosition(middle.x - was.x, Math.max(low + steep, middle.y + (low - middle.y) * k * k) - was.y, middle.z - was.z + 0.12 * k * sign(s));
+      all[ITEM[s]]!.premultiply(m2);
+      held.premultiply(m2);
     }
   }
 

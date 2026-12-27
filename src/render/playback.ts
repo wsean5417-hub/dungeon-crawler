@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three';
 import { isBoss, isHeavy } from '../engine/worlds';
 import type { GameEvent, Goal, Hit, Pickup, Stance, Vec } from '../engine/types';
-import { standDown } from './moves/act';
+import { standDown, thrown } from './moves/act';
 import type { Act, Move } from './moves/types';
 import { enrage, strike, THROWN } from './stunts';
 import type { UnitView, View } from './view';
@@ -281,7 +281,9 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         const u = view.units.get(e.id);
         const heave = chosen(view, u, 'keg');
         const land = async (at?: Vector3) => {
-          await view.lob(u!, e, 'keg', 1.5, at);
+          // The very one that he had on his shoulder.
+          const own = heave && u ? thrown(u, 'R') : undefined;
+          await view.lob(u!, e, 'keg', 1.5, at, own && { ...own, down: 0.2 });
           view.effects.dust(e.x, e.y, 0.5);
         };
         if (u && heave) await perform(heave, { view, u, to: e }, land);

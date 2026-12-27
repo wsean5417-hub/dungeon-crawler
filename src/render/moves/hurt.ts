@@ -93,8 +93,8 @@ const kneesFirst: Move = async (a) => {
   goesLimp(a, 600);
   const over = r > 0.3 || (Math.abs(r) <= 0.3 && Math.random() < 0.5) ? 1 : -1;
   /** What the hands held ends up flat, along the legs. */
-  const dropped: Stance = { R: { p: [0.26, 0.66, 0.1 * over + 0.06], way: [0.45, -0.88, 0.05], free: true }, L: { p: [0.3, 0.74, 0.1 * over - 0.06], way: [0.4, -0.9, -0.05], free: true } };
-  const down: Stance = { hip: [-0.05, -0.39, 0], lean: 0.18, footL: [-0.3, 0.02, 0, 1.2], footR: [-0.27, 0.02, 0, 1.2] };
+  const dropped: Stance = { both: 0, R: { p: [0.26, 0.66, 0.1 * over + 0.06], way: [0.97, -0.2, 0.05], free: true }, L: { p: [0.3, 0.74, 0.1 * over - 0.06], way: [0.97, -0.2, -0.05], free: true } };
+  const down: Stance = { R: { way: [0.93, -0.3, 0.2] }, L: { way: [0.93, -0.3, -0.2] }, hip: [-0.05, -0.39, 0], lean: 0.18, footL: [-0.3, 0.02, 0, 1.2], footR: [-0.27, 0.02, 0, 1.2] };
   await act(a.view, a.u, [
     { at: 0, hip: [f * 0.05, -0.04, 0], lean: f * 0.35, twist: 0.25, nod: 0.3 },
     { at: 1, hip: [f * 0.05, -0.1, 0], lean: f * 0.25 },
@@ -116,6 +116,7 @@ const offFeet: Move = async (a) => {
   const lie = (k: number): [number, number, number] => [f * flat * k, r * flat * k, 0];
   // Straight out from the shoulders and hips, as they are drawn before he tips over. Whatever they held lies along the floor.
   const star = (k: number): Stance => ({
+    both: 0,
     R: { p: [-0.03 * f, 1.05 + 0.1 * k, 0.25 + 0.44 * k], way: [0.1, 0.75, 0.6], edge: [1, 0, 0], free: true }, L: { p: [-0.03 * f, 1.05 + 0.14 * k, -0.25 - 0.43 * k], way: [0.1, 0.8, -0.55], edge: [1, 0, 0], free: true },
     elbowR: [0, -1, 0], elbowL: [0, -1, 0], footR: [0, 0.05 * k, 0.2 * k, 0.3 * k], footL: [0, 0.05 * k, -0.2 * k, 0.3 * k],
   });

@@ -168,6 +168,6 @@ export const SCENES: Record<string, () => Scene> = {
   ]),
 
   'foreman-smash': () => versus('volcano', 'foreman', undefined, 5, trick('smash', round(5, 4))),
-  'foreman-keg': () => make({ world: 'volcano', me: { x: 3, y: 4 }, foes: [{ kind: 'foreman', x: 7, y: 4 }] }, { x: 7, y: 4 }, [{ type: 'lob', id: E(), x: 4, y: 4, barrels: [] }]),
+  'foreman-keg': () => make({ world: 'volcano', me: { x: 3, y: 4 }, foes: [{ kind: 'foreman', x: 7, y: 4 }] }, { x: 7, y: 4 }, [{ type: 'lob', id: E(), x: 4, y: 4, barrels: [{ id: 'keg', x: 4, y: 4, leaves: 'fire', fuse: 2 }] }]),
   'foreman-knock': () => versus('volcano', 'foreman', undefined, 5, fling('knock', 3)),
 };

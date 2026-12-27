@@ -1,7 +1,8 @@
 /** What the five bosses do. */
 import { Vector3 } from 'three';
 import type { Vec } from '../../engine/types';
-import type { Pose4 } from '../rig';
+import { type Pose4, skeletonOf } from '../rig';
+import type { UnitView } from '../view';
 import { act, sternOf, comesRound, faceTo, facing, farTo, handOf, type Key, mouthOf, strike, tipOf } from './act';
 import { does, dustAt, dustOn, goes, spits, stretch, waits, wounds } from './foes';
 import { bodyOf, shoot } from './hits';
@@ -187,8 +188,8 @@ const punch = {
   'windup thrust': waits([{ ...COILED, at: 5, ease: 'soft' }, { at: 7, hip: [-0.12, -0.15, 0], twist: -0.45 }]),
   thrust: ((a) => does(a, [
     { ...COILED, hip: [-0.12, -0.15, 0], twist: -0.45 }, { at: 4, twist: -0.52 },
-    { at: 5, hip: [0.06, -0.16, 0], turn: 0.2, twist: 0.35, lean: 0.3, nod: -0.25, L: { p: [0.78, 0.92, -0.16], free: true }, R: SHIELD(0.3, 0.42, 0.62), elbowL: [0, -0.4, -1], ease: 'line' },
-    { at: 6, hip: [0.09, -0.17, 0], twist: 0.42, L: { p: [0.84, 0.92, -0.12], free: true } },
+    { at: 5, hip: [-0.17, -0.12, 0], turn: 0.1, twist: 0.2, lean: 0.06, nod: -0.05, L: { p: [0.4, 0.98, -0.24], free: true }, R: SHIELD(0.3, 0.42, 0.62), elbowL: [0, -0.2, -1], ease: 'line' },
+    { at: 6, hip: [-0.15, -0.13, 0], twist: 0.26, L: { p: [0.43, 0.98, -0.22], free: true } },
     { at: 9 }, { at: 14, rest: true },
   ], 5, { on: { 5: () => { void a.view.shake(0.9); wounds(a, 1.3, 0.3); dustAt(a, 0.4, 0.8); } } })) as Move,
 };
@@ -234,6 +235,8 @@ const ram = {
 };
 /** Out to the side and lying flat, so that it never comes near his body. */
 const FLAT_OUT = (x: number, y: number, z: number, edge: [number, number, number]): NonNullable<Key['R']> => ({ p: [x, y, z], way: [0, 1, 0], edge, free: true });
+/** The flying one was made 1.7 times as large as it was drawn. */
+const sizeInHand = (u: UnitView) => ((skeletonOf(u.model.geometry)?.by ?? 1) * u.model.getWorldScale(new Vector3()).x) / 1.7;
 const discus = {
   'windup shield': waits([
     { at: 3, hip: [0, -0.08, 0], twist: 0.15, R: FLAT_OUT(0.32, 0.7, 0.72, [0.5, 0, 1]) },
@@ -271,7 +274,7 @@ const discus = {
           wounds({ ...a, hits: [h], target: who }, 1.2);
           if (hurt) shown.push(hurt(h));
         }
-      }, { out, back: () => { faceTo(u, bounces.at(-1)!); return wrist(); } });
+      }, { out, back: () => { faceTo(u, bounces.at(-1)!); return wrist(); }, size: sizeInHand(u) });
     } } });
     await gone;
     // It is stone, and it is not slowing down for him.
@@ -395,7 +398,7 @@ const hurlsKeg: Move = async (a) => {
   await act(view, u, [
     { at: 2, hip: [-0.02, -0.18, 0], lean: 0.05, side: 0.08, ease: 'out' }, ...keys,
     // Reaches down behind him for the next one.
-    { at: 12, go: 0, lean: -0.05, turn: 0.2, twist: 0.4, hip: [-0.05, -0.2, 0], footL: [0.05, 0, 0], footR: [-0.05, 0, 0.03], R: { p: [-0.3, 0.62, 0.42], way: [1, 0, 0], edge: [0, 1, 0], free: true }, elbowR: [-0.6, 0, 1], ease: 'soft' },
+    { at: 12, go: 0, lean: -0.05, turn: 0.2, twist: 0.4, hip: [-0.05, -0.2, 0], L: still, elbowL: [-0.6, 0, -1], footL: [0.05, 0, 0], footR: [-0.05, 0, 0.03], R: { p: [-0.3, 0.62, 0.42], way: [1, 0, 0], edge: [0, 1, 0], free: true }, elbowR: [-0.6, 0, 1], ease: 'soft' },
     { at: 13, empty: [0, 0] }, { at: 18, rest: true },
   ], { on: { 5: () => { gone = view.wait(70).then(() => { void view.shake(0.4); return land(handOf(u, 'R')); }); } } });
   await gone;
@@ -416,10 +419,10 @@ const legsGive: Move = async (a) => {
   goesLimp(a, 900);
   await act(view, u, [
     { at: 0, b: { at: [-0.06, 0, 0], tip: -0.15, headTip: -0.4, armR: [-0.4, 0.5], armL: [-0.4, 0.5] } },
-    { at: 3, b: { at: [0.02, -0.3, 0], roll: 0.2, headTip: 0.1, armR: [0, -0.2], armL: [0, -0.2], footR: [0, 0, 0.12] }, ease: 'in' },
-    { at: 5, b: { roll: -0.12, headTip: -0.5, at: [0, -0.26, 0] } },
-    { at: 8, b: { at: [0.05, -0.58, 0], roll: 0.2, tip: 0.1, headTip: 0.6, tail: [0.1, 0], armR: [0.2, -0.7], armL: [0.3, -0.7], footR: [0.1, 0, 0.2], footL: [0.1, 0, -0.2] }, ease: 'in' },
-    { at: 9, b: { at: [0.05, -0.54, 0] } }, { at: 10, b: { at: [0.05, -0.58, 0] } }, { at: 14, b: { headTip: 0.7 } },
+    { at: 3, b: { at: [0.02, -0.3, 0], roll: 0.2, headTip: 0.1, tail: [0.16, 0], armR: [0, -0.2], armL: [0, -0.2], footR: [0, 0, 0.12] }, ease: 'in' },
+    { at: 5, b: { roll: -0.12, headTip: -0.5, at: [0, -0.26, 0], tail: [0.12, 0] } },
+    { at: 8, b: { at: [0.05, -0.46, 0], roll: 0.12, tip: 0.12, headTip: 0.6, tail: [0.42, 0], armR: [0.2, -0.7], armL: [0.3, -0.7], footR: [0.1, 0, 0.2], footL: [0.1, 0, -0.2] }, ease: 'in' },
+    { at: 9, b: { at: [0.05, -0.42, 0] } }, { at: 10, b: { at: [0.05, -0.46, 0] } }, { at: 14, b: { headTip: 0.7 } },
   ], { keep: true, on: { 3: () => dustAt(a, 0.3), 8: () => { dustAt(a, 0.8, 0.3); dustAt(a, 0.8, -0.6); void view.shake(1.6); const p = mouthOf(u); view.effects.spray('ichor', 30, p.x, 0.4, p.z, 0, 2, 0, 1.8, 0.9); } } });
 };
 const machineTopples: Move = async (a) => {

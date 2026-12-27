@@ -4,7 +4,8 @@ import { ENTRIES, type Entry, GROUPS } from '../src/render/moves/catalog';
 import { Stage } from './stage';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const STORE = 'dungeon-animations';
+/** A new name for every round, so that notes that have been dealt with do not come back. */
+const STORE = 'dungeon-animations-2';
 const NONE = 'none';
 interface Choice {
   /** Name of the favourite version, or NONE. */
@@ -164,7 +165,7 @@ for (const group of GROUPS) {
   link.onclick = (e) => {
     e.preventDefault();
     section.scrollIntoView();
-    show(group.entries[0]!, 0);
+    show(group.entries[0]!, 1);
   };
   $('nav').append(link);
 }
@@ -216,7 +217,7 @@ document.addEventListener('keydown', (e) => {
   if (/^[1-9]$/.test(key) && now.entry.versions[+key - 1]) show(now.entry, +key - 1);
   else if (key === 'arrowdown' || key === 'arrowup') {
     const next = ENTRIES[i + (key === 'arrowdown' ? 1 : -1)];
-    if (next) show(next, 0, true);
+    if (next) show(next, 1, true);
     e.preventDefault();
   } else if (key === 'c') closer();
   else if (key === 's') slower();

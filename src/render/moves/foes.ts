@@ -166,6 +166,7 @@ const pistol = (side: Side, keys: Key[], at: number): Move => async (a) => {
 };
 const DUEL: Key[] = [
   // By the book: side on, the free hand behind the back, muzzle at the ceiling. Then the whole arm comes down in one line.
+  { at: 1.5, hip: [-0.01, -0.01, 0], turn: -0.3, twist: -0.2, R: { p: [0.48, 1.06, 0.2], way: [0.7, 0.7, 0], edge: [-0.7, 0.7, 0], free: true } },
   { at: 3, hip: [-0.02, -0.01, 0], turn: -0.75, twist: -0.45, look: 0.95, footR: [0.14, 0, -0.08], footL: [-0.12, 0, 0.06], R: { p: [0.36, 1.32, 0.12], way: [0.08, 1, 0], edge: [-1, 0.08, 0], free: true }, L: { p: [-0.2, 0.86, -0.1], way: [-0.3, -1, 0.3], free: true }, elbowR: [0.1, -1, 0.1], elbowL: [-0.6, 0, -1], ease: 'soft' },
   { at: 5 },
   { at: 8, R: { p: [0.72, 1.17, 0.06], way: [1, 0, 0], edge: [0, 1, 0], free: true }, elbowR: [0, -1, 0.2], ease: 'soft' },

@@ -1330,11 +1330,13 @@ void main() {
   }
 
   /** The shield spins flat through the room, off everything in `bounces`, and curves home. `pass` hears where it is all the way. */
-  async ricochet(from: Vec, bounces: Vec[], pass: (at: Vector3) => void, hands?: { out: Vector3; back: () => Vector3 }): Promise<void> {
+  async ricochet(from: Vec, bounces: Vec[], pass: (at: Vector3) => void, hands?: { out: Vector3; back: () => Vector3; size: number }): Promise<void> {
     const { missile } = this;
     missile.geometry = missileShape('shield');
     missile.material = this.set.solid;
     missile.visible = true;
+    // As large as it was in his hand.
+    missile.scale.setScalar(hands?.size ?? 1);
     const stops = [from, ...bounces, from].map((t) => new Vector3(t.x + 0.5, 0.75, t.y + 0.5));
     // Its rim touches the wall, not its middle.
     for (let i = 1; i < stops.length - 1; i++) {
@@ -1366,6 +1368,7 @@ void main() {
       void this.shake(0.5);
     }
     missile.visible = false;
+    missile.scale.setScalar(1);
   }
 
   /** Jumps from where it stands to a tile. */
