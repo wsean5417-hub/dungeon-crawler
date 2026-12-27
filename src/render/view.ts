@@ -1113,6 +1113,11 @@ void main() {
     this.repaint();
   }
 
+  /** Whether there is ice on it. */
+  icy(x: number, y: number): boolean {
+    return this.spills.get(y * GRID_W + x) === 'ice';
+  }
+
   setGrenades(grenades: Vec[]): void {
     this.grenadeList = grenades;
     grenades.forEach((g, i) => this.grenades.setMatrixAt(i, matrix.makeTranslation(g.x + 0.5, 0.12, g.y + 0.5)));

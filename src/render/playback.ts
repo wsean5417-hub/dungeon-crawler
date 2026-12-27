@@ -3,6 +3,7 @@ import { isBoss, isHeavy } from '../engine/worlds';
 import type { GameEvent, Goal, Hit, Pickup, Stance, Vec } from '../engine/types';
 import { standDown, thrown } from './moves/act';
 import type { Act, Move } from './moves/types';
+import { skid } from './moves/skid';
 import { caught, enrage, strike, THROWN, tumble } from './stunts';
 import type { UnitView, View } from './view';
 
@@ -474,10 +475,14 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
       case 'turn':
         await view.swing(e.crate, e.crates);
         break;
-      case 'step':
-        await walk(view, view.units.get(e.id), e.path, e.path.length > 1 ? 75 : 150, 0);
+      case 'step': {
+        const slider = view.units.get(e.id);
+        // Out of control over two tiles of ice or more.
+        if (slider && !view.reducedMotion && e.path.filter((t) => view.icy(t.x, t.y)).length > 1) await skid(view, slider, e.path);
+        else await walk(view, slider, e.path, e.path.length > 1 ? 75 : 150, 0);
         view.setLit(e.lit);
         break;
+      }
       case 'rewind':
         for (const p of e.players) {
           const u = view.units.get(p.id);
