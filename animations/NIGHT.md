@@ -3,7 +3,7 @@
 1. The player's model (further down). First, because every animation of theirs has to be checked on the body they end up with.
 2. The main menu (part after it), because it shows that body close up.
 3. The fight screen (further down), as it shares the helmet with the menu.
-4. Winning the game, and the two extras after it (very last part of this file).
+4. Stats, then winning the game and the two extras after it (last two parts of this file). The counting itself goes in before anything else tonight, as it is small and only counts from the day it is there.
 5. The big animation check and fix.
 6. The floors, and things to fill the lamp rooms (near the end of this file).
 7. The missing sounds.
@@ -194,3 +194,20 @@ The user, 27 December: "at the end of the 6 worlds, have the endless mode be one
 - **Later on,** once won, both could be started from the ship. Ask the user first.
 - **To try it out:** the testing area gets buttons for the win screen, endless and boss rush, as nobody wants to play seven worlds first.
 - Tests: the win comes once and at the right moment, the order of bosses over many rounds, random careers through both, and a playthrough of each in the browser.
+
+---
+
+# Stats
+
+The user, 27 December: "Can we also implement a stats page of some form on the menu, keeps track of how many times youve defeated each enemy, how much damage youve taken, how many boxes youve pushed, that sort of thing, and give that info about that run on the winning screen".
+
+- **Counted from the events of each action,** in one pure function next to `trackGoal`, never in the drawing code. Twice: for this run (in `Run`) and for ever (in the profile). An undone move or puzzle step does not count, and neither does anything in practice or the testing area. A restarted room does count, because it was played. In multiplayer each player has their own.
+- **Fights:** kills of every kind of enemy and every boss, damage dealt by weapon, damage taken and from whom, most damage in one hit, health healed, times gone down.
+- **How:** kills by melee, projectiles, explosions, hazards, shoves into something, aimed shots, unaware enemies, and enemies killed by each other. Shots fired and grenades thrown. Barrels set off, crates broken.
+- **Rooms:** cleared, slipped past unseen, puzzles solved, boxes pushed, mirrors turned, lamps pressed, tiles walked and slid, hints used, bonus goals won, med cells picked up.
+- **Runs:** started, won, best world, fastest win, XP earned, time played, best in endless and boss rush.
+- **The page:** its own place aboard the ship, not a second one of an existing station (the robot behind the bar kept count in his own running days, so a board or a ledger behind him would fit). Enemies by world with their picture or model and the number, and unmet ones as a dark shape without a name, so that nothing is given away. Everything readable on a phone, by keyboard and by screen reader.
+- **The win screen** shows this run: the main numbers large, all kills by kind, and two or three funny ones picked from what stood out ("Boxes pushed: 41. None of them thanked you"). The same, shorter, when a run is over, and at the end of endless and boss rush.
+- **Saving:** old saves and codes still work and start at nought. Small numbers only, capped, and checked when loaded like the rest of the profile. Too much for the save code: leave the stats out of it, and say so there.
+- Wording as in `notes/wording.md`.
+- Tests: each number against made-up fights, undo, reload in the middle of a room, random careers in which this run's kills add up to the enemies that are gone.
