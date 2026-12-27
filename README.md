@@ -2,7 +2,7 @@
 
 A turn-based co-op dungeon crawler for the browser. Clear six rooms and a boss, then move on to a harder level with a new theme.
 
-**Current stage: 2 of 6.** Solo runs of six random rooms and a boss with three lives, plus a practice fight. A testing area on the start screen shows each of the seven worlds with its enemies and bosses, and starts a fight with any weapons, upgrades, enemies and surroundings. Only the space station, its first three enemies and its two bosses are in ordinary runs so far.
+**Current stage: 3 of 6, done.** Solo runs through seven worlds, each with six random rooms and a boss, with three lives a world. XP, a shop with upgrades, saving in the browser and recovery codes. Enemies grow with the worlds and with your upgrades. There is also a practice fight, and a testing area on the start screen with every world, enemy, boss, weapon, animation and sound.
 
 ## Run it
 
