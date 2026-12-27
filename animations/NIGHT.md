@@ -2,10 +2,11 @@
 
 1. The player's model (further down). First, because every animation of theirs has to be checked on the body they end up with.
 2. The main menu (part after it), because it shows that body close up.
-3. The fight screen (last part of this file), as it shares the helmet with the menu.
-4. The big animation check and fix.
-5. The floors, and things to fill the lamp rooms (last two parts of this file).
-6. The missing sounds.
+3. The fight screen (further down), as it shares the helmet with the menu.
+4. Winning the game, and the two extras after it (very last part of this file).
+5. The big animation check and fix.
+6. The floors, and things to fill the lamp rooms (near the end of this file).
+7. The missing sounds.
 
 Small things to take along:
 
@@ -173,3 +174,23 @@ The user, 27 December: "Also the lamp rooms seem very empty, need to add some pr
 - **Must not change the puzzle:** solid things only at the edges and in corners. Everyone can still reach every lamp, every door and any secret, checked for all lamp layouts in all four mirror images. Nothing that looks like a lamp to press. Everything else is flat on the floor or on the walls and is walked over.
 - Look at the other puzzle rooms (circuit, ice, mirrors, plates) next to it, and give those that are just as bare the same care.
 - Draw calls as before, or close.
+
+---
+
+# Winning the game, then endless and boss rush
+
+The user, 27 December: "at the end of the 6 worlds, have the endless mode be one door with some sort of symbol like infinity symbol on it same as we have the other symbols, and the other door be a boss rush style where you go against all of the bosses in random orders in random rooms over and over but dont repeat them in the sequence and keep going after they have beaten each one but keep it random order. However make sure there is a screen of some kind to confirm that they have won already by beating the 6 worlds, and these are just extras for fun".
+
+- **The end:** the game has seven worlds (the space station and six more), and at the moment they simply come round again for ever. The run is won when the boss of the last one falls: `WORLD_IDS.length` worlds, never a fixed number, so that a new world counts by itself.
+- **The win screen comes first,** and cannot be mistaken for "next world": you have won, you beat every world. Worlds, bosses beaten, lives lost, rooms, XP earned. It says plainly that the game is finished, and that what follows is extra, for fun. The win is saved at that moment, before anything is chosen, and nothing in the extras can take it away. Choices: go on to the extras, or finish the run and go home.
+- **Then a room with two doors,** with nobody in it, and signs on them in the same style as the other doors (`SIGNS`):
+  - **Infinity sign: endless.** Rooms one after another, each in a random world's look, with enemies drawn from all worlds at random, so that any can meet any. Tougher as it goes on. A boss now and then, as after every six rooms.
+  - **A sign of its own for boss rush** (a crowned skull, say, clearly unlike the others when small). One boss after another, each in a random room of a random world. All five in random order, nobody twice until all have been met, then a new random order, for ever, and never the same one twice in a row across the join. The space station's rule about its own two bosses does not count here. Tougher with each round of five.
+- **Both go on until you are out of lives.** Decide with the simulated players: how many lives, how much health comes back between bosses, and how fast it gets harder, so that a good run lasts, but not for ever. The shop between rounds, not between fights.
+- **Afterwards** a screen with how far you came and your best, for each of the two kept in the profile (old saves and codes must still work). It says how far you got in the extra, not that you lost: the game stays won.
+- **XP:** pays, but must not be the best way to earn it. Compare with normal runs.
+- Weaknesses, barrels, tips and names have to be right with enemies from different worlds in one room. Look at pairs that are unfair together (ghosts need coffins, fire and the volcano's enemies, and so on).
+- A saved run must come back in either of them, also from the room with the two doors.
+- **Later on,** once won, both could be started from the ship. Ask the user first.
+- **To try it out:** the testing area gets buttons for the win screen, endless and boss rush, as nobody wants to play seven worlds first.
+- Tests: the win comes once and at the right moment, the order of bosses over many rounds, random careers through both, and a playthrough of each in the browser.
