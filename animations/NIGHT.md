@@ -4,7 +4,8 @@
 2. The main menu (part after it), because it shows that body close up.
 3. The fight screen (last part of this file), as it shares the helmet with the menu.
 4. The big animation check and fix.
-5. The missing sounds.
+5. The floors (last part of this file).
+6. The missing sounds.
 
 # The big animation check and fix
 
@@ -134,3 +135,16 @@ The user on 27 December, about the pictures on "Main menu ideas" (artifact `2776
 - **Upgrades:** each level of "Tougher" makes the bar longer up the glass, one slot for each point. "Armour" is a thin white bar outside it that goes first, and the glass does not crack while it takes the hits. "Bigger clip" adds slots on the right.
 - **Everything there is now must still have its place:** the round, room 4 of 6, lives, goals and bonuses, tips, status marks on units (burning, stunned, defending, aiming, unaware), hints in puzzle rooms, boss health, grenades, the message when it is not your turn. Readable on white floors, the room clear, and buttons big enough for a thumb.
 - Test link only, with the old screen behind a testing switch. Check every world, bosses, puzzles, and a phone upright and sideways.
+
+---
+
+# The floors
+
+The user, 27 December: "Id also like the flooring looked at, similar to the walls, they should be mixed, but might need a lot more textures in order to do that, and also make the tileing on them a little less obvious".
+
+- **Mixed like the walls:** a room has one main floor, with one or two others that belong with it in patches that make sense: a grating along a pipe, plates by the door, a worn path, a carpet in the middle, mud where water has come in. Never a chequerboard at random. Edges run into each other or have a trim, as the user dislikes hard joins. One special floor now and then, not in every room.
+- **Many more of them:** about twice as many for each of the seven worlds, and versions of each (cleaner, worn, broken, stained) so that the same square does not come back.
+- **Less obvious tiles:** the pattern may run on over several squares instead of one picture for each. Softer seams, not round every square. Large stains, wear, cracks and changes in colour that cross the squares. The user wrote "a little less": it must stay easy to count squares when planning a move, so check with the movement outline on, and off.
+- **Fighting comes first:** fire, ice, acid, water, scorch marks, the red danger areas, the outlines and enemies must stand out on every floor. Special floors must not look like something that does something.
+- **Run well:** as few draw calls and as little memory as now, or close; measured before and after, on the phone settings as well. Drawn in code, or from CC0 pictures with the source written down.
+- Same room, same floor, every time (from the room's seed). Into the testing area with the others, and one sheet with every floor of every world to look at.
