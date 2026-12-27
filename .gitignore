@@ -3,3 +3,6 @@ dist/
 dist-e2e/
 *.log
 .env*
+
+# Not chosen from yet, and easily made again. See src/ui/soundlist.ts
+public/sounds/

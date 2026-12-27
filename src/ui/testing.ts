@@ -10,6 +10,7 @@ import type { Exhibit } from '../render/set';
 import { type Look, THEMES, barrelName } from '../render/theme';
 import type { View } from '../render/view';
 import { ROOM_NAMES } from './doors';
+import type { Star } from './theatre';
 
 export type TestRoom = 'plain' | 'store' | 'quiet' | 'medbay';
 export interface Setup {
@@ -73,6 +74,8 @@ interface Pin {
   up: number;
   /** Which side to look from, for things that face left. */
   yaw?: number;
+  /** Who or what it is, so that it can be made to do things. */
+  star?: 'player' | { enemy: string } | { thing: string };
 }
 /** One column of things for each of the six sections of floor and wall. */
 const column = (i: number) => i * 2 + 0.5;
@@ -120,14 +123,14 @@ export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]
   const { names = {} } = THEMES[setup.look.world];
   const called = (what: string, text: string) => names[what as keyof typeof names] ?? text;
   const exhibits = [...BLOWN.map(({ what, x }): Exhibit => ({ what, x, y: ROWS[0]! })), ...EXHIBITS.flatMap((row, r) => row.map(([what], i): Exhibit => ({ what, x: column(i), y: ROWS[r]! })))];
-  const pins = [
+  const pins: Pin[] = [
     ...BLOWN.map(({ x, text, up }): Pin => ({ text, x, y: ROWS[0]!, up })),
-    ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text: called(what, text), x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1 }))),
-    ...[...(['fire', 'ice', 'water'] as const).map((leaves) => barrelName(setup.look.world, leaves)), 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5 })),
-    { text: 'You', ...spot(0), up: 1.75 },
+    ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text: called(what, text), x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1, star: { thing: what } }))),
+    ...[...(['fire', 'ice', 'water'] as const).map((leaves) => barrelName(setup.look.world, leaves)), 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5, star: { thing: ['fire', 'ice', 'water', 'medCell', 'flames', 'puddles'][i]! } })),
+    { text: 'You', ...spot(0), up: 1.75, star: 'player' },
     ...everyone.map(({ kind, x, y }, i): Pin => {
       const nth = everyone.slice(0, i).filter((e) => e.kind === kind).length;
-      return { text: `${nameOf(kind)}${nth ? ` ${nth + 1}` : ''}`, x, y, up: LOW.has(kind) ? 1.05 : y === BOSS_ROW ? 2.2 : 1.75, yaw: -0.6 };
+      return { text: `${nameOf(kind)}${nth ? ` ${nth + 1}` : ''}`, x, y, up: LOW.has(kind) ? 1.05 : y === BOSS_ROW ? 2.2 : 1.75, yaw: -0.6, star: { enemy: state.enemies[i]!.id } };
     }),
   ];
   return { state, exhibits, pins };
@@ -143,7 +146,7 @@ const button = (text: string, press: () => void, className = '') => {
 };
 
 /** The panel beside the showroom. `changed` is called after every choice. */
-export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' | 'kit' | 'fight') => void): void {
+export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' | 'kit' | 'fight' | 'sounds') => void): void {
   const group = (title: string, ...inside: (HTMLElement | string)[]) => {
     const box = document.createElement('fieldset');
     const name = document.createElement('legend');
@@ -225,7 +228,10 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
   const chosen = UPGRADE_IDS.filter((id) => setup.upgrades[id] && suits(id, kit));
   const { floors, walls, lights } = THEMES[look.world];
   const top = el.scrollTop;
+  const sounds = button('Room and music sounds', () => changed('sounds'));
+  sounds.id = 'testing-sounds';
   el.replaceChildren(
+    row(sounds),
     group(
       'World',
       choice('world', (Object.keys(THEMES) as WorldId[]).map((w): [WorldId, string] => [w, THEMES[w].name]), look.world, (world) => {
@@ -268,6 +274,14 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
   el.scrollTop = top;
 }
 
+/** Who was pressed, with everything needed to put them on a stage. */
+export function starOf(star: NonNullable<Pin['star']>, setup: Setup, state: FightState, view: View): Star {
+  if (star === 'player') return { what: 'player', melee: setup.melee, gun: setup.gun };
+  if ('thing' in star) return { what: 'thing', thing: star.thing };
+  const { kind, nature } = state.enemies.find((e) => e.id === star.enemy)!;
+  return { what: 'enemy', kind, nature, shape: view.units.get(star.enemy)!.shape };
+}
+
 /** Looking round the showroom: drag to turn, pinch or scroll to come closer, press something to go up to it. */
 export class Tour {
   private pins: Pin[] = [];
@@ -280,7 +294,7 @@ export class Tour {
   constructor(
     private readonly view: View,
     private readonly canvas: HTMLElement,
-    private readonly closer: (name: string) => void,
+    private readonly closer: (name: string, star?: Pin['star']) => void,
   ) {
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.open) return;
@@ -333,10 +347,10 @@ export class Tour {
     if (this.open && this.all) this.seeAll();
   }
 
-  private goTo({ text, x, y, up, yaw = 0.55 }: Pin): void {
+  private goTo({ text, x, y, up, yaw = 0.55, star }: Pin): void {
     this.all = false;
     this.view.aimCamera({ yaw, pitch: 0.42, far: up > 2 ? 6.4 : up > 1.5 ? 5.2 : 4.2, x: x + 0.5, y: up * 0.42, z: y + 0.5 });
-    this.closer(text);
+    this.closer(text, star);
   }
 
   /** Steps back until the whole room is in the picture. */
@@ -351,6 +365,12 @@ export class Tour {
     this.pins = pins;
     this.open = true;
     this.view.pin(pins);
+  }
+
+  /** The showroom is cleared away for something else, but can still be looked round in. */
+  clear(): void {
+    this.all = false;
+    this.pins = [];
   }
 
   stop(): void {

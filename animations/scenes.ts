@@ -39,7 +39,7 @@ function room({ world = 'station', me = { x: 3, y: 4 }, melee = 'sword', gun = '
 const hit = (target: string, damage: number, hp: number, more: Partial<Hit> = {}): Hit => ({ target, damage, hp, cover: false, defended: false, ...more });
 const E = (n = 0) => `enemy:${n}`;
 
-const make = (setting: Setting, to: Vec, events: GameEvent[], more: Partial<Scene> = {}): Scene => ({ ...room(setting), from: setting.me ?? { x: 3, y: 4 }, to, events, ...more });
+export const make = (setting: Setting, to: Vec, events: GameEvent[], more: Partial<Scene> = {}): Scene => ({ ...room(setting), from: setting.me ?? { x: 3, y: 4 }, to, events, ...more });
 
 /** You, and somebody right next to you. */
 const close = (kind: EnemyKind, nature: Nature, setting: Partial<Setting>, events: (target: string) => GameEvent[]): Scene =>

@@ -1317,6 +1317,8 @@ void main() {
   }
 
   /** A glowing bolt that flies between two units. One mesh is reused for every shot. */
+  /** Called whenever a gun goes off. */
+  fired: (() => void) | null = null;
   async shot(from: UnitView, to: Vec): Promise<void> {
     const a = from.body.position.clone().setY(0.6);
     const b = new Vector3(to.x + 0.5, 0.55, to.y + 0.5);
@@ -1324,6 +1326,7 @@ void main() {
     this.bolt.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
     const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     const [dx, dz] = [(b.x - a.x) / length, (b.z - a.z) / length];
+    this.fired?.();
     this.effects.muzzle(a.x, a.y, a.z, dx, dz);
     await this.tween(60 + a.distanceTo(b) * 28, (t) => {
       const { x, y, z } = this.bolt.position.lerpVectors(a, b, t);

@@ -35,6 +35,8 @@ const placeOf = (u: UnitView): Vec => ({ x: u.body.position.x - 0.5, y: u.body.p
 
 export interface Listeners {
   hit: (h: Hit) => void;
+  /** This is about to be shown. */
+  start?: (e: GameEvent) => void;
   turn: (id: string) => void;
   /** These are the tiles an enemy is about to hit from now on, in place of any it had marked. */
   mark: (id: string, tiles: Vec[]) => void;
@@ -97,6 +99,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
       woken = false;
       continue;
     }
+    on.start?.(e);
     switch (e.type) {
       case 'move': {
         const u = view.units.get(e.id);

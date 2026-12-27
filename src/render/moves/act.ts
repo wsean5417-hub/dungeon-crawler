@@ -357,6 +357,7 @@ void main() {
 }
 /** The flash at the end of a gun, for a frame and a half. */
 export function flash(view: View, at: Vector3 | (() => Vector3), way: Vector3, size = 1, tint: [number, number, number] = [1, 0.62, 0.24]): void {
+  view.fired?.();
   const { flash: m } = propsOf(view);
   const where = typeof at === 'function' ? at : () => at;
   m.position.copy(where());

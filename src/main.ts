@@ -17,7 +17,8 @@ import { keeps, load, type Save, store, watchOthers } from './ui/save';
 import type { PuzzleKind } from './engine/types';
 import { Shop } from './ui/shop';
 import { nextTip } from './ui/tips';
-import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
+import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, starOf, Tour } from './ui/testing';
+import { Theatre } from './ui/theatre';
 import { lookFor } from './render/looks';
 import type { Look } from './render/theme';
 import { picked } from './render/moves/catalog';
@@ -56,6 +57,7 @@ let testLook: Look | null = null;
 /** What the room on screen looks like. */
 let look: Look;
 let tour: Tour;
+let theatre: Theatre;
 let selected: string | null = null;
 let hover = -1;
 /** The enemy pointed at in the turn order. */
@@ -261,7 +263,7 @@ function init() {
     showFirst();
     showMenu();
   };
-  button('tour-back').onclick = () => tour.seeAll();
+  button('tour-back').onclick = seeEverything;
   button('restart').onclick = () => (test ? startTest() : run ? begin(enterRoom(run)) : startPractice(practice));
   button('quit').onclick = () => {
     if (busy) return;
@@ -439,10 +441,21 @@ function openTesting() {
   $('overlay').hidden = true;
   view.covered = false;
   $('app').inert = false;
-  fillPanel($('testing-panel'), setup, (what) => what !== 'fight' && furnish());
+  showChoices();
   furnish();
   tour.seeAll();
   button('testing-fight').focus({ preventScroll: true });
+}
+const showChoices = () => fillPanel($('testing-panel'), setup, (what) => {
+  if (what === 'sounds') theatre.openSounds($('testing-panel'), seeEverything);
+  else if (what !== 'fight') furnish();
+});
+/** From a close look, or something being played, back to the whole showroom. */
+function seeEverything() {
+  theatre.stop();
+  showChoices();
+  furnish();
+  tour.seeAll();
 }
 function furnish() {
   const { state: shown, exhibits, pins } = showroom(setup);
@@ -454,6 +467,7 @@ function furnish() {
   tour.start(pins);
 }
 function closeTesting() {
+  theatre.stop();
   tour.stop();
   $('app').classList.remove('testing');
   $('testing').hidden = $('tour').hidden = true;
@@ -1262,6 +1276,7 @@ if (import.meta.env.MODE === 'e2e') {
         look = lookFor(world, 1, 1, 'plain');
         begin(makeTest('plain', kinds, 3, { id: ME, name: 'You' }, { world, ...(boss && { boss }) }));
       },
+      tour: () => tour,
       /** As if the room had been entered just now. */
       arrive: () => (enteredAt = performance.now()),
       /** From this room into another just like it. */
@@ -1306,14 +1321,18 @@ if (import.meta.env.MODE === 'e2e') {
 // Last, so that everything above is ready to use.
 try {
   const moves = trying() ? picked() : CHOSEN;
-  prepare(moves);
+  // With joints whether they are used or not, because the testing area can play everything.
+  prepare(picked());
   flow.overlap = true;
   view = new View($<HTMLCanvasElement>('view'), $('labels'));
   view.moves = moves;
-  tour = new Tour(view, $('view'), (name) => {
+  theatre = new Theatre(view, $('stage'), () => tour.clear());
+  tour = new Tour(view, $('view'), (name, star) => {
     $('tour').hidden = false;
     $('tour-text').textContent = name || 'Drag to turn, scroll or pinch to zoom, press anything for a close look';
     button('tour-back').hidden = !name;
+    if (!name || !state) return;
+    if (!star || !theatre.open($('testing-panel'), name, starOf(star, setup, state, view), settle(setup.look), seeEverything)) showChoices();
   });
   // The playtest runs on machines without a graphics card.
   if (import.meta.env.MODE === 'e2e' && 'rough' in window) {
