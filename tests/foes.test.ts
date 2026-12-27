@@ -608,9 +608,9 @@ describe('weaknesses', () => {
     return ok(s, { type: 'attack', weapon: 'gun', target: 'b' });
   };
   const blast = (r: ReturnType<typeof beside>) => of(r.events, 'blast')[0]!.hits[0]!;
-  it('fire does more to the jungle and water to the volcano, and to nobody else', () => {
+  it('fire does more to the jungle and most of the tomb, and water to the volcano, and to nobody else', () => {
     for (const kind of Object.keys(ENEMY) as EnemyKind[]) {
-      const [jungle, volcano] = [WORLDS.jungle.kinds.includes(kind), WORLDS.volcano.kinds.includes(kind)];
+      const [jungle, volcano] = [WORLDS.jungle.kinds.includes(kind) || kind === 'mummy' || kind === 'scarabs', WORLDS.volcano.kinds.includes(kind)];
       expect(ENEMY[kind].weak, kind).toBe(jungle ? 'fire' : volcano ? 'water' : undefined);
       if (ABOUT[kind].includes('Weak to')) expect(ABOUT[kind]).toContain(`Weak to ${ENEMY[kind].weak}.`);
       else expect(jungle || volcano).toBe(false);
@@ -639,4 +639,86 @@ describe('weaknesses', () => {
     wall.floor = [2, 3, 4, 5].map((y) => ({ x: 7, y, kind: 'water', left: null }));
     expect(of(end(wall).events, 'burn')).toEqual([]);
   });
+});
+
+describe('mummies', () => {
+  const felled = (extra: [EnemyKind, number, number][] = [['crawler', 11, 0]]) => {
+    const s = room([['mummy', 5, 4, 'shambler'], ...extra]);
+    s.enemies[0]!.hp = 3;
+    return s;
+  };
+  it('fall to pieces and get up again two turns later with half their health', () => {
+    const r = ok(felled(), { type: 'attack', weapon: 'sword', target: 'enemy:0' });
+    expect(foe(r.state)).toMatchObject({ hp: 1, down: 2 });
+    expect(of(r.events, 'stance').at(-1)).toMatchObject({ now: 'down' });
+    // Nothing is won yet, so there is no action back.
+    expect(of(r.events, 'momentum')).toHaveLength(0);
+    let s = put(r.state, 0, { hp: 200 });
+    s = end(s).state;
+    expect(foe(s).down).toBe(1);
+    s = end(s).state;
+    expect(foe(s)).toMatchObject({ hp: Math.ceil(ENEMY.mummy.hp / 2) });
+    expect(foe(s).down).toBeUndefined();
+  });
+  it('are gone for good once the remains are hit, burnt, or blown up', () => {
+    const r = ok(ok(felled(), { type: 'attack', weapon: 'sword', target: 'enemy:0' }).state, { type: 'attack', weapon: 'sword', target: 'enemy:0' });
+    expect(r.state.enemies.map((e) => e.kind)).toEqual(['crawler']);
+    const s = felled();
+    s.barrels = [{ id: 'b', x: 6, y: 4, leaves: 'fire' }];
+    s.players[0]!.x = 2;
+    expect(ok(s, { type: 'attack', weapon: 'gun', target: 'b' }).state.enemies.map((e) => e.kind)).toEqual(['crawler']);
+  });
+  it('do not get up for nobody', () => {
+    const r = ok(felled([]), { type: 'attack', weapon: 'sword', target: 'enemy:0' });
+    expect(r.state.status).toBe('exploring');
+  });
+  it('pull you in with their bandages, and not every turn', () => {
+    const s = room([['mummy', 8, 4, 'binder']]);
+    const r = end(s);
+    expect(of(r.events, 'fling')[0]).toMatchObject({ how: 'pull', to: { x: 7, y: 4 } });
+    expect(hp(r.state)).toBe(20 - FOE.mummy.wrap);
+    expect(of(end(r.state).events, 'fling')).toHaveLength(0);
+  });
+});
+
+describe('scarabs', () => {
+  it('bite less the fewer are left, and pour over low crates', () => {
+    const s = room([['scarabs', 7, 4]]);
+    expect(20 - hp(end(s).state)).toBe(4);
+    s.enemies[0]!.hp = 3;
+    expect(20 - hp(end(s).state)).toBe(2);
+  });
+});
+
+describe('statues', () => {
+  it('come one tile closer for every tile you walk, and by themselves once you stand still for too long', () => {
+    const s = room([['statue', 11, 4, 'marcher']]);
+    expect(foe(end(s).state).x).toBe(11);
+    const walked = ok(s, { type: 'move', x: 4, y: 7 }).state;
+    expect(walked.players[0]!.walked).toBe(3);
+    const at = foe(end(walked).state);
+    expect(Math.abs(at.x - 11) + Math.abs(at.y - 4)).toBe(3);
+    // Taking it back takes the steps back as well.
+    expect(ok(walked, { type: 'undo' }).state.players[0]!.walked).toBe(0);
+    let still = s;
+    for (let i = 0; i < 3; i++) still = end(still).state;
+    expect(foe(still).x).toBeLessThan(11);
+  });
+  it('break through a crate that is in the way', () => {
+    const s = room([['statue', 8, 4, 'breaker']]);
+    s.crates = Array.from({ length: s.h }, (_, y) => ({ x: 6, y }));
+    const r = end(ok(s, { type: 'move', x: 1, y: 4 }).state);
+    expect(r.state.crates.some((c) => c.x === 6 && c.y === 4)).toBe(false);
+    expect(of(r.events, 'strike')[0]!.broken).toBeDefined();
+  });
+});
+
+it('quicksand drags you to its middle, where it hurts', () => {
+  const s = room([['crawler', 11, 0]]);
+  s.enemies[0]!.unaware = true;
+  const mid = { x: 5, y: 5 };
+  s.floor = Array.from({ length: 9 }, (_, i) => ({ x: 4 + (i % 3), y: 4 + Math.floor(i / 3), kind: 'sand' as const, left: null, mid }));
+  const r = end(s);
+  expect(of(r.events, 'sink')[0]).toMatchObject({ id: 'p0', to: mid });
+  expect(r.state.players[0]).toMatchObject({ ...mid, hp: 18 });
 });

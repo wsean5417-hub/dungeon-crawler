@@ -86,6 +86,9 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   thug: { hp: 10, move: 3, damage: 5, range: 4, weapon: 'fists' },
   drone: { hp: 4, move: 3, damage: 1, range: 6, weapon: 'fists', flies: true },
   bouncer: { hp: 22, move: 2, damage: 3, weapon: 'fists', heavy: true, loot: true },
+  mummy: { hp: 10, move: 2, damage: 5, range: 4, weapon: 'claws', loot: true, weak: 'fire' },
+  scarabs: { hp: 9, move: 4, damage: 4, weapon: 'claws', loot: true, weak: 'fire' },
+  statue: { hp: 24, move: 2, damage: 7, weapon: 'fists', heavy: true, loot: true, fireproof: true },
   queen: { hp: 46, move: 3, damage: 5, range: 5, weapon: 'claws', heavy: true, boss: true, flies: true },
   commander: { hp: 30, move: 2, damage: 5, range: 6, weapon: 'gun', heavy: true, boss: true },
   warden: { hp: 32, move: 3, damage: 9, range: 5, weapon: 'fists', heavy: true, boss: true },
@@ -118,6 +121,8 @@ export const BURN = { damage: 2, turns: 2 };
 
 /** Damage from stepping in acid, or from still standing in it when the enemies' turn comes. */
 export const ACID = { damage: 2, rounds: 3 };
+/** Damage in the middle of quicksand when a round ends. */
+export const SAND = { damage: 2, pools: 2 };
 /** Extra damage from every enemy to a player a drone has marked. */
 export const MARKED = 2;
 /** Damage from being thrown into something, to both. */

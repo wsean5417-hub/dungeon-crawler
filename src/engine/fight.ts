@@ -4,7 +4,7 @@ import { clearFallen, finalDamage, hurt } from './damage';
 import { trackGoal } from './goals';
 import { nextStep } from './hint';
 import { closeOff, locked, solve, untilFree } from './puzzle';
-import { burn, explode, fadeFires, flushOut, harmful, smash, soak, spill, touchFloor } from './hazards';
+import { burn, explode, fadeFires, flushOut, harmful, sinkAll, smash, soak, spill, touchFloor } from './hazards';
 import { jolt, soften, untouchable } from './foes';
 import { tidy } from './tricks';
 import { gunOf, topUp } from './upgrades';
@@ -84,7 +84,7 @@ function outOfReach(state: FightState, from: Vec, to: Vec): string | null {
 function inWay(state: FightState, player: Player): Uint8Array {
   const tiles = blockedTiles(state, player);
   const { hazard, vault } = player.stats;
-  if (hazard) for (const f of state.floor) if (f.kind === 'ice' && tiles[tileIndex(f.x, f.y)] === SLOW) tiles[tileIndex(f.x, f.y)] = 0;
+  if (hazard) for (const f of state.floor) if ((f.kind === 'ice' || f.kind === 'sand') && tiles[tileIndex(f.x, f.y)] === SLOW) tiles[tileIndex(f.x, f.y)] = 0;
   // Not in puzzle rooms, or they would be too easy.
   if (vault && !state.puzzle) for (const c of state.crates) if (!c.tall) tiles[tileIndex(c.x, c.y)] = 0;
   closeOff(state, player, tiles);
@@ -134,6 +134,7 @@ function carryOut(state: FightState, playerId: string, action: unknown): Result 
     player.x = last.x;
     player.y = last.y;
     player.ap++;
+    player.walked = (player.walked ?? 0) - last.path.length;
     events.push({ type: 'undo', id: player.id, x: last.x, y: last.y });
     return { ok: true, state: next, events };
   }
@@ -158,6 +159,7 @@ function carryOut(state: FightState, playerId: string, action: unknown): Result 
       if (reason) return fail(reason);
       // Using a med cell clears the list, because it cannot be put back.
       const path = (events[0] as { path: Vec[] }).path;
+      player.walked = (player.walked ?? 0) + path.length;
       if (events.length === 1) next.undo.push({ id: player.id, x, y, path });
       else next.undo = [];
       // Being seen cannot be undone either, or players could peek.
@@ -581,6 +583,8 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
   alert(state, events, state.players.filter((p) => p.hp > 0).flatMap((p) => spotters(state, p, [p])));
   goOff(state, events);
   if (state.players.every((p) => p.hp <= 0)) return lose(state, events);
+  sinkAll(state, events);
+  if (state.players.every((p) => p.hp <= 0)) return lose(state, events);
   // The last enemy can walk into someone's line of fire.
   if (state.enemies.length === 0) return clearRoom(state, events);
   state.round++;
@@ -594,6 +598,7 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
     p.ended = false;
     p.parried = null;
     p.from = { x: p.x, y: p.y };
+    delete p.walked;
   }
   events.push({ type: 'round', round: state.round });
   // Anyone hurt while standing on a med cell gets it now, without stepping off and on again.

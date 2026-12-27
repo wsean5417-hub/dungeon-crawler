@@ -1,4 +1,4 @@
-import { ACID, blastOn, BURN, ENEMY, FIRE_ROUNDS, GRID_W, WEAK } from './balance';
+import { ACID, SAND, blastOn, BURN, ENEMY, FIRE_ROUNDS, GRID_W, WEAK } from './balance';
 import { hurt } from './damage';
 import { blockedTiles, cratesOnly, distance, inRoom, tileIndex, touching } from './grid';
 import { throwOff } from './tricks';
@@ -157,6 +157,21 @@ export const harms = (f: FloorTile, kind: Enemy['kind']) => (f.kind === 'fire' ?
 export function soak(state: FightState, unit: Fighter, events: GameEvent[]): void {
   if (unit.hp > 0 && grounded(unit) && weakTo(unit, 'water') && state.floor.some((f) => f.kind === 'water' && same(f, unit))) return douse(unit, events);
   if (unit.hp > 0 && grounded(unit) && !suited(unit) && state.floor.some((f) => f.kind === 'acid' && same(f, unit))) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
+}
+
+/** Quicksand drags everyone in it one tile to its middle, and hurts whoever is there. Scarabs run over it, and statues are not bothered. */
+export function sinkAll(state: FightState, events: GameEvent[]): void {
+  const pools = state.floor.filter((f) => f.kind === 'sand');
+  if (!pools.length) return;
+  for (const unit of [...state.players, ...state.enemies]) {
+    const at = unit.hp > 0 && grounded(unit) && !suited(unit) && unit.kind !== 'scarabs' && unit.kind !== 'statue' && pools.find((f) => same(f, unit));
+    if (!at || !at.mid) continue;
+    const to = { x: unit.x + Math.sign(at.mid.x - unit.x), y: unit.y + Math.sign(at.mid.y - unit.y) };
+    const free = same(to, unit) || (pools.some((f) => same(f, to)) && blockedTiles(state, unit)[tileIndex(to.x, to.y)] !== 1);
+    if (free) Object.assign(unit, to);
+    const hits = same(unit, at.mid) ? [hurt(unit as Unit, SAND.damage, false, 'burn')] : [];
+    if (hits.length || !same(at, unit)) events.push({ type: 'sink', id: unit.id, to: { x: unit.x, y: unit.y }, hits });
+  }
 }
 
 /** What fire does to a unit as its turn starts. */

@@ -95,13 +95,15 @@ export interface Crate extends Vec {
   lamp?: boolean;
 }
 
-/** Fire burns, ice takes two steps to cross, water puts out anyone burning, and acid hurts whoever steps in it or stays in it. */
-export type FloorKind = 'fire' | 'ice' | 'water' | 'acid';
+/** Fire burns, ice takes two steps to cross, water puts out anyone burning, and acid hurts whoever steps in it or stays in it. Quicksand takes two steps as well, and drags whoever stays in it to its middle. */
+export type FloorKind = 'fire' | 'ice' | 'water' | 'acid' | 'sand';
 
 export interface FloorTile extends Vec {
   kind: FloorKind;
   /** Rounds until it is gone, or null if it stays. */
   left: number | null;
+  /** The middle of the quicksand it belongs to. */
+  mid?: Vec;
 }
 
 /** A med cell. When several enemies fall on one tile, theirs lie together and are picked up as one. */
@@ -118,7 +120,7 @@ export interface Barrel extends Vec {
   fuse?: number;
 }
 
-export type WorldId = 'station' | 'pirate' | 'mine' | 'castle' | 'jungle' | 'volcano' | 'neon';
+export type WorldId = 'station' | 'pirate' | 'mine' | 'castle' | 'jungle' | 'volcano' | 'neon' | 'tomb';
 export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman';
 /** Everyone who fights the players, by world. What each does is in foes.ts and bosses.ts. */
 export type EnemyKind =
@@ -129,6 +131,7 @@ export type EnemyKind =
   | ('beetle' | 'wasp' | 'snapper')
   | ('cinder' | 'stoker' | 'hammerer')
   | ('thug' | 'drone' | 'bouncer')
+  | ('mummy' | 'scarabs' | 'statue')
   | BossKind;
 export type UnitKind = 'player' | EnemyKind;
 /** How an enemy thinks. Two enemies of the same kind can behave quite differently. */
@@ -172,6 +175,11 @@ export type Nature =
   | 'spotter'
   /** Bouncers: comes for you, or guards his patch until you come near. */
   | ('bruiser' | 'doorman')
+  /** Mummies: walks up to you, or pulls you in with its bandages. */
+  | ('shambler' | 'binder')
+  | 'swarm'
+  /** Statues: walks as far as you do, or breaks through crates as well. */
+  | ('marcher' | 'breaker')
   /** Bosses. The Twins are heads and tails, to tell their clothes apart. */
   | ('mother' | 'officer' | 'guardian' | 'heads' | 'tails' | 'gaffer');
 /** What an enemy with a wind-up is about to do to those tiles. Without one, it is a brute's smash or charge. */
@@ -255,6 +263,8 @@ export interface Player extends Unit {
   hints: number;
   /** Where they stood when their turn began. */
   from: Vec;
+  /** Tiles walked this turn, which is how far a statue will come. */
+  walked?: number;
   /** Stunned: 2 until their next turn starts with an action less, and 1 during it. */
   dazed?: 1 | 2;
   /** The enemy holding this player, who cannot walk until it is hurt or shoved. */
@@ -300,6 +310,10 @@ export interface Enemy extends Unit {
   burrowed?: boolean;
   /** Inside a crate, where nothing can hurt it. Ghosts only. */
   inside?: boolean;
+  /** Lies in pieces, and gets up again after this many turns unless somebody damages it first. Mummies only. */
+  down?: number;
+  /** Burnt or blown up, so there is nothing left to get up. */
+  ashes?: true;
   /** Stands still like furniture until someone comes close or hurts it. */
   asleep?: boolean;
   /** Angrier than usual: a thug among friends, or a boss in its second half. */
@@ -412,7 +426,7 @@ export interface Hit {
 }
 
 /** How an enemy just changed. `aside` is a shield knocked away, `flip` a crab on its back, and `ready` either of them back to normal. */
-export type Stance = 'turn' | 'burrow' | 'surface' | 'wake' | 'sleep' | 'angry' | 'calm' | 'flip' | 'aside' | 'ready' | 'hide' | 'appear' | 'draw' | 'dropped' | 'fetched' | 'dizzy' | 'reload';
+export type Stance = 'turn' | 'burrow' | 'surface' | 'wake' | 'sleep' | 'angry' | 'calm' | 'flip' | 'aside' | 'ready' | 'hide' | 'appear' | 'draw' | 'dropped' | 'fetched' | 'dizzy' | 'reload' | 'down' | 'stir' | 'rise' | 'crumble';
 
 /** What happened, in order. The renderer plays these back; it never works out rules itself. */
 export type GameEvent =
@@ -484,6 +498,8 @@ export type GameEvent =
   | { type: 'step'; id: string; path: Vec[]; lit: number[] }
   /** Part or all of the puzzle was undone. */
   | { type: 'rewind'; id: string; crates: Crate[]; lit: number[]; players: { id: string; x: number; y: number }[] }
+  /** Quicksand drags somebody to its middle, where it hurts. */
+  | { type: 'sink'; id: string; to: Vec; hits: Hit[] }
   | { type: 'enemyPhase' }
   | { type: 'round'; round: number }
   | { type: 'cleared' }

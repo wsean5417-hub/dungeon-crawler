@@ -3,7 +3,7 @@ import { bossReach, BOSSES_ACT, bossFallen } from './bosses';
 import { clearFallen } from './damage';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, inRoom, pathTo, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { ahead, allTiles, area, blast, calmDown, closeHit, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, stick, throwOff, towards, type Turn, walkTo, ways, wound } from './tricks';
-import { flushOut, smash } from './hazards';
+import { flushOut, smash, touchFloor } from './hazards';
 import type { Enemy, EnemyKind, FightState, GameEvent, Player, Vec } from './types';
 
 /**
@@ -33,6 +33,10 @@ export const FOE = {
   thug: { alone: 2, near: 3, bottle: 3, nerve: 3 },
   drone: { zap: 1 },
   bouncer: { far: 4, patch: 5 },
+  /** Turns in pieces, turns between two bandages, and what one does. */
+  mummy: { rests: 2, winds: 2, wrap: 2 },
+  /** How many turns without a step before a statue comes anyway, and the most tiles it can. */
+  statue: { patience: 2, most: 5 },
   fire: { cinder: FIRE_ROUNDS, trail: FIRE_ROUNDS, stoker: 2 },
 } as const;
 
@@ -714,8 +718,100 @@ function bouncer(turn: Turn): void {
   if (now) toss(now);
 }
 
+/** Falls to pieces, and is back on its feet two turns later with half its health. Counter: one more hit on the remains, or fire. */
+function mummy(turn: Turn): void {
+  const { state, me, events } = turn;
+  if (me.down) {
+    if (--me.down) return stance(turn, 'stir');
+    delete me.down;
+    me.hp = Math.ceil(me.maxHp / 2);
+    return stance(turn, 'rise');
+  }
+  const target = prey(turn);
+  const { damage, range } = stats(me);
+  me.clock = (me.clock ?? FOE.mummy.winds) + 1;
+  if (me.nature === 'binder' && me.clock > FOE.mummy.winds) {
+    const taken = blockedTiles(state, me);
+    const beside = allTiles.filter((t, i) => taken[i] !== 1 && reaches(state, me, t));
+    const victim = best(standing(state).filter((p) => !p.held && rings(p, me) > 1 && inSight(turn, p, range)), (p) => -distance(p, me));
+    const to = victim && best(beside, (t) => -distance(t, victim));
+    if (to) {
+      me.clock = 0;
+      Object.assign(victim, { x: to.x, y: to.y });
+      events.push({ type: 'fling', id: me.id, target: victim.id, how: 'pull', to: { x: to.x, y: to.y }, hits: [wound(me, victim, FOE.mummy.wrap)] });
+      return touchFloor(state, victim, [to], events);
+    }
+  }
+  if (!closeIn(turn, target)) return;
+  const near = inReach(turn, target);
+  if (near) hit(turn, near, damage);
+}
+
+/** What a swarm still has in it. */
+const swarm = (me: Enemy) => Math.min(ENEMY.scarabs.damage, 1 + Math.floor((me.hp * 3) / me.maxHp));
+/** Pours over low crates and bites everyone it gets beside. Counter: hit it once and it hardly bites any more, or burn it. */
+function scarabs(turn: Turn): void {
+  const { state, me } = turn;
+  const target = prey(turn);
+  const { tiles, path } = flight(turn, stats(me).move);
+  const open = ground(state);
+  if (!reaches(state, me, target)) {
+    const field = distanceField(target, cratesOnly({ ...state, crates: state.crates.filter((c) => c.tall) }));
+    const to = best([...tiles, me], (t) => (strikes(open, t, target) ? 500 : 0) - field[tileIndex(t.x, t.y)]! * 10 - distance(t, me));
+    if (to && !same(to, me) && !go(turn, path(to))) return;
+  }
+  for (const p of standing(state)) if (me.hp > 0 && reaches(state, me, p)) hit(turn, p, swarm(me));
+}
+
+/** How far a statue comes: as far as whoever walked most. */
+const strides = (state: FightState, me: Enemy) => Math.min(FOE.statue.most, Math.max(me.angry ? stats(me).move : 0, ...state.players.map((p) => p.walked ?? 0)));
+/** Takes a step for every step you take. Counter: get your hits in from where you are, or let it come and step round it. Its eyes light up before it comes by itself, so nobody wins by never moving. */
+function statue(turn: Turn): void {
+  const { state, me, events } = turn;
+  const steps = strides(state, me);
+  const still = !state.players.some((p) => p.walked);
+  me.clock = still ? (me.clock ?? 0) + 1 : 0;
+  const target = prey(turn);
+  const swing = () => {
+    const near = inReach(turn, target);
+    if (near) hit(turn, near, stats(me).damage);
+    return near;
+  };
+  if (!swing() && steps) {
+    const wall = me.nature === 'breaker' && breach(state, me, target, steps);
+    if (wall) {
+      if (wall.path.length && !go(turn, wall.path)) return;
+      // Knocked flat at once, however tall.
+      for (let i = 0; i < 2; i++) smash(state, (c) => same(c, wall.crate));
+      events.push({ type: 'strike', id: me.id, trick: 'smash', tiles: [wall.crate], hits: [], to: { x: me.x, y: me.y }, floor: state.floor, broken: { crates: state.crates, wrecks: state.wrecks } });
+      flushOut(state, events);
+    } else {
+      if (!closeIn(turn, target, steps)) return;
+      swing();
+    }
+  }
+  const angry = (me.clock ?? 0) >= FOE.statue.patience;
+  if (angry === (me.angry ?? false)) return;
+  if (angry) me.angry = true;
+  else delete me.angry;
+  stance(turn, angry ? 'angry' : 'calm');
+}
+/** The first crate on the straight way to somebody, if that way is shorter than the one round, and it can be got to. */
+function breach(state: FightState, me: Enemy, target: Vec, steps: number): { crate: Vec; path: Vec[] } | null {
+  const taken = blockedTiles(state, me);
+  const through = taken.slice();
+  for (const c of state.crates) through[tileIndex(c.x, c.y)] = 0;
+  taken[tileIndex(target.x, target.y)] = through[tileIndex(target.x, target.y)] = 0;
+  const [round, straight] = [distanceField(me, taken), distanceField(me, through)];
+  const at = tileIndex(target.x, target.y);
+  if (straight[at]! >= round[at]! || straight[at] === UNREACHED) return null;
+  const path = pathTo(straight, target, through);
+  const i = path.findIndex((t) => state.crates.some((c) => same(c, t)));
+  return i < 0 || i >= steps ? null : { crate: path[i]!, path: path.slice(0, i) };
+}
+
 export const FOES: Partial<Record<EnemyKind, (turn: Turn) => void>> = {
-  spitter, crab, pirate, cannoneer, burrower, miner, yeti, ghost, knight, armour, beetle, wasp, snapper, cinder, stoker, hammerer, thug, drone, bouncer,
+  spitter, crab, pirate, cannoneer, burrower, miner, yeti, ghost, knight, armour, beetle, wasp, snapper, cinder, stoker, hammerer, thug, drone, bouncer, mummy, scarabs, statue,
   ...BOSSES_ACT(),
 };
 
@@ -820,6 +916,17 @@ export function foeReach(state: FightState, me: Enemy): Uint8Array | null {
     case 'thug':
       if (me.nature === 'bottler') shot();
       else melee(walk(move));
+      break;
+    case 'mummy':
+      if (me.down) break;
+      melee(walk(move));
+      if (me.nature === 'binder' && (me.clock ?? FOE.mummy.winds) >= FOE.mummy.winds) shot();
+      break;
+    case 'scarabs':
+      melee([...flown(move), me]);
+      break;
+    case 'statue':
+      melee(walk(strides(state, me)));
       break;
     default:
       melee(walk(move));

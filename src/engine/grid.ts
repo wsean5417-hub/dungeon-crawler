@@ -45,10 +45,10 @@ export function cratesOnly(state: FightState): Uint8Array {
 /** Marks a tile that takes two steps to enter, where 1 marks one that cannot be entered at all. */
 export const SLOW = 2;
 
-/** Everything in the room that affects walking, apart from units: crates, barrels and ice. */
+/** Everything in the room that affects walking, apart from units: crates, barrels, ice and quicksand. */
 export function ground(state: FightState): Uint8Array {
   const tiles = cratesOnly(state);
-  for (const f of state.floor) if (f.kind === 'ice') tiles[tileIndex(f.x, f.y)] = SLOW;
+  for (const f of state.floor) if (f.kind === 'ice' || f.kind === 'sand') tiles[tileIndex(f.x, f.y)] = SLOW;
   for (const b of state.barrels) tiles[tileIndex(b.x, b.y)] = 1;
   return tiles;
 }

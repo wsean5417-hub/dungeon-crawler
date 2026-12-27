@@ -1,4 +1,4 @@
-import { ENEMY_COUNT, GRID_W, MAX_PLAYERS, NOTICE, STEALTH } from './balance';
+import { ENEMY_COUNT, GRID_W, MAX_PLAYERS, NOTICE, SAND, STEALTH } from './balance';
 import { cratesOnly, distance, distanceField, ground, inCover, noticed, tileIndex, touching, UNREACHED } from './grid';
 import { boardFor } from './boards';
 import { isPuzzle } from './puzzle';
@@ -6,7 +6,7 @@ import { pickGoal } from './goals';
 import { dice, mix } from './random';
 import { scaleFor } from './scaling';
 import { setUp } from './scenarios';
-import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, Recruit, PuzzleKind, RoomKind, Vec, WorldId } from './types';
+import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, FloorTile, Recruit, PuzzleKind, RoomKind, Vec, WorldId } from './types';
 import { BOSSES, isBoss, isHeavy, WORLD_IDS, WORLDS } from './worlds';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
@@ -168,12 +168,26 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       if (at) pickups.push(at);
     }
 
+    // Quicksand, away from both ends of the room.
+    const floor = world === 'tomb' ? dunes(w, h, crates, [...starts, ...spots], door, dice(mix(seed, 313 + attempt))) : [];
     const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, entry, quiet, ...(world && { world }) }, players, seed, scale);
+    state.floor = floor;
     if (!isFair(state) || (passable && quiet && !canSneak(state, free))) continue;
     // Most runs drop the goal of a plain room again, see `enterRoom`.
     if (hard || kind === 'plain') state.goal = pickGoal(state, room, seed);
     return state;
   }
+}
+
+/** Pools of quicksand of 9 tiles, none of them under somebody or where people come in and out. */
+function dunes(w: number, h: number, crates: Crate[], units: Vec[], door: Vec[], roll: ReturnType<typeof dice>): FloorTile[] {
+  const pools: Vec[] = [];
+  for (let tries = 0; pools.length < SAND.pools && tries < 40; tries++) {
+    const mid = { x: 3 + roll(w - 5), y: 1 + roll(h - 2) };
+    if (crates.some((c) => c.x === mid.x && c.y === mid.y) || units.some((u) => distance(u, mid) < 4) || door.some((d) => distance(d, mid) < 4) || pools.some((p) => distance(p, mid) < 5)) continue;
+    pools.push(mid);
+  }
+  return pools.flatMap((mid) => Array.from({ length: 9 }, (_, i): FloorTile => ({ x: mid.x - 1 + (i % 3), y: mid.y - 1 + Math.floor(i / 3), kind: 'sand', left: null, mid }))).filter((t) => !crates.some((c) => c.x === t.x && c.y === t.y));
 }
 
 /** Who takes the place of a crawler, trooper or brute in another world: its small one, its middle one and its heavy one. */

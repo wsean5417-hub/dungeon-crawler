@@ -1,6 +1,6 @@
 import { ENEMY } from './balance';
-import { fallen } from './foes';
-import type { FightState, GameEvent, Hit, Player, Unit } from './types';
+import { fallen, FOE } from './foes';
+import type { Enemy, FightState, GameEvent, Hit, Player, Unit } from './types';
 
 /** Cover and defending each halve damage. Halves round up, so every hit does at least 1. */
 export function finalDamage(base: number, cover: boolean, defended: boolean): number {
@@ -37,6 +37,7 @@ export function hurt(target: Unit, base: number, cover: boolean, harm: Harm = 'c
     damage = player.hp - 1;
   }
   target.hp = Math.max(0, target.hp - damage);
+  if (target.kind === 'mummy' && !target.hp && (harm === 'burn' || harm === 'blast')) (target as Enemy).ashes = true;
   return { target: target.id, damage, hp: target.hp, cover, defended, ...(saved && { saved }) };
 }
 
@@ -45,6 +46,17 @@ export function hurt(target: Unit, base: number, cover: boolean, harm: Harm = 'c
  * so going for them first removes a gun but wins no health.
  */
 export function clearFallen(state: FightState, events: GameEvent[]): void {
+  // A mummy is only in pieces, as long as there is somebody left for it to get up for.
+  const up = state.enemies.some((e) => e.hp > 0 && !e.down);
+  for (const e of state.enemies) {
+    if (e.kind !== 'mummy' || e.hp > 0 || e.down || e.ashes || !up) continue;
+    Object.assign(e, { hp: 1, down: FOE.mummy.rests, burning: 0, stunned: false });
+    events.push({ type: 'stance', id: e.id, now: 'down' });
+  }
+  if (!state.enemies.some((e) => e.hp > 0 && !e.down)) for (const e of state.enemies.filter((o) => o.hp > 0)) {
+    e.hp = 0;
+    events.push({ type: 'stance', id: e.id, now: 'crumble' });
+  }
   const all = state.players.some((p) => p.stats.salvage);
   const gone = state.enemies.filter((e) => e.hp <= 0);
   for (const { kind, x, y } of gone) {

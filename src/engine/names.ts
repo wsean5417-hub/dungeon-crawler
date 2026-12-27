@@ -51,6 +51,9 @@ const NAMES: Record<EnemyKind, { title: string; names: string[] }> = {
   thug: ordinary('Big'),
   drone: ordinary('Drone'),
   bouncer: ordinary('Bouncer'),
+  mummy: ordinary('Mummy'),
+  scarabs: ordinary('Swarm of'),
+  statue: ordinary('Statue of'),
   queen: absurd(
     'Her Royal Stickiness, Beatrix the Eternally Peeved',
     'Queen Barbara, Drinker of a Thousand Gardens',

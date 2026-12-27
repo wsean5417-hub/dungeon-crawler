@@ -146,6 +146,8 @@ export function bossOf({ seed, world = 'station', bosses = [], extra, room = 0 }
   }
   const all: BossKind[] = world === 'station' ? ['queen', 'commander'] : BOSSES.map((b) => b.kind);
   const fresh = all.filter((b) => !bosses.includes(b));
+  // It is his tomb.
+  if (world === 'tomb' && fresh.includes('warden')) return 'warden';
   const pool = fresh.length ? fresh : all.filter((b) => b !== bosses.at(-1));
   return pool[dice(mix(seed, 103))(pool.length)]!;
 }

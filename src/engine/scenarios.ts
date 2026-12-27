@@ -74,6 +74,10 @@ export const NATURES: Record<EnemyKind, Nature[]> = {
   warden: ['guardian'],
   twin: ['heads', 'tails'],
   foreman: ['gaffer'],
+  // At the end, because the order decides who gets which nature.
+  mummy: ['shambler', 'binder'],
+  scarabs: ['swarm'],
+  statue: ['marcher', 'breaker'],
 };
 /** The order decides which bit of the seed picks each kind's natures. */
 const KINDS = Object.keys(NATURES) as EnemyKind[];

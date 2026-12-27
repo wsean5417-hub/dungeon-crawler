@@ -12,6 +12,7 @@ export const WORLDS: Record<WorldId, { name: string; kinds: EnemyKind[]; extra?:
   jungle: { name: 'Jungle temple', kinds: ['beetle', 'wasp', 'snapper'], extra: 1 },
   volcano: { name: 'Volcano forge', kinds: ['cinder', 'stoker', 'hammerer'], extra: 2 },
   neon: { name: 'Neon rooftops', kinds: ['thug', 'drone', 'bouncer'] },
+  tomb: { name: 'Desert tomb', kinds: ['scarabs', 'mummy', 'statue'] },
 };
 export const WORLD_IDS = Object.keys(WORLDS) as WorldId[];
 
@@ -51,6 +52,9 @@ export const ABOUT: Record<EnemyKind, string> = {
   thug: 'Brave with a friend close by, a coward on his own. Split them up.',
   drone: 'Marks you, and marked players take more damage from every attack. Shoot it down or get out of its sight.',
   bouncer: 'Throws you straight across the room. Mind what is behind you.',
+  mummy: 'Falls to pieces, and gets up again two turns later unless you damage the remains. Fire and explosions finish it for good. One kind pulls you in with its bandages. Weak to fire.',
+  scarabs: 'A swarm that runs over low crates and bites everyone beside it. The fewer are left, the less damage it deals. Weak to fire.',
+  statue: 'Comes one tile closer for every tile you walk. Stand still for two turns and it comes anyway. One kind breaks through crates.',
   queen: 'Dives at you, spits from afar, and lays eggs. Stand on an egg to squash it before it hatches.',
   commander: 'Calls in troops and guns, and shouts orders to whoever is left.',
   warden: 'His shield blocks all damage from the front, and turns slowly. Get round him or shove it aside. An attack that hits nobody leaves him open for a turn.',
