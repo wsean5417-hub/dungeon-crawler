@@ -136,6 +136,13 @@ describe('the Commander', () => {
     expect([small!.maxHp, other!.maxHp]).toEqual([6, 10]);
     expect(small!.maxHp).toBeLessThan(ENEMY.crawler.hp);
   });
+  it('changes places instead of standing in the open, except while he reloads', () => {
+    const step = (clock: number) => {
+      const s = put(room([['commander', 10, 4], ['armour', 11, 7]]), 0, { calls: 0, clock });
+      return of(end(s).events, 'move').filter((e) => e.id === s.enemies[0]!.id).length;
+    };
+    expect([step(3), step(4), step(5), step(2)]).toEqual([1, 1, 1, 0]);
+  });
   it('has the guns fire at where you stood', () => {
     const s = end(put(room([['commander', 10, 4], ['armour', 11, 7]]), 0, { calls: 0, clock: 3 })).state;
     expect(foe(s).trick).toBe('barrage');

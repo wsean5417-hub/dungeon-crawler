@@ -1225,6 +1225,13 @@ void main() {
     this.repaint();
   }
 
+  /** Changes only which tiles are about to be hit. */
+  mark(danger: Vec[]): void {
+    if (!this.painted) return;
+    this.painted[2] = danger;
+    this.repaint();
+  }
+
   private painted: Parameters<View['paint']> | null = null;
   /** How many tiles of each row of each passage can be walked to. */
   private intoPassage: number[][] = [];

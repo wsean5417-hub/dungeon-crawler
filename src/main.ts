@@ -697,12 +697,22 @@ async function act(action: Action) {
   }
   paint(before);
   const maxHp = new Map([...before.players, ...before.enemies].map((u) => [u.id, u.maxHp]));
+  /** Tiles each enemy is about to hit, as far as has been shown. */
+  const marked = new Map(before.enemies.map((e) => [e.id, e.windup ?? []]));
+  const mark = (id: string, tiles: Vec[]) => {
+    marked.set(id, tiles);
+    view.mark([...[...marked.values()].flat(), ...bangs(before)]);
+  };
   try {
     await playEvents(view, result.events, before.pickups, maxHp, {
       hit: (h: Hit) => {
         if (h.target === ME) showHealth(h.hp);
-        else if (h.hp <= 0) orderChip(h.target)?.classList.add('gone');
+        else if (h.hp <= 0) {
+          orderChip(h.target)?.classList.add('gone');
+          if (marked.get(h.target)?.length) mark(h.target, []);
+        }
       },
+      mark,
       turn: showActing,
       bonus: () => {
         bonus = true;
@@ -1033,10 +1043,13 @@ function paint(s = state) {
       : distance(from, at(i)) <= range && sees(s, from, at(i)) ? 'gun'
       : null,
     // About to be hit: by a brute, or by a grenade that is lying there.
-    [...s.enemies.flatMap((e) => e.windup ?? []), ...[...s.grenades, ...s.barrels.filter((b) => b.fuse === 1)].flatMap((g) => Array.from({ length: DOOR }, (_, i) => at(i)).filter((t) => t.x < s.w && t.y < s.h && inBang(g, t)))],
+    [...s.enemies.flatMap((e) => e.windup ?? []), ...bangs(s)],
     lit,
   );
 }
+
+/** Tiles that a grenade or a lit barrel is about to blow up. */
+const bangs = (s: FightState) => [...s.grenades, ...s.barrels.filter((b) => b.fuse === 1)].flatMap((g) => Array.from({ length: DOOR }, (_, i): Vec => ({ x: i % GRID_W, y: Math.floor(i / GRID_W) })).filter((t) => t.x < s.w && t.y < s.h && inBang(g, t)));
 
 /** Brings every part of the screen in line with the current state. */
 function refresh() {
@@ -1222,7 +1235,7 @@ if (import.meta.env.MODE === 'e2e') {
       /** From this room into another just like it. */
       travel: () => begin(structuredClone(state!), 0),
       /** Shows made-up events. */
-      play: (events: GameEvent[]) => void playEvents(view, events, [], new Map(), { hit() {}, turn() {}, bonus() {}, snap() {}, goal() {}, phase: showPhase }),
+      play: (events: GameEvent[]) => void playEvents(view, events, [], new Map(), { hit() {}, mark() {}, turn() {}, bonus() {}, snap() {}, goal() {}, phase: showPhase }),
       /** The room on screen again, in another look. */
       scene: (world: WorldId, floor: number, wall: number, light: number) => {
         closeTesting();

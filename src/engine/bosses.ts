@@ -2,7 +2,7 @@ import { takeTurn } from './ai';
 import { ENEMY } from './balance';
 import { clearFallen } from './damage';
 import { best, closeIn, flight, hit, inReach, inSight } from './foes';
-import { blockedTiles, cratesOnly, distance, inRoom, tileIndex } from './grid';
+import { blockedTiles, cratesOnly, distance, inCover, inRoom, sees, tileIndex } from './grid';
 import { makeEnemy } from './scenarios';
 import { ricochet } from './ricochet';
 import { ahead, allTiles, area, calmDown, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, prey, reaches, ready, rings, same, spread, stance, standing, towards, type Turn, walkTo, ways } from './tricks';
@@ -164,6 +164,9 @@ function commander(turn: Turn): void {
   me.clock = (me.clock ?? 0) + 1;
   if (me.angry || me.hp * 2 <= me.maxHp || (!troops.length && !me.calls)) return duel(turn);
   const target = prey(turn);
+  // Two turns after calling he reloads, which is the moment to close in, so he stays where he is.
+  const from = { x: me.x, y: me.y };
+  if (me.clock !== 3 && !reposition(turn, target)) return;
   if (me.calls > 0 && (me.clock === 1 || (troops.length < 2 && me.clock > BOSS.troops.wait))) {
     const [small, other] = WORLDS[state.world ?? 'station'].kinds as [EnemyKind, EnemyKind];
     const tiles = spots(turn, Math.min(me.calls, 1 + state.players.length), 1, 3);
@@ -175,15 +178,9 @@ function commander(turn: Turn): void {
       return;
     }
   }
-  // Too close for a man in a clean uniform, but he only runs every other turn.
-  if (me.clock % 2 && standing(state).some((p) => rings(p, me) <= 2)) {
-    const gap = (t: Vec) => Math.min(...standing(state).map((p) => distance(p, t)));
-    if (!walkTo(turn, ways(turn, target, ENEMY.commander.move), (t) => Math.min(5, gap(t)) * 10)) return;
-  }
+  if (me.clock === 3) return stance(turn, 'reload');
   // Only those who act after him, so that nobody shows a big hit and lands it in the same breath.
   const runner = best(troops.filter((e) => e.number > me.number && !e.stunned && !e.asleep && ENEMY[e.kind].move), (e) => -distance(e, prey({ ...turn, me: e })) - (e.windup ? 5 : 0));
-  // Two turns after calling he reloads, which is the moment to close in. Only after that does he send anyone an extra time.
-  if (me.clock === 3) return stance(turn, 'reload');
   if (me.clock % 3 === 0 && runner) {
     events.push({ type: 'order', id: me.id, order: 'advance' });
     return takeTurn(state, runner, events);
@@ -192,13 +189,24 @@ function commander(turn: Turn): void {
     events.push({ type: 'order', id: me.id, order: 'fire' });
     return ready(turn, 'barrage', area(state, target, 2).filter((t) => distance(t, target) < 4));
   }
-  hit(turn, target, damage, 'gun', covered(state, me, target));
+  // On the move he fires from the hip.
+  hit(turn, target, same(from, me) ? damage : Math.ceil(damage / 2), 'gun', inCover(cratesOnly(state), me, target));
 }
-const covered = (state: FightState, me: Enemy, p: Player) => {
+/** Before he acts he walks to where he can see his target from behind a crate. From anyone close he only backs off every other turn, so he can be caught. Returns false if a shot stopped him. */
+function reposition(turn: Turn, target: Player): boolean {
+  const { state, me } = turn;
+  const close = standing(state).some((p) => rings(p, me) <= 2);
+  if (close && me.clock! % 2 === 0) return true;
   const crates = cratesOnly(state);
-  const by = towards(p, me);
-  return rings(me, p) > 1 && crates[tileIndex(p.x + by.x, p.y + by.y)] === 1 && inRoom(state, p.x + by.x, p.y + by.y);
-};
+  const { range } = statsOf('commander');
+  const gap = (t: Vec) => Math.min(...standing(state).map((p) => distance(p, t)));
+  return walkTo(turn, ways(turn, target, ENEMY.commander.move), (t) => {
+    const view = distance(t, target) <= range && sees(state, t, target);
+    // He would rather change places than stay, even behind a crate, so there is always a moment to hit him.
+    return Math.min(5, gap(t)) * 10 + (close ? 0 : (view ? 15 : 0) + (inCover(crates, target, t) ? 12 : 0) - (same(t, me) ? 14 : 0));
+  });
+}
+
 
 /** Badly hurt, or with nobody left to send, he draws his sabre and lunges down a line of 4 tiles. */
 function duel(turn: Turn): void {

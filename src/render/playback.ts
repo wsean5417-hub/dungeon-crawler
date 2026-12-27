@@ -36,6 +36,8 @@ const placeOf = (u: UnitView): Vec => ({ x: u.body.position.x - 0.5, y: u.body.p
 export interface Listeners {
   hit: (h: Hit) => void;
   turn: (id: string) => void;
+  /** These are the tiles an enemy is about to hit from now on, in place of any it had marked. */
+  mark: (id: string, tiles: Vec[]) => void;
   /** Finishing an enemy gave an action back. */
   bonus: () => void;
   /** A player who was ready has fired, so they no longer are. */
@@ -73,7 +75,11 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
   /** Everyone it hurt, at once. */
   const wound = (hits: Hit[], from?: UnitView) => Promise.all(hits.map((h) => impact(view, h, maxHp, onHit, from)));
   let skip = false;
+  /** Whoever has just struck, so their marked tiles go out again. */
+  let struck = '';
   for (const [n, e] of events.entries()) {
+    if (struck) on.mark(struck, []);
+    struck = e.type === 'strike' || e.type === 'smash' || e.type === 'charge' ? e.id : '';
     if ('id' in e) {
       // Whoever does something is no longer dazed.
       if (e.type !== 'stunned') view.resume.delete(e.id);
@@ -82,6 +88,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
       if (e.id !== acting && isEnemy(view, e.id)) await view.wait(280);
       acting = e.id;
     }
+    // The tiles light up as part of this enemy's turn, before anyone else moves.
+    if (e.type === 'windup') on.mark(e.id, e.tiles);
     if (skip) {
       // Done already, as part of what came before.
       skip = false;
