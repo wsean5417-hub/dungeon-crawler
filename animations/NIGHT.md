@@ -40,3 +40,26 @@ Fix the cause once where many share it: wrist limits and elbow direction in `rig
 ## Found
 
 (To be filled in.)
+
+---
+
+# Second job for the same night: the missing sounds
+
+Asked for on 27 December: "add the missing sounds to the overnight work". After the animations, or beside them while something slow runs. The animations come first if credits are short.
+
+Work in `/home/user/dungeon-sounds` (branch `sounds`), the way `sounds/real/README.md` says. The user's words are in `sounds/PICKS.md` under "Ideas for later", and they win. Realistic, two to four versions of each. Where they wrote "not sure what I want", make versions that differ clearly from each other.
+
+In this order:
+
+1. **What is in the game already and silent:** battle axe and dagger (swing, hit), shotgun (shot, hit, reload, empty), grenade (pin and throw, bounce, bang), spitter (spit, landing, sizzle).
+2. **Bosses:** Hive Queen, Commander, Warden, Twins, Foreman: arrive, each attack, hurt, half health, die. Themes last.
+3. **The other worlds' enemies:** steps, attack, hurt and death for crab, pirates, cannoneer, burrower, miners, yeti, ghost, knights, suit of armour, beetle, wasp, snapper, cinder, stoker, hammerer, thugs, drone, bouncer. Several kinds are newer than the user's notes: go by what they are made of and how they move.
+4. **If credits are left:** doors, footsteps, backgrounds and music of the other worlds, and the weapons that are not in the game yet.
+
+Rules:
+
+- Only what may go into a game sold on Steam: CC0 first, then CC BY 4.0 with the credit written down (page, author, licence). Never non-commercial, share-alike, unclear or paid.
+- Freesound, OpenGameArt, kenney.nl, sonniss and pixabay turn automated visitors away: do not fetch from them. Use the GitHub collections already set up.
+- Loudness by kind, as in `spec.py`. The user found it very loud at first.
+
+Then into the testing area: `src/ui/soundlist.ts`, the packs in `public/sounds` and their upload, the cues in `src/ui/theatre.ts` (`Score`, `VOICED`, the "no sounds of its own yet" note), the credits, and the sounds page. Check with a run through every world that each one plays at the right moment, and nothing asks for a file that is not there.
