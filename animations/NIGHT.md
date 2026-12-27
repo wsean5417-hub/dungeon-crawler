@@ -4,7 +4,7 @@
 2. The main menu (part after it), because it shows that body close up.
 3. The fight screen (last part of this file), as it shares the helmet with the menu.
 4. The big animation check and fix.
-5. The floors (last part of this file).
+5. The floors, and things to fill the lamp rooms (last two parts of this file).
 6. The missing sounds.
 
 # The big animation check and fix
@@ -149,3 +149,16 @@ The user, 27 December: "Id also like the flooring looked at, similar to the wall
 - **Run well:** as few draw calls and as little memory as now, or close; measured before and after, on the phone settings as well. Drawn in code, or from CC0 pictures with the source written down.
 - Same room, same floor, every time (from the room's seed). Into the testing area with the others, and one sheet with every floor of every world to look at.
 - **The main reason, in the user's words:** "some flooring, like the one you have put into the HUD screenshots look great in small areas but as a whole floor they look odd". That one is the station's Rusted plates, with a hazard stripe on every square. So sort all floors, old and new, into **main** ones (quiet, may fill a room) and **small** ones (strong patterns, only in patches, strips or round something). Go by a picture of each filling a whole room. Likely small: Rusted plates, Grating, Hatch grating, Mine rails, Crystal veins, Red carpet, Chess marble, Graves, Sun carving, Rope bridge, Glowing glyphs, Fire grate, Laser grid, Club carpet. A hazard stripe belongs along an edge: before a door, round a drop or a machine. Each world needs at least four main ones. Rooms that always have a certain floor (`STATION` in `looks.ts`, the lair and the nest among them) follow the same rule.
+
+---
+
+# Props for the lamp rooms
+
+The user, 27 December: "Also the lamp rooms seem very empty, need to add some props in there".
+
+- **Make sense of the room:** something the lamps belong to. On the station a dead generator with cables to every lamp, consoles, a fuse box, a toolbox and spare parts, crates in the corners. In the castle candle stands and an altar, in the mine a lift and carts, and so on: something of its own for each of the seven worlds.
+- **Show the wiring:** cables or pipes on the floor between lamps that switch each other. That fills the floor and helps to see how the puzzle works. It may only show what is already true, and give no answer away.
+- **It comes alive:** when the last lamp goes on, the machine starts, lights come up and things begin to turn.
+- **Must not change the puzzle:** solid things only at the edges and in corners. Everyone can still reach every lamp, every door and any secret, checked for all lamp layouts in all four mirror images. Nothing that looks like a lamp to press. Everything else is flat on the floor or on the walls and is walked over.
+- Look at the other puzzle rooms (circuit, ice, mirrors, plates) next to it, and give those that are just as bare the same care.
+- Draw calls as before, or close.
