@@ -9,8 +9,12 @@ page.on('console', (m) => m.type() === 'error' && console.log(m.text()));
 await page.goto(process.env.PAGE ?? new URL('./dist/index.html', import.meta.url).href);
 await page.waitForFunction(() => window.__stage);
 const wanted = process.argv.slice(2);
+/** PART=0/3 does every third one, so that three can run side by side. */
+const [part, parts] = (process.env.PART ?? '0/1').split('/').map(Number);
+let count = 0;
 for (const { id, versions } of await page.evaluate(() => window.__entries)) {
   if (wanted.length && !wanted.some((w) => id.startsWith(w))) continue;
+  if (count++ % parts !== part) continue;
   for (let v = 1; v < versions; v++) {
     const { found, ms } = await page.evaluate(async ([id, v]) => {
       const { view } = window.__stage;
