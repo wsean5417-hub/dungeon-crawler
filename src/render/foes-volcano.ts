@@ -84,6 +84,12 @@ function cinder(bomb: boolean): Part[] {
   return parts;
 }
 
+/** Rubber, fixed to the body at one end and to an arm at the other. */
+function hose(line: Vector3[]): Part {
+  const g = tube(line, 0.024, 0.022, 8, 8);
+  g.userData.hose = { from: line[0]!.clone(), to: line.at(-1)!.clone() };
+  return [g, RUBBER];
+}
 /** A walking boiler with a hose, and a pilot light it is fond of. */
 function stoker(coat: Stuff, trim: Stuff, shovel: boolean): Part[] {
   const parts: Part[] = [
@@ -126,7 +132,7 @@ function stoker(coat: Stuff, trim: Stuff, shovel: boolean): Part[] {
     [taper(V(0.2, 0.865, -0.3), V(0.5, 0.915, -0.24), 0.036, 0.036, 12), GUNMETAL], [loft([[0.46, 0.908, -0.248, 0.04], [0.56, 0.925, -0.228, 0.062], [0.62, 0.935, -0.216, 0.066]], { sides: 16, fine: 2, hollow: 0.014 }), BRASS], [ball(0.045, 0.56, 0.925, -0.228, [0.5, 1, 1], 12), FIRE],
     ...range(3).map((i): Part => [taper(V(0.3 + i * 0.05, 0.882 + i * 0.008, -0.28 + i * 0.01), V(0.32 + i * 0.05, 0.885 + i * 0.008, -0.276 + i * 0.01), 0.05, 0.05, 12), IRON]),
     [tube([V(0.44, 0.96, -0.25), V(0.58, 1.01, -0.225), V(0.63, 0.99, -0.215)], 0.009, 0.007, 6), STEEL], [loft([[0.63, 0.985, -0.215, 0.014], [0.66, 1.02, -0.21, 0.02], [0.655, 1.075, -0.21, 0.002]], { sides: 7 }), glow('#7fc8ff', 3)]]),
-    [tube([V(-0.27, 0.78, -0.17), V(-0.2, 0.62, -0.33), V(0.05, 0.66, -0.42), V(0.2, 0.78, -0.37), V(0.3, 0.85, -0.3)], 0.024, 0.022, 8, 5), RUBBER]);
+    hose([V(-0.27, 0.78, -0.17), V(-0.2, 0.62, -0.33), V(0.05, 0.66, -0.42), V(0.2, 0.78, -0.37), V(0.3, 0.85, -0.3)]));
   if (shovel) {
     parts.push(...arm(1, V(0.02, 0.83, 0.34), V(0.22, 0.88, 0.32)), [ball(0.05, 0.25, 0.89, 0.315, [1, 1, 1], 10), IRON],
       ...held([[taper(V(-0.36, 0, 0), V(0.42, 0, 0), 0.017, 0.017, 8), ['#4a3524', 0.7, 0, 0, 1]], [tube([V(-0.36, 0, -0.05), V(-0.4, 0, 0), V(-0.36, 0, 0.05)], 0.014, 0.014, 6), IRON], [taper(V(0.36, 0, 0), V(0.46, 0, 0), 0.026, 0.022, 9), IRON],

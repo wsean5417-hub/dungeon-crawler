@@ -33,7 +33,7 @@ import { markOf, spill, type Symbol, wayOut } from './emblem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
 import { flipped, trace } from '../engine/puzzle';
-import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
+import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import type { Moves } from './moves/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
@@ -735,6 +735,7 @@ void main() {
   /** Clears the last fight and sets up a new one. */
   load(state: FightState, look: Look, exhibits: Exhibit[] = []): void {
     for (const id of [...this.units.keys()]) this.remove(id);
+    this.clearFallen();
     if (!exhibits.length) {
       this.orbit = null;
       this.pin([]);
@@ -829,15 +830,14 @@ void main() {
     this.invalidate();
   }
 
-  /** What enemies have thrown and not fetched yet lies on the floor. */
+  /** Pickaxes that miners have thrown and not fetched yet lie on the floor. */
   setDropped(enemies: Enemy[]): void {
     this.dropped.clear();
-    for (const { kind, dropped } of enemies) {
+    for (const { dropped } of enemies) {
       if (!dropped) continue;
-      const what = kind === 'miner' ? 'pickaxe' : 'shield';
-      const m = new Mesh(missileShape(what), what === 'shield' ? this.set.solid : droppedMaterial);
-      m.position.set(dropped.x + 0.5, what === 'shield' ? 0.12 : 0.05, dropped.y + 0.5);
-      if (what === 'pickaxe') m.rotation.set(Math.PI / 2, 0, 0.6);
+      const m = new Mesh(missileShape('pickaxe'), droppedMaterial);
+      m.position.set(dropped.x + 0.5, 0.05, dropped.y + 0.5);
+      m.rotation.set(Math.PI / 2, 0, 0.6);
       m.castShadow = true;
       this.dropped.add(m);
     }
@@ -906,6 +906,42 @@ void main() {
     this.known.delete(id);
     this.invalidate();
   }
+
+  /** Those who have gone down lie where they fell until you leave the room. They are only for show. */
+  private readonly fallen: { u: UnitView; since: number }[] = [];
+  /** From now on it is a body. */
+  bury(id: string): void {
+    const u = this.units.get(id);
+    if (!u) return;
+    this.scene.remove(u.shadow);
+    u.label.remove();
+    u.material.emissive.setScalar(0);
+    this.units.delete(id);
+    this.known.delete(id);
+    this.resume.delete(id);
+    this.fallen.push({ u, since: this.effects.now - 1.2 });
+    this.singe();
+    // What lies there may hide it.
+    this.setMedCells(this.cellList);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+  /** Fire and explosions leave their mark on the dead as well. */
+  private singe(): void {
+    for (const { u, since } of this.fallen) {
+      const { x, z } = u.body.position;
+      if (u.pose.rig && this.effects.hot(x - 0.5, z - 0.5, since)) u.pose.rig.singed.value = 1;
+    }
+  }
+  clearFallen(): void {
+    for (const { u } of this.fallen.splice(0)) {
+      this.scene.remove(u.body);
+      u.pose.reset();
+      this.spare.push(u.pose);
+    }
+  }
+  /** Those who are stunned or ready to fire, and how they go back to that after something else. */
+  readonly resume = new Map<string, () => void>();
 
   place(u: UnitView, x: number, y: number): void {
     u.body.position.set(x + 0.5, 0, y + 0.5);
@@ -985,10 +1021,18 @@ void main() {
     this.setPieces(this.crateList.map((c, i) => (i === index ? flipped(c) : c)));
   }
 
-  setMedCells(cells: Vec[]): void {
-    cells.forEach((c, i) => this.medCells.setMatrixAt(i, matrix.makeTranslation(c.x + 0.5, 0, c.y + 0.5)));
+  setMedCells(cells: Pickup[]): void {
+    let n = 0;
+    // Several on one tile lie round its middle.
+    for (const { x, y, count = 1 } of cells) for (let i = 0; i < count && n < TILES; i++) {
+      const turn = (i / count) * Math.PI * 2 + 0.6;
+      const out = count > 1 ? 0.23 : 0;
+      // On top of whoever lies there, not under them.
+      const on = this.fallen.some(({ u }) => Math.hypot(u.body.position.x - x - 0.5, u.body.position.z - y - 0.5) < 0.9) ? 0.3 : 0;
+      this.medCells.setMatrixAt(n++, matrix.makeRotationY(count > 1 ? turn : 0).setPosition(x + 0.5 + Math.cos(turn) * out, on, y + 0.5 + Math.sin(turn) * out));
+    }
     this.cellList = cells;
-    this.medCells.count = cells.length;
+    this.medCells.count = n;
     this.medCells.instanceMatrix.needsUpdate = true;
     this.invalidate();
   }
@@ -1028,6 +1072,7 @@ void main() {
     for (const f of floor) this.spills.set(f.y * GRID_W + f.x, f.kind);
     this.floorList = floor;
     this.effects.setFloor(floor);
+    this.singe();
     this.repaint();
   }
 
@@ -1109,6 +1154,7 @@ void main() {
   async bang(x: number, y: number, leaves: FloorKind | null = null): Promise<void> {
     this.setGrenades(this.grenadeList.filter((g) => g.x !== x || g.y !== y));
     this.effects.bang(x, y, leaves);
+    this.singe();
     this.boom.position.set(x + 0.5, 0.35, y + 0.5);
     // Without moving smoke there has to be something else to see.
     this.boom.visible = this.reducedMotion;
@@ -1243,19 +1289,26 @@ void main() {
   }
 
   /** Something thrown in an arc, spinning on its way. */
-  async lob(from: UnitView, to: Vec, what: Missile, high = 1.2, at?: Vector3): Promise<void> {
+  get grenadeShape(): BufferGeometry {
+    return this.grenades.geometry;
+  }
+  /** The material of everything that is made of parts. */
+  get solid(): MeshStandardMaterial {
+    return this.set.solid;
+  }
+  /** `own` is what was in the hand, how it was turned when it left, and how high it ends. */
+  async lob(from: UnitView, to: Vec, what: Missile, high = 1.2, at?: Vector3, own?: { shape: BufferGeometry; tilt: number; down?: number }): Promise<void> {
     const { x, z } = at ?? from.body.position;
     const { missile } = this;
-    missile.geometry = missileShape(what);
-    missile.material = what === 'shield' ? this.set.solid : this.plainMissile;
+    missile.geometry = own?.shape ?? missileShape(what);
+    missile.material = own ? this.set.solid : this.plainMissile;
     this.plainMissile.color.set(MISSILES[what]);
     missile.visible = true;
     const far = Math.hypot(to.x + 0.5 - x, to.y + 0.5 - z);
     const up = at?.y ?? from.height * 0.7;
     await this.tween(220 + far * 45, (t) => {
-      missile.position.set(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * high + (0.2 - up) * t, z + (to.y + 0.5 - z) * t);
-      if (what === 'shield') missile.rotation.set(0, t * 14, 0);
-      else missile.rotation.set(0, -Math.atan2(to.y + 0.5 - z, to.x + 0.5 - x), -t * far * 2.2);
+      missile.position.set(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * high + ((own?.down ?? 0.2) - up) * t, z + (to.y + 0.5 - z) * t);
+      missile.rotation.set(0, -Math.atan2(to.y + 0.5 - z, to.x + 0.5 - x), (own?.tilt ?? 0) - t * far * 2.2);
     });
     missile.visible = false;
   }
@@ -1274,18 +1327,42 @@ void main() {
     missile.visible = false;
   }
 
-  /** Something that flies flat, spinning, from tile to tile. */
-  async glide(from: Vec, to: Vec, what: Missile): Promise<void> {
+  /** The shield spins flat through the room, off everything in `bounces`, and curves home. `pass` hears where it is all the way. */
+  async ricochet(from: Vec, bounces: Vec[], pass: (at: Vector3) => void, hands?: { out: Vector3; back: () => Vector3 }): Promise<void> {
     const { missile } = this;
-    missile.geometry = missileShape(what);
-    missile.material = what === 'shield' ? this.set.solid : this.plainMissile;
-    this.plainMissile.color.set(MISSILES[what]);
+    missile.geometry = missileShape('shield');
+    missile.material = this.set.solid;
     missile.visible = true;
-    await this.tween(140 + Math.hypot(to.x - from.x, to.y - from.y) * 60, (t) => {
-      missile.position.set(from.x + 0.5 + (to.x - from.x) * t, 0.6, from.y + 0.5 + (to.y - from.y) * t);
-      missile.rotation.set(0, t * 18, 0);
-      this.effects.whoosh(missile.position.x, 0.6, missile.position.z, Math.sign(to.x - from.x), Math.sign(to.y - from.y));
-    });
+    const stops = [from, ...bounces, from].map((t) => new Vector3(t.x + 0.5, 0.75, t.y + 0.5));
+    // Its rim touches the wall, not its middle.
+    for (let i = 1; i < stops.length - 1; i++) {
+      const way = stops[i]!.clone().sub(stops[i - 1]!);
+      stops[i]!.addScaledVector(way.normalize(), -Math.min(0.4, way.length() / 2));
+    }
+    // From one hand, and into the other.
+    if (hands) stops[0]!.copy(hands.out);
+    let spin = 0;
+    for (let i = 1; i < stops.length; i++) {
+      if (hands && i === stops.length - 1) stops[i]!.copy(hands.back());
+      const [a, b] = [stops[i - 1]!, stops[i]!];
+      const long = a.distanceTo(b);
+      const back = i === stops.length - 1;
+      // Sideways, for the curve on the way home.
+      const [sx, sz] = [-(b.z - a.z) / (long || 1), (b.x - a.x) / (long || 1)];
+      const before = spin;
+      await this.tween(60 + long * 52, (t) => {
+        const bend = back ? Math.sin(t * Math.PI) * Math.min(0.7, long * 0.12) : 0;
+        missile.position.lerpVectors(a, b, t).add({ x: sx * bend, y: back ? Math.sin(t * Math.PI) * 0.35 : 0, z: sz * bend });
+        spin = before + t * long * 3.2;
+        // Tilts into the curve.
+        missile.rotation.set(back ? Math.sin(t * Math.PI) * 0.4 : 0, spin, 0);
+        this.effects.whoosh(missile.position.x, missile.position.y, missile.position.z, (b.x - a.x) / (long || 1), (b.z - a.z) / (long || 1));
+        pass(missile.position);
+      });
+      if (back) break;
+      this.effects.clang(b.x, b.y, b.z);
+      void this.shake(0.5);
+    }
     missile.visible = false;
   }
 

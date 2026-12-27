@@ -1,5 +1,5 @@
 /** Frozen mine: a burrowing beast, a frozen miner and a yeti. */
-import { Matrix4, type Vector3 } from 'three';
+import { Matrix4, Quaternion, type Vector3 } from 'three';
 import { dice } from '../engine/random';
 import { both, type Bump, fur, loft, loose, lump, near, paint, range, type Ring, step, tube } from './clay';
 import type { Foe } from './foes';
@@ -145,8 +145,12 @@ function miner(bones: boolean): Part[] {
       [ball(0.05, x - 0.045, y + 0.03, z, [0.9, 1.35, 0.9], 12), glow('#ffb84a', 3)], ...[[-0.075, 0.075, 0.07], [0.1, 0.075, 0.035]].map(([h, r0, r1]): Part => [taper(V(x - 0.045, y + h!, z), V(x - 0.045, y + h! + 0.045, z), r0!, r1!, 12), ['#8a2a1c', 0.45, 0.5, 0, 0.8]]),
       ...range(4).map((i): Part => { const a = i * 1.571 + 0.785; return [taper(V(x - 0.045 + Math.cos(a) * 0.062, y - 0.04, z + Math.sin(a) * 0.062), V(x - 0.045 + Math.cos(a) * 0.062, y + 0.11, z + Math.sin(a) * 0.062), 0.006, 0.006, 5), STEEL]; })], V(0.31, 0.96, 0.245)),
       ...fist(V(0.31, 0.94, -0.275), V(0.15, 1, 0.1), elbow, bone));
-    for (const i of range(3)) { const a = i * 2.09; const [dx, dz] = [Math.cos(a) * 0.024, Math.sin(a) * 0.024]; parts.push([taper(V(0.295 + dx, 0.85, -0.285 + dz), V(0.335 + dx, 1.09, -0.26 + dz), 0.022, 0.022, 9), ['#b02a1e', 0.7, 0, 0, 0.7]]); }
-    parts.push([taper(V(0.318, 0.99, -0.27), V(0.324, 1.02, -0.267), 0.05, 0.05, 12), LEATHER], [tube([V(0.335, 1.09, -0.26), V(0.35, 1.15, -0.25), V(0.33, 1.2, -0.24), V(0.36, 1.24, -0.25)], 0.006, 0.005, 5), ['#cfc6a8', 0.9, 0, 0, 0.5]], [ball(0.018, 0.362, 1.245, -0.25, [1, 1, 1], 8), glow('#ffb02e', 5)]);
+    // Three sticks and a fuse, held where the middle of them is.
+    const sticks: Part[] = [];
+    for (const i of range(3)) { const a = i * 2.09; const [dx, dz] = [Math.cos(a) * 0.024, Math.sin(a) * 0.024]; sticks.push([taper(V(0.295 + dx, 0.85, -0.285 + dz), V(0.335 + dx, 1.09, -0.26 + dz), 0.022, 0.022, 9), ['#b02a1e', 0.7, 0, 0, 0.7]]); }
+    sticks.push([taper(V(0.318, 0.99, -0.27), V(0.324, 1.02, -0.267), 0.05, 0.05, 12), LEATHER], [tube([V(0.335, 1.09, -0.26), V(0.35, 1.15, -0.25), V(0.33, 1.2, -0.24), V(0.36, 1.24, -0.25)], 0.006, 0.005, 5), ['#cfc6a8', 0.9, 0, 0, 0.5]], [ball(0.018, 0.362, 1.245, -0.25, [1, 1, 1], 8), glow('#ffb02e', 5)]);
+    const bundle = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(V(1, 0, 0), V(0.04, 0.24, 0.025).normalize())).setPosition(0.31, 0.94, -0.275);
+    parts.push(...held(move(sticks, bundle.clone().invert()), bundle));
   }
   // Frozen where it settled: snow on the shoulders, ice on the back.
   parts.push(...both((s): Part[] => [[flesh(0.07, -0.02, 1.145, 0.19 * s, [1.1, 0.4, 0.9], 0, 12), snow], ...range(3).map((i): Part => [taper(V(-0.05 + i * 0.035, 1.02 - i * 0.02, 0.265 * s), V(-0.05 + i * 0.035, 0.9 - (i % 2) * 0.04, 0.275 * s), 0.013, 0.001, 6), ICE])]));

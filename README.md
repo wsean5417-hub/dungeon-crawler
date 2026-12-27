@@ -75,6 +75,8 @@ npm run dev
 - **The players' ship, still to build:** the passage they come out of at the start of each world becomes a ship or some other vessel, the one they travel from world to world in. The way out of the boss room leads back into it. Until then both are an ordinary passage.
 - **Eyes and attack range, for stage 5:** the user wants a new look for the eyes that show where you would be noticed, and for the attack range of players and enemies, in the way the movement range became an outline. The "Unaware" tag over enemies might become a closed eye, to say that they have not seen the player yet.
 - **Enemies notice when the blow lands.** They stay unaware, on screen too, until the first hit reaches them. Eyes behind a crate show through it faintly.
+- **Attack animations, for stage 5:** finished apart from the game, in the `animations` branch (`animations/STATUS.md`). The user has picked (`animations/PICKS.md`) and the changes they want are in `animations/TODO.md`. Parked until they say go. The Warden throws and catches his shield in one go since then, so what is picked for his throw and his catch goes into that one move (`ricochet` in `src/render/view.ts`). The dead stay where they fall until you leave the room, scorched if fire or an explosion killed them or reaches them later.
+- **Med cells, for later:** the user wants a new model, another drop rate, and to change which enemies drop them. They must be easy to see among the bodies.
 - **Helmet HUD, for stage 5:** the blue-green bars above and below the room (health, ammo, lives, turn order, goal, hints, actions and buttons) go. All of it moves inside the game window, maybe in the style of a digital display, as if looking out through the player's helmet. Goes together with the turn order and overhead bars below. It must stay readable on white floors, leave the room itself clear, and keep the buttons big enough for a thumb on a phone.
 - **Turn order and overhead bars, for stage 5:** the user does not like how the turn order strip or the health bars above players and enemies look. Redesign both, not just recolour them.
 - **Spitter, planned enemy:** fires acid that stays on a tile for a couple of turns. Floor tiles that fade, as fire does, already exist to build it on.
@@ -112,11 +114,31 @@ npm run dev
 
 The user turned down a steady shot bonus, enemies climbing out of vents, and saving actions. Gadgets may come later, as upgrades (stage 3).
 
-## To settle in stage 2
+## Stage 2 check
 
-- In a four-player fight, some enemies at the back never reach a player who stands still.
+All five parts work, and a run plays from room 1 through to the boss on a computer and a phone screen. Simulated whole runs (`lab/stages.ts`), without upgrades: a careful player clears the world 100% of the time, an average one 88% (half of those without losing a life), a clumsy one 46%. Rooms get steadily harder: an average player loses a try at room 1 almost never, at room 6 30%, at the boss 34%. The harder special rooms really are harder, the safer ones safer.
+
+Still open:
+
+- **Pace.** The user felt rushed instead of thinking several moves ahead, and said later changes helped a little. A full run is playable now, so ask again.
+- **Two bonus goals almost never come off** (`lab/goals.ts`): shoving 2 enemies into something solid (4% for a player who tries) and getting a brute to hit an alien (4 to 6%). Needing one shove instead of two makes it 50%. The user has not decided.
+- **Only two kinds of puzzle.** Every run has exactly one of each, so they will feel familiar first. Add kinds with later worlds and with stage 4.
 - Hiding behind cover every turn stops a hunter trooper from ever firing. Making it fire now and then fixes that but makes the harder fight harder.
-- A player can stand on a downed teammate after a fight, so revive (stage 4) must handle two players on one tile.
-- Leaving always walks to the right. A secret door on another wall needs its own direction.
-- **Pace.** The user felt rushed instead of thinking several moves ahead. Ready to fire, slower enemies and distinct looks were built to fix that. The user says it is a little better and expects the rest of the game to help. Ask again once a full run is playable.
 - Using only the handgun wins about 15% of harder fights for players who make a lot of mistakes. The other mixed styles win 65% to 78%.
+
+## Notes for later stages
+
+**Stage 3 (XP, shop, saving)**
+- Closing or reloading the page loses the run. Saving has to cover a run in progress, not only XP, and reloading must not be a way to undo a bad turn.
+- Careful players already win without upgrades, so enemies must grow with them, or upgrades make the game dull.
+- XP for bonus goals, puzzle hints, parry, extra lives and secrets wait for this stage.
+
+**Stage 4 (multiplayer)**
+- In a four-player fight, some enemies at the back never reach a player who stands still.
+- A player can stand on a downed teammate after a fight, so revive must handle two players on one tile.
+- Leaving always walks to the right. A secret door on another wall needs its own direction.
+- Boss fights are easier with a team than alone, so their scaling needs work.
+
+**Before release**
+- Remove Restart, the practice fight and the testing area.
+- Try it on real phones and a real graphics card. So far it has only run in a browser without one.

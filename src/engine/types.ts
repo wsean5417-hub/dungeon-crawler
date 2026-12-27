@@ -80,6 +80,12 @@ export interface FloorTile extends Vec {
   left: number | null;
 }
 
+/** A med cell. When several enemies fall on one tile, theirs lie together and are picked up as one. */
+export interface Pickup extends Vec {
+  /** How many, if more than one. */
+  count?: number;
+}
+
 export interface Barrel extends Vec {
   id: string;
   /** What it spills when it goes off. */
@@ -163,8 +169,8 @@ export type Trick =
   | ('inner' | 'outer')
   /** Eggs, which hatch there unless someone is standing on them. */
   | 'eggs'
-  /** A shield thrown along those tiles, and coming back. */
-  | ('shield' | 'return')
+  /** A shield that bounces along those tiles and comes back. */
+  | 'shield'
   | 'lunge';
 /** Which hand: the weapon for up close, or the one that shoots. What it is depends on the player. */
 export type Weapon = 'sword' | 'gun';
@@ -266,10 +272,12 @@ export interface Enemy extends Unit {
   /** The Hive Queen flew off to lay her eggs, and will be back from just as far. */
   fled?: boolean;
   angry?: boolean;
-  /** Still has its one pistol shot, pickaxe, or shield. False once it is gone. */
+  /** Still has its one pistol shot or pickaxe, or a shield at all. False once it is gone. */
   armed?: boolean;
   /** Where its thrown pickaxe lies. */
   dropped?: Vec;
+  /** Where the shield it is about to throw will bounce. */
+  bounces?: Vec[];
   /** The player it is holding, and the health it had when it took hold. */
   holding?: string;
   grip?: number;
@@ -298,7 +306,7 @@ export interface FightState {
   /** Tiles that are not plain floor. */
   floor: FloorTile[];
   /** Med cells dropped by fallen enemies. */
-  pickups: Vec[];
+  pickups: Pickup[];
   /** Thrown grenades that have not gone off yet. */
   grenades: Thrown[];
   players: Player[];
@@ -310,7 +318,7 @@ export interface FightState {
   status: 'fighting' | 'exploring' | 'left' | 'lost';
   /** The middle of the door in the left wall that the players came in by, from the top. */
   entry: number;
-  /** Ways out. Only one for now; secret doors can join the list later. */
+  /** Ways out: the ordinary door, sometimes a special one, and secret doors later. */
   exits: Exit[];
   /** The team's bonus goal, or null in rooms without one. */
   goal: Goal | null;
@@ -405,7 +413,7 @@ export type GameEvent =
   /** `done` is false for the part before a shot interrupts it. */
   | { type: 'charge'; id: string; path: Vec[]; hits: Hit[]; done: boolean }
   /** A wind-up of one of the newer kinds lands on those tiles. `to` is where the enemy ends up, and `floor` and `broken` the whole room's afterwards. */
-  | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: Vec[] } }
+  | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: Vec[] }; bounces?: Vec[] }
   /** An enemy looks different from now on. `facing` is always the way it faces now, if it has one. */
   | { type: 'stance'; id: string; now: Stance; facing?: Vec }
   /** Someone is thrown, or pulled, to `to`. `hits` has what it did to them and anyone they landed against. */

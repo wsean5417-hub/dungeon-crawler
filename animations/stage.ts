@@ -110,6 +110,7 @@ export class Stage {
       this.aim();
       return;
     }
+    view.clearFallen();
     for (const id of [...view.units.keys()]) view.remove(id);
     for (const u of [...scene.state.players, ...scene.state.enemies]) view.arrive(u as Enemy);
     this.arm();

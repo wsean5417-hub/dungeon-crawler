@@ -4,6 +4,7 @@ import { clearFallen } from './damage';
 import { best, closeIn, flight, hit, inReach, inSight } from './foes';
 import { blockedTiles, cratesOnly, distance, inRoom, tileIndex } from './grid';
 import { makeEnemy } from './scenarios';
+import { ricochet } from './ricochet';
 import { ahead, allTiles, area, calmDown, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, prey, reaches, ready, rings, same, spread, stance, standing, towards, type Turn, walkTo, ways } from './tricks';
 import type { BossKind, Enemy, EnemyKind, FightState, GameEvent, Hit, Player, Vec } from './types';
 import { isBoss, WORLDS } from './worlds';
@@ -15,7 +16,7 @@ export const BOSS = {
   troops: { solo: 3, more: 2, wait: 3, health: 0.8 },
   queen: { dive: 6, spit: 3, leap: 6, safe: 6 },
   commander: { barrage: 6, fires: 4, sabre: 6, lunge: 7 },
-  warden: { bash: 7, quake: 6, thrown: 7, far: 6, rest: 2 },
+  warden: { bash: 7, quake: 6, thrown: 7, far: 6, rest: 1 },
   twin: { fastball: 7, pincer: 2, rage: 3, rest: 2 },
   foreman: { hammer: 8, shoulder: 5, fuse: 2 },
 } as const;
@@ -243,7 +244,7 @@ function dash(turn: Turn, damage: number): Hit[] {
 
 // ---- The Warden ----
 
-/** A wall with a spear. Turns only an eighth of a circle at a time. Counter: get round him, or shove his shield aside. Halfway, he starts throwing the shield, and until it comes back nothing covers him. */
+/** A wall with a spear. Turns only an eighth of a circle at a time. Counter: get round him, or shove his shield aside. Halfway, he starts throwing the shield, which bounces off walls and crates and comes back to his arm. While he aims, nothing covers him. */
 function warden(turn: Turn): void {
   const { state, me } = turn;
   const { damage, move, range } = statsOf('warden');
@@ -254,28 +255,11 @@ function warden(turn: Turn): void {
   const angry = halfway(turn);
   me.clock = (me.clock ?? 0) + 1;
   if (me.trick === 'shield') {
-    // It lies at the end of its flight until he calls it back.
-    const end = me.windup!.at(-1)!;
-    land(turn, BOSS.warden.thrown);
-    me.armed = false;
-    me.dropped = { x: end.x, y: end.y };
-    stance(turn, 'dropped');
-    if (me.hp <= 0 || !standing(state).length) return;
-    // Bare-handed, he comes after you before he calls it back.
-    const target = prey(turn);
-    if (rings(me, target) > 1 && !closeIn(turn, target, move)) return;
-    turnTowards(turn, target);
-    const near = inReach(turn, target);
-    if (near) hit(turn, near, BOSS.warden.bash);
-    if (standing(state).length) ready(turn, 'return', line(state, me.dropped, me));
-    return;
-  }
-  if (me.trick === 'return') {
-    land(turn, BOSS.warden.thrown);
-    me.armed = true;
-    delete me.dropped;
+    // Back on his arm before anyone else can move.
+    land(turn, BOSS.warden.thrown, { bounces: me.bounces });
+    delete me.bounces;
     me.clock = 0;
-    return stance(turn, 'fetched');
+    if (me.hp <= 0 || !standing(state).length) return;
   }
   if (me.windup) {
     const { trick } = me;
@@ -295,8 +279,13 @@ function warden(turn: Turn): void {
   const behind = standing(state).some((p) => rings(p, me) === 1 && !ahead(me, me.facing!, p));
   if (behind) return ready(turn, 'quake', area(state, me, 2));
   if (angry && me.armed && me.clock >= BOSS.warden.rest && rings(me, target) <= range) {
-    const path = line(state, me, target, BOSS.warden.far);
-    if (has(path, target)) return ready(turn, 'shield', path);
+    const flight = ricochet(state, me, target);
+    if (flight) {
+      me.bounces = flight.bounces;
+      // With his arm drawn back there is nothing in front of him.
+      me.exposed = true;
+      return ready(turn, 'shield', flight.tiles);
+    }
   }
   // Too far to walk: he puts his head down and charges next turn.
   const run = straight(state, me, towards(me, target), BOSS.warden.far);
@@ -322,20 +311,6 @@ function turnTowards(turn: Turn, target: Vec): void {
   // Against a team he has to be quicker.
   const step = Math.min(Math.abs(by), state.players.length > 1 ? 2 : 1);
   face(turn, DIRS8[(now + Math.sign(by) * step + 8) % 8]!);
-}
-
-/** Tiles on the straight line from one tile to another, and on past it up to `far`. Stops at crates. The first tile is left out. */
-function line(state: FightState, from: Vec, to: Vec, far = rings(from, to)): Vec[] {
-  const crates = cratesOnly(state);
-  const long = rings(from, to) || 1;
-  const tiles: Vec[] = [];
-  for (let i = 1; i <= far; i++) {
-    const t = { x: from.x + Math.round(((to.x - from.x) * i) / long), y: from.y + Math.round(((to.y - from.y) * i) / long) };
-    // On its way back it flies over everything.
-    if (!inRoom(state, t.x, t.y) || (crates[tileIndex(t.x, t.y)] === 1 && far !== long)) break;
-    if (crates[tileIndex(t.x, t.y)] !== 1) tiles.push(t);
-  }
-  return tiles;
 }
 
 // ---- The Twins ----

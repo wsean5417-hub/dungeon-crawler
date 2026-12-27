@@ -2,7 +2,7 @@
 import { Matrix4, SphereGeometry } from 'three';
 import { both, type Bump, loft, loose, lump, paint, range, sheet, slab, tube } from './clay';
 import type { Foe } from './foes';
-import { figure, fist, head, HEAD, jacket, mop, neck, skinAt, skirts, sleeve, strap } from './folk';
+import { figure, fist, hand, head, HEAD, jacket, mop, neck, skinAt, skirts, sleeve, strap } from './folk';
 import { ball, glow, GUNMETAL, LEATHER, held, move, type Part, posed, RUBBER, STEEL, type Stuff, taper, V } from './real';
 
 const GOLD: Stuff = ['#c9963a', 0.25, 0.95, 0, 0.3];
@@ -167,15 +167,14 @@ function bouncer(velvet: boolean): Part[] {
     const p = body(1.04, -0.62, 0.062);
     parts.push(...range(6).map((i): Part => [ball(0.014, p.x + 0.004, p.y + Math.cos(i * 1.05) * 0.017, p.z + Math.sin(i * 1.05) * 0.017, [0.6, 1, 1], 7), ['#c81f3a', 0.5, 0, 0, 0.6]]), ...range(5).map((i): Part => [tube([V(HEAD.x + 0.06, 1.465 - i * 0.003, -0.06 + i * 0.012), V(HEAD.x + 0.01 - i * 0.022, 1.492, 0.0), V(HEAD.x - 0.01 - i * 0.022, 1.46, 0.07)], 0.008, 0.005, 5), ['#5a3a22', 0.4, 0, 0, 0.8]]));
   }
-  // Fists up, each lit across the knuckles; or a rope post, carried like a club.
+  // Open hands with a lit ring on every finger; or a rope post, carried like a club.
+  const neonRing: Stuff = glow(CYAN, 2.2);
   const arms: [number, ReturnType<typeof V>, ReturnType<typeof V>, ReturnType<typeof V>][] = velvet ? [[-1, V(0.02, 0.86, -0.42), V(0.25, 0.86, -0.36), V(1, 0.75, 0.1)], [1, V(0.05, 0.88, 0.42), V(0.31, 0.98, 0.27), V(0.1, 1, 0.35)]] : [[-1, V(0.06, 0.86, -0.42), V(0.3, 1.02, -0.26), V(0.1, 1, -0.35)], [1, V(0.02, 0.86, 0.42), V(0.28, 0.93, 0.3), V(0.1, 1, 0.35)]];
   for (const [s, elbow, wrist, way] of arms) {
     const grip = wrist.clone().add(wrist.clone().sub(elbow).normalize().multiplyScalar(0.07));
-    parts.push(...sleeve(V(-0.02, 1.08, 0.285 * s), elbow, wrist, suit, { size: 1.55 }), ...fist(grip, way, elbow, tan, 1.45),
+    parts.push(...sleeve(V(-0.02, 1.08, 0.285 * s), elbow, wrist, suit, { size: 1.55 }), ...(velvet && s < 0 ? fist(grip, way, elbow, tan, 1.45) : hand(wrist, wrist.clone().sub(elbow).add(V(0, 0.12, 0)), V(0.35, 0.1, -s), tan, { size: 1.5, curl: 0.45, rings: neonRing })),
       [taper(wrist.clone().lerp(elbow, 0.12), wrist.clone().lerp(elbow, -0.04), 0.054, 0.05, 12), shirt]);
-    const out = grip.clone().sub(elbow).normalize();
-    if (!velvet || s > 0) parts.push(neon(range(5).map((i) => grip.clone().addScaledVector(out, 0.052).addScaledVector(way.clone().normalize(), (i - 2) * 0.026)), CYAN, 0.013));
-    else parts.push(...held([
+    if (velvet && s < 0) parts.push(...held([
       [taper(V(-0.16, 0, 0), V(0.7, 0, 0), 0.022, 0.022, 12), GOLD], [loft([[0.66, 0, 0, 0.06], [0.69, 0, 0, 0.13], [0.72, 0, 0, 0.14], [0.725, 0, 0, 0.12]], { sides: 20, fine: 1, ends: 'flat' }), GOLD], [ball(0.042, -0.18, 0, 0, [1, 1, 1], 12), GOLD], [taper(V(-0.12, 0, 0), V(-0.09, 0, 0), 0.035, 0.035, 12), GOLD],
       [tube([V(-0.1, -0.03, 0), V(-0.02, -0.16, -0.05), V(0.02, -0.34, -0.09), V(-0.02, -0.46, -0.1)], 0.024, 0.024, 9, 4), ['#a8142c', 0.85, 0, 0, 1.4]], [ball(0.03, -0.022, -0.475, -0.1, [0.9, 1.1, 0.9], 9), GOLD],
     ] as Part[], posed(grip.x, grip.y, grip.z, 0.64)));

@@ -127,7 +127,7 @@ function ignite(state: FightState, tiles: Vec[], fires: number, events: GameEven
 }
 
 /** Lands a wind-up where the enemy stands, or moves it to `to` first. */
-export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 0 }: { to?: Vec; floor?: FloorKind; left?: number; fires?: number } = {}): Hit[] {
+export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 0, bounces }: { to?: Vec; floor?: FloorKind; left?: number; fires?: number; bounces?: Vec[] } = {}): Hit[] {
   const { state, me, events } = turn;
   const tiles = me.windup!;
   const trick = me.trick!;
@@ -139,7 +139,7 @@ export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 
   const after: GameEvent[] = [];
   if (floor) spread(state, tiles, floor, left, after, true);
   const broken = fires > 0 && ignite(state, tiles, fires, after);
-  events.push({ type: 'strike', id: me.id, trick, tiles, hits, to: { x: me.x, y: me.y }, floor: state.floor, ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) }, ...after);
+  events.push({ type: 'strike', id: me.id, trick, tiles, hits, to: { x: me.x, y: me.y }, floor: state.floor, ...(bounces && { bounces }), ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) }, ...after);
   if (broken) flushOut(state, events);
   setOffAll(state, tiles, events);
   clearFallen(state, events);

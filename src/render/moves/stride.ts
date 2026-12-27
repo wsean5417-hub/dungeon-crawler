@@ -33,6 +33,7 @@ export async function stride(view: View, u: UnitView, path: Vec[], { pace, stanc
   const frames = (ms / 1000) * FPS;
   const cues = [...on].sort((a, b) => a[0] - b[0]);
   let shown = -1;
+  letGo(u);
   u.pose.held = true;
   await view.tween(ms, (t) => {
     const at = Math.min(t * path.length, path.length - 1e-6);

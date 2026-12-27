@@ -17,6 +17,7 @@ import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Set
 import { lookFor } from './render/looks';
 import type { Look } from './render/theme';
 import { CHOSEN, prepare } from './render/moves/chosen';
+import { endStance } from './render/moves/act';
 import { playEvents } from './render/playback';
 import { type Spot, View } from './render/view';
 
@@ -61,6 +62,8 @@ let bonus = false;
 let bonusBefore = false;
 /** Set while End turn waits for a second press, because there are actions left. */
 let ending = 0;
+/** Set while Quit waits for a second press, as it ends the run for good. */
+let quitting = false;
 /** One thing worth knowing about this room, shown until the first turn ends. */
 let tip = '';
 /** What the bonus goal asks for, shown until the first action. */
@@ -190,6 +193,15 @@ function init() {
   button('quit').onclick = () => {
     if (busy) return;
     if (test) return openTesting();
+    if (run && !quitting) {
+      keepTurn();
+      quitting = true;
+      ending = window.setTimeout(keepTurn, 3000);
+      button('quit').textContent = 'Sure?';
+      button('quit').classList.add('sure');
+      return;
+    }
+    keepTurn();
     run = null;
     showPanel('Clear the ship', 'Start a new run whenever you like.', 'menu');
   };
@@ -367,6 +379,7 @@ const lock = () => {
 /** Asks once more if there are actions left. */
 function endTurn() {
   const left = state ? me(state).ap : 0;
+  if (quitting) keepTurn();
   if (busy || !left || ending) return void act({ type: 'end' });
   ending = window.setTimeout(keepTurn, 3000);
   $('end-label').textContent = `End with ${left} left?`;
@@ -376,6 +389,7 @@ function endTurn() {
 /** Asks once more if it costs health. */
 function startOver(s: FightState) {
   const cost = resetCost(s, me(s));
+  if (quitting) keepTurn();
   if (busy || !cost || ending) return void act({ type: 'reset' });
   ending = window.setTimeout(keepTurn, 3000);
   button('reload').firstChild!.textContent = `Lose ${cost} health?`;
@@ -386,6 +400,9 @@ function startOver(s: FightState) {
 function keepTurn() {
   clearTimeout(ending);
   ending = 0;
+  quitting = false;
+  button('quit').textContent = 'Quit';
+  button('quit').classList.remove('sure');
   button('reload').classList.remove('sure');
   if (state && locked(state)) button('reload').firstChild!.textContent = 'Reset room';
   button('end').classList.remove('sure');
@@ -749,6 +766,7 @@ function showCondition(s: FightState, id: string) {
   const e = s.enemies.find((u) => u.id === id);
   if (!e) return;
   const unaware = s.alertedAt === null;
+  if (!e.stunned) view.resume.delete(id);
   view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && (isBoss(e.kind) ? 'Phase 2' : 'Angry'), e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
 }
 
@@ -904,6 +922,7 @@ function refresh() {
     view.setMood(e.id, state.alertedAt === null ? 'unaware' : e.burning ? 'burning' : 'normal');
   }
   view.setMood(ME, p.burning ? 'burning' : 'normal');
+  if (!p.aiming) endStance(view, ME);
   $('room').textContent = run ? (run.room < ROOMS ? `Room ${run.room + 1} of ${ROOMS}` : 'Boss room') : test ? 'Testing' : 'Practice';
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);

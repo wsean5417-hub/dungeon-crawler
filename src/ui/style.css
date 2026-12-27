@@ -580,6 +580,7 @@ kbd {
   }
 }
 #reload.sure,
+#quit.sure,
 #end.sure {
   border-color: #ffd166;
   background: #ffd166;
@@ -867,6 +868,11 @@ kbd {
   }
   #status .quiet {
     padding: 0;
+  }
+  /* Room for the question beside Restart. */
+  #menu:has(.sure) {
+    gap: 2px;
+    letter-spacing: -0.3px;
   }
   /* Over the other buttons, so that it hides little of the room. */
   #target {

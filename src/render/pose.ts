@@ -183,6 +183,16 @@ vec3 bend(vec3 p, vec3 q, float loose) {
   return p;
 }`;
 
+/** Wings hang down from where they grow once there is nobody left to hold them up. */
+const DROOP = (build: Build) => `uniform float limp;
+vec2 hang(vec2 v, vec2 at, float a) { v -= at; return at + vec2(cos(a) * v.x - sin(a) * v.y, sin(a) * v.x + cos(a) * v.y); }
+vec3 droop(vec3 p, float much) {
+  if (much <= 0.) return p;
+  float side = p.z < 0. ? -1. : 1.;
+  ${build === 'queen' ? 'p.yz = hang(p.yz, vec2(1.18, .1 * side), side * much * 1.25);' : build === 'wasp' ? 'p.zy = hang(p.zy, vec2(.05 * side, .92), -side * much * .9);' : ''}
+  return p;
+}`;
+
 export class Pose {
   readonly material: MeshStandardMaterial = realMaterial();
   private readonly beat = { value: 0 };
@@ -211,18 +221,24 @@ export class Pose {
         .replace('#include <common>', `#include <common>
 ${bendCode(build)}`)
         .replace('#include <begin_vertex>\n', '#include <begin_vertex>\ntransformed = bend(position, about, surface.w < 0. ? 1. : 0.);\n');
+
       // Light falls on it the way it is turned.
       if (this.rig) {
-        Object.assign(s.uniforms, { bones: this.rig.bones, rigged: this.rig.rigged });
+        Object.assign(s.uniforms, { bones: this.rig.bones, rigged: this.rig.rigged, limp: this.rig.limp });
         s.vertexShader = s.vertexShader
-          .replace('#include <common>', `#include <common>\n${RIG_CODE}`)
+          .replace('#include <common>', `#include <common>\n${RIG_CODE}\n${DROOP(build)}`)
           .replace('glance *= 1. - walk;', 'glance *= (1. - walk) * (1. - rigged);')
-          .replace('bend(position,', 'bend(rigTurn(position, 1.),')
+          .replace('transformed = bend(position, about, surface.w < 0. ? 1. : 0.);', `float loosely = surface.w < 0. ? 1. : 0.;
+vec3 drawn = droop(position, loosely * limp);
+transformed = mix(bend(rigTurn(drawn, 1.), about, loosely), rigTurn(drawn, 1.), limp);`)
           .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rigTurn(objectNormal, 0.);');
         // The dead smoulder away in patches.
-        Object.assign(s.uniforms, { fade: this.rig.fade, ember: this.rig.ember });
+        Object.assign(s.uniforms, { fade: this.rig.fade, ember: this.rig.ember, singed: this.rig.singed });
         s.fragmentShader = s.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform float fade; uniform vec3 ember;')
+          .replace('#include <common>', '#include <common>\nuniform float fade, singed; uniform vec3 ember;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+// Burnt black, with a little of what it was still showing.
+if (singed > 0.) { float soot = singed * (.72 + .28 * smoothstep(.2, .6, noise3(vSpot * 6.))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .015, .013), soot); }`)
           .replace('#include <emissivemap_fragment>', `float left = 1.;
 if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fade * 1.02 + .02; if (left < 0.) discard; }
 #include <emissivemap_fragment>`)

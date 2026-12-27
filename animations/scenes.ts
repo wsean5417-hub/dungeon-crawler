@@ -83,7 +83,7 @@ export const SCENES: Record<string, () => Scene> = {
   grenade: () => make({ foes: [{ kind: 'crawler', nature: 'charger', x: 7, y: 3 }] }, { x: 7, y: 4 }, [{ type: 'throw', id: 'me', x: 7, y: 4 }], { from: { x: 3, y: 4 }, to: { x: 6, y: 4 } }),
   handgun: () => apart('handgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]),
   shotgun: () => make({ me: { x: 4, y: 4 }, gun: 'shotgun', foes: [{ kind: 'crawler', nature: 'charger', x: 6, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'spray', id: 'me', to: { x: 6, y: 4 }, hits: [hit(E(), 5, 3)] }]),
-  ready: () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'crawler', nature: 'charger', x: 8, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'move', id: E(), path: [{ x: 7, y: 4 }, { x: 6, y: 4 }] }, { type: 'snap', id: 'me', hit: hit(E(), 4, 4) }]),
+  ready: () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'crawler', nature: 'charger', x: 8, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'aim', id: 'me', dir: { x: 1, y: -0.6 } }, { type: 'move', id: E(), path: [{ x: 7, y: 4 }, { x: 6, y: 4 }] }, { type: 'snap', id: 'me', hit: hit(E(), 4, 4) }]),
   energysword: () => ({ ...close('trooper', 'hunter', {}, (t) => [{ type: 'attack', id: 'me', style: 'sword', hit: hit(t, 5, 4) }]), weapon: 'energysword' }),
   machinegun: () => ({ ...apart('shotgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]), weapon: 'machinegun' }),
   laserrifle: () => ({ ...apart('shotgun', (t) => [{ type: 'attack', id: 'me', style: 'gun', hit: hit(t, 4, 4) }]), weapon: 'laserrifle' }),
@@ -159,7 +159,6 @@ export const SCENES: Record<string, () => Scene> = {
   'warden-quake': () => versus('castle', 'warden', undefined, 6, trick('quake', [...round(6, 4), ...round(6, 4, 2)])),
   'warden-lunge': () => make({ world: 'castle', me: { x: 3, y: 4 }, foes: [{ kind: 'warden', x: 8, y: 4 }] }, { x: 8, y: 4 }, trick('lunge', line(7, 3), { to: { x: 4, y: 4 } })),
   'warden-shield': () => make({ world: 'castle', me: { x: 3, y: 4 }, foes: [{ kind: 'warden', x: 7, y: 4, armed: true }] }, { x: 7, y: 4 }, trick('shield', line(6, 2))),
-  'warden-return': () => make({ world: 'castle', me: { x: 4, y: 4 }, foes: [{ kind: 'warden', x: 7, y: 4, armed: false, dropped: { x: 2, y: 4 } }] }, { x: 7, y: 4 }, [...trick('return', line(3, 7), { ready: false }), { type: 'stance', id: E(), now: 'fetched' }]),
 
   'twin-leap': () => versus('neon', 'twin', 'heads', 8, trick('leap', [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 6, y: 4 }, { x: 5, y: 3 }, { x: 5, y: 5 }], { to: { x: 5, y: 4 } })),
   'twin-throw': () => make({ world: 'neon', me: { x: 3, y: 4 }, foes: [{ kind: 'twin', nature: 'heads', x: 8, y: 4 }, { kind: 'twin', nature: 'tails', x: 8, y: 5 }] }, { x: 8, y: 4 }, [

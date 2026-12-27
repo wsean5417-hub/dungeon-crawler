@@ -15,6 +15,12 @@ export interface Act {
   /** The way walked beforehand, for those who attack on the move. */
   path: Vec[];
   tiles: Vec[];
+  /** Where something that is thrown touches the walls on its way. */
+  bounces?: Vec[];
+  /** Shows what the blow did to just one of them, for those that are hit one after another. The rest follows with `land`. */
+  hurt?: (h: Hit) => Promise<unknown>;
+  /** Whoever it is aimed at jerks back, and nothing else happens yet. */
+  sting?: () => Promise<unknown>;
   /** Shows what the blow did. Call it when it lands. It is called at the end if nobody has. Something thrown sets off from `at`. */
   land: (at?: Vector3) => Promise<unknown>;
 }

@@ -5,16 +5,18 @@
  *
  * Off unless something needs it, and then every model and shader is exactly as it was without this file.
  */
-import { Box3, BufferAttribute, type BufferGeometry, Color, Matrix4, Quaternion, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Color, Matrix4, Quaternion, Vector3 } from 'three';
 
 export const rig = { on: false };
 
 /** The most any body needs. */
-export const BONES = 16;
+export const BONES = 17;
 const [HIPS, CHEST, SKULL] = [0, 1, 2];
 /** The first of three: upper arm, forearm, hand. Thigh, shin, foot. */
 const ARM = { R: 3, L: 6 };
 const LEG = { R: 9, L: 12 };
+/** Whatever a hand holds has a bone of its own, so that it can leave the hand. */
+const ITEM = { R: 15, L: 16 };
 
 /** Models face along x, so their right hand is at positive z. */
 export type Side = 'R' | 'L';
@@ -27,6 +29,12 @@ interface Arm extends Limb {
   tip: number;
   tail: number;
   top: number;
+  /** The far end of an arm that ends in something else than a hand, such as a nozzle. */
+  far?: Vector3;
+  /** A closed hand with nothing in it: where its middle is, and which way a bar through it would run. */
+  bar?: { at: Vector3; way: Vector3 };
+  /** An open hand: where its fingers point, and what its palm faces. */
+  open?: { way: Vector3; palm: Vector3 };
 }
 interface Leg { hip: Vector3; knee: Vector3; ankle: Vector3 }
 export interface Skeleton {
@@ -79,6 +87,10 @@ type Bound = [a: number, b: number, much: number];
 const [BODY, HEAD, TAIL, JAW, LOW] = [0, 1, 2, 7, 8];
 const CLAW = { R: 3, L: 4 };
 const FOOT = { R: 5, L: 6 };
+/** The first of four that come off. */
+const ROTOR = 9;
+/** Where the fuse of a cinder goes in. */
+const FUSE = new Vector3(0.02, 0.77, 0.02);
 interface Whole { c: Vector3; min: Vector3; max: Vector3; size: Vector3; loose: boolean; limb: Limb | undefined }
 interface Kind extends Omit<Beast, 'tips'> { where: (v: Vector3, part: Whole) => Bound }
 const alone = (bone: number): Bound => [bone, 0, 0];
@@ -109,8 +121,8 @@ const KINDS: Record<string, Kind> = {
     where: (v, { c, loose }) => loose ? (c.x > 0 ? [BODY, CLAW[sideOf(c.z)], smooth(0.18, 0.3, Math.abs(v.z))] : legsOut(0.2, 0.32)(v)) : [BODY, HEAD, smooth(0.32, 0.5, v.x)],
   },
   cinder: {
-    body: V(0, 0.4, 0), feet: V(0, 0.33, 0.19), mouth: V(0.28, 0.5, 0),
-    where: (v, { loose }) => (loose ? legsOut(0.19, 0.44)(v) : alone(BODY)),
+    body: V(0, 0.4, 0), tail: FUSE, feet: V(0, 0.33, 0.19), mouth: V(0.28, 0.5, 0),
+    where: (v, { c, loose }) => (loose ? legsOut(0.19, 0.44)(v) : c.y > 0.86 && c.x < -0.05 ? alone(TAIL) : alone(BODY)),
   },
   crab: {
     body: V(0, 0.35, 0), arms: bothSides(0.13, 0.35, 0.24), feet: V(0, 0.36, 0.2), mouth: V(0.45, 0.4, 0),
@@ -122,7 +134,7 @@ const KINDS: Record<string, Kind> = {
   },
   drone: {
     body: V(0, 0.95, 0), head: V(0, 0.86, 0), feet: V(0, 0, 0), mouth: V(0.38, 0.64, 0),
-    where: (_, { max }) => alone(max.y < 0.88 ? HEAD : BODY),
+    where: (_, { c, min, max }) => alone(Math.abs(c.x) > 0.25 && Math.abs(c.z) > 0.25 && min.y > 0.93 ? ROTOR + (c.x > 0 ? 1 : 0) + (c.z > 0 ? 2 : 0) : max.y < 0.88 ? HEAD : BODY),
   },
   ghost: {
     body: V(0, 0.9, 0), head: V(0, 1.2, 0), arms: bothSides(-0.01, 1.08, 0.13), feet: V(0, 0, 0), mouth: V(0.12, 1.28, 0),
@@ -224,8 +236,20 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
         arm.tail = Math.min(arm.tail, v.x);
       }
     }
-    return { g, p, c, min, max, size, about, holds };
+    return { g, p, c, min, max, size, about, holds, item: !!holds && !!how };
   });
+  for (const { g, p } of own) {
+    const limb = g.userData.limb as Limb | undefined;
+    const arm = limb?.hand && arms[sideOf(limb.from.z)];
+    if (arm && !arm.grip) for (let i = 0; i < p.count; i++) {
+      const v = V(0, 0, 0).fromBufferAttribute(p, i);
+      if (!arm.far || v.distanceTo(arm.elbow) > arm.far.distanceTo(arm.elbow)) arm.far = v;
+    }
+    const open = g.userData.open as { at: Vector3; way: Vector3; palm: Vector3 } | undefined;
+    if (open) for (const s of ['R', 'L'] as const) if (arms[s] && !arms[s]!.grip && arms[s]!.to.distanceTo(open.at) < 0.2) arms[s]!.open = open;
+    const bar = g.userData.bar as { at: Vector3; way: Vector3 } | undefined;
+    if (bar) for (const s of ['R', 'L'] as const) if (arms[s] && !arms[s]!.grip && arms[s]!.to.distanceTo(bar.at) < 0.2) arms[s]!.bar = bar;
+  }
 
   const skeleton: Skeleton = {
     by,
@@ -253,11 +277,13 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
     : v.y > (kneeY + ankleY) / 2 ? [LEG[s], LEG[s] + 1, smooth(kneeY + 0.04, kneeY - 0.04, v.y)]
     : [LEG[s] + 1, LEG[s] + 2, smooth(ankleY + 0.035, ankleY - 0.025, v.y)];
 
-  for (const { g, p, c, min, max, size, about, holds } of own) {
+  for (const { g, p, c, min, max, size, about, holds, item } of own) {
     const limb = g.userData.limb as Limb | undefined;
     const head = about ? about.distanceTo(heavy ? V(0.3, 1.22, 0) : V(0.03, 1.335, 0)) < 0.12 : heavy ? c.y > 1.05 && c.x > 0.15 && Math.abs(c.z) < 0.3 : c.y > 1.2 && Math.hypot(c.x, c.z) < 0.26;
     let where: (v: Vector3) => Bound;
-    if (holds) where = () => [ARM[holds] + 2, 0, 0];
+    const hose = g.userData.hose as { from: Vector3; to: Vector3 } | undefined;
+    if (hose) where = (v) => { const [a, b] = [v.distanceTo(hose.from), v.distanceTo(hose.to)]; return [CHEST, ARM[sideOf(hose.to.z)] + 1, smooth(0.05, 0.9, a / (a + b))]; };
+    else if (holds) where = () => [item ? ITEM[holds] : ARM[holds] + 2, 0, 0];
     else if (limb) where = limb.hand ? () => [ARM[sideOf(limb.from.z)] + 2, 0, 0] : alongArm(limb, sideOf(limb.from.z));
     else if (head) where = () => [SKULL, 0, 0];
     else if (heavy && Math.abs(c.z) > 0.36 && c.y > 0.25) {
@@ -331,6 +357,12 @@ export interface Stance {
   L?: Hand | null;
   /** The left hand stays on what the right one holds. */
   both?: number;
+  /** Where on it, along its own sides, for those who do not hold it like that at first. */
+  on?: P3;
+  /** How far the right and the left hand, if they are open, are turned the way `way` and `edge` say: the fingers, and what the palm faces. */
+  palms?: [R: number, L: number];
+  /** What the right and the left hand held is 0: there, 1: gone, 2: left where it was on the chest. Changes all at once. */
+  empty?: [R: number, L: number];
   /** Which way the elbow points, if not as usual. */
   elbowR?: P3;
   elbowL?: P3;
@@ -368,12 +400,16 @@ export interface Pose4 {
   footL?: P3;
   /** Legs up and out, or curled in below. */
   splay?: number;
+  /** How much of its fuse has burnt away: 1 is all of it. */
+  fuse?: number;
+  /** How long its rotors have been off, in seconds. */
+  apart?: number;
 }
 const N = 60;
 /** The same for those who are not like a person. The two are told apart by how long they are. */
 const M = 48;
-const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37 } as const;
-const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46, apart: 50 } as const;
+const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37, fuse: 38, apart: 39 } as const;
+const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46, apart: 50, empty: 51, on: 53, palms: 56 } as const;
 export type Numbers = Float64Array;
 
 const UP = V(0, 1, 0);
@@ -441,7 +477,7 @@ export function stand(sk: Skeleton, from: Numbers, s: Stance): Numbers {
     if (typeof v === 'number') n[i] = v;
     else v?.forEach((x, k) => (n[i + k] = x ?? 0));
   };
-  for (const key of ['hip', 'turn', 'tip', 'roll', 'twist', 'lean', 'side', 'nod', 'look', 'tilt', 'footR', 'footL', 'go', 'up', 'aside', 'fall', 'both', 'tall', 'apart'] as const) put(AT[key], s[key]);
+  for (const key of ['hip', 'turn', 'tip', 'roll', 'twist', 'lean', 'side', 'nod', 'look', 'tilt', 'footR', 'footL', 'go', 'up', 'aside', 'fall', 'both', 'tall', 'apart', 'empty', 'on', 'palms'] as const) put(AT[key], s[key]);
   trunk(sk, n);
   const rest = restOf(sk);
   for (const side of ['R', 'L'] as const) {
@@ -491,6 +527,7 @@ export function between(a: Numbers, b: Numbers, k: number, out: Numbers): Number
     const i = AT[s] + 3;
     q1.fromArray(a, i).slerp(q2.fromArray(b, i), k).toArray(out, i);
   }
+  for (const i of [AT.empty, AT.empty + 1]) out[i] = (k < 1 ? a : b)[i]!;
   return out;
 }
 
@@ -543,6 +580,10 @@ export class Rig {
   /** How much of it has gone up in smoke. */
   readonly fade = { value: 0 };
   readonly ember = { value: new Color(0xff7a22) };
+  /** How badly it is burnt. */
+  readonly singed = { value: 0 };
+  /** 1 once nothing moves by itself any more: no breath, no beating wings. */
+  readonly limp = { value: 0 };
   /** Where what is held ended up: takes a point of it, along its own sides, to the model. */
   readonly holds: Record<Side, Matrix4> = { R: new Matrix4(), L: new Matrix4() };
   /** The most that a hand or foot could not reach, for finding stances that are impossible. */
@@ -559,6 +600,8 @@ export class Rig {
   rest(): void {
     this.rigged.value = 0;
     this.fade.value = 0;
+    this.singed.value = 0;
+    this.limp.value = 0;
   }
 
   set(sk: Skeleton, given: Numbers): void {
@@ -624,7 +667,14 @@ export class Rig {
         end.copy(arm.to).applyMatrix4(hand);
       } else end.fromArray(n, AT[s]);
       const shared = s === which[1] ? n[AT.both]! : 0;
-      if (shared > 0) end.lerp(V(0, 0, 0).copy(arm.to).applyMatrix4(all[ARM[which[0]!] + 2]!), shared);
+      // Those who take hold of it only now do so where they are told.
+      const joins = shared > 0 && !sk.both && other?.grip ? V(n[AT.on]!, n[AT.on + 1]!, n[AT.on + 2]!).applyMatrix4(this.holds[which[0]!]) : null;
+      const behind = arm.bar ? arm.bar.at.distanceTo(arm.to) : 0;
+      if (joins) {
+        // The wrist is a little behind the hand.
+        joins.addScaledVector(spare[0]!.subVectors(joins, start).normalize(), -behind);
+        end.lerp(joins, shared);
+      } else if (shared > 0) end.lerp(V(0, 0, 0).copy(arm.to).applyMatrix4(all[ARM[which[0]!] + 2]!), shared);
       const pole = V(0, 0, 0);
       const k = AT[s === 'R' ? 'elbowR' : 'elbowL'];
       // As it was drawn, as far as nothing else is said.
@@ -641,6 +691,17 @@ export class Rig {
         hand.elements[13]! += got.y - end.y;
         hand.elements[14]! += got.z - end.z;
         this.holds[s].multiplyMatrices(hand, arm.grip);
+      } else if (joins && shared > 0.5 && arm.bar) {
+        // Its fingers go round what it takes hold of.
+        const along = spare[11]!.setFromMatrixColumn(this.holds[which[0]!], 0);
+        const fore = V(0, 0, 0).copy(arm.to).applyMatrix4(lower).sub(V(0, 0, 0).copy(arm.elbow).applyMatrix4(lower));
+        if (along.dot(V(0, 0, 0).copy(arm.bar.way).transformDirection(lower)) < 0) along.negate();
+        const n0 = V(0, 0, 0).subVectors(arm.to, arm.elbow);
+        const from = frame(new Matrix4(), arm.bar.way, n0).transpose();
+        hand.copy(frame(m1, along, fore)).multiply(from);
+        const at = V(0, 0, 0).copy(arm.to).applyMatrix4(hand);
+        const got = V(0, 0, 0).copy(arm.to).applyMatrix4(lower);
+        hand.setPosition(got.x - at.x, got.y - at.y, got.z - at.z);
       } else if (shared > 0.5 && other?.grip) {
         // Turned with what it helps to hold.
         const got = spare[0]!.copy(arm.to).applyMatrix4(lower);
@@ -650,6 +711,20 @@ export class Rig {
         hand.elements[13]! += got.y - at.y;
         hand.elements[14]! += got.z - at.z;
       } else hand.copy(lower);
+      const flat = n[AT.palms + (s === 'R' ? 0 : 1)]!;
+      if (arm.open && flat > 0) {
+        const from = frame(new Matrix4(), arm.open.way, arm.open.palm).transpose();
+        q1.fromArray(n, AT[s] + 3);
+        const to = frame(m1, V(1, 0, 0).applyQuaternion(q1), V(0, 1, 0).applyQuaternion(q1)).multiply(from);
+        const got = V(0, 0, 0).copy(arm.to).applyMatrix4(lower);
+        q2.setFromRotationMatrix(to);
+        hand.makeRotationFromQuaternion(q1.setFromRotationMatrix(hand).slerp(q2, flat));
+        const at = V(0, 0, 0).copy(arm.to).applyMatrix4(hand);
+        hand.setPosition(got.x - at.x, got.y - at.y, got.z - at.z);
+      }
+      const left = n[AT.empty + (s === 'R' ? 0 : 1)]!;
+      const item = all[ITEM[s]]!.copy(left === 2 ? chest : hand);
+      if (left === 1) item.makeScale(0, 0, 0).setPosition(spare[0]!.copy(arm.to).applyMatrix4(hand));
     }
     if (n[AT.apart]! > 0) this.shed(sk, n[AT.apart]!);
     this.topple([n[AT.fall]!, n[AT.fall + 1]!, n[AT.fall + 2]!], n[AT.tall]!);
@@ -672,6 +747,13 @@ export class Rig {
     on(HEAD, body, b.head, n[BT.headTurn]!, n[BT.headTip]!, three(BT.head));
     on(JAW, all[HEAD]!, b.jaw, 0, n[BT.jaw]!);
     on(TAIL, body, b.tail, n[BT.tail + 1]!, n[BT.tail]!);
+    const burnt = n[BT.fuse]!;
+    if (burnt && b.tail) {
+      const { x, y, z } = b.tail;
+      const k = 1 - burnt;
+      all[TAIL]!.multiply(m1.makeScale(k, k, k).setPosition(x * burnt, y * burnt, z * burnt));
+    }
+    for (let i = 0; i < 4; i++) all[ROTOR + i]!.copy(body);
     for (const s of ['R', 'L'] as const) {
       const i = BT[s === 'R' ? 'armR' : 'armL'];
       on(CLAW[s], b.arms?.rider?.includes(s) ? all[HEAD]! : body, b.arms?.[s], -n[i]! * sign(s), -n[i + 1]!, three(BT[s]));
@@ -680,6 +762,7 @@ export class Rig {
       joint(all[FOOT[s]]!, spare[1]!.set(b.feet.x, b.feet.y, b.feet.z * sign(s)), 0, 0, -n[BT.splay]! * sign(s), foot[0] - n[BT.go]!, foot[1], foot[2] - n[BT.aside]!);
     }
     this.topple(three(BT.fall), n[BT.tall]!);
+    if (n[BT.apart]! > 0) this.throwOff(n[BT.apart]!, n[BT.up]!, sk.by);
     this.head.copy(b.mouth).applyMatrix4(all[HEAD]!);
     this.heart.copy(b.body).applyMatrix4(body);
     this.send(sk.by);
@@ -706,8 +789,8 @@ export class Rig {
     const pieces: [number[], Vector3, number, P3, number, number][] = [
       [[SKULL], V(sk.neck.x, sk.neck.y + 0.15, 0), 0.13, [0.55, 1.1, 0.25], -5, 1],
       [[HIPS, CHEST], V(0, 0.95, 0), 0.16, [-0.1, 0, 0], 1.35, 0.2],
-      [[ARM.R, ARM.R + 1, ARM.R + 2], arm('R'), 0.08, [0.15, 0.5, 0.9], 0.15, 1.45],
-      [[ARM.L, ARM.L + 1, ARM.L + 2], arm('L'), 0.08, [0.25, 0.3, -0.9], -0.12, -1.45],
+      [[ITEM.R, ARM.R, ARM.R + 1, ARM.R + 2], arm('R'), 0.08, [0.15, 0.5, 0.9], 0.15, 1.45],
+      [[ITEM.L, ARM.L, ARM.L + 1, ARM.L + 2], arm('L'), 0.08, [0.25, 0.3, -0.9], -0.12, -1.45],
       [[LEG.R, LEG.R + 1, LEG.R + 2], leg('R'), 0.09, [0.05, 0, 0.35], -0.3, 1.45],
       [[LEG.L, LEG.L + 1, LEG.L + 2], leg('L'), 0.09, [-0.05, 0, -0.3], 0.4, -1.45],
     ];
@@ -725,6 +808,31 @@ export class Rig {
       for (const n of bones) all[n]!.premultiply(m2);
       if (bones.includes(ARM.R)) this.holds.R.premultiply(m2);
       if (bones.includes(ARM.L)) this.holds.L.premultiply(m2);
+    }
+  }
+
+  /** Its rotors fly off, spinning, and end up flat on the floor, which is `up` below its feet. */
+  private throwOff(t: number, up: number, by: number): void {
+    for (let i = 0; i < 4; i++) {
+      const bone = this.all[ROTOR + i]!;
+      const [sx, sz] = [i % 2 ? 1 : -1, i > 1 ? 1 : -1];
+      const middle = V(0.33 * sx, 0.99, 0.33 * sz).applyMatrix4(bone);
+      const late = Math.max(0, t - i * 0.04);
+      const low = 0.03 - up / by;
+      const rise = 1.5 + (i % 3) * 0.7;
+      const lands = (rise + Math.sqrt(Math.max(0, rise * rise + 18 * (middle.y - low)))) / 9;
+      const after = Math.max(0, late - lands);
+      const high = after ? low + Math.max(0, 1.1 * after - 4.5 * after * after) : middle.y + rise * late - 4.5 * late * late;
+      const far = Math.min(late, lands + 0.12) * (0.75 + (i % 3) * 0.3);
+      const k = Math.min(1, late / lands);
+      // However it is tilted when it leaves, it ends up level.
+      q1.setFromRotationMatrix(m1.extractRotation(bone));
+      q2.setFromAxisAngle(UP, (5 + i) * Math.min(late, lands + 0.1) * sx * sz);
+      q1.slerp(q2, Math.min(1, k * 1.6));
+      if (k < 1) q1.multiply(new Quaternion().setFromAxisAngle(spare[1]!.set(sx, 0, sz).normalize(), Math.sin(k * Math.PI) * 1.1));
+      bone.makeRotationFromQuaternion(q1);
+      const at = V(0.33 * sx, 0.99, 0.33 * sz).applyMatrix4(bone);
+      bone.setPosition(middle.x + sx * far - at.x, high - at.y, middle.z + sz * far * 0.9 - at.z);
     }
   }
 
@@ -754,7 +862,9 @@ export class Rig {
       return arms ? out.copy(tips[s]).lerp(arms[s], 1 - k).applyMatrix4(this.all[CLAW[s]]!).multiplyScalar(sk.by) : out.copy(mouth).applyMatrix4(this.all[HEAD]!).multiplyScalar(sk.by);
     }
     const arm = sk.arms[s];
-    if (!arm?.grip) return out.copy(arm?.to ?? this.heart).multiplyScalar(sk.by);
+    if (!arm) return out.copy(this.heart).multiplyScalar(sk.by);
+    // A nozzle, or an empty hand.
+    if (!arm.grip) return out.copy(arm.to).lerp(arm.far ?? arm.to, k).applyMatrix4(this.all[ARM[s] + 2]!).multiplyScalar(sk.by);
     return out.set(arm.tip * k, arm.top * 0.6, 0).applyMatrix4(this.holds[s]).multiplyScalar(sk.by);
   }
 }
@@ -784,3 +894,27 @@ export function faults(r: Rig, sk: Skeleton): { head: number; chest: number; str
 export const skeletonOf = (g: BufferGeometry): Skeleton | null => (g.userData.skeleton as Skeleton | undefined) ?? null;
 /** How far forwards, up and aside all of it has gone. */
 export const gone = (n: Numbers): P3 => (n.length === M ? [n[BT.go]!, n[BT.up]!, n[BT.aside]!] : [n[AT.go]!, n[AT.up]!, n[AT.aside]!]);
+
+const shapes = new WeakMap<BufferGeometry, Partial<Record<Side, BufferGeometry>>>();
+/** What a hand of this model holds, by itself and along its own sides, or null if it holds nothing. */
+export function heldShape(g: BufferGeometry, s: Side): BufferGeometry | null {
+  const sk = skeletonOf(g);
+  const grip = sk?.arms[s]?.grip;
+  if (!sk || !grip) return null;
+  const known = shapes.get(g) ?? {};
+  shapes.set(g, known);
+  if (known[s]) return known[s]!;
+  const bone = g.getAttribute('bone');
+  const order = g.index ? Array.from(g.index.array) : Array.from({ length: bone.count }, (_, i) => i);
+  const mine = order.filter((i) => Math.round(bone.getX(i)) === ITEM[s]);
+  const out = new BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const [from, wide] = [a as BufferAttribute, a.itemSize];
+    const to = new Float32Array(mine.length * wide);
+    mine.forEach((i, k) => { for (let c = 0; c < wide; c++) to[k * wide + c] = from.getComponent(i, c); });
+    out.setAttribute(name, new BufferAttribute(to, wide));
+  }
+  const back = new Matrix4().makeScale(sk.by, sk.by, sk.by).multiply(grip).invert();
+  out.applyMatrix4(new Matrix4().makeScale(sk.by, sk.by, sk.by).multiply(back));
+  return (known[s] = out);
+}

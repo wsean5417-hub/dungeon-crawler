@@ -1,8 +1,8 @@
 /** Acts out a list of stances, twelve poses a second, like clay figures that are filmed frame by frame. */
-import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, AdditiveBlending, ShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, DynamicDrawUsage, Mesh, AdditiveBlending, ShaderMaterial, Vector3 } from 'three';
 import { NOISE } from '../real';
 import type { Vec } from '../../engine/types';
-import { between, gone, type Numbers, restOf, type Side, skeletonOf, stand, type Stance } from '../rig';
+import { between, gone, heldShape, type Numbers, restOf, type Side, skeletonOf, stand, type Stance } from '../rig';
 import type { UnitView, View } from '../view';
 
 export const FPS = 12;
@@ -56,13 +56,35 @@ export const faceTo = (u: UnitView, t: Vec) => {
   const [x, z] = [t.x + 0.5 - u.body.position.x, t.y + 0.5 - u.body.position.z];
   if (Math.hypot(x, z) > 0.05) u.body.rotation.y = -Math.atan2(z, x);
 };
+/** Comes round to it over a few poses instead of all at once. */
+export async function comesRound(view: View, u: UnitView, t: Vec, frames: number): Promise<void> {
+  const from = u.body.rotation.y;
+  faceTo(u, t);
+  const by = Math.atan2(Math.sin(u.body.rotation.y - from), Math.cos(u.body.rotation.y - from));
+  u.body.rotation.y = from;
+  if (Math.abs(by) > 0.05) await view.tween((frames / FPS) * 1000, (k) => (u.body.rotation.y = from + (by * Math.floor(k * frames + 1e-3)) / frames));
+  u.body.rotation.y = from + by;
+}
 export const farTo = (u: UnitView, t: Vec) => Math.hypot(t.x + 0.5 - u.body.position.x, t.y + 0.5 - u.body.position.z);
 
 export function letGo(u: UnitView): void {
   u.pose.rig?.rest();
   u.pose.held = false;
   held.delete(u);
+  homes.delete(u);
 }
+/** Lets go of a stance that led to nothing, and stands where it belongs again. */
+export function standDown(view: View, u: UnitView): void {
+  const home = homes.get(u);
+  if (home) view.place(u, home.x - 0.5, home.z - 0.5);
+  turns.set(u, turnOf(u) + 1);
+  letGo(u);
+}
+/** Where they really are, while a stance has them lean or step out of it. */
+const homes = new WeakMap<UnitView, Vector3>();
+/** Counts what each of them has been told to do. Only the last thing is done. */
+const turns = new WeakMap<UnitView, number>();
+export const turnOf = (u: UnitView): number => turns.get(u) ?? 0;
 
 /** Takes up one stance at once. */
 export function strike(u: UnitView, s: Stance, fresh = false): void {
@@ -80,6 +102,8 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
     for (const f of Object.values(on)) f();
     return;
   }
+  const turn = (turns.get(u) ?? 0) + 1;
+  turns.set(u, turn);
   let last = (u.pose.held && held.get(u)) || restOf(sk);
   const rest = restOf(sk);
   const line = [{ at: 0, n: last, ease: EASE.soft }];
@@ -96,7 +120,8 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
     const a = line[Math.max(0, (i < 0 ? line.length : i) - 1)]!;
     return b === a || f >= b.at ? n.set(b.n) : between(a.n, b.n, b.ease((f - a.at) / (b.at - a.at)), n);
   };
-  const at = u.body.position.clone();
+  const at = (u.pose.held && homes.get(u)) || u.body.position.clone();
+  homes.set(u, at);
   const { x: dx, z: dz } = facing(u);
   const put = () => {
     const [go, up, aside] = gone(n);
@@ -109,7 +134,7 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
   u.pose.held = true;
   await view.tween((end / fps) * 1000, (t) => {
     // The room is gone already, and its joints are somebody else's.
-    if (view.units.get(u.id) !== u) return;
+    if (view.units.get(u.id) !== u || turns.get(u) !== turn) return;
     const f = Math.min(end, Math.floor(t * end + 1e-3));
     if (f !== shown) {
       shown = f;
@@ -130,6 +155,7 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
       sample(f);
       put();
       rig.set(sk, n);
+      held.set(u, n);
       each?.(f);
     }
     // Fades between the poses, so that it is gone a moment after the swing.
@@ -137,7 +163,7 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
     while (cues[0] && cues[0].f <= f) cues.shift()!.run();
   });
   for (const r of ribbons) r.fade(0);
-  if (view.units.get(u.id) !== u) return;
+  if (view.units.get(u.id) !== u || turns.get(u) !== turn) return;
   if (keep) {
     held.set(u, new Float64Array(line.at(-1)!.n));
     return;
@@ -155,6 +181,41 @@ export function tipOf(u: UnitView, side: Side, k = 1): Vector3 {
   if (!sk || !u.pose.rig || !u.pose.rig.rigged.value) return new Vector3(0.4, u.height * 0.7, 0).applyMatrix4(world(u));
   return u.pose.rig.tip(sk, side, k).applyMatrix4(world(u));
 }
+/** Where a hand is, or the grip of what is in it. */
+export function handOf(u: UnitView, side: Side): Vector3 {
+  const rig = u.pose.rig;
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk || !rig?.rigged.value) return tipOf(u, side);
+  return sk.arms[side]?.grip ? new Vector3().setFromMatrixPosition(rig.holds[side]).multiplyScalar(sk.by).applyMatrix4(world(u)) : rig.tip(sk, side, 0).applyMatrix4(world(u));
+}
+/** What leaves a hand: its shape, and how it is tilted at that moment. */
+export function thrown(u: UnitView, side: Side): { shape: BufferGeometry; tilt: number } | undefined {
+  const shape = heldShape(u.model.geometry, side);
+  const rig = u.pose.rig;
+  if (!shape || !rig) return undefined;
+  const { elements: e } = rig.holds[side];
+  return { shape, tilt: Math.atan2(e[1]!, e[0]!) };
+}
+/** Puts something into a hand that is not part of the model, and keeps it there until it is hidden. */
+export function carries(view: View, u: UnitView, side: Side, shape: BufferGeometry, turn = new Matrix4()): { follow: () => void; hide: () => void } {
+  const m = (inHand.get(view) ?? inHand.set(view, new Mesh(shape, view.solid)).get(view))!;
+  if (!m.parent) view.stageProp(m);
+  m.geometry = shape;
+  m.castShadow = true;
+  m.matrixAutoUpdate = false;
+  const sk = skeletonOf(u.model.geometry);
+  return {
+    follow: () => {
+      const { rig } = u.pose;
+      if (!sk || !rig?.rigged.value) return;
+      const p = handOf(u, side);
+      m.matrix.copy(world(u)).multiply(rig.holds[side]).multiply(turn).setPosition(p);
+      m.visible = true;
+    },
+    hide: () => { m.visible = false; },
+  };
+}
+const inHand = new WeakMap<View, Mesh>();
 /** Where it bites or spits. */
 export function mouthOf(u: UnitView): Vector3 {
   const sk = skeletonOf(u.model.geometry);
@@ -269,4 +330,10 @@ export function flash(view: View, at: Vector3 | (() => Vector3), way: Vector3, s
     m.material.uniforms.much!.value = t < 0.6 ? 1 : 0.4;
     m.visible = t < 1;
   });
+}
+
+/** No longer ready to fire, or whatever else it kept standing like. */
+export function endStance(view: View, id: string): void {
+  const u = view.units.get(id);
+  if (view.resume.delete(id) && u?.pose.held) standDown(view, u);
 }

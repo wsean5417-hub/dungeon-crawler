@@ -341,6 +341,15 @@ export class Effects {
   }
 
   /** Leaves tiles black and smouldering. */
+  /** Seconds, on its own clock. */
+  get now(): number {
+    return this.time.value;
+  }
+  /** Whether it has burnt there, or gone off close by, from then on. */
+  hot(x: number, y: number, since: number): boolean {
+    const mark = this.burnt.get(Math.round(y) * GRID_W + Math.round(x));
+    return (!!mark && mark.out >= since) || [...this.blasts.values()].some((b) => b.at >= since && Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) < 1.4);
+  }
   char(tiles: Vec[]): void {
     for (const { x, y } of tiles) this.burnt.set(y * GRID_W + x, { x, y, out: this.kinds.get(y * GRID_W + x) === 'fire' ? Infinity : this.time.value });
     this.mark();
@@ -406,6 +415,13 @@ export class Effects {
   /** A puff of smoke or dust just there. */
   puff(x: number, up: number, z: number, wide: number, smoke: number, warmth = 0): void {
     if (!this.still) this.air.puff(x, up, z, wide, { smoke, warmth });
+  }
+
+  /** Metal hits something hard and bounces off. */
+  clang(x: number, up: number, z: number): void {
+    if (this.still) return;
+    this.air.stir(x, up, z, 0.5, 0, 0.3, 0);
+    for (let i = 0; i < 14; i++) this.speck('spark', x, up, z, some(3), 0.6 + some(1.4), some(3), 0.3);
   }
 
   /** Something small and fast went past. */

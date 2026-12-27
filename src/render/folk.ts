@@ -1,5 +1,5 @@
 /** People made of clay: faces, hands, clothes. They stand 1.5 tiles tall with their hips at .68 and their head at 1.34, as `person` in `pose.ts` expects. */
-import { Matrix4, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { both, type Bump, loft, lump, near, paint, range, type Ring, sheet, slab, step, tube } from './clay';
 import { ball, glow, held, LEATHER, limbs, move, type Part, plain, STEEL, type Stuff, V } from './real';
 
@@ -103,10 +103,13 @@ export function fist(grip: Vector3, way: Vector3, elbow: Vector3, stuff: Stuff, 
     [slab(0.09, 0.05, 0.062, 0, -0.026, 0.004, 0.02), stuff],
     ...range(4).map((i): Part => [new TorusGeometry(0.03, 0.0135, 5, 9, 4.6).rotateY(Math.PI / 2).rotateX(i * 0.06 - 0.3).translate(-0.034 + i * 0.0225, 0, 0), stuff]),
     [tube([V(0.045, -0.03, 0.022), V(0.05, 0.002, 0.038), V(0.036, 0.026, 0.034)], 0.016, 0.012, 7), stuff],
-  ], how).map(empty);
+  ], how).map(empty).map((part) => {
+    part[0].userData.bar = { at: grip.clone(), way: x.clone() };
+    return part;
+  });
 }
 /** An open hand. The palm faces `palm`. */
-export function hand(wrist: Vector3, way: Vector3, palm: Vector3, stuff: Stuff, { size = 1, claw = 0, curl = 0.35, nails }: { size?: number; claw?: number; curl?: number; nails?: Stuff } = {}): Part[] {
+export function hand(wrist: Vector3, way: Vector3, palm: Vector3, stuff: Stuff, { size = 1, claw = 0, curl = 0.35, nails, rings }: { size?: number; claw?: number; curl?: number; nails?: Stuff; rings?: Stuff } = {}): Part[] {
   const x = way.clone().normalize();
   const z = palm.clone().addScaledVector(x, -palm.dot(x)).normalize();
   const how = new Matrix4().makeBasis(x, z.clone().cross(x), z).setPosition(wrist).multiply(new Matrix4().makeScale(size, size, size));
@@ -117,10 +120,15 @@ export function hand(wrist: Vector3, way: Vector3, palm: Vector3, stuff: Stuff, 
     const mid = base.clone().addScaledVector(dir, 0.045 * long).add(V(0, 0, 0.045 * curl * 0.5));
     const tip = mid.clone().addScaledVector(dir, 0.042 * long * (1 - curl * 0.5)).add(V(0, 0, 0.05 * curl));
     parts.push([tube([base, mid, tip], 0.0145, 0.01, 7), stuff]);
+    // Halfway up the first joint, square to the finger.
+    if (rings) parts.push([new TorusGeometry(0.0165, 0.0065, 6, 14).applyQuaternion(new Quaternion().setFromUnitVectors(V(0, 0, 1), mid.clone().sub(base).normalize())).translate(...base.clone().lerp(mid, 0.6).toArray()), rings]);
     if (claw) parts.push([tube([tip, tip.clone().addScaledVector(dir, claw * 0.6).add(V(0, 0, claw * 0.35)), tip.clone().addScaledVector(dir, claw * 0.8).add(V(0, 0, claw))], 0.011, 0.001, 6), nails ?? stuff]);
   }
   parts.push([tube([V(0.02, 0.035, 0.005), V(0.05, 0.062, 0.02), V(0.082, 0.066, 0.035)], 0.017, 0.011, 7), stuff]);
-  return held(parts, how).map(empty);
+  return held(parts, how).map(empty).map((part) => {
+    part[0].userData.open = { at: wrist.clone(), way: x.clone(), palm: z.clone() };
+    return part;
+  });
 }
 
 /** An arm in a sleeve that creases at the elbow. `bare` is how much of it, from the hand up, has no sleeve. */

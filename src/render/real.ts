@@ -163,6 +163,17 @@ const grenadeParts = (): Part[] => [
 export const move = (parts: Part[], how: Matrix4): Part[] => parts.map(([g, s]) => {
   (g.userData.about as Vector3 | undefined)?.applyMatrix4(how);
   (g.userData.grip as Matrix4 | undefined)?.premultiply(how);
+  const bar = g.userData.bar as { at: Vector3; way: Vector3 } | undefined;
+  if (bar) {
+    bar.at.applyMatrix4(how);
+    bar.way.transformDirection(how);
+  }
+  const open = g.userData.open as { at: Vector3; way: Vector3; palm: Vector3 } | undefined;
+  if (open) {
+    open.at.applyMatrix4(how);
+    open.way.transformDirection(how);
+    open.palm.transformDirection(how);
+  }
   const limb = g.userData.limb as Limb | undefined;
   if (limb) for (const v of [limb.from, limb.elbow, limb.to]) v.applyMatrix4(how);
   return [g.applyMatrix4(how), s];

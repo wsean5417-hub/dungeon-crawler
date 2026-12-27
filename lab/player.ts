@@ -19,6 +19,8 @@ export interface Skill {
   never?: 'sword' | 'gun';
   /** Would rather stay out of reach. */
   kite?: boolean;
+  /** Goes for the room's bonus goal. */
+  keen?: boolean;
 }
 export const SKILLS = {
   careful: { mistakes: 3, care: 1.5, foresight: 0, blind: 0.05 },
@@ -145,10 +147,11 @@ function threat(s: FightState, crates: Uint8Array, unseen: Set<string>): number 
 }
 
 export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): number {
-  if (s.status === 'exploring') return 1e6;
+  if (s.status === 'exploring') return 1e6 + (k.keen && s.goal?.status === 'won' ? 1e5 : 0);
   if (s.status === 'lost') return -1e6;
   const me = s.players[0]!;
   const crates = cratesOnly(s);
+  const goal = !k.keen || !s.goal ? 0 : s.goal.status === 'failed' ? -12 : 12 * (s.goal.done / s.goal.need);
   let damage = threat(s, crates, unseen) + me.burning * 2 + (!me.stats.hazard && s.floor.some((f) => f.kind === 'acid' && f.x === me.x && f.y === me.y) ? ACID.damage : 0) + (me.held ? 3 : 0);
   let left = 0;
   let nearest = Infinity;
@@ -178,7 +181,7 @@ export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): num
     if (near.length) ready += 3 + 1.2 * Math.min(...near.map((e) => Math.min(back, e.hp) + (back >= e.hp ? 6 : 0)));
   }
   const deadly = damage >= me.hp ? (me.stats.secondWind && !me.saved ? 12 : 1000) : 0;
-  return me.hp * 0.8 - left * 1.2 - damage * k.care - deadly + (gun ? me.ammo * 0.5 : 0) + me.grenades * 5 + ready - nearest * (k.kite ? -0.3 : gun ? 0.05 : 0.4);
+  return goal + me.hp * 0.8 - left * 1.2 - damage * k.care - deadly + (gun ? me.ammo * 0.5 : 0) + me.grenades * 5 + ready - nearest * (k.kite ? -0.3 : gun ? 0.05 : 0.4);
 }
 
 /** Everywhere a turn can end up, chains of bonus actions included. */
