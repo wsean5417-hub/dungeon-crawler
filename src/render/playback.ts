@@ -4,11 +4,13 @@ import type { GameEvent, Goal, Hit, Pickup, Stance, Vec } from '../engine/types'
 import { standDown, thrown } from './moves/act';
 import type { Act, Move } from './moves/types';
 import { skid } from './moves/skid';
+import { crumbles, dragged, fallApart, lash, risesAgain, scatters, stirs, through, tread } from './restless';
 import { caught, enrage, strike, THROWN, tumble } from './stunts';
 import type { UnitView, View } from './view';
 
 const STANCES: Partial<Record<Stance, string>> = {
   burrow: 'Digs in', wake: 'Wakes up', sleep: 'Dozes off', angry: 'Angry!', calm: 'Calms down', flip: 'On its back', aside: 'Shield aside', hide: 'Hides', draw: 'Draws a blade', fetched: 'Got it back', reload: 'Reloading',
+  down: 'In pieces', stir: 'Stirs', rise: 'Gets up', crumble: 'Crumbles',
 };
 const ORDERS = { fire: 'Fire!', advance: 'Advance!', help: 'Fall in!' } as const;
 
@@ -53,6 +55,8 @@ export interface Listeners {
 /** Plays a list of events in order. Resolves once the last one has finished. */
 export async function playEvents(view: View, events: GameEvent[], cells: Pickup[], maxHp: Map<string, number>, on: Listeners) {
   let acting = '';
+  // Their last health is gone, but they are not.
+  view.restless = new Set(events.flatMap((e) => (e.type === 'stance' && e.now === 'down' ? e.id : [])));
   // Whoever is attacked first notices when the blow lands, not when it is on its way.
   let unaware: string[] = [];
   const wake = () => {
@@ -120,7 +124,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
           view.place(u, e.path.at(-1)!.x, e.path.at(-1)!.y);
           break;
         }
-        if (u?.kind === 'warden') await stalk(view, u, e.path);
+        if (u?.kind === 'statue') await tread(view, u, e.path);
+        else if (u?.kind === 'warden') await stalk(view, u, e.path);
         else await walk(view, u, e.path, isEnemy(view, e.id) ? 170 : 110);
         break;
       }
@@ -226,12 +231,22 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
             view.setFloor(e.floor);
             if (e.broken) view.breakCrates(e.broken);
             if (e.hits.length) return wound([...left], view.units.get(e.id));
+            // It was after the crate, not after you.
+            if (e.broken && u.kind === 'statue') return undefined;
             view.floatText(e.id, 'Miss', '#f3efe2');
             return view.wait(250);
           });
           break;
         }
         relax(view, u);
+        if (u.kind === 'statue' && e.trick === 'smash' && e.tiles[0]) {
+          await through(view, u, e.tiles[0], () => {
+            view.setFloor(e.floor);
+            if (e.broken) view.breakCrates(e.broken);
+          });
+          await wound(e.hits, u);
+          break;
+        }
         const shown = await strike(view, e, (h) => impact(view, h, maxHp, onHit));
         view.setFloor(e.floor);
         if (shown) break;
@@ -247,7 +262,19 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         if (!u) break;
         if (e.facing && (u.kind === 'crab' || u.kind === 'warden')) await scuttle(view, u, -Math.atan2(e.facing.y, e.facing.x));
         else if (e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
+        if (e.now === 'down' || e.now === 'stir' || e.now === 'rise' || e.now === 'crumble') {
+          await rest(view, u, e.now);
+          break;
+        }
         view.stance(e.id, e.now);
+        if (u.kind === 'statue') {
+          // Nothing moves but the light in its eyes.
+          const lit = e.now === 'angry';
+          view.floatText(e.id, lit ? 'Wakes up' : 'Stands still', '#ffd166');
+          if (lit) view.effects.spray('dust', 14, u.body.position.x, u.height * 0.8, u.body.position.z, 0, 0.2, 0, 0.6, 0.9);
+          await view.wait(300);
+          break;
+        }
         if ((e.now === 'angry' || e.now === 'draw') && u.kind !== 'player' && isBoss(u.kind)) {
           on.phase(e.id);
           await enrage(view, u);
@@ -283,6 +310,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         };
         const hurl = chosen(view, by, e.how);
         if (by && hurl) await perform(hurl, { view, u: by, target: u, to: from, path: [e.to], hits: e.hits }, fly);
+        else if (by?.kind === 'mummy' && e.how === 'pull') await lash(view, by, u, fly);
         else {
           if (egg) {
             await caught(view, by, u, e.to);
@@ -291,6 +319,14 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
           }
           await fly();
         }
+        break;
+      }
+      case 'sink': {
+        const u = view.units.get(e.id);
+        if (!u) break;
+        if (u.body.position.x !== e.to.x + 0.5 || u.body.position.z !== e.to.y + 0.5) await dragged(view, u, e.to);
+        else view.effects.swallow(e.to.x + 0.5, e.to.y + 0.5);
+        await wound(e.hits);
         break;
       }
       case 'hold':
@@ -527,6 +563,34 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
   }
 }
 
+/** A mummy goes to pieces, or puts itself together. The first is shown with the blow that did it, so the second time it is not. */
+async function rest(view: View, u: UnitView, now: 'down' | 'stir' | 'rise' | 'crumble'): Promise<void> {
+  const lies = u.pose.build === 'heap';
+  if (now === 'down' && lies) return;
+  if (now !== 'down') view.floatText(u.id, STANCES[now]!, '#ffd166');
+  if (now === 'stir') return stirs(view, u);
+  if (now === 'rise') {
+    await risesAgain(view, u, () => view.stance(u.id, 'rise'));
+    // What `mummy` in the rules gives back.
+    return view.setHealth(u.id, 0.5);
+  }
+  if (now === 'crumble') {
+    await crumbles(view, u);
+    return view.remove(u.id);
+  }
+  const swap = () => {
+    // Out of whatever pose it fell in.
+    standDown(view, u);
+    view.stance(u.id, 'down');
+  };
+  // Those who have joints have fallen apart already.
+  if (u.pose.held) {
+    swap();
+    view.effects.dust(u.body.position.x - 0.5, u.body.position.z - 0.5, 0.8);
+  } else await fallApart(view, u, swap);
+  view.setHealth(u.id, 0.1);
+}
+
 /** Shoved into something, or shaking that off. `long` is false where the game does not wait for it. */
 async function stun(view: View, id: string, long = true): Promise<void> {
   const u = view.units.get(id);
@@ -712,10 +776,19 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
   onHit(hit);
   view.setHealth(hit.target, hit.hp / (maxHp.get(hit.target) ?? hit.hp));
   view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : hit.damage ? `${hit.weak ? 'Weak! ' : ''}-${hit.damage}` : view.units.get(hit.target)?.kind === 'knight' || view.units.get(hit.target)?.kind === 'warden' ? 'Blocked! Shove it' : 'Blocked', u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
+  if (hit.hp <= 0 && (u.pose.build === 'heap' || u.pose.build === 'swarm')) {
+    // No joints, and nothing to fall over.
+    await (u.pose.build === 'heap' ? crumbles(view, u) : scatters(view, u));
+    if (u.pose.build === 'heap') view.remove(hit.target);
+    else view.bury(hit.target);
+    return;
+  }
   const react = chosen(view, u, hit.hp <= 0 ? 'die' : hit.damage && !hit.defended ? 'hurt' : 'blocked');
   if (react) {
     const whole = perform(react, { view, u, target: from, to: from ? placeOf(from) : placeOf(u), hits: [hit] }, async () => {});
     if (hit.hp > 0) return whole.then(() => view.resume.get(hit.target)?.());
+    // It will be needed again.
+    if (view.restless.has(hit.target)) return whole.then(() => rest(view, u, 'down'));
     const gone = whole.then(() => {
       // By now it may be somebody else's name.
       if (view.units.get(hit.target) === u) view.bury(hit.target);
@@ -726,6 +799,12 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
     return;
   }
   if (hit.hp <= 0) relax(view, u);
+  if (hit.hp <= 0 && u.kind === 'mummy') {
+    await rest(view, u, 'down');
+    if (view.restless.has(hit.target)) return;
+    await crumbles(view, u);
+    return view.remove(hit.target);
+  }
   await view.tween(260, (t) => {
     u.material.emissive.setScalar((1 - t) * 0.9);
     u.body.scale.set(1 + (1 - t) * 0.15, 1 - (1 - t) * 0.15, 1 + (1 - t) * 0.15);

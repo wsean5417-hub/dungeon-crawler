@@ -3,6 +3,7 @@ import { bosses } from './bosses';
 import { foes } from './foes';
 import { hurt } from './hurt';
 import { player } from './player';
+import { tomb } from './tomb';
 import { trooper } from './trooper';
 import type { Move, Moves } from './types';
 
@@ -34,7 +35,7 @@ const entry = (id: string, name: string, when: string, keys: string | string[], 
 
 const all = (what: string, ...kinds: string[]) => kinds.map((k) => `${k}/${what}`);
 const PEOPLE = ['trooper', 'pirate', 'miner', 'stoker', 'thug'];
-const BROAD = ['brute', 'yeti', 'hammerer', 'cannoneer', 'bouncer', 'warden', 'foreman'];
+const BROAD = ['brute', 'yeti', 'hammerer', 'cannoneer', 'bouncer', 'warden', 'foreman', 'statue'];
 const CRAWLING = ['crawler', 'spitter', 'crab', 'burrower', 'beetle', 'cinder'];
 
 export const GROUPS: Group[] = [
@@ -122,6 +123,15 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    id: 'tomb', name: 'Desert tomb', entries: [
+      entry('mummy', 'Mummy claws at you', 'It is next to you.', 'mummy/bite', 'One hand after the other, from high up', tomb.clawsDown),
+      entry('mummy-pull', 'Mummy pulls you in', 'You are up to four tiles away, and it has its bandages out.', 'mummy/pull', 'Bandages round your arms, hauled in hand over hand', tomb.bandages),
+      entry('scarabs', 'Scarabs bite', 'They are next to you.', 'scarabs/bite', 'All of them run up you', tomb.allOver),
+      entry('statue', 'Statue hits you', 'It is next to you.', ['statue/sword', 'statue/bite'], 'One slow fist, straight ahead', tomb.stoneFist),
+      entry('statue-smash', 'Statue goes through a crate', 'The heavy kind, when a crate is in its way.', 'statue/smash', 'The same fist, and the crate is gone', tomb.breaksThrough),
+    ],
+  },
+  {
     id: 'queen', name: 'The Hive Queen', entries: [
       entry('queen-spit', 'She spits', 'She can see you.', 'queen/throw', 'Rears up', bosses.royalSpit),
       entry('queen-dive', 'She dives', 'She marks the spot on one turn and lands on the next.', ['queen/windup dive', 'queen/dive'], 'Sting first', bosses.dive),
@@ -168,10 +178,10 @@ export const GROUPS: Group[] = [
     id: 'hit', name: 'Being hit', entries: [
       entry('hurt-you', 'You are hurt', 'Somebody hits you.', 'player/hurt', 'Stagger', hurt.stagger),
       entry('blocked', 'You block it', 'You were defending, or it did nothing.', 'player/blocked', 'On the forearms', hurt.forearms),
-      entry('hurt-people', 'A person is hurt', 'Troopers, pirates, miners, stokers, thugs and knights.', all('hurt', ...PEOPLE, 'knight', 'armour'), 'Stagger', hurt.stagger),
-      entry('hurt-broad', 'A big one is hurt', 'Brutes, yetis, hammerers, cannoneers, bouncers, the Warden and the Foreman.', all('hurt', ...BROAD), 'Hardly notices', hurt.hardlyNoticed),
+      entry('hurt-people', 'A person is hurt', 'Troopers, pirates, miners, stokers, thugs, knights and mummies.', all('hurt', ...PEOPLE, 'mummy', 'knight', 'armour'), 'Stagger', hurt.stagger),
+      entry('hurt-broad', 'A big one is hurt', 'Brutes, yetis, hammerers, cannoneers, bouncers, statues, the Warden and the Foreman.', all('hurt', ...BROAD), 'Hardly notices', hurt.hardlyNoticed),
       entry('hurt-crawling', 'A crawling one is hurt', 'Crawlers, spitters, crabs, diggers, beetles, cinders, the plant and the Hive Queen.', all('hurt', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'), 'Recoils', hurt.recoil),
-      entry('stunned-people', 'A person is stunned', 'You shoved them into something.', all('stunned', 'player', ...PEOPLE, 'knight', 'armour', ...BROAD), 'Down on one knee until it is over', hurt.oneKnee),
+      entry('stunned-people', 'A person is stunned', 'You shoved them into something.', all('stunned', 'player', ...PEOPLE, 'mummy', 'knight', 'armour', ...BROAD), 'Down on one knee until it is over', hurt.oneKnee),
       entry('stunned-crawling', 'A crawling one is stunned', 'You shoved it into something.', all('stunned', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'), 'Wobbles and shakes its head until it is over', hurt.wobble),
     ],
   },
@@ -179,8 +189,8 @@ export const GROUPS: Group[] = [
     id: 'dying', name: 'Going down', entries: [
       entry('die-you', 'You go down', 'Your health is gone.', 'player/die', 'Knees first', hurt.kneesFirst),
       entry('die-people', 'A person dies', 'Troopers, pirates, miners, stokers and thugs.', all('die', ...PEOPLE), 'Off their feet, flat out like a starfish', hurt.offFeet),
-      entry('die-broad', 'A big one dies', 'Brutes, yetis, hammerers, cannoneers, bouncers, the Warden and the Foreman.', all('die', ...BROAD), 'Like a tree', hurt.tree),
-      entry('die-armour', 'A knight falls apart', 'Knights and walking armour.', all('die', 'knight', 'armour'), 'Falls apart standing', hurt.heap),
+      entry('die-broad', 'A big one dies', 'Brutes, yetis, hammerers, cannoneers, bouncers, statues, the Warden and the Foreman.', all('die', ...BROAD), 'Like a tree', hurt.tree),
+      entry('die-armour', 'A knight falls apart', 'Knights, walking armour and mummies.', all('die', 'knight', 'armour', 'mummy'), 'Falls apart standing', hurt.heap),
       entry('die-crawling', 'A crawling one dies', 'Crawlers, spitters, crabs, diggers, beetles and cinders.', all('die', ...CRAWLING), 'Splat, and it stays the same size', hurt.splat),
       entry('die-flying', 'A flying one dies', 'Wasps and drones.', all('die', 'wasp', 'drone'), 'Like a stone, and the blades fly off', hurt.likeAStone),
       entry('die-ghost', 'A ghost is gone', 'It has nothing to fall down.', 'ghost/die', 'Sinks slowly through the floor', hurt.sinks),

@@ -424,6 +424,11 @@ export class Effects {
     if (!this.still) this.air.puff(x, up, z, wide, { smoke, warmth });
   }
 
+  /** How far in the quicksand somebody stands there. In places. */
+  sunk(x: number, z: number): number {
+    return this.sands.depth(x, z);
+  }
+
   /** The sand has hold of somebody: it turns faster, and flies up round their legs. In places. */
   swallow(x: number, z: number): void {
     if (this.still) return;

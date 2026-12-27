@@ -143,6 +143,12 @@ export const SCENES: Record<string, () => Scene> = {
   drone: () => versus('neon', 'drone', undefined, 7, attack('gun')),
   bouncer: () => make({ world: 'neon', me: { x: 5, y: 4 }, foes: [{ kind: 'bouncer', nature: 'bruiser', x: 6, y: 4 }] }, { x: 5, y: 4 }, fling('throw', 2), { from: { x: 3, y: 4 }, to: { x: 6, y: 4 } }),
 
+  mummy: () => versus('tomb', 'mummy', 'shambler', 5, attack('bite')),
+  'mummy-pull': () => versus('tomb', 'mummy', 'binder', 7, fling('pull', 6, 2)),
+  scarabs: () => versus('tomb', 'scarabs', undefined, 5, attack('bite')),
+  statue: () => versus('tomb', 'statue', 'marcher', 5, attack('sword', 7)),
+  'statue-smash': () => make({ world: 'tomb', me: { x: 3, y: 4 }, foes: [{ kind: 'statue', nature: 'breaker', x: 6, y: 4 }], crates: [{ x: 5, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'strike', id: E(), trick: 'smash', tiles: [{ x: 5, y: 4 }], hits: [], to: { x: 6, y: 4 }, floor: [], broken: { crates: CRATES, wrecks: [{ x: 5, y: 4 }] } }], { fresh: true }),
+
   'queen-spit': () => versus('station', 'queen', undefined, 7, attack('throw')),
   'queen-dive': () => versus('station', 'queen', undefined, 8, trick('dive', [{ x: 5, y: 4 }, ...round(5, 4)], { to: { x: 5, y: 4 } })),
   'queen-eggs': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'queen', x: 7, y: 4 }] }, { x: 7, y: 4 }, trick('eggs', [{ x: 6, y: 5 }, { x: 8, y: 5 }, { x: 6, y: 3 }], { ready: false, hits: [] }), { from: { x: 6, y: 4 } }),

@@ -91,7 +91,8 @@ const NECK = (linen: Linen) => wound([[-0.02, 1.11, 0, 0.062, 0.058], [0.0, 1.18
 function arm(from: Vector3, elbow: Vector3, wrist: Vector3, linen: Linen, k: number): Part[] {
   const mid = from.clone().lerp(elbow, 0.45);
   const rings: Ring[] = [[from.x, from.y - 0.004, from.z, 0.057], [mid.x, mid.y, mid.z, 0.054], [elbow.x, elbow.y, elbow.z, 0.041], ...[0.35, 0.75, 1].map((t, i): Ring => { const p = elbow.clone().lerp(wrist, t); return [p.x, p.y, p.z, [0.045, 0.034, 0.029][i]!]; })];
-  return limbs(wound(rings, 11, linen, { sides: 9, k, thick: 0.22 }), from, elbow, wrist);
+  const cap = paint(ball(0.064, from.x, from.y, from.z, [1, 1, 1], 12), linen.pale, [linen.stain, (p) => 0.25 + 0.7 * blotch(p)], [linen.seam, (p) => 0.6 * Math.max(0, Math.sin(p.y * 170 + p.x * 40) - 0.55)]);
+  return limbs([...wound(rings, 11, linen, { sides: 9, k, thick: 0.22 }), [cap, CLOTH]], from, elbow, wrist);
 }
 /** Legs, hips and body, all of it dry and narrow. */
 function body(linen: Linen, hollow: boolean): Part[] {

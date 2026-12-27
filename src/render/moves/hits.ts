@@ -30,13 +30,20 @@ export async function shoot(view: View, u: UnitView, side: Side, at: Vector3, { 
 }
 
 /** Who has no blood in them, and who has the wrong colour of it. */
-const DRY = new Set(['drone', 'armour', 'knight', 'warden', 'ghost', 'twin', 'cinder']);
-const GREEN = new Set(['crawler', 'spitter', 'queen', 'snapper', 'burrower', 'wasp', 'crab', 'beetle']);
+const DRY = new Set(['drone', 'armour', 'knight', 'warden', 'ghost', 'twin', 'cinder', 'statue']);
+/** Nothing in them but dust. */
+const DUSTY = new Set(['mummy']);
+const GREEN = new Set(['crawler', 'spitter', 'queen', 'snapper', 'burrower', 'wasp', 'crab', 'beetle', 'scarabs']);
 /** What flies off somebody who is cut or struck, along `way`. Those in armour spark as well. */
 export function gash(view: View, target: UnitView | undefined, at: Vector3, way: { x: number; y?: number; z: number }, much = 1): void {
   if (!target) return;
   const { effects } = view;
   const dry = DRY.has(target.kind);
+  if (DUSTY.has(target.kind)) {
+    effects.spray('dust', Math.round(30 * much), at.x, at.y, at.z, way.x * 1.6, 0.8, way.z * 1.6, 1, 0.9);
+    effects.spray('chip', Math.round(5 * much), at.x, at.y, at.z, way.x * 2, 0.9, way.z * 2, 0.8, 0.6);
+    return;
+  }
   const [x, y, z] = [way.x * 2.2, (way.y ?? 0.2) * 2.2 + 0.7, way.z * 2.2];
   if (!dry) effects.spray(GREEN.has(target.kind) ? 'ichor' : 'gore', Math.round(34 * much), at.x, at.y, at.z, x, y, z, 1.1, 0.8);
   if (dry || target.kind === 'trooper' || target.kind === 'player') effects.spray('spark', Math.round((dry ? 14 : 7) * much), at.x, at.y, at.z, x * 1.3, y, z * 1.3, 1.4, 0.3);

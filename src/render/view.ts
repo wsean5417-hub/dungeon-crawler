@@ -186,6 +186,9 @@ export interface Aboard {
   resize(w: number, h: number): void;
 }
 
+/** Those who fly, those who are too light for it, and those who do not care. */
+const DRY_FEET = new Set<string>(['scarabs', 'statue', 'ghost', 'wasp', 'drone', 'queen']);
+
 export class View {
   readonly units = new Map<string, UnitView>();
   private readonly renderer: WebGLRenderer;
@@ -911,6 +914,8 @@ void main() {
     this.invalidate();
   }
 
+  /** Those who will be in pieces after this, and not dead. */
+  restless = new Set<string>();
   /** Remembered from when it was last drawn, for stunts that change it halfway. */
   private readonly known = new Map<string, Enemy>();
 
@@ -938,7 +943,8 @@ void main() {
     }
     const over = e.kind === 'crab' && e.exposed === true;
     u.model.rotation.x = over ? Math.PI : 0;
-    u.model.position.y = over ? u.height * 0.8 : 0;
+    u.model.position.y = over ? u.height * 0.8 : -this.sunk(u);
+    u.pose.rattle = e.down === 1 ? 1 : 0;
     if (e.angry && isBoss(e.kind) && !u.raging) this.rage(u);
     // While the Warden aims his shield he looks along its flight.
     const aim = e.trick === 'shield' ? e.bounces?.[0] : undefined;
@@ -957,9 +963,11 @@ void main() {
   /** The same as `update`, for a change in the middle of a turn. */
   stance(id: string, now: Stance): void {
     const e = this.known.get(id);
-    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false }, dropped: { armed: false }, fetched: { armed: true } };
-    if (!e || !change[now]) return;
-    const u = this.units.get(id)!;
+    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false }, dropped: { armed: false }, fetched: { armed: true }, down: { down: 2 }, stir: { down: 1 }, rise: { down: 0 } };
+    const u = this.units.get(id);
+    // Only statues show it in their shape. For the others `rage` does.
+    if (u?.kind === 'statue') Object.assign(change, { angry: { angry: true }, calm: { angry: false } });
+    if (!e || !u || !change[now]) return;
     const { y } = u.body.rotation;
     this.update({ ...e, ...change[now] });
     u.body.rotation.y = y;
@@ -1016,7 +1024,12 @@ void main() {
   place(u: UnitView, x: number, y: number): void {
     u.body.position.set(x + 0.5, 0, y + 0.5);
     u.shadow.position.set(x + 0.5, 0.012, y + 0.5);
+    u.model.position.y = -this.sunk(u);
     this.invalidate();
+  }
+  /** Quicksand comes up over the feet of everyone it takes hold of. */
+  private sunk(u: UnitView): number {
+    return DRY_FEET.has(u.kind) ? 0 : this.effects.sunk(u.body.position.x, u.body.position.z);
   }
 
   private get puzzleMeshes() {
@@ -1263,6 +1276,9 @@ void main() {
   }
 
   setHealth(id: string, fraction: number): void {
+    // A swarm is as large as it has health left, but never quite nobody until it is over.
+    const own = this.units.get(id);
+    if (own?.pose.build === 'swarm') own.pose.left.value = Math.max(0.1, fraction);
     for (const bar of this.units.get(id)?.label.querySelectorAll<HTMLElement>('.hp') ?? []) {
       // Each bar has its own share of the health, from `from` up to `to`.
       const [from, to] = [Number(bar.dataset['from'] ?? 0), Number(bar.dataset['to'] ?? 1)];

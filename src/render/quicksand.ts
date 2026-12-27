@@ -7,6 +7,8 @@ const MOST = 12;
 /** How wide a sheet is, in tiles: three of them, and room for the edge to run out. */
 const WIDE = 4.2;
 const matrix = new Matrix4();
+/** The same edge as in the shader. */
+const part = (d: number) => { const t = Math.min(1, Math.max(0, (0.74 - d) / 0.48)); return t * t * (3 - 2 * t); };
 
 export class Quicksand {
   readonly mesh: InstancedMesh<PlaneGeometry, MeshStandardMaterial>;
@@ -15,6 +17,7 @@ export class Quicksand {
   private readonly spin: IUniform<number> = { value: 0 };
   /** Turns faster for a moment while it has hold of somebody. */
   private hurry = 0;
+  private pools: { x: number; y: number; bits: number }[] = [];
 
   constructor(private readonly edge: IUniform) {
     const g = new PlaneGeometry(WIDE, WIDE).rotateX(-Math.PI / 2);
@@ -35,11 +38,24 @@ export class Quicksand {
       if (dx >= 0 && dy >= 0 && dx < 3 && dy < 3) pool.bits |= 1 << (dy * 3 + dx);
     }
     this.mesh.count = 0;
-    for (const { x, y, bits } of [...pools.values()].slice(0, MOST)) {
+    this.pools = [...pools.values()].slice(0, MOST);
+    for (const { x, y, bits } of this.pools) {
       this.which.setX(this.mesh.count, bits);
       this.mesh.setMatrixAt(this.mesh.count++, matrix.makeTranslation(x + 0.5, 0.008, y + 0.5));
     }
     this.which.needsUpdate = this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** How far somebody who stands there has gone in. In places, not tiles. */
+  depth(x: number, z: number): number {
+    let deep = 0;
+    for (const p of this.pools) {
+      const [dx, dz] = [x - p.x - 0.5, z - p.y - 0.5];
+      let here = 0;
+      for (let i = 0; i < 9; i++) if (p.bits & (1 << i)) here += part(Math.abs(dx - (i % 3) + 1)) * part(Math.abs(dz - Math.floor(i / 3) + 1));
+      deep = Math.max(deep, Math.min(1, here) * (0.05 + 0.13 * Math.max(0, 1 - Math.hypot(dx, dz) / 1.5)));
+    }
+    return deep;
   }
 
   churn(): void {
