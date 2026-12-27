@@ -1,14 +1,20 @@
 """What was still silent in the game: more weapons, and the five bosses. The other worlds' enemies are in worlds.py.
 Ids are those of ../catalog.ts where it has one. The notes beside the sounds are from ../PICKS.md."""
 import numpy as np
-from dsp import RATE, hits, load
+from dsp import RATE, envelope, load
 from mix import T, low, mix, raw
 from spec import BONES, CAMP, CLANG, CRACKLE, DEEP, DROP, DRY, EXPLODE, GEAR, HURT, M, SHARP, SHOE, SLIME, SPLASH, hiss, ring, sound
 
+def parts(x, gap=0.1, below=26):
+    """Where each separate sound in a recording begins and ends, in seconds."""
+    e = envelope(x); on = np.nonzero(e > e.max() * 10 ** (-below / 20))[0]
+    ends = np.nonzero(np.diff(on) > gap / 0.005)[0]
+    return [(on[i] * 0.005, (on[j] + 1) * 0.005) for i, j in zip(np.r_[0, ends + 1], np.r_[ends, len(on) - 1])]
+
 def H(ref, n=0, long=None, **k):
     """The n-th separate sound in a recording, so that nothing has to be timed by hand."""
-    h = hits(load(ref), gap=0.1)
-    a, b = h[n % len(h)][:2]
+    h = parts(load(ref))
+    a, b = h[n % len(h)]
     return T(ref, max(0, a - 0.008), a + long if long else b + 0.03, **k)
 
 def row(every, count, one, wobble=0.0):
@@ -126,9 +132,12 @@ sound('floor', 'acid', 'bed',  # "just a slight sizzle like it's burning the gro
 
 # The five bosses
 
-FLY = 'f:trapped-fly-278985'; BUG = lambda i: f'g:creature-bug-0{i}'
+# pitched far down, a mosquito makes a big insect's wings
+FLY = 'f:flying-mosquito-188708'; BUG = lambda i: f'g:creature-bug-0{i}'
 def wings(at, secs, k=-12, g=-6, a=1.0):
-    return T(FLY, a, a + secs, at=at, g=g, semi=k, fi=.06, fo=secs * .5, hp=60)
+    """`secs` of it as heard."""
+    a += 2.5
+    return T(FLY, a, a + secs * 2 ** (k / 12), at=at, g=g, semi=k, fi=.06, fo=secs * .5, hp=90)
 screech = lambda at, k=-7, g=0, n=1: T(f'g:creature-scream-0{n}', .02, .55, at=at, semi=k, g=g, fo=.2)
 
 sound('bosses', 'queen-roar', 'big',  # picked "Shrieking bellow": "along the right lines"
@@ -157,9 +166,9 @@ sound('bosses', 'queen-hurt', 'effect',
   Cracked_shell=lambda: mix(H('s:00156', g=-3), H(BUG(4), semi=-9, at=.05), T(SLIME[3], 4.6, 4.8, at=.04, g=-6), verb=.12),
   Angry_squeal=lambda: mix(H(M + 'ANMLFarm_PigSqueal_OS_01', long=.45, semi=-8), wings(0, .4, -10, -10), verb=.15))
 sound('bosses', 'queen-half', 'sting',  # "like the enemies notice sound but beefier"
-  Drums_and_shriek=lambda: mix(T('v:bdrum_fff_rr1.wav'), T('v:Timpani2_Hit_v4_rr1_Sum.wav', g=-5, semi=-2), screech(.05, -8, -3), T(OGRE('DeathScream'), 0, 1.3, at=.05, semi=-4, g=-5, fo=.6), T('v:bdrum_fff_rr1.wav', at=.5, g=-3), verb=.35, size=1.6, hp=30),
-  Low_horns_of_the_hive=lambda: mix(T('v:gong_f.wav', 0, 2.5, g=-6, semi=-3, fo=1.2), wings(0, 2.0, -15, -3), screech(.3, -10), T('v:bdrum_ff_rr1.wav', g=-2), verb=.3, size=1.6, hp=30),
-  Furious=lambda: mix(screech(0, -5), screech(.25, -8, -1, 2), screech(.5, -11, -1), swell(wings(0, 1.5, -12, -4), .5), T('v:bdrum_fff_rr1.wav', at=.5), verb=.3, size=1.4, hp=30))
+  Drums_and_shriek=lambda: mix(T('v:bdrum_fff_rr1.wav'), T('v:Timpani2_Hit_v4_rr1_Sum.wav', g=-5, semi=-2), screech(.05, -8, -3), T(OGRE('DeathScream'), 0, 1.3, at=.05, semi=-4, g=-5, fo=.6), T('v:bdrum_fff_rr1.wav', at=.5, g=-3), verb=.35, size=1.6, hp=30, end=3.6, fo=.9),
+  Low_horns_of_the_hive=lambda: mix(T('v:gong_f.wav', 0, 2.5, g=-6, semi=-3, fo=1.2), wings(0, 2.0, -15, -3), screech(.3, -10), T('v:bdrum_ff_rr1.wav', g=-2), verb=.3, size=1.6, hp=30, end=3.6, fo=.9),
+  Furious=lambda: mix(screech(0, -5), screech(.25, -8, -1, 2), screech(.5, -11, -1), swell(wings(0, 1.5, -12, -4), .5), T('v:bdrum_fff_rr1.wav', at=.5), verb=.3, size=1.4, hp=30, end=3.6, fo=.9))
 sound('bosses', 'queen-death', 'sting',  # picked "Long collapse": "no beats at the end, more of a buzz that slowly fades out"
   Long_collapse=lambda: mix(screech(0, -8), T(SLIME[0], 0, 1.1, at=.6, g=-5), H('s:00319', at=.75, semi=-7), low(60, 25, 1.0, at=.75), wings(.7, 2.6, -13, -7), verb=.25, size=1.2, hp=25, fo=1.0),
   Fading_buzz=lambda: mix(H(M + 'ANMLFarm_PigSqueal_OS_02', long=1.0, semi=-11), T(SLIME[3], 2.5, 3.5, at=.7, g=-6), wings(.5, 3.2, -11, -4, 3), H(BUG(3), at=1.6, semi=-9, g=-14), verb=.2, hp=30, fo=1.5),
@@ -183,7 +192,7 @@ roar = lambda ref, at=0, k=-4, g=0, secs=1.2: T(ref, 0, secs, at=at, semi=k, g=g
 
 sound('bosses', 'commander-entrance', 'sting',
   Bugle_call=lambda: mix(*call(((67, 1), (72, 1), (76, 2), (72, 1), (76, 1), (79, 4))), *drums((0, .16, .64, 1.12, 1.2, 1.28, 1.6), -13), verb=.35, size=1.6),
-  Parade_ground=lambda: mix(*drums((0, .12, .24, .36, .6, .84, 1.08, 1.2, 1.32), -7), T('v:bdrum_ff_rr1.wav', at=1.44, g=-4), *[(a + 1.44, x) for a, x in call(((67, 1), (67, 1), (72, 5)))], verb=.3, size=1.4),
+  Parade_ground=lambda: mix(*drums((0, .12, .24, .36, .6, .84, 1.08, 1.2, 1.32), -7), T('v:bdrum_ff_rr1.wav', at=1.44, g=-4), *[(a + 1.44, x) for a, x in call(((67, 1), (67, 1), (72, 5)))], verb=.3, size=1.4, end=3.8, fo=.7),
   Sharp_fanfare=lambda: mix(*call(((72, 1), (72, 1), (72, 1), (79, 3), (76, 1), (79, 5)), beat=.13), *call(((60, 1), (60, 1), (60, 1), (67, 3), (64, 1), (67, 5)), g=-6, beat=.13), *drums((0, .13, .26, .39), -12), verb=.4, size=1.8))
 sound('bosses', 'commander-attack', 'sting',  # "maybe more of a roar"
   Bellowed_order=lambda: mix(roar(VOX.format(1, 'DeathScream', 1), 0, -5, 0, .75), *drums((.55, .63, .71), -12), verb=.25),
@@ -191,11 +200,11 @@ sound('bosses', 'commander-attack', 'sting',  # "maybe more of a roar"
   Hoarse_hup=lambda: mix(T(EFFORT[1], semi=-5), T(EFFORT[0], at=.04, semi=-7, g=-4), roar(VOX.format(1, 'Hurt', 2), .3, -5, -2, .5), verb=.3, size=1))
 sound('bosses', 'commander-barrage', 'big',
   Walking_shells=lambda: mix(*[l for i, t in enumerate((.0, .28, .5)) for l in (T(EXPLODE, .02, .7, at=t, semi=i - 2, g=-i, fo=.4), low(90, 32, .4, at=t, g=-6))], T(CRACKLE, 3, 4.6, at=.6, g=-10, hp=400, fo=.8), hp=28, verb=.25, size=1.2, sat=.5),
-  Whistle_and_impact=lambda: mix(T('f:whistle-and-explosion-single-firework-336008', 0, 2.2, semi=-4), T(DEEP, 0, 1.0, at=.9, g=-6), low(70, 26, .8, at=.9, g=-6), hp=28, verb=.25, size=1.3),
+  Whistle_and_impact=lambda: mix(T('f:whistle-and-explosion-single-firework-336008', .7, 1.85, semi=-4), T(DEEP, 0, 1.0, at=.55, g=-6), T(SHARP, .02, .6, at=.55, g=-5), low(70, 26, .8, at=.55, g=-9), hp=28, verb=.25, size=1.3),
   All_at_once=lambda: mix(T('f:explosion-principal-392997', 0, 1.8, fo=.8, semi=-2), T(SHARP, .02, .6, at=.07, g=-3), T('w:O_14', 1.225, 1.8, at=.13, semi=-8, g=-6), H('f:rock-drop-381155', long=1.0, at=.3, g=-12), hp=28, verb=.3, size=1.3, sat=.6))
 sound('bosses', 'commander-sabre', 'effect',
   Sabre_cut=lambda: mix(T(VOX.format(2, 'Hurt', 1), 0, .2, g=-14), T(WHOOSH[3], 0, .4, at=.05, semi=1), T('s:00162', .03, .5, at=.12, g=-5), verb=.1),
-  Steel_slash=lambda: mix(H(M + 'WEAPSwrd_Sword_OS_01', long=.5), T('f:sword-swing-390775', .05, .6, g=-5), verb=.1),
+  Steel_slash=lambda: mix(H(M + 'WEAPSwrd_Sword_OS_01', long=.5), T('f:sword-swing-390775', .05, .48, g=-5, hp=250), hp=120, verb=.1),
   Heavy_backhand=lambda: mix(H('s:00180', long=.35, g=-4), T(WHOOSH[0], 0, .45, semi=-2), T(EFFORT[1], at=0, semi=-5, g=-9), verb=.1))
 sound('bosses', 'commander-lunge', 'effect',
   Stamp_and_thrust=lambda: mix(T(SHOE[0], 0, .25, semi=-5), T(EFFORT[0], semi=-5, g=-5), T(WHOOSH[2], 0, .45, at=.1), H(M + 'WEAPSwrd_Sword_OS_02', long=.4, at=.18, g=-7), verb=.12),
@@ -205,7 +214,7 @@ medal = lambda at, g=-14: H('g:rpg-inventory-metal-small-1', long=.3, at=at, g=g
 sound('bosses', 'commander-hurt', 'effect',
   Stiff_grunt=lambda: mix(man('Hurt', 2, 1, semi=-4), medal(.03), verb=.1),
   Curse_under_breath=lambda: mix(man('Hurt', 3, 2, semi=-5), H(GEAR[1], long=.3, g=-13), verb=.1),
-  Winded=lambda: mix(H('g:exertion-slight-scream-01', long=.35, semi=-5), H(M + 'FGHTImpt_PunchHarder_OS_02', g=-8, lp=1200), medal(.08, -16), verb=.1))
+  Winded=lambda: mix(H('g:exertion-slight-scream-01', long=.35, semi=-3), H(M + 'FGHTImpt_PunchHarder_OS_02', g=-12, lp=2500), medal(.08, -16), verb=.1))
 sound('bosses', 'commander-half', 'sting',  # "maybe more of a weakened roar"
   Wounded_roar=lambda: mix(roar(VOX.format(1, 'DeathScream', 1), 0, -7, 0, 1.4), H('s:00169', long=.9, at=1.0, g=-12, semi=-3), verb=.2),
   Cracked_voice=lambda: mix(man('Death', 2, 2, semi=-3, a=0, b=.6, fo=.2), roar(VOX.format(2, 'DeathScream', 1), .5, -6, -2, 1.1), H('g:creature-cough-02', long=.5, at=1.45, g=-8, semi=-6), verb=.2),
@@ -228,7 +237,7 @@ brk = 'v:BrakeDrum1_Hammer_v2_rr1_Mid.wav'
 
 sound('bosses', 'warden-entrance', 'sting',  # "Three tolls, deeper and beefier"
   Three_deep_tolls=lambda: mix(*toll(0, -2), *toll(.85, -1), *toll(1.7, 0, -2, 2.6), verb=.3, size=1.8, hp=25),
-  Iron_bell_and_drum=lambda: mix(*[l for i, t in enumerate((0, .9, 1.8)) for l in (T(brk, at=t, semi=-12), T('v:gong_f.wav', 0, 2.0, at=t, semi=-7, g=-8, fo=1.0), T('v:bdrum_ff_rr1.wav', at=t, g=-3))], verb=.35, size=1.8, hp=25),
+  Iron_bell_and_drum=lambda: mix(*[l for i, t in enumerate((0, .9, 1.8)) for l in (T(brk, at=t, semi=-12), T('v:gong_f.wav', 0, 2.0, at=t, semi=-7, g=-8, fo=1.0), T('v:bdrum_ff_rr1.wav', at=t, g=-3))], verb=.35, size=1.8, hp=25, end=5.0, fo=1.5),
   Locked_gate_tolls=lambda: mix(T('w:X_21', .67, .86, semi=-16, g=-5), *slam(.05, -3), *toll(.5, -1, -3), *toll(1.4, -1, -3), *toll(2.3, 0, -5, 2.6), verb=.3, size=1.8, hp=25))
 sound('bosses', 'warden-attack', 'big',
   Shield_bash=lambda: mix(T(WHOOSH[1], 0, .35, semi=-8, g=-6), *slam(.16), T(M + 'FGHTImpt_PunchHardest_OS_01', .05, .4, at=.16, g=-2, semi=-4), T(EFFORT[1], semi=-8, g=-8), verb=.2, hp=28),
@@ -236,7 +245,7 @@ sound('bosses', 'warden-attack', 'big',
   Gong_hit=lambda: mix(T('v:gong_f.wav', 0, 1.3, semi=-2, fo=.9, g=-7), T(brk, semi=-9), H('g:kenney-impact-impact-metal-heavy-000', semi=-7), low(100, 40, .35, g=-4), verb=.2, hp=28))
 sound('bosses', 'warden-thrust', 'effect',
   Spear_lunge=lambda: mix(T(EFFORT[1], semi=-8, g=-7), T(WHOOSH[4], 0, .4, at=.08, semi=-4), H('s:00180', long=.3, at=.2, g=-8), H(CLANG[2], long=.2, at=.2, semi=-4, g=-12), verb=.12),
-  Long_iron_point=lambda: mix(H(M + 'WEAPSwrd_SwordScrape_OS_02', long=.3, g=-12, semi=-5), T('f:metal-pipe-swing-1-421094', .05, .45, at=.1, semi=-4), T(STAB, .13, .45, at=.28, g=-5, semi=-5), verb=.12),
+  Long_iron_point=lambda: mix(H(M + 'WEAPSwrd_SwordScrape_OS_02', long=.3, g=-12, semi=-5), T('f:metal-pipe-swing-1-421094', .05, .45, at=.04, semi=-2, hp=200, g=-6), T(WHOOSH[3], .03, .4, at=.06, semi=-3), T(STAB, .13, .45, at=.24, semi=-4), H('s:00162', long=.25, at=.24, g=-9), hp=90, verb=.12),
   Grunt_and_stab=lambda: mix(T(OGRE('Effort'), 0, .5, g=-7, semi=-2), T(WHOOSH[0], 0, .4, at=.1, semi=-3), H('g:equipment-sword-clash-02', long=.3, at=.25, g=-10, semi=-5), verb=.12))
 sound('bosses', 'warden-quake', 'big',
   Shield_into_floor=lambda: mix(*slam(0, 0, -3), low(60, 24, 1.3), T(DEEP, 0, 1.2, g=-7, lp=500, fo=.7), H('f:rock-drop-381155', long=1.0, at=.15, g=-11), verb=.25, size=1.3, hp=22),
@@ -247,7 +256,7 @@ sound('bosses', 'warden-throw', 'effect',
   Heavy_discus=lambda: mix(T(TROLL('Effort'), 0, .5, g=-8), T(WHOOSH[2], 0, .7, at=.12, semi=-10), T('v:BrakeDrum1_Hammer_v2_rr1_Mid.wav', 0, .8, at=.12, semi=-7, g=-14, fo=.5), verb=.15),
   Ricochet=lambda: mix(T(WHOOSH[1], 0, .45, semi=-7), *slam(.38, -5, 2), T(WHOOSH[3], 0, .45, at=.5, semi=-7, g=-3), *slam(.86, -9, 4), verb=.2))
 sound('bosses', 'warden-shield', 'effect',  # "From the front it is dull. From behind the bell rings open."
-  Dull_thud=lambda: mix(H('g:kenney-impact-impact-metal-heavy-000', semi=-5, lp=1500), low(130, 70, .15, g=-4), verb=.08),
+  Dull_thud=lambda: mix(H('g:kenney-impact-impact-metal-heavy-000', semi=-3, lp=2200), H(M + 'FGHTImpt_PunchRegular_OS_01', long=.2, g=-7, lp=1500), low(150, 90, .1, g=-13), hp=110, verb=.08),
   Flat_clank=lambda: mix(T(CLANG[4], 0, .25, semi=-6, lp=2500), H(M + 'FGHTImpt_Kick_OS_01', g=-7, lp=800), verb=.1),
   Bell_rings_open=lambda: mix(bell(55, 0, 1.6), T(CLANG[1], 0, .4, g=-7, semi=-4), H(M + 'FGHTImpt_PunchHarder_OS_02', g=-9), verb=.2, size=1.2))
 grunt = lambda ref, k, secs=.7, **q: T(ref, 0, secs, semi=k, **{**dict(fo=.2), **q})
@@ -271,7 +280,7 @@ sound('bosses', 'warden-death', 'big',
 two = lambda fn, gap=.22, k=3: [*fn(0, 0), *fn(gap, k)]
 hup = lambda at, k: [T(EFFORT[0], at=at, semi=-4 + k), H(GEAR[1], long=.3, at=at, g=-14)]
 sound('bosses', 'twins-entrance', 'sting',
-  Question_and_answer=lambda: mix(roar(OGRE('Laugh', 1), 0, -2, 0, 1.0), roar(OGRE('Laugh', 1), 1.0, 2, 0, 1.0), *two(lambda a, k: [T('v:bdrum_ff_rr1.wav', at=a + .05, semi=k)], 1.0), verb=.25, size=1.2),
+  Question_and_answer=lambda: mix(roar(OGRE('Laugh', 1), 0, -2, 0, 1.0), roar(OGRE('Laugh', 1), 1.0, 2, 0, 1.0), *two(lambda a, k: [T('v:bdrum_ff_rr1.wav', at=a + .05, semi=k)], 1.0), verb=.25, size=1.2, end=3.2, fo=.7),
   Stamp_stamp_hah=lambda: mix(*[l for i, t in enumerate((0, .25, .7, .95)) for l in (H(SHOE[i], long=.3, at=t, semi=-9 + (i > 1) * 4), low(80, 40, .2, at=t, g=-6))], *[(a + 1.35, x) for a, x in two(hup, .18, 4)], verb=.25, size=1),
   Cracking_knuckles=lambda: mix(H(BONES[0], long=.3, semi=2, g=-6), H(BONES[2], long=.3, at=.35, semi=5, g=-6), roar(TROLL('Laugh', 1), .6, -1, 0, 1.0), roar(TROLL('Laugh', 2), 1.35, 3, -2, 1.0), verb=.25, size=1))
 punch = lambda at, k, g=0: [T(M + 'FGHTImpt_PunchHardest_OS_01', .05, .4, at=at, semi=k - 3, g=g), low(100, 45, .25, at=at, g=g - 6)]
@@ -288,7 +297,7 @@ sound('bosses', 'twins-hurt', 'effect',
   Other_twin=lambda: mix(man('Hurt', 1, 1, semi=-1), H(GEAR[1], long=.25, g=-14), verb=.08),
   Big_wince=lambda: mix(grunt(TROLL('Hurt', 2), 1), H(M + 'FGHTImpt_PunchHarder_OS_02', g=-9), verb=.08))
 sound('bosses', 'twins-half', 'sting',  # "Nobody answers, and the other gets angry."
-  Nobody_answers=lambda: mix(T(EFFORT[0], semi=-3, g=-9), T(EFFORT[0], at=.55, semi=-3, g=-16), roar(OGRE('DeathScream'), 1.3, -2, 0, 1.4), T('v:bdrum_fff_rr1.wav', at=1.3, g=-5), verb=.3, size=1.4),
+  Nobody_answers=lambda: mix(T(EFFORT[0], semi=-3, g=-9), T(EFFORT[0], at=.55, semi=-3, g=-16), roar(OGRE('DeathScream'), 1.3, -2, 0, 1.4), T('v:bdrum_fff_rr1.wav', at=1.3, g=-5), verb=.3, size=1.4, end=3.8, fo=.9),
   Rage=lambda: mix(H('s:00169', long=.7, g=-10, semi=-4), roar(TROLL('DeathScream'), .6, -3, 0, 1.5), *[low(75, 35, .25, at=.7 + .28 * i, g=-7) for i in range(4)], verb=.25, size=1),
   Calls_then_screams=lambda: mix(man('Hurt', 2, 2, semi=-3), H('g:creature-ooh', long=.6, at=.55, semi=-7, g=-5), roar(VOX.format(1, 'DeathScream', 1), 1.3, -6, 0, 1.3), T(brk, at=1.3, semi=-7, g=-9), verb=.3, size=1.2))
 sound('bosses', 'twins-death', 'big',
@@ -312,7 +321,7 @@ sound('bosses', 'foreman-attack', 'effect',
 sound('bosses', 'foreman-hammer', 'big',
   Anvil_slam=lambda: mix(T(WHOOSH[2], 0, .3, semi=-6, g=-9), anvil(.18, 0, -8), *slam(.18, -2), low(70, 28, .9, at=.18), H('f:rock-drop-381155', long=.8, at=.3, g=-14), verb=.25, size=1.2, hp=25),
   Sledge_into_plate=lambda: mix(T(OGRE('Effort'), 0, .5, semi=-4, g=-9), T('f:metal-boom-209772', .04, .9, at=.2, semi=-5), H('f:hammering-anvil-bounce-395863', long=.6, at=.2, semi=-7), low(75, 28, .8, at=.2), verb=.25, size=1.2, hp=25),
-  Stone_breaker=lambda: mix(H('g:break-rock-hit-01', semi=-6), H(STONE, semi=-4, g=-2), anvil(0, -8, -5, 2), low(80, 30, .8), H('g:break-rock-falling-05', long=.8, at=.2, g=-13), verb=.2, size=1.1, hp=25))
+  Stone_breaker=lambda: mix(H('g:break-rock-hit-01', semi=-3), H(STONE, semi=-2), anvil(0, -5, -5, 2), low(80, 30, .8, g=-8), H('g:break-rock-falling-05', long=.8, at=.2, g=-8), H(chop, g=-6, semi=-5), verb=.2, size=1.1, hp=25))
 sound('bosses', 'foreman-shoulder', 'effect',
   Shoulder_barge=lambda: mix(T(EFFORT[1], semi=-8, g=-5), H(M + 'FGHTImpt_Kick_OS_03', at=.1, semi=-5), H(GEAR[0], long=.3, at=.08, g=-9), low(90, 45, .25, at=.1, g=-5), verb=.1),
   Belly_bump=lambda: mix(T(TROLL('Hurt', 1), 0, .3, semi=-4, g=-7), H('f:hockey-body-check-into-the-boards-161996', at=.08, semi=-3), verb=.08),
