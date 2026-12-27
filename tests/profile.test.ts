@@ -9,6 +9,7 @@ import { dice } from '../src/engine/random';
 import { makeRoom, ROOMS } from '../src/engine/rooms';
 import { enterRoom, isHarder, nextRoom, nextWorld, startCampaign, type Run, xpFor } from '../src/engine/run';
 import { UPGRADE_IDS, UPGRADES } from '../src/engine/upgrades';
+import { WORLD_IDS } from '../src/engine/worlds';
 import type { FightState, PuzzleKind } from '../src/engine/types';
 
 const rich = (best = 9): Profile => ({ ...newProfile(), earned: 5000, best });
@@ -127,10 +128,10 @@ describe('a campaign', () => {
     expect(nextWorld(run, me)).toBe(run);
     let now: Run = { ...clear(run), lives: 1 };
     const seen = ['station'];
-    for (let level = 2; level < 12; level++) {
+    for (let level = 2; level <= WORLD_IDS.length; level++) {
       now = nextWorld(now, me);
       expect(now).toMatchObject({ level, lives: 3, room: 0, status: 'playing', players: [{ hp: 20 }] });
-      if (level <= 7) expect(seen).not.toContain(now.world);
+      expect(seen).not.toContain(now.world);
       expect(now.world).not.toBe(seen.at(-1));
       seen.push(now.world!);
       expect(enterRoom(now).enemies.length).toBeGreaterThan(0);
