@@ -120,7 +120,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
           view.place(u, e.path.at(-1)!.x, e.path.at(-1)!.y);
           break;
         }
-        await walk(view, view.units.get(e.id), e.path, isEnemy(view, e.id) ? 170 : 110);
+        if (u?.kind === 'warden') await stalk(view, u, e.path);
+        else await walk(view, u, e.path, isEnemy(view, e.id) ? 170 : 110);
         break;
       }
       case 'undo': {
@@ -244,7 +245,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
       case 'stance': {
         const u = view.units.get(e.id);
         if (!u) break;
-        if (e.facing && u.kind === 'crab') await scuttle(view, u, -Math.atan2(e.facing.y, e.facing.x));
+        if (e.facing && (u.kind === 'crab' || u.kind === 'warden')) await scuttle(view, u, -Math.atan2(e.facing.y, e.facing.x));
         else if (e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
         view.stance(e.id, e.now);
         if ((e.now === 'angry' || e.now === 'draw') && u.kind !== 'player' && isBoss(u.kind)) {
@@ -584,6 +585,46 @@ async function scuttle(view: View, u: UnitView, to: number): Promise<void> {
   u.body.position.y = 0;
 }
 
+/** The Warden: heavy, and his whole body goes round the bends with him. He is square on again, behind his shield, by the time he stops. */
+async function stalk(view: View, u: UnitView, path: Vec[]): Promise<void> {
+  if (!path.length) return;
+  const points = [{ x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 }, ...path];
+  const far = path.length;
+  const home = u.body.rotation.y;
+  const where = (at: number): Vec => {
+    const k = Math.min(Math.max(at, 0), far - 1e-6);
+    const [a, b] = [points[Math.floor(k)]!, points[Math.floor(k) + 1]!];
+    return { x: a.x + (b.x - a.x) * (k % 1), y: a.y + (b.y - a.y) * (k % 1) };
+  };
+  const soft = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c * c * (3 - 2 * c); };
+  const off = -Math.atan2(path.at(-1)!.y - points[0]!.y, path.at(-1)!.x - points[0]!.x) - home;
+  // Mostly straight ahead, or a single step: only a shoulder into the bends. Otherwise he turns that way and walks.
+  const most = far === 1 || Math.cos(off) > 0.5 ? 0.6 : Math.PI * 1.2;
+  let turned = 0;
+  let step = 0;
+  await view.tween(140 + 250 * far, (t) => {
+    const at = far * t;
+    const { x, y } = where(at);
+    view.place(u, x, y);
+    // Looks a little ahead, so a bend is one movement.
+    const [back, next] = [where(at - 0.6), where(at + 0.6)];
+    const by = -Math.atan2(next.y - back.y, next.x - back.x) - home;
+    // The short way round, and never suddenly the other way.
+    turned += Math.atan2(Math.sin(by - turned), Math.cos(by - turned));
+    if (Math.abs(turned) > Math.PI * 1.2) turned -= Math.sign(turned) * Math.PI * 2;
+    u.body.rotation.y = home + Math.max(-most, Math.min(most, turned)) * soft(at / 0.7) * soft((far - at) / 0.7);
+    u.body.position.y = Math.abs(Math.sin(at * Math.PI * 1.5)) * 0.07;
+    // Every step lands.
+    if (Math.floor(at * 1.5) > step) {
+      step = Math.floor(at * 1.5);
+      view.effects.dust(x, y, 0.22);
+    }
+  });
+  const end = path.at(-1)!;
+  view.place(u, end.x, end.y);
+  u.body.rotation.y = home;
+}
+
 async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110, hop = 0.1): Promise<void> {
   if (!u || !path.length) return;
   const points = [{ x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 }, ...path];
@@ -595,8 +636,8 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
     const b = points[i + 1]!;
     if (i !== segment) {
       segment = i;
-      // Crabs go sideways, still looking where they looked before. The Warden keeps his shield where it is.
-      if (u.kind !== 'crab' && u.kind !== 'warden') face(u, b.x + 0.5, b.y + 0.5);
+      // Crabs go sideways, still looking where they looked before.
+      if (u.kind !== 'crab') face(u, b.x + 0.5, b.y + 0.5);
     }
     view.place(u, a.x + (b.x - a.x) * (at - i), a.y + (b.y - a.y) * (at - i));
     // Up and over low crates. Ghosts go through them.
