@@ -7,6 +7,7 @@
 5. The big animation check and fix.
 6. The floors, and things to fill the lamp rooms (near the end of this file).
 7. The missing sounds.
+8. The eighth world, the Desert tomb (`notes/desert-tomb.md`). Only once the seven above are done: the user, 27 December, "add the desert tomb after tonight's jobs". If the night is over first, it is the next thing to do. Test link only.
 
 Small things to take along:
 
