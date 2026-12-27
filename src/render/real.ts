@@ -442,12 +442,14 @@ export const unitParts = (look: 'player' | Nature, melee: MeleeKind = 'sword', g
   : look === 'flanker' ? settle(crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true), 'crawler', 1, 'crawler 1')
   : look === 'smasher' ? settle(brute(), 'brute')
   : settle(person(look, melee, gun), 'person');
+/** Whatever stands in for the player and their weapons: `body/index.ts` puts it here. */
+export const newer: { unit?: (melee: MeleeKind, gun: GunKind) => BufferGeometry; weapon?: (kind: MeleeKind | GunKind | 'grenade') => BufferGeometry } = {};
 export const realUnit = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun') =>
-  kept(look === 'player' ? `player ${melee} ${gun}` : look, () => unitParts(look, melee, gun));
+  look === 'player' && newer.unit ? newer.unit(melee, gun) : kept(look === 'player' ? `player ${melee} ${gun}` : look, () => unitParts(look, melee, gun));
 
 /** A weapon by itself, for looking at. */
 export const realWeapon = (kind: MeleeKind | GunKind | 'grenade') =>
-  kept(`weapon ${kind}`, () => (kind === 'grenade' ? grenadeParts() : kind in MELEE_PARTS ? MELEE_PARTS[kind as MeleeKind]() : GUN_PARTS[kind as GunKind]()));
+  newer.weapon?.(kind) ?? kept(`weapon ${kind}`, () => (kind === 'grenade' ? grenadeParts() : kind in MELEE_PARTS ? MELEE_PARTS[kind as MeleeKind]() : GUN_PARTS[kind as GunKind]()));
 
 /** A frame of bars round a box. */
 export const frame = (w: number, h: number, d: number, bar: number, stuff: Stuff, y0 = 0): Part[] => [

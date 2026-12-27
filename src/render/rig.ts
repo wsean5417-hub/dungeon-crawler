@@ -33,6 +33,8 @@ interface Arm extends Limb {
   far?: Vector3;
   /** A closed hand with nothing in it: where its middle is, and which way a bar through it would run. */
   bar?: { at: Vector3; way: Vector3 };
+  /** Which way the knuckles of a hand point that may slide round what it holds, because that is round. */
+  knuckles?: Vector3;
   /** An open hand: where its fingers point, and what its palm faces. */
   open?: { way: Vector3; palm: Vector3 };
 }
@@ -637,6 +639,19 @@ function reach(upper: Matrix4, lower: Matrix4, a0: Vector3, b0: Vector3, c0: Vec
   return Math.max(0, far - most);
 }
 
+/** Turns a hand about the handle it is round, so that its arm comes in from behind. What it holds stays as it is. */
+function slide(hand: Matrix4, arm: Arm, lower: Matrix4): void {
+  const along = V(1, 0, 0).transformDirection(arm.grip!).transformDirection(hand);
+  const want = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize().transformDirection(lower).addScaledVector(V(0, -1, 0).transformDirection(chest), 0.4);
+  want.addScaledVector(along, -want.dot(along)).normalize();
+  const have = V(0, 0, 0).copy(arm.knuckles!).transformDirection(hand);
+  const turn = Math.atan2(V(0, 0, 0).crossVectors(have, want).dot(along), have.dot(want));
+  const about = V(0, 0, 0).setFromMatrixPosition(arm.grip!).applyMatrix4(hand);
+  const by = m1.makeRotationAxis(along, turn);
+  const to = V(0, 0, 0).copy(about).applyMatrix4(by);
+  hand.premultiply(by.setPosition(about.x - to.x, about.y - to.y, about.z - to.z));
+}
+
 /** The bones of one body, ready for the graphics card. */
 export class Rig {
   readonly bones = { value: new Float32Array(BONES * 12) };
@@ -792,6 +807,7 @@ export class Rig {
       const left = n[AT.empty + (s === 'R' ? 0 : 1)]!;
       const item = all[ITEM[s]]!.copy(left === 2 ? chest : hand);
       if (left === 1) item.makeScale(0, 0, 0).setPosition(spare[0]!.copy(arm.to).applyMatrix4(hand));
+      if (arm.knuckles && arm.grip) slide(hand, arm, lower);
     }
     if (n[AT.apart]! > 0) this.shed(sk, n[AT.apart]!);
     this.topple([n[AT.fall]!, n[AT.fall + 1]!, n[AT.fall + 2]!], n[AT.tall]!);
