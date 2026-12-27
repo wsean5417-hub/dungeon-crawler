@@ -4,3 +4,4 @@ dist-e2e/
 *.log
 .env*
 public/sounds/
+sounds/real/out/
