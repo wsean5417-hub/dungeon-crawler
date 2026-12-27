@@ -40,7 +40,7 @@ const CRAWLING = ['crawler', 'spitter', 'crab', 'burrower', 'beetle', 'cinder'];
 export const GROUPS: Group[] = [
   {
     id: 'trooper', name: 'Trooper', entries: [
-      entry('trooper-aimed', 'Aimed shot', 'He stands still and shoots.', 'trooper 0/gun', 'Heavy rifle. Side on, and the shot shoves him back a step', trooper.heavy),
+      entry('trooper-aimed', 'Rifle shot', 'He stands still and shoots.', 'trooper 0/gun', 'Heavy rifle. Side on, and the shot shoves him back a step', trooper.heavy),
       entry('trooper-hip', 'Shot from the hip', 'You hit him in the open, so he comes round your cover and fires on the way.', 'trooper 0/hip', 'Three wild shots. The first two hit the floor by your feet', trooper.spray),
       entry('trooper-hunter', 'The orange trooper shoots', 'He has a short gun and comes closer than the other one.', 'trooper 1/gun', 'Two quick shots. You jerk at both, the damage shows at the end', trooper.twice),
       entry('trooper-walk', 'Carrying the gun', 'He walks, then brings the gun up when he stops.', 'trooper 0/walk', 'Muzzle down, then up to the shoulder', trooper.lowReady),
@@ -59,7 +59,7 @@ export const GROUPS: Group[] = [
     id: 'guns', name: 'You: guns', entries: [
       entry('handgun', 'Handgun', 'You shoot somebody.', 'player/handgun', 'Like now, with a straight wrist', player.handgun),
       entry('shotgun', 'Shotgun', 'You shoot somebody.', 'player/shotgun', 'Loaded with one hand. The blade crosses under the barrel to carry it', player.shotgun),
-      entry('ready', 'Ready shot', 'You were ready, and somebody walked into it.', ['player/aims', 'player/ready'], 'Aims down the middle of the cone, then turns to whoever walks in', { aims: player.aims, ready: player.ready }),
+      entry('ready', 'Aimed shot', 'You aim, and somebody walks into the gold tiles.', ['player/aims', 'player/ready'], 'Aims down the middle of the cone, then turns to whoever walks in', { aims: player.aims, ready: player.ready }),
     ],
   },
   {

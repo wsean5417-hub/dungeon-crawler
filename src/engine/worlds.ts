@@ -43,7 +43,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   knight: 'His shield stops everything from the front. Get behind him, where he cannot strike, or shove the shield aside. Keep away for long and he runs at you with it down.',
   armour: 'Stands still until someone comes near or hurts it, then swings a huge axe. Dozes off again if you stay away.',
   beetle: 'Curls up, then rolls along the red diagonal, bouncing off crates and walls. A bounce that misses leaves it dizzy.',
-  wasp: 'Darts in, stings and is gone again. Be ready to fire as it comes in, or run after it.',
+  wasp: 'Darts in, stings and is gone again. Aim where it will come in, or run after it.',
   snapper: 'Sits still unless it is left alone for long, but reels you in from 6 tiles away, if it can see you, and bites a turn later. Any hit makes it let go.',
   cinder: 'Bursts into flames when it falls. One kind blows itself up beside you, so shove it back to its friends. The other trails fire.',
   stoker: 'Breathes in, then fills the red cone with fire. Get beside him, or shove him so it goes elsewhere.',
@@ -53,7 +53,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   bouncer: 'Throws you straight across the room. Mind what is behind you.',
   queen: 'Dives at you, spits acid, and lays eggs. Stand on an egg to squash it before it hatches.',
   commander: 'Calls in troops and guns, and shouts orders to whoever is left. Without troops he has to fight you himself.',
-  warden: 'His shield stops everything from the front, and turns slowly. Get round him or shove it aside. Later he throws it: it bounces off walls and crates and comes back, but while he aims you can hit him from anywhere.',
+  warden: 'His shield stops everything from the front, and turns slowly. Get round him or shove it aside. Later he throws it: it bounces off walls and crates and comes back, but while he gets ready you can hit him from anywhere.',
   twin: 'One throws the other at you if they stand close together. When one falls, the other gets very angry.',
   foreman: 'Throws barrels with burning fuses. Set them off early, while he stands beside them. Any still burning go off when he falls.',
 };

@@ -430,7 +430,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         break;
       case 'snap':
         on.snap(e.id);
-        view.floatText(e.id, 'Got you!', '#ffd166');
+        view.floatText(e.id, 'Aimed shot!', '#ffd166');
         await attack(view, e.id, 'gun', e.hit, maxHp, onHit, 'ready');
         const shot = view.units.get(e.hit.target)?.kind;
         if (e.hit.hp > 0 && e.hit.damage && shot && shot !== 'player' && !isHeavy(shot)) view.floatText(e.hit.target, 'Stopped', '#ffd166');

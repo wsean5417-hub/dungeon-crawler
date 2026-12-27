@@ -75,7 +75,7 @@ const list = {
   vault: { name: 'Vault', about: 'Climb over low crates as if they were not there', max: 1, apply: (s) => (s.vault = true) },
   hazard: { name: 'Hazard suit', about: 'Fire, acid and ice on the floor do nothing to you, and blasts hurt half as much', max: 1, apply: (s) => (s.hazard = true) },
   shove: { name: 'Strong arm', about: 'Shoves send enemies 1 tile further and hurt 2 more', max: 2, apply: (s, n) => ((s.throws += n), (s.shove += 2 * n)) },
-  double: { name: 'Double tap', about: 'Being ready to fire gives you two shots a turn instead of one', max: 1, apply: (s) => (s.readyShots = 2) },
+  double: { name: 'Double tap', about: 'Aiming gives you two aimed shots a turn instead of one', max: 1, apply: (s) => (s.readyShots = 2) },
   reload: { name: 'Quick hands', about: 'Finishing an enemy reloads your gun', max: 1, apply: (s) => (s.reload = true) },
   secondwind: { name: 'Second wind', about: 'Once a room, a hit that would put you down leaves you on 1 health, and nothing hurts you until your next turn', max: 1, apply: (s) => (s.secondWind = true) },
   quiet: { name: 'Soft shoes', about: 'Nobody hears you come into a room. At level 2 you can get 1 tile closer, and hits on those who have not noticed you do double', max: 2, apply: (s, n) => ((s.sneak = true), n > 1 && ((s.notice -= 1), (s.ambush = true))) },

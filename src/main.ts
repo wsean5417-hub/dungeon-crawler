@@ -1156,7 +1156,7 @@ function refresh() {
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
   if (over(state)) hint('');
-  view.setStatus(ME, [p.dazed && 'Stunned', p.held && 'Held', p.marked && 'Marked', p.burning && 'On fire', p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
+  view.setStatus(ME, [p.dazed && 'Stunned', p.held && 'Held', p.marked && 'Marked', p.burning && 'On fire', p.aiming && 'Aiming', p.defending && 'Defending'].filter(Boolean).join(', '));
   paint();
 }
 

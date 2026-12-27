@@ -17,7 +17,7 @@ const TIPS: Tip[] = [
   { fits: () => true, text: 'Crates halve handgun damage from the far side, for you and for them.' },
   { fits: () => true, text: 'Shove an enemy into a crate, a wall or another enemy: 4 damage, and they lose their next turn.' },
   { fits: (s) => s.enemies.length > 2, text: 'Surrounded? Defend. Whoever hits you up close takes 3 back and loses their next turn.' },
-  { fits: () => true, text: 'Aim, and the first enemy to step into the gold tiles is shot for double damage.' },
+  { fits: () => true, text: 'Aim, and the first enemy to step into the gold tiles takes an aimed shot, for double damage.' },
   { fits: () => true, text: 'Finish an enemy for a bonus action. Fallen aliens drop med cells that heal 3.' },
 ];
 const shown = new Set<Tip>();
