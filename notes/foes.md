@@ -20,8 +20,8 @@ What each one is, what it does to you, and what you can do about it. The numbers
 | Miner | 10 | One is thrifty, one is reckless | One throws his only pickaxe for 6 and has to fetch it. The other throws dynamite (red tiles, 6) | Stand on the pickaxe. Shove or fell the other while the fuse burns: he drops it at his own feet |
 | Yeti (heavy) | 22 | Playful and far too strong | Leaps (red tiles, 7) and leaves ice. Up close it swats you across the ice for 5 | Be gone when it lands, and get off the ice |
 | **Haunted castle** | | | | |
-| Ghost | 8 | Shy | Drifts through crates and is safe inside. Touches for 4. One kind hides after every touch, the other only when hurt | Hit it the turn after it touches you |
-| Knight | 9 | Proud, narrow-minded | Nothing hurts him from the front. Sword for 6. The lancer reaches two tiles | Get behind him, where he cannot strike, or shove the shield aside. Led about for three turns, he runs at you with it down |
+| Ghost | 8 | Shy | Drifts through anything, and is safe while it hides in a low crate (a coffin, not a pillar). Seen from its first step out. Touches for 4. One kind hides after every touch, the other only when hurt | Hit it the turn after it touches you |
+| Knight | 9 | Proud, narrow-minded | Nothing hurts him from the front. Sword for 6. The lancer reaches two tiles | He faces the way he last walked, also while he strikes. Get behind him, where he cannot strike, or shove the shield aside. Led about for three turns, he runs at you with it down |
 | Suit of armour (heavy) | 20 | Fast asleep | Wakes if you come near or hurt it, then swings an axe over 6 red tiles for 7 | Leave it for last. It dozes off again if you stay away. A dagger does double damage to it asleep |
 | **Jungle temple** | | | | |
 | Beetle | 9 | Overexcited | Rolls along a red diagonal for 7, bouncing off things | Step off the line. If it bounced and missed, it is dizzy |

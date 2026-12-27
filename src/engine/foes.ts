@@ -58,7 +58,7 @@ export function soften(e: Enemy, from: Vec, damage: number): number {
 }
 
 /** Why nothing but an explosion can touch it, or null if it can be attacked. */
-export const untouchable = (e: Enemy): string | null => (e.burrowed ? 'Under the ground' : e.inside ? 'Safe inside a crate' : null);
+export const untouchable = (e: Enemy): string | null => (e.burrowed ? 'Under the ground' : e.inside ? 'Safe while it hides' : null);
 
 /** What a shove does to it, besides moving it. */
 export function jolt(state: FightState, me: Enemy, events: GameEvent[]): void {
@@ -136,7 +136,7 @@ export function flight({ state, me }: Turn, move: number, inCrates = false): { t
   });
   const field = distanceField(me, air, move);
   const taken = blockedTiles(state, me);
-  const free = (t: Vec, i: number) => taken[i] !== 1 || (inCrates && state.crates.some((c) => same(c, t)) && !state.enemies.some((e) => e !== me && same(e, t)));
+  const free = (t: Vec, i: number) => taken[i] !== 1 || (inCrates && state.crates.some((c) => !c.tall && same(c, t)) && !state.enemies.some((e) => e !== me && same(e, t)));
   return { tiles: allTiles.filter((t, i) => field[i] !== UNREACHED && free(t, i)), path: (to) => pathTo(field, to, air) };
 }
 export const best = <T extends Vec>(tiles: T[], score: (t: T) => number): T | undefined => {
@@ -351,7 +351,7 @@ function yeti(turn: Turn): void {
   if (distance(me, target) <= range!) ready(turn, 'leap', cross(state, target));
 }
 
-/** Drifts through crates, and nothing can hurt it inside one. It has to come out to touch you. Counter: fight it in the open, or be ready where it comes out. */
+/** Drifts through crates, and nothing can hurt it inside one. It hides only in low ones: coffins, not pillars. It has to come out to touch you. Counter: fight it in the open, or be ready where it comes out. */
 function ghost(turn: Turn): void {
   const { state, me } = turn;
   const { move, damage } = stats(me);
@@ -359,9 +359,8 @@ function ghost(turn: Turn): void {
   const { tiles, path } = flight(turn, move, true);
   const crate = (t: Vec) => state.crates.some((c) => same(c, t));
   const drift = (to: Vec) => {
-    const was = me.inside ?? false;
     const fine = go(turn, path(to));
-    if (me.hp > 0 && was !== (me.inside ?? false)) stance(turn, me.inside ? 'hide' : 'appear');
+    if (me.hp > 0 && me.inside) stance(turn, 'hide');
     if (!me.inside) delete me.inside;
     return fine;
   };
@@ -386,7 +385,7 @@ function ghost(turn: Turn): void {
 }
 
 const behind = (me: Enemy, t: Vec) => (t.x - me.x) * me.facing!.x + (t.y - me.y) * me.facing!.y < 0;
-/** Nothing gets past his shield from the front, but he cannot strike behind him, and only walks on the turn he turns round. Counter: get behind him, or shove the shield aside. */
+/** Nothing gets past his shield from the front, but he cannot strike behind him, and goes on facing the way he last walked. Turning round on the spot takes his whole turn. Counter: get behind him, or shove the shield aside. */
 function knight(turn: Turn): void {
   const { state, me } = turn;
   const target = prey(turn);
@@ -398,7 +397,6 @@ function knight(turn: Turn): void {
   const near = [target, ...standing(state)].find((p) => reaches(state, me, p) && !behind(me, p));
   if (near) {
     me.clock = 0;
-    face(turn, towards(me, near));
     return hit(turn, near, damage, 'sword');
   }
   const lancer = me.nature === 'lancer';
@@ -411,14 +409,17 @@ function knight(turn: Turn): void {
     me.exposed = true;
     stance(turn, 'aside');
   }
-  if (!closeIn(turn, target, runs ? move * 2 : lancer || lost ? move - 1 : move)) return;
-  face(turn, towards(me, target));
+  const [from, was] = [{ x: me.x, y: me.y }, me.facing!];
+  const goes = closeIn(turn, target, runs ? move * 2 : lancer || lost ? move - 1 : move);
+  if (me.hp > 0 && !same(was, me.facing!)) stance(turn, 'turn');
+  if (!goes) return;
+  if (same(from, me)) face(turn, towards(me, target));
   // Someone got round him.
-  if (lost) return;
+  if (lost || behind(me, target)) return;
   if (reaches(state, me, target)) return hit(turn, target, damage, 'sword');
   if (!lancer) return;
   // Two tiles in a straight line, over nothing solid.
-  const dir = me.facing!;
+  const dir = towards(me, target);
   const [one, two] = [1, 2].map((i) => ({ x: me.x + dir.x * i, y: me.y + dir.y * i }));
   if (same(two!, target) && blockedTiles(state, me)[tileIndex(one!.x, one!.y)] !== 1) hit(turn, target, FOE.lancer.damage, 'sword');
 }

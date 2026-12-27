@@ -174,12 +174,22 @@ export function go(turn: Turn, path: Vec[]): boolean {
     from = to;
   };
   const crates = me.kind === 'ghost' ? cratesOnly(state) : null;
+  let hidden = me.inside;
   // Nobody can shoot down what is right above a crate or someone's head, because it could not land there.
   const taken = flies(me.kind) ? blockedTiles(state, me) : null;
   for (let i = 0; i < path.length && me.hp > 0; i++) {
+    if (me.kind === 'knight') me.facing = { x: path[i]!.x - me.x, y: path[i]!.y - me.y };
     me.x = path[i]!.x;
     me.y = path[i]!.y;
-    if (crates) me.inside = crates[tileIndex(me.x, me.y)] === 1;
+    if (crates) {
+      me.inside = crates[tileIndex(me.x, me.y)] === 1;
+      // Seen from its first step into the open, which is also where it can be shot.
+      if (hidden && !me.inside) {
+        show(i);
+        stance(turn, 'appear');
+        hidden = false;
+      }
+    }
     const shooter = me.inside || me.burrowed || taken?.[tileIndex(me.x, me.y)] === 1 ? undefined : watcher(state, me);
     if (!shooter) continue;
     show(i + 1);

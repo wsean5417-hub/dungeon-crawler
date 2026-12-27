@@ -585,11 +585,11 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
   view.place(u, end.x, end.y);
 }
 
-/** A crab turns to whoever it pinches first, and then back again. */
+/** Crabs and knights turn to whoever they hit, and then back to where they were facing. */
 async function attack(...a: Parameters<typeof blow>): Promise<void> {
   const [view, id, , hit] = a;
   const [u, at] = [view.units.get(id), view.units.get(hit.target)?.body.position];
-  if (u?.kind !== 'crab' || !at) return blow(...a);
+  if ((u?.kind !== 'crab' && u?.kind !== 'knight') || !at) return blow(...a);
   const { x, z } = u.body.position;
   const home = u.body.rotation.y;
   await scuttle(view, u, -Math.atan2(at.z - z, at.x - x));

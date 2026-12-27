@@ -247,6 +247,32 @@ describe('ghost', () => {
     expect(previewAttack(hid, hid.players[0]!, foe(hid), 'gun')).toMatchObject({ ok: false });
     expect(foe(ok(s, fire()).state).hp).toBe(ENEMY.ghost.hp - 4);
   });
+  it('drifts through tall crates, but never hides in one', () => {
+    for (const tall of [false, true]) {
+      const wall = Array.from({ length: 8 }, (_, y) => ({ ...crate(6, y), tall }));
+      let s = room([['ghost', 10, 4]], { crates: wall });
+      let hid = false;
+      for (let i = 0; i < 6; i++) {
+        s = end(s).state;
+        hid ||= foe(s).inside === true;
+      }
+      expect(hid).toBe(!tall);
+      expect(hp(s)).toBeLessThan(20);
+    }
+  });
+  it('is seen as soon as it comes out, before anyone who was ready shoots it', () => {
+    for (const hp of [1, ENEMY.ghost.hp]) {
+      const wall = [crate(8, 4), crate(9, 4)];
+      const s = put(room([['ghost', 9, 4]], { crates: wall }), 0, { inside: true, hp });
+      s.players[0]!.aiming = { x: 1, y: 0 };
+      s.players[0]!.snaps = 1;
+      const { events } = end(s);
+      const names = events.filter((e) => 'id' in e && e.id === 'enemy:0').map((e) => (e.type === 'stance' ? e.now : e.type));
+      expect(of(events, 'snap')).toHaveLength(1);
+      expect(names.slice(0, 3)).toEqual(['move', 'appear', 'move']);
+      expect(events.findIndex((e) => e.type === 'stance')).toBeLessThan(events.findIndex((e) => e.type === 'snap'));
+    }
+  });
   it('is driven out at once by a fire barrel beside it, but safe from the others', () => {
     for (const leaves of ['fire', 'ice', 'water'] as const) for (const tall of [false, true]) {
       const s = put(room([['ghost', 7, 4]], { crates: [{ ...crate(7, 4), tall }] }), 0, { inside: true });
@@ -288,6 +314,21 @@ describe('knight', () => {
     expect(hp(r)).toBe(20);
     expect(foe(r).facing).toEqual({ x: 1, y: 0 });
     expect(hp(end(r).state)).toBe(20 - ENEMY.knight.damage);
+  });
+  it('goes on facing the way he walked, also while he strikes', () => {
+    // From above and to the side: his last step decides, not where the player is.
+    for (const at of [[4, 1], [6, 1], [7, 2], [9, 7], [1, 0], [3, 7]] as const) {
+      let s = room([['knight', ...at]]);
+      for (let i = 0; i < 4; i++) {
+        const { state, events } = end(s);
+        const walked = of(events, 'move').filter((e) => e.id === 'enemy:0').flatMap((e) => e.path);
+        const [a, b] = [foe(s), ...walked].slice(-2);
+        if (walked.length) expect(foe(state).facing).toEqual({ x: b!.x - a!.x, y: b!.y - a!.y });
+        else if (hp(state) < hp(s)) expect(foe(state).facing).toEqual(foe(s).facing);
+        s = state;
+      }
+      expect(hp(s)).toBeLessThan(20);
+    }
   });
   it('runs with his shield down when he has been kept waiting', () => {
     let s = room([['knight', 11, 0]], { at: [0, 7] });
