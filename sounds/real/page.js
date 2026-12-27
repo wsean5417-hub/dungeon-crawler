@@ -78,7 +78,7 @@ function row(sound) {
   note.oninput = () => { choice(sound).note = note.value; save(); };
   if (choice(sound).note) { note.value = choice(sound).note; open(); }
   const before = [sound.liked && 'you liked ' + sound.liked, sound.said && '“' + sound.said + '”'].filter(Boolean).join(', ');
-  box.append(el('h3', { textContent: sound.name }), el('span', { className: 'when dim', textContent: [sound.when, sound.more].filter(Boolean).join(' ') }), el('p', { className: 'said', textContent: 'Last time: ' + before }), versions, el('div', { className: 'more' }, none, add, note));
+  box.append(el('h3', { textContent: sound.name }), el('span', { className: 'when dim', textContent: [sound.when, sound.more].filter(Boolean).join(' ') }), ...(before ? [el('p', { className: 'said', textContent: 'Last time: ' + before })] : []), versions, el('div', { className: 'more' }, none, add, note));
   requestAnimationFrame(show);
   return box;
 }

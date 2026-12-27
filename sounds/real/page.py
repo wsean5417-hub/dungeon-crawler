@@ -3,6 +3,8 @@ import base64, html, json, re, sys
 from pathlib import Path
 here = Path(__file__).resolve().parent; sounds = here.parent; out = Path(sys.argv[1])
 data = json.loads((out / 'list.json').read_text())
+sys.path.insert(0, str(here))
+from names import NEW, PICKED_AS, WORLDS as NEW_WORLDS, group, said as new_said
 
 names = {}
 for f in ('player', 'enemies', 'floor', 'rooms', 'music'):
@@ -14,14 +16,24 @@ for line in (sounds / 'PICKS.md').read_text().split('--- Ideas')[0].splitlines()
 names['sword-hit-trooper'] = ('Sword hits a trooper', names['sword-hit'][1]); hit = names['sword-hit']
 MORE = {'gun-shot': 'Your pick is also used when a ready shot goes off and when a trooper fires.', 'music-boss': 'For any big boss.',
         'step': 'No armour yet, so bare feet. Armoured steps come later.', 'enemy-turn': 'Will play once, at the start of the enemies’ turns.'}
-SECTIONS = dict(you='You', enemies='Enemies', floor='Barrels and floor', rooms='Rooms and menus', music='Music')
+SECTIONS = dict(weapons='New: weapons and the spitter', bosses='New: bosses', **{w: f'New: {title.lower()}' for w, (title, _) in NEW_WORLDS.items()},
+                you='You', enemies='Enemies', floor='Barrels and floor', rooms='Rooms and menus', music='Music')
 order = {i: n for n, i in enumerate(names)}
 order['sword-hit-trooper'] = order['sword-hit'] + .5
+order.update({i: n for n, i in enumerate(NEW)})
+ideas = new_said()
 listed = []
 for key, title in SECTIONS.items():
-    mine = sorted((s for s in data['sounds'] if s['section'] == key), key=lambda s: order[s['id']])
+    mine = sorted((s for s in data['sounds'] if (group(s['id']) if s['id'] in NEW else s['section']) == key), key=lambda s: order[s['id']])
+    if not mine: continue
     rows = []
     for s in mine:
+        if s['id'] in NEW:
+            name, when, _ = NEW[s['id']]
+            pick, note = ideas.get(PICKED_AS.get(s['id'], name), ('', ''))
+            rows.append(dict(id=s['id'], name=name, when=when, more='', said=note, liked='' if pick == 'none of these' else pick,
+                             loop=s['kind'] in ('music', 'bed'), versions=[dict(name=v['name'], file=v['file'], seconds=v['seconds']) for v in s['versions']]))
+            continue
         name, when = names[s['id']]
         pick, note = said.get('Sword hit' if s['id'] == 'sword-hit-trooper' else name, ('', ''))
         if s['id'] == 'sword-hit': name = 'Sword hits a crawler'
@@ -39,6 +51,7 @@ for k, v in dict(FONTS=face, CSS=css, DATA=json.dumps(listed, ensure_ascii=False
 (out / 'index.html').write_text(page)
 rows = ['# Recordings used', '', 'Every recording behind the versions in this folder. All were trimmed, mixed, repitched or filtered. CC BY 4.0 ones must be credited in the game; CC0 ones need no credit.',
         '', '"Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/) and FoleySet by Sunshiyu Wang and Alexander Lerch are licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).', '',
+        'The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra (https://zenodo.org/records/4060432), which as a collection is CC BY 4.0: keep this line.', '',
         '| Recording | By | Licence | Page | Used in |', '|---|---|---|---|---|']
 where = {}
 for s in data['sounds']:
