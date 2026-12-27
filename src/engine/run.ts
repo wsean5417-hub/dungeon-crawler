@@ -1,7 +1,7 @@
 import { PUZZLES } from './puzzle';
-import { GOAL_HEALTH, LIVES, XP } from './balance';
+import { EXTRAS, GOAL_HEALTH, LIVES, XP } from './balance';
 import { dice, mix } from './random';
-import { makeRoom, makeTest, ROOMS, type Door, type Side } from './rooms';
+import { makeLobby, makeRoom, makeTest, ROOMS, type Door, type Side } from './rooms';
 import { threatOf } from './scaling';
 import type { Tally } from './stats';
 import { statsFor, suits, UPGRADE_IDS } from './upgrades';
@@ -35,8 +35,27 @@ export interface Run {
   world?: WorldId;
   /** The team won this room, but went down with the last enemy. It stays won. */
   beaten?: boolean;
+  /** Set once every world is beaten and they go on for fun. */
+  extra?: Extra;
   status: 'playing' | 'cleared' | 'over';
 }
+
+/** What comes after the last world. `pick` is the room with a door to each of the other two. */
+export interface Extra {
+  mode: 'pick' | 'endless' | 'rush';
+  /** Counts from 1. Every round is tougher. */
+  round: number;
+  /** Rooms got through in endless, or bosses beaten in the boss rush. */
+  done: number;
+}
+/** The signs on the doors of that room, after those of the ordinary special doors. */
+export const EXTRA_SIGNS = { endless: 6, rush: 7 };
+
+/** The run is won: that was the boss of the last world there is. */
+export const isWon = (run: Run) => run.status === 'cleared' && !run.extra && (run.level ?? 1) >= WORLD_IDS.length;
+/** The number of the last room of a world or a round, which counts from 0. */
+export const lastRoom = (run: Run) => (run.extra?.mode === 'rush' ? BOSSES.length - 1 : ROOMS);
+export const bossHere = (run: Run) => run.path[run.room] === 'boss';
 
 const SAFER = ['quiet', 'medbay', 'store'] as const;
 const HARDER = ['nest', 'guards', 'lair'] as const;
@@ -52,6 +71,8 @@ export const startCampaign = (seed: number, players: Recruit[]): Run => ({ ...st
 /** On to the next world, with whatever the players carry by now: three new lives, full health, and a theme they have not seen this run. */
 export function nextWorld(run: Run, players: Recruit[]): Run {
   if (run.status !== 'cleared') return run;
+  if (run.extra) return nextRound(run, players);
+  if (isWon(run)) return toExtras(run, players);
   const past = [...(run.past ?? []), run.world ?? 'station'];
   const level = (run.level ?? 1) + 1;
   // Once all have been seen they come round again, but never twice in a row.
@@ -61,12 +82,39 @@ export function nextWorld(run: Run, players: Recruit[]): Run {
   return { ...startRun(mix(run.seed, 105), players, level, world), threat: threat(level, players), past, bosses: [...(run.bosses ?? []), bossOf(run)], earned: run.earned ?? 0, ...(run.tally && { tally: run.tally }) };
 }
 
+/** The room with two doors. Nothing that happens from here on takes the win away. */
+function toExtras(run: Run, players: Recruit[]): Run {
+  return { ...startRun(mix(run.seed, 108), players, run.level, 'station'), past: [...(run.past ?? []), run.world ?? 'station'], bosses: [], earned: run.earned ?? 0, extra: { mode: 'pick', round: 1, done: 0 }, ...(run.tally && { tally: run.tally }) };
+}
+
+/** Another round of the same, a bit tougher, with whatever they bought in between. Lives lost stay lost. */
+function nextRound(run: Run, players: Recruit[]): Run {
+  const extra = { ...run.extra!, round: run.extra!.round + 1 };
+  return begin({ ...run, seed: mix(run.seed, 109), extra }, players);
+}
+/** The first room of a round, at full health. */
+function begin(run: Run, players: Recruit[]): Run {
+  const { mode, round } = run.extra!;
+  const { start, step } = EXTRAS[mode === 'rush' ? 'rush' : 'endless'];
+  const { side: _, beaten: __, ...on } = run;
+  const tough = start + (round - 1) * step;
+  // Enemies keep up with upgrades in the same way as anywhere else.
+  const fresh: Run = { ...on, ...startRun(run.seed, players, run.level), lives: run.lives, threat: Math.max(tough, threat(tough, players)), path: [mode === 'rush' ? 'boss' : 'plain'] };
+  return { ...fresh, world: placeOf(fresh) };
+}
+/** Any world will do, but never the one they just came from. */
+function placeOf({ seed, room, world }: Run): WorldId {
+  const pool = WORLD_IDS.filter((w) => w !== world);
+  return pool[dice(mix(seed, 400 + room))(pool.length)]!;
+}
+
 /** What leaving a cleared room is worth to each player. */
 export function xpFor(run: Run, fight: FightState): number {
-  const more = 1 + ((run.level ?? 1) - 1) * XP.more;
+  if (run.extra?.mode === 'pick') return 0;
+  const more = (1 + ((run.level ?? 1) - 1) * XP.more) * (run.extra ? EXTRAS[run.extra.mode as 'endless'].xp : 1);
   // Whoever they slipped past is worth nothing.
   const beaten = fight.foes ? Math.max(0, 1 - fight.enemies.length / fight.foes) : 1;
-  return Math.round(((run.room === ROOMS ? XP.boss : XP.room) * beaten + (fight.goal?.status === 'won' ? XP.goal : 0)) * more);
+  return Math.round(((bossHere(run) ? XP.boss : XP.room) * beaten + (fight.goal?.status === 'won' ? XP.goal : 0)) * more);
 }
 
 export const startRun = (seed: number, players: Recruit[], level?: number, world?: WorldId): Run => ({
@@ -89,7 +137,13 @@ function shuffled<T>(items: readonly T[], roll: (n: number) => number): T[] {
 export const meanings = (seed: number): RoomKind[] => shuffled([...SAFER, ...HARDER], dice(mix(seed, 101)));
 
 /** Who waits at the end. The space station always has one of its own two, and any other world can have anybody. Nobody comes twice until all have been beaten, and never twice in a row if that can be helped. */
-export function bossOf({ seed, world = 'station', bosses = [] }: Pick<Run, 'seed' | 'world' | 'bosses'>): BossKind {
+export function bossOf({ seed, world = 'station', bosses = [], extra, room = 0 }: Pick<Run, 'seed' | 'world' | 'bosses' | 'extra'> & { room?: number }): BossKind {
+  if (extra) {
+    // All of them, before anyone comes back.
+    const met = bosses.slice(bosses.length - (bosses.length % BOSSES.length));
+    const pool = BOSSES.map((b) => b.kind).filter((b) => !met.includes(b) && b !== bosses.at(-1));
+    return pool[dice(mix(seed, 103 + room * 41))(pool.length)]!;
+  }
   const all: BossKind[] = world === 'station' ? ['queen', 'commander'] : BOSSES.map((b) => b.kind);
   const fresh = all.filter((b) => !bosses.includes(b));
   const pool = fresh.length ? fresh : all.filter((b) => b !== bosses.at(-1));
@@ -140,7 +194,7 @@ export const goalRoom = (seed: number): number => dice(mix(seed, 106))(ROOMS);
 
 /** Sets up the room the run has reached. Trying a room again gives the same layout. */
 export function enterRoom(run: Run): FightState {
-  const state = run.path[run.room] === 'boss' ? makeTest('plain', [], mix(run.seed, run.room), run.players, { boss: bossOf(run), level: run.threat ?? run.level, world: run.world }) : ordinary(run);
+  const state = run.extra?.mode === 'pick' ? makeLobby(run.seed, run.players, [{ id: 'door:0', sign: EXTRA_SIGNS.endless }, { id: 'door:1', sign: EXTRA_SIGNS.rush }]) : run.path[run.room] === 'boss' ? makeTest('plain', [], mix(run.seed, run.room), run.players, { boss: bossOf(run), level: run.threat ?? run.level, world: run.world }) : ordinary(run);
   if (run.beaten) {
     // Only the way out is left. What was dropped here is gone.
     Object.assign(state, { enemies: [], status: 'exploring', goal: null });
@@ -159,7 +213,7 @@ function ordinary(run: Run): FightState {
     run.room < ROOMS - 1
       ? behind(run.seed, run.room).map((kind, i) => (kind === special ? { id: `door:${i}`, sign: meanings(run.seed).indexOf(kind) } : { id: `door:${i}` }))
       : undefined;
-  return makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.threat ?? run.level, world: run.world, side: run.side });
+  return makeRoom(run.room, run.path[run.room]!, mix(run.seed, run.room), run.players, doors, undefined, { level: run.threat ?? run.level, world: run.world, side: run.side, mixed: run.extra !== undefined });
 }
 
 /**
@@ -168,17 +222,24 @@ function ordinary(run: Run): FightState {
  */
 export function nextRoom(run: Run, fight: FightState): Run {
   if (run.status !== 'playing' || fight.status !== 'left') return run;
+  if (run.extra?.mode === 'pick') {
+    const rush = fight.players.find((p) => p.leaving)?.leaving === 'door:1';
+    return begin({ ...run, seed: mix(run.seed, 110), extra: { mode: rush ? 'rush' : 'endless', round: 1, done: 0 } }, run.players);
+  }
   const bonus = fight.goal?.status === 'won' ? GOAL_HEALTH : 0;
   const players = run.players.map((p) => {
     const hp = fight.players.find((q) => q.id === p.id)?.hp ?? p.hp;
     // Extra health lasts for one room.
     const full = statsFor(p.upgrades);
-    const rested = Math.min(full.hp, hp + Math.ceil(Math.max(0, full.hp - hp) / (full.rest ? 1.5 : 3)));
+    const rested = Math.min(full.hp, hp + Math.ceil(Math.max(0, full.hp - hp) * (run.extra?.mode === 'rush' ? Math.max(EXTRAS.rush.rest, full.rest ? 2 / 3 : 0) : full.rest ? 2 / 3 : 1 / 3) - 1e-9));
     return { ...p, hp: rested + bonus };
   });
   const earned = (run.earned ?? 0) + xpFor(run, fight);
-  const { beaten: _, ...on } = run;
-  if (run.room === ROOMS) return { ...on, players, earned, status: 'cleared' };
+  const { beaten: _, ...past } = run;
+  const on: Run = run.extra ? { ...past, extra: { ...run.extra, done: run.extra.done + 1 }, bosses: [...(run.bosses ?? []), ...(bossHere(run) ? [bossOf(run)] : [])] } : past;
+  if (run.room === lastRoom(run)) return { ...on, players, earned, status: 'cleared' };
+  if (run.extra) on.world = placeOf({ ...run, room: run.room + 1 });
+  if (run.extra?.mode === 'rush') return { ...on, players, earned, room: run.room + 1, path: [...run.path, 'boss'] };
   const chosen = fight.players.find((p) => p.leaving)?.leaving;
   const door = Math.max(0, fight.exits.findIndex((e) => e.id === chosen));
   // Two passages part ways: the room behind the upper one lies further up, so it is entered near its lower end, and the other way round.

@@ -9,6 +9,9 @@ export const SIGNS: ({ name: string } & Symbol)[] = [
   { name: 'Key', path: 'M7 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12h11M18 12v5M22 12v4' },
   { name: 'Anchor', path: 'M12 6v16M12 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 10h8M3 14c1 5 5 8 9 8s8-3 9-8' },
   { name: 'Leaf', path: 'M4 20C2 9 9 3 21 3c0 12-6 19-15 16M4 22c2-6 6-10 11-13' },
+  // Only once the game is won, on the doors to what is there for fun.
+  { name: 'Infinity', path: 'M12 12c-2-3-4-4.6-6.2-4.6a4.6 4.6 0 0 0 0 9.2c2.2 0 4.2-1.6 6.2-4.6s4-4.6 6.2-4.6a4.6 4.6 0 0 1 0 9.2c-2.2 0-4.2-1.6-6.2-4.6z' },
+  { name: 'Crowned skull', path: 'M6 6.2 5 1.2l3.6 1.9L12 .8l3.4 2.3L19 1.2l-1 5zM8 22.5v-3c-2.4-1-4-2.9-4-5.5 0-1.7.6-3.2 1.6-4.4M16 22.5v-3c2.4-1 4-2.9 4-5.5 0-1.7-.6-3.2-1.6-4.4M8 22.5h8M8.1 14h2M13.9 14h2' },
 ];
 
 /** Shown on entering, and never on a door. */

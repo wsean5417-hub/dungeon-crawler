@@ -149,6 +149,15 @@ export const GOAL_HEALTH = 4;
 /** What the first world pays, and how much more every world after it does, as a share. Kept whatever becomes of the run. */
 export const XP = { room: 10, goal: 5, boss: 30, more: 0.2 };
 
+/**
+ * What there is to do for fun once every world is beaten. Toughness starts at `start` worlds and grows by `step` with every
+ * round, `rest` is the share of missing health that comes back between fights, and `xp` is how much it pays next to the last world.
+ */
+export const EXTRAS = {
+  endless: { start: 6, step: 1, rest: 1 / 3, xp: 0.5 },
+  rush: { start: 4, step: 1, rest: 1 / 2, xp: 0.35 },
+};
+
 /** Steps in a puzzle room before hints are free, so that nobody stays stuck. Walking a circuit takes many more for one go. */
 export const STUCK = { steps: 12, circuit: 40 };
 

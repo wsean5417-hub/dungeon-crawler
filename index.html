@@ -68,9 +68,11 @@
       <div id="panel">
         <h1 id="panel-title">Clear the ship</h1>
         <p id="panel-text">Six rooms and a boss, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.</p>
+        <div id="report" hidden></div>
         <div class="choices">
           <button id="play-run" class="primary" type="button">Start a run</button>
           <button id="play-shop" type="button" hidden>Shop</button>
+          <button id="play-stats" type="button" hidden>Stats</button>
           <button id="play-quit" type="button" hidden>End this run</button>
         </div>
         <details id="progress">
@@ -93,6 +95,9 @@
             <button id="test-xp" type="button">100 more XP</button>
             <button id="test-world" type="button">Skip to world 2</button>
             <button id="test-moves" type="button">New animations: off</button>
+            <button id="test-win" type="button">Win screen</button>
+            <button id="test-endless" type="button">Endless</button>
+            <button id="test-rush" type="button">Boss rush</button>
             <button id="test-wipe" type="button">Wipe my progress</button>
           </div>
         </details>
@@ -119,6 +124,10 @@
         </details>
       </div>
       <div id="shop" hidden></div>
+      <section id="stats" aria-label="Stats" hidden>
+        <header><h1>Stats</h1><button id="stats-done" class="primary" type="button">Done</button></header>
+        <div id="stats-all"></div>
+      </section>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

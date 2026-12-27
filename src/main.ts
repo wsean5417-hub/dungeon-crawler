@@ -6,13 +6,14 @@ import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, ri
 import { makeTest, ROOMS } from './engine/rooms';
 import { cannotPush, cannotTurn, canReset, locked, resetCost, untilFree, ways, wired } from './engine/puzzle';
 import { gunOf } from './engine/upgrades';
-import { add, count as tallyOf } from './engine/stats';
-import { bossOf, enterRoom, loseLife, nextRoom, nextWorld, startCampaign, startRun, type Run, behind, xpFor } from './engine/run';
+import { add, count as tallyOf, stat, type Tally } from './engine/stats';
+import { bossHere, bossOf, enterRoom, EXTRA_SIGNS, isWon, lastRoom, loseLife, nextRoom, nextWorld, startCampaign, startRun, type Run, behind, xpFor } from './engine/run';
 import { fromCode, kitOf, newProfile, type Profile, toCode, xpOf } from './engine/profile';
 import { createFight } from './engine/scenarios';
-import { ABOUT, BOSSES, isBoss, type WorldId, WORLDS } from './engine/worlds';
+import { ABOUT, BOSSES, isBoss, type WorldId, WORLDS, WORLD_IDS } from './engine/worlds';
 import { barrelName, THEMES } from './render/theme';
 import type { Action, Barrel, BossKind, Crate, Enemy, EnemyKind, FightState, GameEvent, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
+import { runReport, statsPage } from './ui/ledger';
 import { goalHint, goalText, puzzleHint, roomName, SIGNS } from './ui/doors';
 import { keeps, load, type Save, store, watchOthers } from './ui/save';
 import type { PuzzleKind } from './engine/types';
@@ -48,6 +49,8 @@ let saved: Save = load();
 /** When something was last done, and the longest pause that still counts as playing. */
 let acted = 0;
 const AWAY = 60_000;
+/** For testing only: numbers for a win screen that nobody has earned yet. */
+const SAMPLE: Tally = { taken: 412, biggest: 26, turns: 540, rooms: 49, seconds: 11_400, lives: 6, downs: 6, boxes: 41, walked: 2210, barrels: 63, shots: 310, cells: 44, hints: 3, 'kill.crawler': 21, 'kill.trooper': 14, 'kill.brute': 5, 'kill.crab': 17, 'kill.pirate': 13, 'kill.ghost': 18, 'kill.wasp': 12, 'kill.queen': 1, 'kill.twin': 2, 'dealt.sword': 1240, 'dealt.handgun': 990, 'by.friendly': 9 };
 /** What becomes of the run once the room on screen has been left or lost. Decided and saved at once, and shown after the animations. */
 let settled: Run | null = null;
 let shop: Shop;
@@ -201,7 +204,8 @@ function init() {
   };
   button('play-shop').onclick = openShop;
   button('play-quit').onclick = () => {
-    if (sure('play-quit', 'Lose this run?')) return;
+    // Nothing is lost by stopping after a win.
+    if (!(saved.run && isWon(saved.run)) && sure('play-quit', 'Lose this run?')) return;
     keep({ run: null, fight: null });
     showMenu();
   };
@@ -249,6 +253,20 @@ function init() {
     keep({ profile, run: { ...startCampaign(newSeed(), team(profile)), status: 'cleared' }, fight: null });
     play();
   };
+  /** As if the last boss had just been beaten, with some numbers to look at if there are none. */
+  const won = (): Run => ({ ...startCampaign(newSeed(), team(saved.profile)), room: ROOMS, path: [...Array<RoomKind>(ROOMS).fill('plain'), 'boss'], level: WORLD_IDS.length, world: WORLD_IDS.at(-1)!, past: WORLD_IDS.slice(0, -1), bosses: ['queen', 'commander', 'warden', 'twin', 'foreman', 'warden'], earned: 1450, tally: saved.profile.tally ?? SAMPLE, status: 'cleared' });
+  button('test-win').onclick = () => {
+    keep({ run: won(), fight: null });
+    showCleared(saved.run!);
+  };
+  for (const mode of ['endless', 'rush'] as const)
+    button(`test-${mode}`).onclick = () => {
+      if (busy) return;
+      const pick = nextWorld(won(), team(saved.profile));
+      const room = enterRoom(pick);
+      keep({ run: nextRoom(pick, { ...room, status: 'left', players: room.players.map((p) => ({ ...p, leaving: mode === 'rush' ? 'door:1' : 'door:0' })) }), fight: null });
+      play();
+    };
   button('test-moves').textContent = `New animations: ${trying() ? 'on' : 'off'}`;
   button('test-moves').onclick = () => {
     // Every model has to be made again, so the page starts again. The run is kept.
@@ -342,6 +360,18 @@ function init() {
     if (saved.run?.status === 'cleared') showCleared(saved.run);
     else showMenu();
   });
+  button('play-stats').onclick = () => {
+    $('panel').hidden = true;
+    $('stats').hidden = false;
+    $('stats-all').replaceChildren(...statsPage(saved.profile.tally, saved.profile.best));
+    $('stats-all').scrollTop = 0;
+    button('stats-done').focus({ preventScroll: true });
+  };
+  button('stats-done').onclick = () => {
+    $('stats').hidden = true;
+    $('panel').hidden = false;
+    button('play-stats').focus({ preventScroll: true });
+  };
   watchOthers(() => {
     // Two at once would undo each other's progress, so the one in front starts again from what was saved last.
     saved = load();
@@ -409,13 +439,19 @@ function play() {
 function showMenu() {
   const now = saved.run;
   const xp = xpOf(saved.profile);
-  if (now) showPanel('Welcome back', `${WORLDS[now.world ?? 'station'].name}, ${now.room < ROOMS ? `room ${now.room + 1} of ${ROOMS}` : 'the boss'}, with ${count(now.lives, 'life', 'lives')} left.`, 'menu');
+  if (now?.extra) showPanel('Welcome back', `${now.extra.mode === 'pick' ? 'You won. Two doors are waiting, just for fun' : `${now.extra.mode === 'rush' ? `Boss rush, ${count(now.extra.done, 'boss', 'bosses')} beaten` : `Endless, ${count(now.extra.done, 'room', 'rooms')} cleared`}, with ${count(now.lives, 'life', 'lives')} left`}.`, 'menu');
+  else if (now) showPanel('Welcome back', `${WORLDS[now.world ?? 'station'].name}, ${now.room < ROOMS ? `room ${now.room + 1} of ${ROOMS}` : 'the boss'}, with ${count(now.lives, 'life', 'lives')} left.`, 'menu');
   else if (!saved.profile.earned) showPanel('Clear the ship', 'Six rooms and a boss, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.', 'menu');
   else showPanel('Clear the ship', `Every run starts on the space station. You have ${xp} XP to spend.`, 'menu');
 }
 
 /** After a boss, with the shop open before the next world. */
 function showCleared(now: Run) {
+  if (isWon(now)) return showWon(now);
+  if (now.extra) {
+    const { mode, round, done } = now.extra;
+    return showPanel(`Round ${round} done`, `${mode === 'rush' ? `${count(done, 'boss', 'bosses')} beaten` : `${count(done, 'room', 'rooms')} cleared`}, with ${count(now.lives, 'life', 'lives')} left. Spend your XP, then go on: full health, tougher enemies, and no new lives.`, 'cleared');
+  }
   showPanel(`${WORLDS[now.world ?? 'station'].name} cleared`, `${bossName(now)} beaten, with ${count(now.lives, 'life', 'lives')} to spare. Spend your XP, then on to the next world: a new place, tougher enemies, three new lives.`, 'cleared');
 }
 
@@ -423,6 +459,22 @@ function openShop() {
   $('panel').hidden = true;
   $('shop').hidden = false;
   shop.open(saved.profile);
+}
+
+/** The end of the game: every world beaten. */
+function showWon(now: Run) {
+  const worlds = [...(now.past ?? []), now.world ?? 'station'];
+  const bosses = [...(now.bosses ?? []), bossOf(now)];
+  const lost = stat(now.tally, 'lives');
+  showPanel('You won', `You beat all ${worlds.length} worlds and ${count(bosses.length, 'boss', 'bosses')}${now.tally ? `, and ${lost ? `lost ${count(lost, 'life', 'lives')}` : 'never lost a life'} on the way` : ''}. You earned ${now.earned ?? 0} XP. That is the whole game: finished, saved, and yours for good. There are two extras behind the next door, but they are only for fun.`, 'won', now.tally);
+}
+
+/** Where the run is, in a few words, for the top of the screen. */
+function placeText(now: Run) {
+  const { level = 1, room, extra } = now;
+  if (extra) return extra.mode === 'pick' ? 'Two doors' : extra.mode === 'rush' ? `Boss rush, ${extra.done + 1}` : `Endless, room ${extra.done + 1}`;
+  const here = room < ROOMS ? `Room ${room + 1}${level > 1 ? '' : ` of ${ROOMS}`}` : level > 1 ? 'Boss' : 'Boss room';
+  return level > 1 ? `World ${level}, ${here.toLowerCase()}` : here;
 }
 
 /** Shown behind the start panel. */
@@ -794,7 +846,9 @@ function record(before: FightState, after: FightState, events: GameEvent[], acti
   if (after.status === 'left' && before.status !== 'left') {
     settled = nextRoom(run, after);
     const best = settled.status === 'cleared' ? Math.max(saved.profile.best, run.level ?? 1) : saved.profile.best;
-    if (settled.status === 'cleared') profile.tally = add(profile.tally, { worlds: run.level ?? 1 });
+    const { mode, done } = settled.extra ?? { mode: 'pick', done: 0 };
+    if (mode !== 'pick') profile.tally = add(profile.tally, { [mode]: done });
+    else if (settled.status === 'cleared') profile.tally = add(profile.tally, { worlds: run.level ?? 1, ...(isWon(settled) && { wins: 1, ...(stat(run.tally, 'seconds') && { fastest: stat(run.tally, 'seconds') }) }) });
     keep({ profile: { ...profile, best, earned: saved.profile.earned + xpFor(run, after) }, run: settled, fight: null });
   } else if (after.status === 'lost') {
     settled = loseLife(run, after);
@@ -816,7 +870,7 @@ async function moveOn(fight: FightState) {
   const tile = me(fight);
   const door = fight.exits.findIndex((e) => e.tiles.some((t) => t.x === tile.x && t.y === tile.y));
   await begin(next, Math.max(0, door));
-  view.floatText(ME, `${fight.enemies.length ? 'Slipped past, ' : ''}+${gained} XP`, '#ffd166');
+  if (gained) view.floatText(ME, `${fight.enemies.length ? 'Slipped past, ' : ''}+${gained} XP`, '#ffd166');
   if (healed > 0) setTimeout(() => state === next && view.floatText(ME, `+${healed}`, '#8fe07a'), 900);
 }
 
@@ -828,7 +882,12 @@ function goDown(fight: FightState) {
   }
   const spared = run.lives === settled!.lives;
   run = settled!;
-  if (run.status === 'over') showPanel('Run over', `You reached ${run.room < ROOMS ? `room ${run.room + 1} of ${ROOMS}` : `the ${bossName(run)}`} in world ${run.level ?? 1}, the ${WORLDS[run.world ?? 'station'].name}. This run earned you ${run.earned ?? 0} XP, and you have ${xpOf(saved.profile)} to spend.`, 'over');
+  if (run.status === 'over' && run.extra) {
+    const { mode, done } = run.extra;
+    const best = stat(saved.profile.tally, mode as 'endless' | 'rush');
+    const got = mode === 'rush' ? count(done, 'boss', 'bosses') : count(done, 'room', 'rooms');
+    showPanel(mode === 'rush' ? `Boss rush: ${got} beaten` : `Endless: ${got} cleared`, `${done && done >= best ? 'Your best yet.' : `Your best is ${best}.`} You beat every world, and nothing takes that away. This was only for fun.`, 'over', run.tally);
+  } else if (run.status === 'over') showPanel('Run over', `You reached ${run.room < ROOMS ? `room ${run.room + 1} of ${ROOMS}` : `the ${bossName(run)}`} in world ${run.level ?? 1}, the ${WORLDS[run.world ?? 'station'].name}. This run earned you ${run.earned ?? 0} XP, and you have ${xpOf(saved.profile)} to spend.`, 'over', run.tally);
   else if (run.beaten) showPanel('Won, but only just', `The last enemy is down, and so were you. ${spared ? 'That was your last life, but a win is a win, so you keep it.' : `You have ${count(run.lives, 'life', 'lives')} left.`} The room stays clear, so walk to the exit. Anything dropped on the floor is gone.`, 'retry');
   else showPanel('You went down', `${lasted} You have ${count(run.lives, 'life', 'lives')} left. The room starts again, and you go in with ${run.players[0]!.hp} health.`, 'retry');
 }
@@ -840,7 +899,9 @@ const bossName = (now: Run) => BOSSES.find((b) => b.kind === bossOf(now))!.name.
 
 /** The room's name, which stays long enough to read and remember. */
 function showTitle(now: Run) {
-  const { room, path, world = 'station', level = 1 } = now;
+  const { room, path, world = 'station', level = 1, extra } = now;
+  if (extra?.mode === 'pick') return showBanner('For fun', 'Two doors, two ways to go on');
+  if (extra) return showBanner(extra.mode === 'rush' ? `Boss ${extra.done + 1}` : `Room ${extra.done + 1}`, extra.mode === 'rush' ? BOSSES.find((b) => b.kind === bossOf(now))!.name : bossHere(now) ? 'Boss room' : roomName(world, path[room]!), true);
   if (!room && level > 1) showBanner(`World ${level}`, WORLDS[world].name, true);
   else if (room < ROOMS) showBanner(`Room ${room + 1}`, roomName(world, path[room]!), true);
   else showBanner('Boss', bossName(now), true);
@@ -958,12 +1019,18 @@ function nearestDoor(s: FightState): number {
   const least = Math.min(...steps);
   return least === Infinity || steps.filter((n) => n === least).length > 1 ? -1 : steps.indexOf(least);
 }
+const bestIn = (mode: 'endless' | 'rush') => {
+  const best = stat(saved.profile.tally, mode);
+  return best ? `Your best: ${best}` : 'Not tried yet';
+};
 /** Never says what a sign led to before: remembering that is up to the player. */
 const describeDoor = (i: number) => {
   if (state && locked(state)) return 'The door is locked';
   if (state?.status === 'fighting') return 'Slip out unseen. No XP for anyone still alive';
   const sign = state?.exits[i]?.sign;
-  if (sign === undefined) return state && state.exits.length > 1 ? 'Ordinary door: more of the usual' : run?.room === ROOMS - 1 ? 'Something big is behind this door' : 'The way out';
+  if (sign === undefined) return state && state.exits.length > 1 ? 'Ordinary door: more of the usual' : run && run.room === lastRoom(run) - 1 && !run.extra ? 'Something big is behind this door' : 'The way out';
+  if (sign === EXTRA_SIGNS.endless) return `Endless: room after room, any enemy from any world. ${bestIn('endless')}`;
+  if (sign === EXTRA_SIGNS.rush) return `Boss rush: one boss after another. ${bestIn('rush')}`;
   return `${SIGNS[sign]!.name} door: something special, good or bad`;
 };
 
@@ -971,6 +1038,7 @@ const PRESS = matchMedia('(hover: none)').matches ? 'Tap' : 'Click';
 const restingHint = () => {
   if (state && locked(state)) return told ? `Stand on the gold tile, ${TOLD[state.puzzle!.kind]} that is lit up` : goalNote;
   if (state?.status === 'exploring') {
+    if (run?.extra?.mode === 'pick') return 'Infinity sign: endless rooms. Crowned skull: every boss, again and again';
     const two = state.exits.length > 1;
     const { x, y } = me(state);
     if (state.puzzle?.kind === 'ice' && state.floor.some((f) => f.x === x && f.y === y)) return 'Door open, but the ice is still slippery. Slide back off it to leave';
@@ -1172,7 +1240,7 @@ function refresh() {
   view.setMood(ME, p.burning ? 'burning' : 'normal');
   if (!p.aiming) endStance(view, ME);
   view.settle();
-  $('room').textContent = run ? `${(run.level ?? 1) > 1 ? `World ${run.level}, ` : ''}${run.room < ROOMS ? `${(run.level ?? 1) > 1 ? 'room' : 'Room'} ${run.room + 1}${(run.level ?? 1) > 1 ? '' : ` of ${ROOMS}`}` : (run.level ?? 1) > 1 ? 'boss' : 'Boss room'}` : test ? 'Testing' : 'Practice';
+  $('room').textContent = run ? placeText(run) : test ? 'Testing' : 'Practice';
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
   if (over(state)) hint('');
@@ -1213,20 +1281,25 @@ function hint(text: string) {
 }
 
 /** `kind` decides what the buttons offer. */
-function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'retry' | 'over' | 'test' | 'cleared') {
+function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'retry' | 'over' | 'test' | 'cleared' | 'won', tally?: Tally) {
   select(null);
   $('panel-title').textContent = title;
   $('panel-text').textContent = text;
   $('howto').hidden = kind !== 'menu';
-  button('play-run').textContent = kind === 'retry' ? (run?.beaten ? 'Carry on' : 'Try again') : kind === 'cleared' ? 'Next world' : kind === 'menu' && saved.run ? 'Carry on' : kind === 'test' ? 'Fight again' : kind === 'over' ? 'New run' : 'Start a run';
+  $('report').replaceChildren(...(tally ? runReport(tally, kind === 'over') : []));
+  $('report').hidden = !tally;
+  $('panel').classList.toggle('won', kind === 'won');
+  $('stats').hidden = true;
+  button('play-stats').hidden = !(kind === 'menu' || kind === 'over' || kind === 'won') || !saved.profile.tally;
+  button('play-run').textContent = kind === 'retry' ? (run?.beaten ? 'Carry on' : 'Try again') : kind === 'won' ? 'On to the extras' : kind === 'cleared' ? (saved.run?.extra ? 'Next round' : 'Next world') : kind === 'menu' && saved.run ? 'Carry on' : kind === 'test' ? 'Fight again' : kind === 'over' ? 'New run' : 'Start a run';
   $('panel').hidden = false;
   $('shop').hidden = true;
   // What a player carries is settled when they enter a world.
-  const free = kind === 'over' || kind === 'cleared' || (kind === 'menu' && !saved.run);
+  const free = kind === 'over' || kind === 'cleared' || kind === 'won' || (kind === 'menu' && !saved.run);
   button('play-shop').hidden = !free || !saved.profile.earned;
   button('play-shop').textContent = `Shop: ${xpOf(saved.profile)} XP`;
-  button('play-quit').hidden = !((kind === 'menu' || kind === 'cleared') && saved.run);
-  button('play-quit').textContent = 'End this run';
+  button('play-quit').hidden = !((kind === 'menu' || kind === 'cleared' || kind === 'won') && saved.run);
+  button('play-quit').textContent = kind === 'won' ? 'Finish here' : 'End this run';
   button('play-quit').classList.remove('sure');
   $('progress').hidden = kind !== 'menu';
   $('code').textContent = toCode(saved.profile);

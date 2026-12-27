@@ -2,7 +2,7 @@
 import { LIVES } from '../engine/balance';
 import { checkProfile, newProfile, type Profile } from '../engine/profile';
 import { ROOMS } from '../engine/rooms';
-import { enterRoom, type Run } from '../engine/run';
+import { bossHere, enterRoom, lastRoom, type Run } from '../engine/run';
 import { checkTally } from '../engine/stats';
 import type { FightState } from '../engine/types';
 import { ROOM_NAMES } from './doors';
@@ -59,13 +59,14 @@ export function parse(text: string, build: string): Save | null {
   return { profile, run, fight: run?.status === 'playing' && data.build === build ? checkFight(data.fight, run) : null };
 }
 
+const fine = (extra: Run['extra']) => extra === undefined || (['pick', 'endless', 'rush'].includes(extra.mode) && Number.isInteger(extra.round) && extra.round > 0 && Number.isInteger(extra.done) && extra.done >= 0);
 function checkRun(value: unknown): Run | null {
   const run = value as Run | null;
   try {
     if (!run || (run.status !== 'playing' && run.status !== 'cleared')) return null;
     const whole = [run.room, run.lives, run.level, run.earned, run.seed].every((n) => Number.isInteger(n) && n! >= 0);
-    if (!whole || run.room > ROOMS || run.lives < 1 || run.lives > LIVES || run.path.length !== run.room + 1 || run.players.length !== 1) return null;
-    if (!run.path.every((kind) => Object.hasOwn(ROOM_NAMES, kind)) || (run.path[run.room] === 'boss') !== (run.room === ROOMS)) return null;
+    if (!whole || run.room > lastRoom(run) || !fine(run.extra) || run.lives < 1 || run.lives > LIVES || run.path.length !== run.room + 1 || run.players.length !== 1) return null;
+    if (!run.path.every((kind) => Object.hasOwn(ROOM_NAMES, kind)) || bossHere(run) !== (run.extra?.mode === 'rush' || run.room === ROOMS)) return null;
     // Throws if anything in it is unknown.
     return enterRoom(run).players[0]!.hp > 0 ? { ...run, ...(run.tally && { tally: checkTally(run.tally) }) } : null;
   } catch {

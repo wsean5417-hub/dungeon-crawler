@@ -7,7 +7,7 @@ import { dice, mix } from './random';
 import { scaleFor } from './scaling';
 import { setUp } from './scenarios';
 import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, Recruit, PuzzleKind, RoomKind, Vec, WorldId } from './types';
-import { BOSSES, isBoss, isHeavy, WORLDS } from './worlds';
+import { BOSSES, isBoss, isHeavy, WORLD_IDS, WORLDS } from './worlds';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
 const LINEUPS: EnemyKind[][][] = [
@@ -70,6 +70,8 @@ export interface Place {
   side?: Side | undefined;
   world?: WorldId;
   level?: number;
+  /** Enemies from every world, whichever world it looks like. */
+  mixed?: boolean;
 }
 
 export interface Door {
@@ -82,7 +84,7 @@ export interface Door {
  * is fair: everything can be reached, there is space around the players, and danger is spread evenly.
  * `lineup` replaces the usual enemies. `level` makes them tougher the further the run has got.
  */
-export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], { level = 1, world, side }: Place = {}): FightState {
+export function makeRoom(room: number, kind: RoomKind, seed: number, players: Recruit[], doors: Door[] = [{ id: 'door' }], lineup?: EnemyKind[], { level = 1, world, side, mixed }: Place = {}): FightState {
   if (players.length < 1 || players.length > MAX_PLAYERS) throw new Error('A fight needs 1 to 4 players');
   if (isPuzzle(kind)) return makePuzzle(room, kind, seed, players, doors, side);
   const roll = dice(seed);
@@ -94,7 +96,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
   const usual = hard && like > 0 ? HARD[kind][like - 1]! : LINEUPS[like]![roll(LINEUPS[like]!.length)]!;
   const count = lineup?.length ?? Math.round((usual.length + (quiet ? STEALTH.more : 0) + scale.extra + (WORLDS[world ?? 'station'].extra ?? 0)) * ENEMY_COUNT[players.length - 1]!);
   const { entry, exits } = placeDoors(doors, w, h, seed, side);
-  const kinds = lineup ?? Array.from({ length: count }, (_, i) => native(usual[i % usual.length]!, world));
+  const kinds = lineup ?? Array.from({ length: count }, (_, i) => native(usual[i % usual.length]!, mixed ? WORLD_IDS[dice(mix(seed, 311 + i))(WORLD_IDS.length)] : world));
 
   // Dice of its own, so that nothing else about the room depends on it.
   const free = dice(mix(seed, 307))(100) < STEALTH.open * 100;
@@ -178,6 +180,11 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
 function native(kind: EnemyKind, world: WorldId = 'station'): EnemyKind {
   const { kinds } = WORLDS[world];
   return world === 'station' ? kind : kind === 'crawler' ? kinds[0]! : kind === 'trooper' ? kinds[1]! : kinds.at(-1)!;
+}
+
+/** An empty room, with nothing to do but pick a door. */
+export function makeLobby(seed: number, players: Recruit[], doors: Door[]): FightState {
+  return { ...makeRoom(0, 'plain', seed, players, doors, []), status: 'exploring', barrels: [], goal: null };
 }
 
 /** The most enemies a room in the testing area can hold. */

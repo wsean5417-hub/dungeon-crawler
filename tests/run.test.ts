@@ -3,6 +3,7 @@ import { GOAL_HEALTH, LIVES } from '../src/engine/balance';
 import { isPuzzle, PUZZLES } from '../src/engine/puzzle';
 import { ROOMS } from '../src/engine/rooms';
 import type { WorldId } from '../src/engine/types';
+import { WORLD_IDS } from '../src/engine/worlds';
 import { bossOf, enterRoom, behind, isHarder, loseLife, meanings, nextRoom, nextWorld, offer, startCampaign, startRun, type Run } from '../src/engine/run';
 
 const solo = [{ id: 'p', name: '' }];
@@ -43,7 +44,7 @@ describe('a run', () => {
     for (let seed = 0; seed < 200; seed++) {
       let run = startCampaign(seed, solo);
       const met: string[] = [];
-      for (let world = 0; world < 9; world++) {
+      for (let world = 0; world < WORLD_IDS.length; world++) {
         met.push(bossOf(run));
         run = nextWorld({ ...run, status: 'cleared' }, solo);
       }
