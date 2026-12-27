@@ -321,11 +321,13 @@ kbd {
 }
 /* One segment per point of health. */
 .unit .hp {
-  /* One segment for each point of health. More health makes them thinner, not the bar longer, and never uneven. */
+  /* More health makes them thinner, not the bar longer, and never uneven. */
   --most: 5px;
   --wide: 100px;
-  --step: min(var(--most), round(down, var(--wide) / var(--max), 0.5px));
-  --gap: min(1px, var(--step) * 0.34);
+  /* In whole pixels of the screen (`--px`, set in view.ts), or lines between segments fall between two of them and vanish. */
+  --step: clamp(3 * var(--px, 1px), round(down, var(--wide) / var(--max), var(--px, 1px)), round(down, var(--most), var(--px, 1px)));
+  /* A hair wider than its pixels, for a bar that stands half a pixel off. */
+  --gap: calc(max(var(--px, 1px), round(down, min(1px, var(--step) * 0.34), var(--px, 1px))) + 0.06 * var(--px, 1px));
   position: relative;
   flex: none;
   width: calc(var(--max) * var(--step));

@@ -145,16 +145,16 @@ function missileShape(what: Missile): BufferGeometry {
   return g;
 }
 
-/** One segment per point of health. A boss that changes halfway has two bars, one for each phase, and the first breaks when it is empty. */
+/** One segment per point of health, or for every two or more if they would be too thin to see. A boss that changes halfway has two bars, one for each phase, and the first breaks when it is empty. */
 function healthBars(u: Player | Enemy): HTMLElement {
   const bar = (points: number, boss = false, wide = 150) => {
     const hp = document.createElement('span');
     hp.className = boss ? 'hp boss' : 'hp';
     hp.append(document.createElement('i'));
     // Never too wide for a phone: with a lot of health each segment is worth more.
-    const each = boss ? Math.ceil(points / 36) : 1;
+    const each = Math.ceil(points / (boss ? 36 : 33));
     hp.style.setProperty('--max', String(Math.ceil(points / each)));
-    if (boss) hp.style.setProperty('--step', `${Math.min(8, Math.floor(wide / Math.ceil(points / each)))}px`);
+    if (boss) hp.style.setProperty('--step', `round(down, ${Math.min(8, Math.floor(wide / Math.ceil(points / each)))}px, var(--px, 1px))`);
     return hp;
   };
   if (u.kind === 'player' || !isBoss(u.kind)) return bar(u.maxHp);
@@ -256,6 +256,8 @@ void main() {
   private width = 1;
   private height = 1;
   private maxRatio = Math.min(window.devicePixelRatio || 1, 2);
+  /** One pixel of the screen. Zooming changes it, and fires `resize`. */
+  private readonly pixel = () => document.documentElement.style.setProperty('--px', `${1 / (window.devicePixelRatio || 1)}px`);
   private lastFrame = 0;
   private slowFrames = 0;
   private simple = false;
@@ -271,6 +273,8 @@ void main() {
     this.renderer.toneMappingExposure = 1.2;
     this.set = new StageSet(this.scene, this.renderer, this.reducedMotion);
     this.pointer.mesh.renderOrder = 5.6;
+    this.pixel();
+    addEventListener('resize', this.pixel);
     this.grenades.geometry = realWeapon('grenade').clone().translate(0, -0.1, 0).scale(1.3, 1.3, 1.3);
     this.grenades.material = this.set.solid;
     this.scene.add(this.grenades, this.outlined.mesh, this.pointer.mesh);
@@ -1507,12 +1511,14 @@ void main() {
       if (!el.hidden) shown.push({ x: p.x, y: p.y, w, h });
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
     }
+    // Health bars stand on whole pixels of the screen, so that the lines between segments all show.
+    const dots = window.devicePixelRatio || 1;
     for (const u of this.units.values()) {
       this.tread(u);
       // Whoever is under a player's feet has its health shown above theirs.
       const rider = u.shape === 'mound' ? [...this.units.values()].find((o) => o.kind === 'player' && Math.hypot(o.body.position.x - u.body.position.x, o.body.position.z - u.body.position.z) < 0.4) : undefined;
       const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, (rider ?? u).height + 0.1);
-      u.label.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y - (rider?.label.offsetHeight ?? 0)).toFixed(1)}px) translateY(-100%)`;
+      u.label.style.transform = `translate(${Math.round(p.x * dots) / dots}px, ${Math.round((p.y - (rider?.label.offsetHeight ?? 0)) * dots) / dots}px) translateY(-100%)`;
     }
   }
 
