@@ -871,7 +871,7 @@ function select(id: string | null) {
   }
   const mine = isBarrel(enemy) && caught(state, enemy, me(state));
   const under = !isBarrel(enemy) && enemy.burrowed === true;
-  $('target-name').textContent = isBarrel(enemy) ? `${barrelName(look.world, enemy.leaves)}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Hurts everyone on the red tiles.'}` : `${enemy.name}, ${under ? 'under the ground. Only grenades reach it, and fire barrels force it up.' : `${enemy.hp} health`}`;
+  $('target-name').textContent = isBarrel(enemy) ? `${barrelName(look.world, enemy.leaves)}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Damages everyone on the red tiles.'}` : `${enemy.name}, ${under ? 'under the ground. Only grenades reach it, and fire barrels force it up.' : `${enemy.hp} health`}`;
   const you = me(state);
   const free = quickStab(you) && state.status === 'fighting' ? ', free' : '';
   const names = [['sword', MELEE_NAMES[you.melee], isBarrel(enemy) ? '' : you.melee === 'axe' ? ' to all around' : free], ['gun', GUN_NAMES[you.gun], you.gun === 'shotgun' && !isBarrel(enemy) ? ' in a cone' : '']] as const;
@@ -921,15 +921,15 @@ function placeTarget(enemy: Target | undefined = state ? targets(state).find((e)
 }
 
 const BARRELS = {
-  fire: 'fire, which burns',
+  fire: 'fire, which sets people alight',
   ice: 'ice, which is slow to cross',
   water: 'water, which puts out fire',
-  acid: 'acid, which hurts to step in',
+  acid: 'acid, which damages anyone who steps in it',
 };
 /** Nothing burns once the room is clear. */
 const spills = (b: Barrel) => b.leaves !== 'fire' || state?.status !== 'exploring';
 const describeBarrel = (b: Barrel) =>
-  `${barrelName(look.world, b.leaves)}: hit it to ${b.leaves === 'fire' ? 'hurt' : 'sting'} everyone on the red tiles.${spills(b) ? ` Leaves ${BARRELS[b.leaves]}.` : ''}${b.leaves === 'fire' ? ' Breaks crates beside it.' : ''}`;
+  `${barrelName(look.world, b.leaves)}: explodes when hit, and damages everyone on the red tiles.${spills(b) ? ` Leaves ${BARRELS[b.leaves]}.` : ''}${b.leaves === 'fire' ? ' Breaks crates beside it.' : ''}`;
 const describeReach = (e: Enemy) =>
   e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : e.kind === 'crawler' || e.kind === 'trooper' ? `${e.name} can hit purple tiles` : `${e.name}: ${ABOUT[e.kind]}`;
 
@@ -959,7 +959,7 @@ const restingHint = () => {
     if (doorSteps(state).every((n) => n === Infinity)) return two ? 'Walk to a lit passage. The ordinary one, or the one with a sign?' : 'Room clear. Walk to the lit passage to leave';
     return `${PRESS} ${two ? 'a' : 'the'} lit passage to go to the next room`;
   }
-  if (throwing) return 'Pick where it lands. It goes off after the enemies have moved.';
+  if (throwing) return 'Pick where it lands. It explodes after the enemies have moved.';
   if (aiming) return 'Pick a tile. The first enemy to step into the gold gets shot.';
   if (goalNote) return goalNote;
   if (tip) return tip;

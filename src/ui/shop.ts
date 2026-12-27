@@ -5,15 +5,15 @@ import { kitOf } from '../engine/profile';
 import { ABOUT, GUN_NAMES, MELEE_NAMES } from './testing';
 
 const WEAPONS: { title: string; items: (Item | 'sword' | 'handgun')[] }[] = [
-  { title: 'Up close', items: ['sword', 'dagger', 'axe'] },
-  { title: 'From afar', items: ['handgun', 'shotgun'] },
-  { title: 'To throw', items: ['grenades'] },
+  { title: 'Melee', items: ['sword', 'dagger', 'axe'] },
+  { title: 'Guns', items: ['handgun', 'shotgun'] },
+  { title: 'Explosives', items: ['grenades'] },
 ];
 const NAMES: Record<Item | 'sword' | 'handgun', string> = { ...MELEE_NAMES, ...GUN_NAMES, grenades: 'Grenades' };
 /** Every upgrade is in one of these. */
 export const GROUPS: { title: string; ids: UpgradeId[] }[] = [
-  { title: 'Hit harder', ids: ['sword', 'dagger', 'axe', 'handgun', 'shotgun', 'grenade', 'double', 'lunge', 'pierce', 'flash', 'napalm', 'shove'] },
-  { title: 'Last longer', ids: ['health', 'armour', 'parry', 'secondwind', 'cells', 'salvage', 'rest', 'dodge', 'hazard'] },
+  { title: 'Deal more damage', ids: ['sword', 'dagger', 'axe', 'handgun', 'shotgun', 'grenade', 'double', 'lunge', 'pierce', 'flash', 'napalm', 'shove'] },
+  { title: 'Take less damage and heal more', ids: ['health', 'armour', 'parry', 'secondwind', 'cells', 'salvage', 'rest', 'dodge', 'hazard'] },
   { title: 'Get around', ids: ['move', 'range', 'clip', 'reload', 'pouch', 'vault', 'quiet', 'hint'] },
 ];
 

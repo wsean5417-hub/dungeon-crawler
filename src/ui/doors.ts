@@ -40,11 +40,11 @@ export const roomName = (world: WorldId, kind: RoomKind) => (world === 'station'
 
 /** `short` goes with the count at the top, `long` in the line at the bottom. Both have to fit a small phone. */
 const GOALS: Record<GoalKind, { short: string; long: string }> = {
-  unhurt: { short: 'No damage', long: 'Lose no health' },
+  unhurt: { short: 'No damage', long: 'Take no damage' },
   barrel: { short: 'Barrel kill', long: 'Kill an enemy with a barrel' },
   turncoat: { short: 'Brute hits alien', long: 'Get the brute to hit an alien' },
-  stun: { short: 'Shove stuns', long: 'Shove an enemy into something solid' },
-  sword: { short: 'Close kills', long: 'Kill 2 enemies up close' },
+  stun: { short: 'Shove stuns', long: 'Stun an enemy by shoving it into something' },
+  sword: { short: 'Melee kills', long: 'Kill 2 enemies up close' },
   ready: { short: 'Aimed kill', long: 'Kill an enemy with an aimed shot' },
   pushes: { short: 'Pushes', long: 'pushes or fewer' },
   turns: { short: 'Turns', long: 'turns or fewer' },

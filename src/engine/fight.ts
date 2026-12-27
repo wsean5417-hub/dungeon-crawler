@@ -394,7 +394,7 @@ function walk(state: FightState, player: Player, a: Record<string, unknown>, eve
   const { x, y } = a;
   if (!Number.isInteger(x) || !Number.isInteger(y) || !inBounds(x as number, y as number)) return 'Not a tile';
   const to = { x: x as number, y: y as number };
-  if (player.held) return 'Held fast. Hurt it to get free';
+  if (player.held) return 'Held fast. Damage it to get free';
   const field = moveField(state, player);
   const steps = field[tileIndex(to.x, to.y)]!;
   if (steps === UNREACHED || steps === 0) return 'Cannot reach that tile';

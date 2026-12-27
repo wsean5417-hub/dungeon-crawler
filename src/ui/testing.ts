@@ -28,12 +28,12 @@ export interface Setup {
 export const MELEE_NAMES: Record<MeleeKind, string> = { sword: 'Sword', dagger: 'Dagger', axe: 'Battle axe' };
 export const GUN_NAMES: Record<GunKind, string> = { handgun: 'Handgun', shotgun: 'Shotgun' };
 export const ABOUT: Record<MeleeKind | GunKind | 'grenade', string> = {
-  sword: 'Sword: 6 damage to one enemy beside you.',
-  dagger: 'Dagger: 3 damage, and the first stab each turn is free. Enemies who have not noticed you take 12, and die without waking the rest.',
-  axe: 'Battle axe: 6 damage to every enemy around you, but only one swing a turn.',
-  handgun: 'Handgun: 4 damage from up to 6 tiles away, 3 shots.',
-  shotgun: 'Shotgun: 6 damage to every enemy in a cone 3 tiles long, and throws them back a tile. 2 shots.',
-  grenade: `Grenades: throw one up to ${GRENADE.range} tiles, over anything. It goes off after the enemies move, for ${GRENADE.damage} damage to everyone within a tile, you too.`,
+  sword: 'Sword: melee. Deals 6 damage to one enemy beside you.',
+  dagger: 'Dagger: melee. Deals 3 damage, and the first stab each turn is free. Unaware enemies take 12, and the rest stay unaware if it kills.',
+  axe: 'Battle axe: melee. Deals 6 damage to every enemy around you, but only one swing a turn.',
+  handgun: 'Handgun: deals 4 damage from up to 6 tiles away. Holds 3 shots.',
+  shotgun: 'Shotgun: deals 6 damage to every enemy in a cone 3 tiles long, and knocks them back a tile. Holds 2 shots.',
+  grenade: `Grenades: throw one up to ${GRENADE.range} tiles, over anything. It explodes after the enemies move, and deals ${GRENADE.damage} damage to everyone within a tile, you included.`,
 };
 const ROOMS: Record<TestRoom, string> = { plain: 'Usual mix.', store: 'Barrels everywhere.', quiet: 'They have not noticed you yet.', medbay: 'With extra health lying about.' };
 const NAMES: Partial<Record<EnemyKind, string>> = { armour: 'Suit of armour', twin: 'Twin' };

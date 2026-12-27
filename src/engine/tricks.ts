@@ -137,7 +137,7 @@ export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 
   const tiles = me.windup!;
   const trick = me.trick!;
   calmDown(me);
-  const hits = hurtAll(turn, tiles, damage, BLASTS.has(trick) ? 'blast' : 'close');
+  const hits = hurtAll(turn, tiles, damage, BLASTS.has(trick) ? 'blast' : trick === 'shield' ? 'shot' : 'close');
   // Dropped at his own feet.
   if (trick === 'dynamite' && has(tiles, me)) hits.push(hurt(me, damage, false));
   if (to) Object.assign(me, { x: to.x, y: to.y });

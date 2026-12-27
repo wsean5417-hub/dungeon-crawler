@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ahead } from '../src/engine/tricks';
+import { ahead, land } from '../src/engine/tricks';
 import { threatened } from '../src/engine/ai';
 import { ENEMY, GRID_W } from '../src/engine/balance';
 import { BOSS } from '../src/engine/bosses';
@@ -236,6 +236,17 @@ describe('the Warden', () => {
     const free = Array.from({ length: s.w * s.h }, (_, i) => ({ x: i % s.w, y: Math.floor(i / s.w) })).find((t) => !shown(s).includes(`${t.x},${t.y}`) && rings(t, foe(s)) > 3)!;
     const r = end(stand(s, free.x, free.y));
     expect(of(r.events, 'strike').find((e) => e.trick === 'shield')!.hits).toEqual([]);
+  });
+  it('his shield is a projectile, so a moving target takes half from it', () => {
+    const thrown = (from: number) => {
+      const s = throwing();
+      const p = s.players[0]!;
+      p.stats = { ...p.stats, dodge: true };
+      p.from = { x: p.x + from, y: p.y };
+      const turn = { state: s, me: foe(s), events: [] };
+      return land(turn, 8).find((h) => h.target === p.id)!.damage;
+    };
+    expect([thrown(0), thrown(4)]).toEqual([8, 4]);
   });
   it('bounces the shield round a crate that is in the way', () => {
     const s = room([['warden', 8, 4]]);

@@ -11,14 +11,14 @@ const TIPS: Tip[] = [
   { fits: (s) => s.enemies.some((e) => e.kind === 'queen'), text: 'Stand on an egg to squash it before it hatches.' },
   { fits: (s) => s.enemies.some((e) => e.kind === 'commander'), text: 'Leave the Commander without troops, and he has to fight you himself.' },
   { fits: (s) => s.alertedAt === null, text: 'They have not noticed you. Keep off the eyes, and get into position before you strike.' },
-  { fits: (s) => s.barrels.length > 0, text: 'Fuel barrels blow up and break crates. Ice and water ones only sting. Troopers will shoot one beside you.' },
-  { fits: (s) => s.enemies.some((e) => e.kind === 'brute'), text: 'Red tiles are where the brute will hit. It hurts aliens too, so lure them in.' },
-  { fits: (s) => s.crates.some((c) => c.tall), text: 'Tall steel crates stop every shot, both ways.' },
-  { fits: () => true, text: 'Crates halve handgun damage from the far side, for you and for them.' },
-  { fits: () => true, text: 'Shove an enemy into a crate, a wall or another enemy: 4 damage, and they lose their next turn.' },
-  { fits: (s) => s.enemies.length > 2, text: 'Surrounded? Defend. Whoever hits you up close takes 3 back and loses their next turn.' },
-  { fits: () => true, text: 'Aim, and the first enemy to step into the gold tiles takes an aimed shot, for double damage.' },
-  { fits: () => true, text: 'Finish an enemy for a bonus action. Fallen aliens drop med cells that heal 3.' },
+  { fits: (s) => s.barrels.length > 0, text: 'Barrels explode when hit. Fuel deals the most damage and breaks crates. Troopers will shoot one beside you.' },
+  { fits: (s) => s.enemies.some((e) => e.kind === 'brute'), text: 'Red tiles are where the brute will hit. Aliens take damage from it too, so lure them in.' },
+  { fits: (s) => s.crates.some((c) => c.tall), text: 'Tall steel crates block all gunfire, both ways.' },
+  { fits: () => true, text: 'Anyone behind a low crate takes half damage from shots across it, you included.' },
+  { fits: () => true, text: 'Shove an enemy into a crate, a wall or another enemy: it takes 4 damage and loses its next turn.' },
+  { fits: (s) => s.enemies.length > 2, text: 'Surrounded? Defend: you take half damage, and most melee attackers take 3 back and are stunned.' },
+  { fits: () => true, text: 'Aim, and the first enemy to step into the gold tiles takes an aimed shot for at least 8 damage.' },
+  { fits: () => true, text: 'Kill an enemy for a bonus action. Fallen aliens drop med cells that heal 3 health.' },
 ];
 const shown = new Set<Tip>();
 
