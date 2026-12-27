@@ -177,12 +177,12 @@ describe('the Warden', () => {
     for (const [x, y] of [[6, 3], [2, 3], [5, 6], [8, 1], [9, 7], [1, 1]] as const) {
       let s = room([['warden', x, y]]);
       for (let i = 0; i < 8 && s.status === 'fighting'; i++) {
-        const { facing: was } = foe(s);
+        const { facing: was, wary } = foe(s);
         s = end(stand(s, [4, 7, 2, 10][i % 4]!, [4, 6, 1, 3][i % 4]!)).state;
         const now = foe(s).facing!;
         expect(Math.abs(now.x) + Math.abs(now.y)).toBe(1);
-        // Never all the way round at once, unless he charges.
-        if (foe(s).trick !== 'lunge') expect(now).not.toEqual({ x: -was!.x || 0, y: -was!.y || 0 });
+        // Never all the way round at once, unless he charges, or has just been led round and turns again after walking.
+        if (!wary && foe(s).trick !== 'lunge') expect(now).not.toEqual({ x: -was!.x || 0, y: -was!.y || 0 });
       }
     }
   });
@@ -367,4 +367,20 @@ it('the beetle is drawn rolling over every red tile, bounces and all', () => {
   way.forEach((t, i) => expect(Math.hypot(along(way, i / 4).x - t.x, along(way, i / 4).y - t.y)).toBeLessThan(1e-4));
   // It could not move at all.
   expect(along(rollWay({ x: 8, y: 5 }, tiles, { x: 8, y: 5 }), 0.5)).toMatchObject({ x: 8, y: 5 });
+});
+
+it('going to and fro round the Warden works once, not twice running', () => {
+  // Beside him, then behind him, and so on.
+  let s = put(room([['warden', 6, 4]], { at: [5, 4] }), 0, { facing: { x: -1, y: 0 } });
+  let idle = 0;
+  for (const [x, y] of [[6, 3], [5, 4], [6, 3], [5, 4]] as const) {
+    const w = foe(s);
+    s = put(s, 0, { x: 6, y: 4 });
+    s.players[0] = { ...s.players[0]!, x, y, hp: 20 };
+    expect(w.kind).toBe('warden');
+    s = end(s).state;
+    if (hp(s) === 20 && !foe(s).windup) idle++;
+    else idle = 0;
+    expect(idle).toBeLessThan(2);
+  }
 });

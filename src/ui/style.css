@@ -321,7 +321,11 @@ kbd {
 }
 /* One segment per point of health. */
 .unit .hp {
-  --step: 5px;
+  /* One segment for each point of health. More health makes them thinner, not the bar longer, and never uneven. */
+  --most: 5px;
+  --wide: 100px;
+  --step: min(var(--most), round(down, var(--wide) / var(--max), 0.5px));
+  --gap: min(1px, var(--step) * 0.34);
   position: relative;
   flex: none;
   width: calc(var(--max) * var(--step));
@@ -340,7 +344,7 @@ kbd {
   content: '';
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(to right, transparent 0 calc(var(--step) - 1px), #0b181b calc(var(--step) - 1px) var(--step));
+  background: repeating-linear-gradient(to right, transparent 0 calc(var(--step) - var(--gap)), #0b181b calc(var(--step) - var(--gap)) var(--step));
 }
 /* Bosses: one bar for each phase. */
 .bars {
@@ -934,7 +938,8 @@ kbd {
     min-height: 2.7em;
   }
   .unit .hp {
-    --step: 3px;
+    --most: 3px;
+    --wide: 66px;
     height: 7px;
   }
   #status,
@@ -1004,7 +1009,8 @@ kbd {
     font-size: 13px;
   }
   .unit .hp {
-    --step: 4px;
+    --most: 4px;
+    --wide: 80px;
     height: 7px;
   }
   #app {

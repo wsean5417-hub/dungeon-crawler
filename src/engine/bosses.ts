@@ -252,7 +252,7 @@ function dash(turn: Turn, damage: number): Hit[] {
 
 // ---- The Warden ----
 
-/** A wall with a spear. Always square on to the room, never at an angle, so that it is plain where his shield is, and turns only a quarter of a circle at a time. Counter: get round him, or shove his shield aside. Halfway, he starts throwing the shield, which bounces off walls and crates and comes back to his arm. While he aims, nothing covers him. */
+/** A wall with a spear. Always square on to the room, never at an angle, so that it is plain where his shield is, and turns only a quarter of a circle at a time. Counter: get round him, but not twice running, or shove his shield aside. Halfway, he starts throwing the shield, which bounces off walls and crates and comes back to his arm. While he aims, nothing covers him. */
 function warden(turn: Turn): void {
   const { state, me } = turn;
   const { damage, move, range } = statsOf('warden');
@@ -283,7 +283,11 @@ function warden(turn: Turn): void {
   const was = me.facing!;
   turnTowards(turn, target);
   // Turning takes his time: that turn he can only walk, or stamp on whoever is behind him.
-  const turned = !same(was, me.facing!);
+  // Twice running and he sees it coming, or going to and fro would be all it takes.
+  const wise = me.wary;
+  const turned = !same(was, me.facing!) && !wise;
+  if (turned) me.wary = true;
+  else delete me.wary;
   const front = !turned && standing(state).find((p) => reaches(state, me, p) && ahead(me, me.facing!, p));
   if (front) fling(turn, front, towards(me, front), 1, BOSS.warden.bash, 'knock');
   if (!standing(state).length || me.stunned) return;
@@ -308,6 +312,7 @@ function warden(turn: Turn): void {
     return ready(turn, 'lunge', run);
   }
   if (!has(thrust(state, me), target) && !closeIn(turn, target, move)) return;
+  if (wise) turnTowards(turn, target);
   const spear = thrust(state, me);
   if (has(spear, target)) return ready(turn, 'thrust', spear);
 }
@@ -383,7 +388,7 @@ function foreman(turn: Turn): void {
   const move = statsOf('foreman').move + (angry ? 1 : 0);
   if (me.windup) land(turn, BOSS.foreman.hammer);
   if (me.hp <= 0 || !standing(state).length) return;
-  me.clock = (me.clock ?? 0) + 1;
+  me.clock = (me.clock ?? 1) + 1;
   const target = prey(turn);
   const near = inReach(turn, target);
   // He does look out for his own, once the fuse is short.
@@ -396,7 +401,9 @@ function foreman(turn: Turn): void {
     if (risky(me)) return void walkTo(turn, ways(turn, target, move), (t, left) => (risky(t) ? -500 : 0) - left * 10);
     return ready(turn, 'smash', area(state, me));
   }
-  if (me.clock % 2 && distance(me, target) <= range + 1) {
+  // Whenever he has got his breath back, so that nobody can keep out of range on just the right turns.
+  if (me.clock !== 1 && distance(me, target) <= range + 1) {
+    me.clock = 0;
     const taken = blockedTiles(state);
     for (const p of state.pickups) taken[tileIndex(p.x, p.y)] = 1;
     let thrown = 0;

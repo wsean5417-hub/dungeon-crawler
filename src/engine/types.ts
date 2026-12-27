@@ -317,6 +317,8 @@ export interface Enemy extends Unit {
   grip?: number;
   /** Turns since it last did its trick. */
   clock?: number;
+  /** The Warden spent his last turn turning, so he will not fall for it twice running. */
+  wary?: true;
   /** How many more helpers it can call. */
   calls?: number;
 }
