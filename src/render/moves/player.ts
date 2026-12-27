@@ -81,15 +81,16 @@ const gutStab: Move = (a) => blow(a, [
 ], 3, [0.7, 0.8, 0], { much: 0.8, on: { 6: () => gash(a.view, a.target, bodyOf(a.target, a.to, 0.6), { x: -wayTo(a.u, a.to).x, y: 0.1, z: -wayTo(a.u, a.to).z }, 0.7) } });
 
 // The battle axe hits everyone next to you. One hand only, so all the weight has to come from the hips.
+// `edge` is the spike at the back: the big blade is opposite, and goes first.
 const hew: Move = (a) => blow(a, [
-  { at: 1, ...GUN_BACK, hip: [-0.02, -0.06, 0], turn: -0.25, twist: -0.4, footL: [-0.02, 0, -0.03], footR: [0.02, 0, 0.03], L: { p: [0.02, 0.92, -0.46], way: [-0.1, 0.55, -0.85], edge: [0.9, 0, -0.1], free: true }, elbowL: [-0.4, -0.5, -0.8] },
-  { at: 3, hip: [-0.06, -0.14, 0], turn: -0.5, twist: -0.75, lean: 0.12, footL: [-0.1, 0, -0.05], footR: [0.12, 0, 0.05], L: { p: [-0.32, 0.96, -0.32], way: [-0.9, 0.12, -0.4], edge: [0.4, 0, -0.9], free: true }, ease: 'out' },
-  { at: 4, turn: -0.3, twist: -0.3, L: { p: [-0.02, 0.94, -0.5], way: [-0.15, 0.05, -1], edge: [1, 0, -0.1], free: true }, ease: 'in' },
-  { at: 5, go: 0.05, hip: [0.03, -0.16, 0], turn: 0.05, twist: 0.25, lean: 0.2, footL: [0.16, 0, -0.05], L: { p: [0.4, 0.92, -0.16], way: [0.98, -0.05, 0], edge: [0, 0, 1], free: true }, ease: 'line' },
-  { at: 6, go: 0.05, turn: 0.4, twist: 0.7, lean: 0.22, footR: [0.05, 0, 0.05, 0.4], L: { p: [0.34, 0.9, 0.2], way: [0.4, 0, 0.92], edge: [-0.9, 0, 0.4], free: true }, ease: 'line' },
+  { at: 1, ...GUN_BACK, hip: [-0.02, -0.06, 0], turn: -0.25, twist: -0.4, footL: [-0.02, 0, -0.03], footR: [0.02, 0, 0.03], L: { p: [0.02, 0.92, -0.46], way: [-0.1, 0.55, -0.85], edge: [-0.9, 0, 0.1], free: true }, elbowL: [-0.4, -0.5, -0.8] },
+  { at: 3, hip: [-0.06, -0.14, 0], turn: -0.5, twist: -0.75, lean: 0.12, footL: [-0.1, 0, -0.05], footR: [0.12, 0, 0.05], L: { p: [-0.32, 0.96, -0.32], way: [-0.9, 0.12, -0.4], edge: [-0.4, 0, 0.9], free: true }, ease: 'out' },
+  { at: 4, turn: -0.3, twist: -0.3, L: { p: [-0.02, 0.94, -0.5], way: [-0.15, 0.05, -1], edge: [-1, 0, 0.1], free: true }, ease: 'in' },
+  { at: 5, go: 0.05, hip: [0.03, -0.16, 0], turn: 0.05, twist: 0.25, lean: 0.2, footL: [0.16, 0, -0.05], L: { p: [0.4, 0.92, -0.16], way: [0.98, -0.05, 0], edge: [0, 0, -1], free: true }, ease: 'line' },
+  { at: 6, go: 0.05, turn: 0.4, twist: 0.7, lean: 0.22, footR: [0.05, 0, 0.05, 0.4], L: { p: [0.34, 0.9, 0.2], way: [0.4, 0, 0.92], edge: [0.9, 0, -0.4], free: true }, ease: 'line' },
   // It pulls the arm along before it stops.
-  { at: 7, turn: 0.5, twist: 0.85, lean: 0.24, footL: [0.22, 0, 0.02], L: { p: [0.28, 0.86, 0.26], way: [0.05, -0.12, 0.98], edge: [-1, 0, 0.1], free: true } },
-  { at: 8, L: { p: [0.28, 0.84, 0.26], way: [0.1, -0.22, 0.96], edge: [-1, 0, 0.1], free: true } },
+  { at: 7, turn: 0.5, twist: 0.85, lean: 0.24, footL: [0.22, 0, 0.02], L: { p: [0.28, 0.86, 0.26], way: [0.05, -0.12, 0.98], edge: [1, 0, -0.1], free: true } },
+  { at: 8, L: { p: [0.28, 0.84, 0.26], way: [0.1, -0.22, 0.96], edge: [1, 0, -0.1], free: true } },
   { at: 12, rest: true },
 ], 5, [0.4, 0.1, 1], { trail: [3, 7], root: 0.55, much: 1.4, shake: 0.35, on: { 6: () => others(a) } });
 /** Everyone else it goes through. */

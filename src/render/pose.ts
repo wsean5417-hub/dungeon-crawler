@@ -17,7 +17,7 @@ const PERSON = `
 // An axe held upright is laid flat, edge first, for a swing.
 if (swing.y > 0. && distance(q, vec3(.32, .88, -.33)) < .02) {
   p.xy = turn(p.xy, vec2(.32, .88), -.9 * swing.y);
-  p.yz = turn(p.yz, vec2(.88, -.33), 1.57 * swing.y);
+  p.yz = turn(p.yz, vec2(.88, -.33), -1.57 * swing.y);
 }
 float top = smoothstep(.7, .95, q.y);
 // Legs swing from the hip, and the knee bends as a foot comes forward. Between the legs, neither side pulls.
