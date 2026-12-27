@@ -1,8 +1,8 @@
 /** The enemies' attacks, everyone but troopers and bosses. */
-import { BoxGeometry, type BufferGeometry, CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, TorusKnotGeometry, Vector3 } from 'three';
+import { BoxGeometry, type BufferGeometry, CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, CatmullRomCurve3, TubeGeometry, Vector3 } from 'three';
 import type { Vec } from '../../engine/types';
 import type { Pose4, Side } from '../rig';
-import { act, faceTo, facing, farTo, flash, handOf, type Key, letGo, mirror, mouthOf, thrown, tipOf } from './act';
+import { act, faceTo, facing, farTo, flash, handOf, type Key, letGo, mirror, mouthOf, neckOf, thrown, tipOf } from './act';
 import { hurledLeft } from './shared';
 import { CURLED } from '../rig';
 import { bodyOf, gash, shoot, wayTo } from './hits';
@@ -508,8 +508,9 @@ class Tongue {
     // Round, and straight until it is told where to go.
     this.rope = new Mesh(new CylinderGeometry(1, 1, 1, 9, 14, true), wet);
     this.rope.frustumCulled = false;
-    this.loops = new Mesh(new TorusKnotGeometry(0.115, 0.026, 60, 7, 1, 2).rotateX(Math.PI / 2), wet);
-    this.loops.scale.set(1, 1.1, 1);
+    // Twice round, one above the other.
+    const coil = Array.from({ length: 41 }, (_, i) => new Vector3(Math.cos((i / 40) * Math.PI * 4) * 0.15, (i / 40 - 0.5) * 0.09, Math.sin((i / 40) * Math.PI * 4) * 0.15));
+    this.loops = new Mesh(new TubeGeometry(new CatmullRomCurve3(coil), 56, 0.028, 7), wet);
     this.rope.castShadow = this.loops.castShadow = true;
     this.all.add(this.rope, this.loops);
   }
@@ -553,13 +554,13 @@ const tongue: Move = async (a) => {
   }
   const lick = t;
   faceTo(u, a.to);
-  const neck = () => { const p = target.body.position; return new Vector3(p.x, p.y + target.height * 0.74, p.z); };
+  const neck = () => neckOf(target);
   const [out, caught, haul] = [4, 6, 11];
   let [frame, pulled, done] = [0, false, false];
   let landing: Promise<unknown> | undefined;
   /** Follows both ends all the time, because you do not slide in twelve steps a second. */
-  const follow = view.tween(2600, () => {
-    if (done || frame < out) return;
+  const follow = (after: boolean) => view.tween(2600, () => {
+    if (done || frame < out || after !== pulled) return;
     const from = mouthOf(u);
     if (frame > 16) {
       const k = Math.max(0, 1 - (frame - 16) / 3);
@@ -570,6 +571,7 @@ const tongue: Move = async (a) => {
     const k = Math.min(1, (frame - out + 1) / (caught - out + 1));
     lick.between(from, from.clone().lerp(neck(), k), frame < caught ? 0.22 : pulled ? 0.05 : 0.02, frame >= caught, frame);
   });
+  void follow(false);
   await act(view, u, [
     { at: 3, b: { tip: -0.3, headTip: -0.25, jaw: 0.7 }, ease: 'out' },
     { at: 5, b: { tip: 0.3, headTip: 0, jaw: 0.95 }, ease: 'in' },
@@ -584,13 +586,18 @@ const tongue: Move = async (a) => {
       view.effects.spray('ichor', 10, p.x, p.y, p.z, 0, 0.6, 0, 1, 0.5);
       void view.shake(0.3);
       faceTo(target, { x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 });
-      void act(view, target, [{ ...CAUGHT(1), at: 1, ease: 'line' }, { ...CAUGHT(-1), at: 3 }, { ...CAUGHT(0.8), at: 5 }, { ...CAUGHT(-0.6), at: 7 }, { ...CAUGHT(0.4), at: 12 }], { keep: true });
+      void act(view, target, [{ ...CAUGHT(1), at: 1, ease: 'line' }, { ...CAUGHT(-1), at: 3 }, { ...CAUGHT(0.8), at: 5 }, { ...CAUGHT(-0.6), at: haul - caught - 1 }], { keep: true });
     },
-    [haul]: () => { pulled = true; wounds(a, 0.4, 0.2); landing = a.land(); },
+    [haul]: () => {
+      pulled = true;
+      wounds(a, 0.4, 0.2);
+      landing = a.land();
+      // Told after the slide, so that it is never a step behind it.
+      void follow(true);
+    },
   } });
   done = true;
   lick.all.visible = false;
-  void follow;
   await landing;
 };
 
@@ -644,7 +651,9 @@ const hose = (keys: Key[], from: number, to: number): Move => async (a) => {
     const root = tipOf(u, 'L', 0.2);
     const w = p.clone().sub(root).setY(0).normalize();
     view.effects.spray('spark', 9, p.x, p.y, p.z, w.x * 5.5, 0.5, w.z * 5.5, 1.1, 0.4);
-    view.effects.puff(p.x + w.x * 0.25, p.y, p.z + w.z * 0.25, 0.3, 0.35, 1);
+    // One stream, narrow at the nozzle and wider and lower the further it gets.
+    const far = Math.min(1, (f - from + 1) / 2) * 1.7;
+    for (let k = 0.12; k < far; k += 0.24) view.effects.puff(p.x + w.x * k, p.y - k * k * 0.12, p.z + w.z * k, 0.26 + k * 0.14, 0.3, 2.6);
     // Whatever is nearest to where it points.
     const way = (t: Vec) => { const [x, z] = [t.x + 0.5 - p.x, t.y + 0.5 - p.z]; const l = Math.hypot(x, z) || 1; return (x * w.x + z * w.z) / l; };
     if (fresh) for (const t of [...tiles].sort((q, r) => way(r) - way(q)).slice(0, Math.ceil(tiles.length / 2))) view.effects.lick(t.x, t.y);
@@ -653,7 +662,7 @@ const hose = (keys: Key[], from: number, to: number): Move => async (a) => {
   await landing;
 };
 /** The hose is part of that arm, so it sprays where the forearm points. */
-const NOZZLE = (z: number, wx: number, wz: number, y = 0.86): { L: NonNullable<Key['L']>; elbowL: [number, number, number] } => ({ L: { p: [0.1 + 0.26 * wx, y, z + 0.26 * wz], free: true }, elbowL: [-wx - 0.2, -0.35, -wz - 0.25] });
+const NOZZLE = (z: number, wx: number, wz: number, y = 0.72): { L: NonNullable<Key['L']>; elbowL: [number, number, number] } => ({ L: { p: [0.14 + 0.27 * wx, y, z + 0.27 * wz], free: true }, elbowL: [-0.15, -1, -0.1] });
 const sideToSide = hose([
   { at: 2, hip: [-0.02, -0.12, 0], turn: -0.2, twist: -0.35, lean: 0.12, footL: [0.14, 0, -0.04], footR: [-0.14, 0, 0.04], ...NOZZLE(-0.26, 0.85, -0.5), ease: 'out' },
   { at: 3 },

@@ -63,6 +63,8 @@ interface Beast {
   mouth: Vector3;
   /** The far ends of its arms. */
   tips: Record<Side, Vector3>;
+  /** The far end of its tail. */
+  stern?: Vector3;
 }
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const smooth = (from: number, to: number, x: number) => {
@@ -181,6 +183,7 @@ function bindBeast(parts: [BufferGeometry, unknown][], kind: Kind, by: number): 
     for (let i = 0; i < p.count; i++) {
       const b = where(v.fromBufferAttribute(p, i), part);
       to.set(b, i * 3);
+      if (own.tail && b[1] === TAIL && b[2] > 0.9 && !(v.distanceTo(own.tail) < (beast.stern?.distanceTo(own.tail) ?? 0))) beast.stern = v.clone();
       for (const s of ['R', 'L'] as const) {
         if (!own.arms || (b[0] !== CLAW[s] && !(b[1] === CLAW[s] && b[2] > 0.9))) continue;
         const d = v.distanceTo(own.arms[s]);
@@ -189,12 +192,13 @@ function bindBeast(parts: [BufferGeometry, unknown][], kind: Kind, by: number): 
     }
     g.setAttribute('bone', new BufferAttribute(to, 3));
   }
+  cling(parts);
   const like = LIKE_A_PERSON;
   if (parts[0]) parts[0][0].userData.skeleton = { by, hips: like.hips, waist: like.waist, neck: like.neck, arms: {}, legs: { R: like.leg, L: like.leg }, both: false, beast } satisfies Skeleton;
 }
 const box = new Box3();
 
-/** Says for each point of a model which bones it goes along with. Called before the parts are joined and scaled. */
+/** Says for each point of a model which bones it goes along with. Called before the parts are joined and scaled, so it keeps copies of what it is told. */
 export function bind(parts: [BufferGeometry, unknown][], build: string, by: number, kind = ''): void {
   const beast = KINDS[kind] ?? KINDS[kind.split(' ')[0]!];
   if (beast) return bindBeast(parts, beast, by);
@@ -204,7 +208,7 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
   const arms: Skeleton['arms'] = {};
   for (const [g] of parts) {
     const limb = g.userData.limb as Limb | undefined;
-    if (limb) arms[sideOf(limb.from.z)] ??= { ...limb, grip: null, tip: 0, tail: 0, top: 0 };
+    if (limb) arms[sideOf(limb.from.z)] ??= { from: limb.from.clone(), elbow: limb.elbow.clone(), to: limb.to.clone(), grip: null, tip: 0, tail: 0, top: 0 };
   }
   if (heavy) for (const s of ['R', 'L'] as const) arms[s] = { from: mirrored(LIKE_A_BRUTE.arm.from, s), elbow: mirrored(LIKE_A_BRUTE.arm.elbow, s), to: mirrored(LIKE_A_BRUTE.arm.to, s), grip: null, tip: 0, tail: 0, top: 0 };
 
@@ -227,7 +231,7 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
     const how = g.userData.grip as Matrix4 | undefined;
     if (holds && how) {
       const arm = arms[holds]!;
-      arm.grip ??= how;
+      arm.grip ??= how.clone();
       const back = how.clone().invert();
       const v = V(0, 0, 0);
       for (let i = 0; i < p.count; i++) {
@@ -247,9 +251,9 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
       if (!arm.far || v.distanceTo(arm.elbow) > arm.far.distanceTo(arm.elbow)) arm.far = v;
     }
     const open = g.userData.open as { at: Vector3; way: Vector3; palm: Vector3 } | undefined;
-    if (open) for (const s of ['R', 'L'] as const) if (arms[s] && !arms[s]!.grip && arms[s]!.to.distanceTo(open.at) < 0.2) arms[s]!.open = open;
+    if (open) for (const s of ['R', 'L'] as const) if (arms[s] && !arms[s]!.grip && arms[s]!.to.distanceTo(open.at) < 0.2) arms[s]!.open = { way: open.way.clone(), palm: open.palm.clone() };
     const bar = g.userData.bar as { at: Vector3; way: Vector3 } | undefined;
-    if (bar) for (const s of ['R', 'L'] as const) if (arms[s] && !arms[s]!.grip && arms[s]!.to.distanceTo(bar.at) < 0.2) arms[s]!.bar = bar;
+    if (bar) for (const s of ['R', 'L'] as const) if (arms[s] && !arms[s]!.grip && arms[s]!.to.distanceTo(bar.at) < 0.2) arms[s]!.bar = { at: bar.at.clone(), way: bar.way.clone() };
   }
 
   const skeleton: Skeleton = {
@@ -276,6 +280,9 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
     const way = limb.to.clone().sub(limb.elbow).normalize().add(limb.elbow.clone().sub(limb.from).normalize()).normalize();
     return (v: Vector3): Bound => [ARM[s], ARM[s] + 1, smooth(-wide, wide, (v.x - limb.elbow.x) * way.x + (v.y - limb.elbow.y) * way.y + (v.z - limb.elbow.z) * way.z)];
   };
+  /** Whatever small thing sits round a wrist, such as a cuff or a watch, goes along with the forearm. */
+  const cuffOf = (c: Vector3, size: Vector3): Side | null =>
+    size.length() > 0.3 ? null : (['R', 'L'] as const).find((s) => arms[s] && arms[s]!.to.distanceTo(c) < 0.09) ?? null;
   const alongLeg = (s: Side) => (v: Vector3): Bound =>
     v.y > (hipY + kneeY) / 2 ? [HIPS, LEG[s], smooth(hipY + 0.05, hipY - 0.06, v.y)]
     : v.y > (kneeY + ankleY) / 2 ? [LEG[s], LEG[s] + 1, smooth(kneeY + 0.04, kneeY - 0.04, v.y)]
@@ -290,11 +297,14 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
     else if (holds) where = () => [item ? ITEM[holds] : ARM[holds] + 2, 0, 0];
     else if (limb) where = limb.hand ? () => [ARM[sideOf(limb.from.z)] + 2, 0, 0] : alongArm(limb, sideOf(limb.from.z));
     else if (head) where = () => [SKULL, 0, 0];
-    else if (heavy && Math.abs(c.z) > 0.36 && c.y > 0.25) {
+    else if (heavy && Math.abs(c.z) > 0.36 && (c.y > 0.25 || Math.abs(c.z) > 0.45)) {
       const s = sideOf(c.z);
       where = alongArm(arms[s]!, s);
+    } else if (!heavy && cuffOf(c, size)) {
+      const s = cuffOf(c, size)!;
+      where = () => [ARM[s] + 1, 0, 0];
     } else if (about) where = () => [about.y > like.waist.y ? CHEST : HIPS, 0, 0];
-    else if (c.y < like.waist.y && min.y < hipY - 0.02 && Math.abs(c.z) > 0.05 && size.z < (heavy ? 0.45 : 0.24) && min.z * max.z > -0.004) {
+    else if (c.y < like.waist.y && min.y < hipY - 0.02 && Math.abs(c.z) > 0.05 && size.z < (heavy ? 0.45 : min.y < 0.2 ? 0.36 : 0.24) && min.z * max.z > -0.004) {
       const leg = alongLeg(sideOf(c.z));
       // Whatever is stiff, such as a knee plate, does not bend in the middle.
       const stiff = size.y < 0.16 ? leg(c) : null;
@@ -312,8 +322,41 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
     for (let i = 0; i < p.count; i++) to.set(where(v.fromBufferAttribute(p, i)), i * 3);
     g.setAttribute('bone', new BufferAttribute(to, 3));
   }
+  cling(parts);
   const first = parts[0];
   if (first) first[0].userData.skeleton = skeleton;
+}
+/** A small piece, such as a rivet or a cuff, that touches nothing it would move along with, goes along with what it does touch. */
+function cling(parts: [BufferGeometry, unknown][]): void {
+  const all = parts.map(([g]) => {
+    const p = g.getAttribute('position') as BufferAttribute;
+    const bone = g.getAttribute('bone') as BufferAttribute;
+    const at = box.setFromBufferAttribute(p).clone();
+    return { p, bone, at, long: at.getSize(V(0, 0, 0)).length(), stays: !!(g.userData.limb || g.userData.hose || g.userData.grip) };
+  });
+  const bonesOf = (b: BufferAttribute, i: number) => (b.getZ(i) < 0.01 ? [b.getX(i)] : b.getZ(i) > 0.99 ? [b.getY(i)] : [b.getX(i), b.getY(i)]);
+  const [v, near] = [V(0, 0, 0), box.clone()];
+  for (const one of all) {
+    if (one.stays || one.long > 0.55) continue;
+    const mine = new Set<number>();
+    for (let i = 0; i < one.p.count; i++) for (const b of bonesOf(one.bone, i)) mine.add(b);
+    const step = Math.max(1, Math.floor(one.p.count / 24));
+    let [own, other, to] = [0.12, 0.05, null as [number, number, number] | null];
+    near.copy(one.at).expandByScalar(0.12);
+    for (const d of all) {
+      if (d === one || !near.intersectsBox(d.at)) continue;
+      for (let j = 0; j < d.p.count; j++) {
+        if (!near.containsPoint(v.fromBufferAttribute(d.p, j))) continue;
+        const shared = bonesOf(d.bone, j).some((b) => mine.has(b));
+        for (let i = 0; i < one.p.count; i += step) {
+          const f = Math.hypot(v.x - one.p.getX(i), v.y - one.p.getY(i), v.z - one.p.getZ(i));
+          if (shared) own = Math.min(own, f);
+          else if (f < other) [other, to] = [f, [d.bone.getX(j), d.bone.getY(j), d.bone.getZ(j)]];
+        }
+      }
+    }
+    if (to && own > 0.045 && own > other * 1.6) for (let i = 0; i < one.p.count; i++) one.bone.setXYZ(i, ...to);
+  }
 }
 
 /** Goes into a vertex shader, before the bends. */
@@ -879,6 +922,14 @@ export class Rig {
   /** Where it bites or spits, in the model. */
   mouth(sk: Skeleton, out = V(0, 0, 0)): Vector3 {
     return out.copy(sk.beast?.mouth ?? sk.neck).applyMatrix4(this.all[sk.beast ? HEAD : SKULL]!).multiplyScalar(sk.by);
+  }
+
+  /** The far end of a tail. */
+  stern(sk: Skeleton): Vector3 {
+    return V(0, 0, 0).copy(sk.beast?.stern ?? this.heart).applyMatrix4(this.all[sk.beast?.stern ? TAIL : BODY]!).multiplyScalar(sk.by);
+  }
+  collar(sk: Skeleton): Vector3 {
+    return V(sk.neck.x, sk.neck.y + 0.02, sk.neck.z).applyMatrix4(this.all[sk.beast ? HEAD : SKULL]!).multiplyScalar(sk.by);
   }
 
   /** The end of what a hand holds, in the model: a muzzle, or the point of a blade. `k` is 0 at the grip and 1 at the end. */

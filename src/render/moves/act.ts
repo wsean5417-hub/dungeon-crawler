@@ -76,12 +76,14 @@ export function letGo(u: UnitView): void {
 /** Lets go of a stance that led to nothing, and stands where it belongs again. */
 export function standDown(view: View, u: UnitView): void {
   const home = homes.get(u);
-  if (home) view.place(u, home.x - 0.5, home.z - 0.5);
+  if (home && puts.get(u) && puts.get(u)!.distanceToSquared(u.body.position) < 1e-6) view.place(u, home.x - 0.5, home.z - 0.5);
   turns.set(u, turnOf(u) + 1);
   letGo(u);
 }
 /** Where they really are, while a stance has them lean or step out of it. */
 const homes = new WeakMap<UnitView, Vector3>();
+/** Where the last pose put them. */
+const puts = new WeakMap<UnitView, Vector3>();
 /** Counts what each of them has been told to do. Only the last thing is done. */
 const turns = new WeakMap<UnitView, number>();
 export const turnOf = (u: UnitView): number => turns.get(u) ?? 0;
@@ -120,13 +122,17 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
     const a = line[Math.max(0, (i < 0 ? line.length : i) - 1)]!;
     return b === a || f >= b.at ? n.set(b.n) : between(a.n, b.n, b.ease((f - a.at) / (b.at - a.at)), n);
   };
-  const at = (u.pose.held && homes.get(u)) || u.body.position.clone();
+  // Somebody may have moved them since, and then that is where they belong.
+  const was = u.pose.held && homes.get(u);
+  const left = was && puts.get(u);
+  const at = was && left && left.distanceToSquared(u.body.position) < 1e-6 ? was : u.body.position.clone();
   homes.set(u, at);
   const { x: dx, z: dz } = facing(u);
   const put = () => {
     const [go, up, aside] = gone(n);
     u.body.position.set(at.x + dx * go - dz * aside, at.y + up, at.z + dz * go + dx * aside);
     u.shadow.position.set(u.body.position.x, 0.012, u.body.position.z);
+    puts.set(u, u.body.position.clone());
   };
   const cues = Object.entries(on).map(([f, run]) => ({ f: +f, run })).sort((a, b) => a.f - b.f);
   const ribbons = trail.length ? ribbonsOf(view) : [];
@@ -221,6 +227,18 @@ export function mouthOf(u: UnitView): Vector3 {
   const sk = skeletonOf(u.model.geometry);
   if (!sk || !u.pose.rig?.rigged.value) return new Vector3(0.4, u.height * 0.7, 0).applyMatrix4(world(u));
   return u.pose.rig.mouth(sk).applyMatrix4(world(u));
+}
+/** The end of the tail. */
+export function sternOf(u: UnitView): Vector3 {
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk?.beast?.stern || !u.pose.rig?.rigged.value) return new Vector3(-0.5, 0.3, 0).applyMatrix4(world(u));
+  return u.pose.rig.stern(sk).applyMatrix4(world(u));
+}
+/** Where the neck is, however they stand. */
+export function neckOf(u: UnitView): Vector3 {
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk || !u.pose.rig?.rigged.value) return new Vector3(0, u.height * 0.74, 0).applyMatrix4(world(u));
+  return u.pose.rig.collar(sk).applyMatrix4(world(u));
 }
 const world = (u: UnitView) => {
   u.body.updateMatrixWorld(true);

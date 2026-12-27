@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import type { Vec } from '../../engine/types';
 import type { Pose4 } from '../rig';
-import { act, comesRound, faceTo, facing, farTo, handOf, type Key, mouthOf, strike, tipOf } from './act';
+import { act, sternOf, comesRound, faceTo, facing, farTo, handOf, type Key, mouthOf, strike, tipOf } from './act';
 import { does, dustAt, dustOn, goes, spits, stretch, waits, wounds } from './foes';
 import { bodyOf, shoot } from './hits';
 import { goesLimp } from './hurt';
@@ -29,17 +29,16 @@ type Laying = 'one' | 'quick' | 'ring' | 'flick';
 /** Four ways to do it, because the user has still to say which. */
 const layEggs = (how: Laying): Move => async (a) => {
   const { view, u, tiles, land } = a;
-  const one = async (t: Vec, i: number) => {
-    const { x, z } = facing(u);
-    // Out from underneath, or off the end of her tail high over her head.
-    const from = u.body.position.clone().add(how === 'flick' ? new Vector3(-x * 0.2, u.height * 1.15, -z * 0.2) : new Vector3(-x * 0.75 + z * 0.15 * (i - 1), 0.3, -z * 0.75 - x * 0.15 * (i - 1)));
+  const one = async (t: Vec) => {
+    const from = sternOf(u);
+    from.y = Math.max(0.2, from.y);
     view.effects.spray('ichor', 6, from.x, from.y, from.z, 0, 0.8, 0, 1, 0.5);
     await view.lob(u, t, 'egg', how === 'flick' ? 1.1 : 0.4, from);
     view.effects.splash(t.x, t.y, 'acid');
   };
   // There is only one of them to be seen flying at a time.
   let queue = Promise.resolve();
-  const lay = (i: number) => () => { const t = tiles[i]; if (t) queue = queue.then(() => one(t, i)); };
+  const lay = (i: number) => () => { const t = tiles[i]; if (t) queue = queue.then(() => one(t)); };
   const strain = (at: number, more: Pose4 = {}): Key[] => [
     { at: at + 1, b: { ...more, at: [0, 0.02, 0], tail: [-0.38, 0], tip: -0.08, headTip: -0.3, armR: [-0.2, 0.3], armL: [-0.2, 0.3] } },
     { at: at + 2, b: { ...more, at: [0.02, -0.14, 0], tail: [-0.08, 0], tip: 0.06, headTip: 0.25, armR: [0.1, -0.35], armL: [0.1, -0.35] }, ease: 'line' },
