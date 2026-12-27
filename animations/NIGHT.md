@@ -1,8 +1,9 @@
 # Tonight, in this order
 
-1. The player's model (last part of this file). First, because every animation of theirs has to be checked on the body they end up with.
-2. The big animation check and fix.
-3. The missing sounds.
+1. The player's model (further down). First, because every animation of theirs has to be checked on the body they end up with.
+2. The main menu (part after it), because it shows that body close up.
+3. The big animation check and fix.
+4. The missing sounds.
 
 # The big animation check and fix
 
@@ -84,3 +85,23 @@ Asked for on 27 December: "Also throw in some work on the players model for toni
 - **And run well:** measure triangles and frame time before and after with four players on screen, on the phone settings as well. A lighter version for far away if it needs one. The main cost must not be the download either.
 - Made in code, or from assets that may go into a game sold on Steam, with the source written down.
 - **To compare:** the old one stays in the testing area as a switch, Old and New body, until the user has chosen. Pictures of both from the front, side, back and close up, looked at before it goes on the link.
+
+---
+
+# The main menu
+
+The user on 27 December, about the pictures on "Main menu ideas" (artifact `2776b4a5-06ad-4e2b-a195-797b58c8b810`): "i like the movie style menu items of 5 and the in helmet styling of 12, also like the changing style of 13 to match the world and the idea of 11, being in the ship milling around waiting to be told what to do, then if armoury is picked you walk to somewhere that looks like armoury etc".
+
+**One idea:** you are aboard your ship between runs, and the menu is on the inside of a helmet visor. You potter about until something is picked, then you walk there.
+
+- **The ship:** one small set, seen low and close, in the game's own renderer. Places: a middle to wait in, an armoury (weapons on racks and stands), a door out, somewhere to call friends (a radio table; says "soon" until stage 4), somewhere for settings (a control panel). Built so that more places can be added.
+- **Waiting:** walks a few steps, looks out of a window, checks the weapon, leans, sits on a crate. Never the same twice running. The camera drifts a little.
+- **Picking something:** you walk there and the camera goes along, and that screen opens at the end. A second press, or a key, skips the walk at once: nobody should have to wait. Back walks you back.
+  - **Continue / New run:** to the door. It opens, and the room is behind it, with no loading screen if that can be done.
+  - **Armoury:** what the shop does now, by the racks: weapons and upgrades, bought and picked. What you hold changes on you.
+  - **Friends, Settings:** as above. Settings has what there is now: sound, animations, less motion, the testing switches.
+- **Lettering as in 5:** a wide film title, and the choices in one row along the bottom with a line under the one that is on. **Look as in 12:** projected on the visor, glowing a little, bent slightly at the sides, the edge of the helmet round the picture, small readouts (health, weapon, XP, best world).
+- **Style as in 13:** lettering, colours, the light in the ship and what is outside the window follow the world your run is in, or the last one reached. All seven. Always easy to read.
+- **Phones:** upright the choices stack, big enough to press. No less than 30 frames a second on the phone settings, or a simpler set. Less motion: no walking about, straight to the place.
+- **Also:** keyboard and screen readers work as now. A saved run, the first start with no XP, and testing buttons all still have their place. Only free fonts that may go into a game sold on Steam, packed with the game.
+- Goes on the test link only, with the old start screen behind a testing switch until the user has chosen. Check on a computer, phone upright and sideways, in all seven styles.
