@@ -36,6 +36,7 @@ import { litOf, trace } from '../engine/puzzle';
 import { doorsOpen } from '../engine/fight';
 import type { Barrel, Crate, Enemy, EnemyKind, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import type { Moves } from './moves/types';
+import { faceOf } from './faces';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId } from '../engine/worlds';
@@ -146,7 +147,7 @@ function missileShape(what: Missile): BufferGeometry {
 }
 
 /** One segment per point of health, or for every two or more if they would be too thin to see. A boss that changes halfway has two bars, one for each phase, and the first breaks when it is empty. */
-function healthBars(u: Player | Enemy): HTMLElement {
+export function healthBars(u: Player | Enemy): HTMLElement {
   const bar = (points: number, boss = false, wide = 150) => {
     const hp = document.createElement('span');
     hp.className = boss ? 'hp boss' : 'hp';
@@ -169,7 +170,26 @@ function healthBars(u: Player | Enemy): HTMLElement {
   both.append(first, second);
   return both;
 }
+/** Shows how much is left in bars made by `healthBars`, from 0 to 1. */
+export function fillBars(bars: Element, fraction: number): void {
+  for (const bar of bars.querySelectorAll<HTMLElement>('.hp')) {
+    // Each bar has its own share of the health, from `from` up to `to`.
+    const [from, to] = [Number(bar.dataset['from'] ?? 0), Number(bar.dataset['to'] ?? 1)];
+    const left = Math.max(0, Math.min(1, (fraction - from) / (to - from)));
+    (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${left})`;
+    if (from) bar.classList.toggle('spent', left === 0);
+  }
+}
 
+/** What lies over the room, if anything does. */
+export interface Overlay {
+  /** How much of the canvas to keep free on each side, in pixels: top, right, bottom, left. */
+  insets(): [number, number, number, number];
+  /** Someone has this share of their health left. */
+  health(id: string, fraction: number): void;
+  /** Everything has just been given its place on the screen. */
+  placed(): void;
+}
 
 /**
  * Draws the fight. It renders only when something has changed, so a player who is thinking costs
@@ -258,6 +278,9 @@ void main() {
   private maxRatio = Math.min(window.devicePixelRatio || 1, 2);
   /** One pixel of the screen. Zooming changes it, and fires `resize`. */
   private readonly pixel = () => document.documentElement.style.setProperty('--px', `${1 / (window.devicePixelRatio || 1)}px`);
+  /** What lies over the room, and how much space it takes. */
+  over: Overlay | null = null;
+  insets: [number, number, number, number] = [0, 0, 0, 0];
   private lastFrame = 0;
   private slowFrames = 0;
   private simple = false;
@@ -419,6 +442,7 @@ void main() {
     if (!w || !h) return;
     this.width = w;
     this.height = h;
+    this.insets = this.over?.insets() ?? [0, 0, 0, 0];
     const shape = `${innerWidth}x${innerHeight}`;
     if (shape !== this.shape) {
       this.shape = shape;
@@ -456,10 +480,12 @@ void main() {
         y1 = Math.max(y1, v3.y);
       }
     }
+    // The room goes in the middle of what the overlay leaves free.
+    const [top, right, bottom, left] = this.insets;
     const aspect = w / h;
-    const k = Math.min(1.96 / (y1 - y0), (1.96 * aspect) / (x1 - x0));
+    const k = Math.min((1.96 * (1 - (top + bottom) / h)) / (y1 - y0), (1.96 * aspect * (1 - (left + right) / w)) / (x1 - x0));
     const sx = k / aspect;
-    matrix.makeScale(sx, k, 1).setPosition((-sx * (x0 + x1)) / 2, (-k * (y0 + y1)) / 2, 0);
+    matrix.makeScale(sx, k, 1).setPosition((left - right) / w - (sx * (x0 + x1)) / 2, (bottom - top) / h - (k * (y0 + y1)) / 2, 0);
     this.camera.projectionMatrix.multiplyMatrices(matrix, this.baseProjection);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
     this.pan?.();
@@ -1215,13 +1241,9 @@ void main() {
   }
 
   setHealth(id: string, fraction: number): void {
-    for (const bar of this.units.get(id)?.label.querySelectorAll<HTMLElement>('.hp') ?? []) {
-      // Each bar has its own share of the health, from `from` up to `to`.
-      const [from, to] = [Number(bar.dataset['from'] ?? 0), Number(bar.dataset['to'] ?? 1)];
-      const left = Math.max(0, Math.min(1, (fraction - from) / (to - from)));
-      (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${left})`;
-      if (from) bar.classList.toggle('spent', left === 0);
-    }
+    const u = this.units.get(id);
+    if (u) fillBars(u.label, fraction);
+    this.over?.health(id, fraction);
   }
 
   setStatus(id: string, text: string, unaware = false): void {
@@ -1525,6 +1547,13 @@ void main() {
       const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, (rider ?? u).height + 0.1);
       u.label.style.transform = `translate(${Math.round(p.x * dots) / dots}px, ${Math.round((p.y - (rider?.label.offsetHeight ?? 0)) * dots) / dots}px) translateY(-100%)`;
     }
+    this.over?.placed();
+  }
+
+  /** A small picture of someone in the room. Empty while there is nothing to see of them. */
+  face(id: string): string {
+    const u = this.units.get(id);
+    return u && u.shape !== 'mound' ? faceOf(this.renderer, u.shape || `player ${u.kit?.melee} ${u.kit?.gun}`, u.kind, u.model.geometry, this.scene.environment) : '';
   }
 
   floatText(id: string, text: string, color: string): void {
