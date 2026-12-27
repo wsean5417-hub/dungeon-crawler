@@ -11,7 +11,6 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  type MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
   PMREMGenerator,
@@ -31,7 +30,8 @@ import type { WorldId } from '../engine/worlds';
 import { Effects } from './effects';
 import { Backdrop } from './outside';
 import { clearTop, haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
-import { type Floor, floorGeometry, floorMaterial, HALL, lampsOf, LEFT, type Look, moodOf, pick, propOf, realHall, realRoom, RIGHT, SECTION, sectionsOf, THEMES } from './theme';
+import { groundOf, lay, type Plan } from './ground';
+import { HALL, lampsOf, LEFT, type Look, moodOf, propOf, realHall, realRoom, RIGHT, SECTION, sectionsOf, THEMES } from './theme';
 
 const TILES = GRID_W * GRID_H;
 const LAMPS = Math.ceil(GRID_W / SECTION);
@@ -62,8 +62,8 @@ export class StageSet {
   /** Fire, smoke, water and ice. */
   readonly effects: Effects;
   private readonly group = new Group();
-  /** One for each kind of floor in this world, made when it is first walked on. */
-  private readonly floors = new Map<Floor, InstancedMesh<BufferGeometry, MeshStandardMaterial>>();
+  private ground: Mesh | null = null;
+  private groundKey = '';
   private readonly backdrop: Backdrop;
   private readonly halo = this.many(new PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2), haloMaterial(), TILES);
   private readonly contacts = this.many(flat, this.shade, 2 * TILES);
@@ -125,39 +125,23 @@ export class StageSet {
     return m;
   }
 
-  private floorOf(floor: Floor): InstancedMesh {
-    let m = this.floors.get(floor);
-    if (!m) {
-      const { floors } = THEMES[this.world!];
-      m = new InstancedMesh(floorGeometry(floor), floorMaterial(floor, floors.indexOf(floor)), TILES);
-      m.frustumCulled = false;
-      m.receiveShadow = true;
-      m.count = 0;
-      this.floors.set(floor, m);
-      this.group.add(m);
-    }
-    return m;
-  }
-
-  /** Lets go of the last world's floors, whose pictures take up memory. */
-  private enter(world: WorldId): void {
-    if (world === this.world) return;
-    this.world = world;
-    for (const m of this.floors.values()) {
-      this.group.remove(m);
-      const { map, bumpMap, roughnessMap, emissiveMap } = m.material;
-      for (const t of [map, bumpMap, roughnessMap, emissiveMap]) t?.dispose();
-      m.material.dispose();
-      m.geometry.dispose();
-      m.dispose();
-    }
-    this.floors.clear();
-    this.backdrop.show(THEMES[world].outside);
+  /** Lays the floor, unless this very one is there already. */
+  private pave(look: Look, plan: Plan): void {
+    const key = JSON.stringify([look, plan]);
+    if (key === this.groundKey) return;
+    this.groundKey = key;
+    this.ground?.geometry.dispose();
+    if (this.ground) this.group.remove(this.ground);
+    const { floors, ground } = THEMES[look.world];
+    const all = look.floor === 'all';
+    const coats = all ? [{ floor: floors[0]! }] : lay(floors, look.floor as number, look.seed, plan, look.also);
+    this.group.add((this.ground = groundOf(floors, ground, coats, plan, look.seed ?? 0, all)));
   }
 
   /** `standing` is where crates and barrels are, for the dark patch under each. */
   show(look: Look, w: number, h: number, doors: number[], entry: number | null, standing: (Vec & { height: number })[], exhibits: Exhibit[]): void {
-    this.enter(look.world);
+    if (look.world !== this.world) this.backdrop.show(THEMES[(this.world = look.world)].outside);
+    this.pave(look, { w, h, doors, entry });
     const key = JSON.stringify([look.world, look.wall, look.light, w, h, doors, entry]);
     if (key !== this.key) {
       this.key = key;
@@ -181,25 +165,6 @@ export class StageSet {
     this.halls.instanceMatrix.needsUpdate = this.ends.instanceMatrix.needsUpdate = true;
     this.gate.visible = entry !== null;
     this.gate.position.set(-0.22, 0, entry ?? 0);
-
-    const { floors } = THEMES[look.world];
-    for (const f of this.floors.values()) f.count = 0;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const kind = pick(look.floor, Math.floor(x / SECTION), floors);
-        const f = this.floorOf(kind);
-        // Turned at random, so that the same marks do not repeat in rows.
-        const quarter = kind.fixed ? 0 : (x * 7 + y * 13 + x * y) % 4;
-        const much = 0.86 + ((x * 31 + y * 17 + x * y * 7) % 9) * 0.025;
-        f.setColorAt(f.count, kind.tint ? new Color(kind.tint(x, y)) : new Color(much, much, much));
-        f.setMatrixAt(f.count++, matrix.makeRotationY((quarter * Math.PI) / 2).setPosition(x + 0.5, 0, y + 0.5));
-      }
-    }
-    for (const f of this.floors.values()) {
-      f.instanceMatrix.needsUpdate = true;
-      if (f.instanceColor) f.instanceColor.needsUpdate = true;
-      f.visible = f.count > 0;
-    }
 
     const mood = moodOf(look);
     const sections = sectionsOf(w);
@@ -281,11 +246,11 @@ export class StageSet {
     const halls = StageSet.copy(this.halls);
     const ends = StageSet.copy(this.ends);
     for (const m of [halls, ends]) m.setMatrixAt(exit, matrix.makeScale(0, 0, 0));
-    old.add(halls, ends, ...[...this.floors.values(), this.contacts, this.shafts, ...this.effects.marks()].filter((m) => m.count).map(StageSet.copy));
+    old.add(halls, ends, ...[this.contacts, this.shafts, ...this.effects.marks()].filter((m) => m.count).map(StageSet.copy));
     for (const f of this.flares) if (f.visible) old.add(f.clone());
-    if (this.room) old.add(this.room);
-    this.room = null;
-    this.key = '';
+    for (const m of [this.room, this.ground]) if (m) old.add(m);
+    this.room = this.ground = null;
+    this.key = this.groundKey = '';
     return old;
   }
 

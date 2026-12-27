@@ -1,7 +1,7 @@
 /** A mine shaft full of snow and ice: props of old timber, rails and lanterns. */
 import { ConeGeometry, TorusGeometry } from 'three';
 import { dice } from '../../engine/random';
-import { blobs, blotches, cracks, fill, planks, seams, SIZE, specks, stones } from '../pens';
+import { floors, ground } from '../floors/mine';
 import { at, ball, flesh, frame, glow, type Part, plain, slab, type Stuff, taper, V } from '../real';
 import type { Theme } from '../theme';
 
@@ -47,42 +47,8 @@ export const mine: Theme = {
   lip: ROCK,
   posts: TIMBER,
   names: { crate: 'Dynamite crate', tall: 'Ice block', barrel: 'Oil drum' },
-  floors: [
-    {
-      name: 'Trodden snow', metal: 0,
-      draw: (c, h, r, roll) => {
-        fill(c, '#93a3af'); fill(h, '#909090'); fill(r, '#dcdcdc');
-        blotches(c, h, roll, 14, ['rgba(180,198,210,.4)', 'rgba(96,114,130,.32)'], 20, 66, 0.12);
-        blobs([[c, 'rgba(82,100,116,.4)'], [h, 'rgba(0,0,0,.4)']], roll, 8, 13, 0.45);
-        specks(c, h, roll, 700, 'rgba(66,78,90,.3)', 'rgba(240,250,255,.35)'); seams(c, h, 1.2);
-      },
-    },
-    {
-      name: 'Frozen lake', metal: 0.05,
-      draw: (c, h, r, roll) => {
-        fill(c, '#48707f'); fill(h, '#a0a0a0'); fill(r, '#2c2c2c');
-        blotches(c, h, roll, 9, ['rgba(26,56,74,.45)', 'rgba(130,176,190,.25)'], 26, 80);
-        cracks([[c, 'rgba(198,226,236,.6)'], [h, '#d0d0d0'], [r, '#909090']], roll, 5, 1.3); blotches(c, r, roll, 5, ['rgba(190,212,222,.35)'], 10, 34, 0.3); seams(c, h, 1.4);
-      },
-    },
-    {
-      name: 'Mine rails', metal: 0.1, fixed: true,
-      draw: (c, h, r, roll) => {
-        fill(c, '#474b50'); fill(h, '#606060'); fill(r, '#e8e8e8');
-        blobs([[c, '#565b61'], [h, '#8c8c8c']], roll, 60, 8, 0.75); blobs([[c, '#383c41'], [h, '#404040']], roll, 40, 6, 0.75);
-        for (const x of [16, 80, 144, 208]) for (const [pen, col] of [[c, '#4f3b2a'], [h, '#b0b0b0'], [r, '#c0c0c0']] as const) { pen.fillStyle = col; pen.fillRect(x, 22, 34, 212); }
-        for (const y of [62, 180]) for (const [pen, col, top] of [[c, '#54483f', '#8f8881'], [h, '#d8d8d8', '#ffffff'], [r, '#808080', '#484848']] as const) { pen.fillStyle = col; pen.fillRect(0, y, SIZE, 15); pen.fillStyle = top; pen.fillRect(0, y + 4, SIZE, 7); }
-        blotches(c, h, roll, 6, ['rgba(196,212,222,.55)'], 10, 36, 0.2); seams(c, h, 1.2);
-      },
-    },
-    { name: 'Bare rock', metal: 0, draw: (c, h, r, roll) => { stones(c, h, r, roll, [[0, 0, 7, 9], [7, 0, 9, 6], [7, 6, 5, 10], [12, 6, 4, 6], [0, 9, 7, 7], [12, 12, 4, 4]], ['#4d5661', '#454d58', '#565f69'], { gap: 1.5, round: 20, mortar: '#23282f' }); specks(c, h, roll, 900); cracks([[c, 'rgba(20,24,30,.8)'], [h, '#202020']], roll, 3, 1.6); blotches(c, h, roll, 4, ['rgba(190,206,216,.4)'], 10, 32, 0.2); seams(c, h, 2); } },
-    { name: 'Walkway', metal: 0, fixed: true, draw: (c, h, r, roll) => { planks(c, h, r, roll, 4, ['#57432f', '#4d3a2a', '#604a34']); blotches(c, h, roll, 7, ['rgba(200,216,226,.6)'], 10, 40, 0.25); seams(c, h, 2.4); } },
-    {
-      name: 'Crystal veins', metal: 0.05,
-      draw: (c, h, r, roll) => { fill(c, '#333b47'); fill(h, '#808080'); fill(r, '#d0d0d0'); blotches(c, h, roll, 10, ['rgba(70,82,98,.5)', 'rgba(20,26,34,.5)'], 20, 60, 0.15); specks(c, h, roll, 700); cracks([[c, '#5fc9e6'], [h, '#ffffff'], [r, '#303030']], dice(9), 4, 3); seams(c, h, 2); },
-      shine: (e) => cracks([[e, '#0c4a5e']], dice(9), 4, 3),
-    },
-  ],
+  floors,
+  ground,
   walls: [
     { name: 'Timbered shaft', parts: (x, w) => [...cliff(x, w, 6), ...shaft(x, w), ...drift(x + 0.2, w - 0.4, 0.06, 5, 0.06)] },
     { name: 'Ice wall', parts: (x, w) => { const roll = dice(15); return [...cliff(x, w, 7, ['#5e8ea4', '#75a7ba', '#4c7a90', '#8bb9c9']).map(([g, s], i): Part => [g, i ? [s[0], 0.14, 0.1, 0, 0.5] : s]), ...icicles(x, w, 1.48, 3, 0.06), ...Array.from({ length: 5 }, (_, i): Part => { const px = x + 0.2 + i * 0.4; const tall = 0.25 + roll(35) / 100; return [at(new ConeGeometry(0.09 + roll(5) / 100, tall, 6), px, tall / 2, 0.02), ICE]; })]; } },
