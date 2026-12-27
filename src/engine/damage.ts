@@ -29,10 +29,11 @@ export function hurt(target: Unit, base: number, cover: boolean, harm: Harm = 'c
   const defended = player?.defending === true;
   // Nothing hurts a ghost inside a crate.
   let damage = 'inside' in target && target.inside ? 0 : finalDamage(base, cover, defended);
+  if (player?.rallied) damage = 0;
   if (player) damage = soften(player, damage, harm);
   const saved = player !== null && player.stats.secondWind && !player.saved && player.hp > 0 && damage >= player.hp;
   if (saved) {
-    player.saved = true;
+    player.saved = player.rallied = true;
     damage = player.hp - 1;
   }
   target.hp = Math.max(0, target.hp - damage);

@@ -160,6 +160,15 @@ describe('tricks', () => {
     expect(ok(once, end).state.status).toBe('lost');
   });
 
+  it('a second wind keeps you up for the rest of that turn, however many hit you', () => {
+    const s = room({ secondwind: 1 }, [['crawler', 5, 4], ['crawler', 4, 5], ['crawler', 3, 4], ['brute', 9, 0]]);
+    me(s).hp = 3;
+    me(s).burning = 2;
+    const r = ok(s, end);
+    expect(r.events.filter((e) => e.type === 'attack').length).toBeGreaterThan(1);
+    expect([me(r.state).hp, me(r.state).rallied, r.state.status]).toEqual([1, undefined, 'fighting']);
+  });
+
   it('soft shoes let you into any room unnoticed, and at level 2 closer, and hit twice as hard until then', () => {
     expect([room({}, [['trooper', 9, 4]]), room({ quiet: 1 }, [['trooper', 9, 4]]), room({ quiet: 1 }, [['queen', 9, 4]])].map((s) => s.alertedAt)).toEqual([1, null, 1]);
     const s = room({ quiet: 2 }, [['trooper', 9, 4], ['brute', 9, 7]]);

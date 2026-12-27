@@ -379,6 +379,7 @@ function clearRoom(state: FightState, events: GameEvent[]): void {
   fadeFires(state, events, true);
   for (const p of state.players) {
     p.burning = 0;
+    delete p.rallied;
     p.defending = false;
     p.aiming = null;
     p.ended = false;
@@ -557,6 +558,7 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
   // Anyone hurt while standing on a med cell gets it now, without stepping off and on again.
   for (const p of state.players) if (p.hp > 0) collect(state, p, [p], events);
   for (const p of state.players) burn(state, p, events);
+  for (const p of state.players) delete p.rallied;
   fadeFires(state, events);
   if (state.players.every((p) => p.hp <= 0)) lose(state, events);
 }

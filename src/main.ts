@@ -719,7 +719,10 @@ async function act(action: Action) {
   try {
     await playEvents(view, result.events, before.pickups, maxHp, {
       hit: (h: Hit) => {
-        if (h.target === ME) showHealth(h.hp);
+        if (h.target === ME) {
+          showHealth(h.hp);
+          if (h.saved) showBanner('Second wind!', 'Safe until your next turn');
+        }
         else if (h.hp <= 0) {
           orderChip(h.target)?.classList.add('gone');
           if (marked.get(h.target)?.length) mark(h.target, []);
@@ -792,9 +795,10 @@ function goDown(fight: FightState) {
     showPanel('You went down', lasted, test ? 'test' : 'practice');
     return;
   }
+  const spared = run.lives === settled!.lives;
   run = settled!;
   if (run.status === 'over') showPanel('Run over', `You reached ${run.room < ROOMS ? `room ${run.room + 1} of ${ROOMS}` : `the ${bossName(run)}`} in world ${run.level ?? 1}, the ${WORLDS[run.world ?? 'station'].name}. This run earned you ${run.earned ?? 0} XP, and you have ${xpOf(saved.profile)} to spend.`, 'over');
-  else if (run.beaten) showPanel('Won, but only just', `The last enemy is down, and so were you. You have ${count(run.lives, 'life', 'lives')} left. The room stays clear, so walk to the exit. Anything dropped on the floor is gone.`, 'retry');
+  else if (run.beaten) showPanel('Won, but only just', `The last enemy is down, and so were you. ${spared ? 'That was your last life, but a win is a win, so you keep it.' : `You have ${count(run.lives, 'life', 'lives')} left.`} The room stays clear, so walk to the exit. Anything dropped on the floor is gone.`, 'retry');
   else showPanel('You went down', `${lasted} You have ${count(run.lives, 'life', 'lives')} left. The room starts again, and you go in with ${run.players[0]!.hp} health.`, 'retry');
 }
 
@@ -1106,7 +1110,8 @@ function refresh() {
   button('hint-ask').textContent = !wait ? 'Free hint' : p.hints ? `Hint (${p.hints})` : `Hint in ${wait}`;
   button('hint-ask').title = !wait || p.hints ? '' : `Free hints after ${wait} more ${wait === 1 ? 'step' : 'steps'}`;
   button('hint-ask').disabled = !p.hints && wait > 0;
-  const carries = (test && setup.grenades > 0) || p.stats.grenades > 0;
+  // Bought ones, and those from the pouch. The button stays when they are used up.
+  const carries = p.grenades > 0 || p.stats.grenades > 0 || (test ? setup.grenades : (run?.players[0]?.grenades ?? 0)) > 0;
   button('throw').hidden = !carries;
   $('actions').classList.toggle('carries', carries);
   button('throw').firstChild!.textContent = `Grenade (${p.grenades})`;

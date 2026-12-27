@@ -179,10 +179,10 @@ export function nextRoom(run: Run, fight: FightState): Run {
   return { ...on, players, earned, side, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };
 }
 
-/** Costs a life. The room starts again at the health it was entered with, or half if that is more, so that losing never pays. `fight` is how it ended: with nobody left to fight, the room stays won. */
+/** Costs a life. The room starts again at the health it was entered with, or half if that is more, so that losing never pays. `fight` is how it ended: with nobody left to fight, the room stays won, and the last life is not taken. */
 export function loseLife(run: Run, fight?: FightState): Run {
   if (run.status !== 'playing') return run;
-  const lives = run.lives - 1;
   const beaten = fight && !fight.puzzle && !fight.enemies.length;
+  const lives = Math.max(beaten ? 1 : 0, run.lives - 1);
   return { ...run, lives, ...(beaten && { beaten }), players: run.players.map((p) => ({ ...p, hp: Math.max(p.hp, Math.ceil(statsFor(p.upgrades).hp / 2)) })), status: lives > 0 ? 'playing' : 'over' };
 }

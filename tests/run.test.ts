@@ -34,6 +34,9 @@ describe('a run', () => {
     expect(enterRoom(after)).toMatchObject({ status: 'exploring', enemies: [], pickups: [], goal: null });
     expect(leave(after, 20)).toMatchObject({ status: 'cleared' });
     expect(leave(after, 20).beaten).toBeUndefined();
+    // Never the last life, unless somebody was still standing.
+    expect(loseLife({ ...run, lives: 1 }, { ...fight, enemies: [] })).toMatchObject({ lives: 1, status: 'playing', beaten: true });
+    expect(loseLife({ ...run, lives: 1 }, fight)).toMatchObject({ lives: 0, status: 'over' });
   });
 
   it('goes nowhere until the room has been left', () => {

@@ -249,6 +249,8 @@ export interface Player extends Unit {
   parried: string | null;
   /** Their second wind has been used up. */
   saved: boolean;
+  /** It has only just been used, so nothing hurts them until their next turn. */
+  rallied?: true;
   /** Hints left to ask for in this room. */
   hints: number;
   /** Where they stood when their turn began. */

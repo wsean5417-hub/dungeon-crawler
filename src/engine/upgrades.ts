@@ -77,7 +77,7 @@ const list = {
   shove: { name: 'Strong arm', about: 'Shoves send enemies 1 tile further and hurt 2 more', max: 2, apply: (s, n) => ((s.throws += n), (s.shove += 2 * n)) },
   double: { name: 'Double tap', about: 'Being ready to fire gives you two shots a turn instead of one', max: 1, apply: (s) => (s.readyShots = 2) },
   reload: { name: 'Quick hands', about: 'Finishing an enemy reloads your gun', max: 1, apply: (s) => (s.reload = true) },
-  secondwind: { name: 'Second wind', about: 'Once a room, a hit that would put you down leaves you on 1 health', max: 1, apply: (s) => (s.secondWind = true) },
+  secondwind: { name: 'Second wind', about: 'Once a room, a hit that would put you down leaves you on 1 health, and nothing hurts you until your next turn', max: 1, apply: (s) => (s.secondWind = true) },
   quiet: { name: 'Soft shoes', about: 'Nobody hears you come into a room. At level 2 you can get 1 tile closer, and hits on those who have not noticed you do double', max: 2, apply: (s, n) => ((s.sneak = true), n > 1 && ((s.notice -= 1), (s.ambush = true))) },
   salvage: { name: 'Scavenger', about: 'Every enemy leaves a med cell, and they come to you from 2 tiles away', max: 1, apply: (s) => ((s.salvage = true), (s.magnet = 2)) },
   cells: { name: 'Good medicine', about: 'Med cells heal 2 more', max: 2, apply: (s, n) => (s.medCell += 2 * n) },
