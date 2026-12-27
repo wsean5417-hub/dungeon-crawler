@@ -81,6 +81,12 @@ NEW = {
     'beetle-roll': ('Beetle rolls', 'Along the red tiles.', 'strike, roll'),
     'thug-bottle': ('Bottle thrown', 'The other kind of gang member.', 'thug attack, throw'),
 }
+for boss, called in dict(commander='Commander', warden='Warden', twins='The Twins', foreman='The Foreman').items():
+    NEW[f'{boss}-theme'] = (f'{called}: theme', f'The room of {called}. Repeats.' if boss == 'twins' else f'The {called.removeprefix("The ")}’s room. Repeats.', 'music in that boss room, instead of music-boss')
+for w, (title, _) in WORLDS.items():
+    NEW[f'{w}-floor'] = (f'{title}: footsteps', 'You, walking there.', f'your steps (move) in the {w} world, instead of step')
+    NEW[f'{w}-door'] = (f'{title}: door', 'The way on opens.', f'the door in the {w} world')
+    NEW[f'{w}-air'] = (f'{title}: background', 'All the while. Repeats, very quiet.', f'a loop while in the {w} world')
 for kind, called in CALLED.items():
     NEW[f'{kind}-step'] = (f'{called} {"drifts" if kind == "ghost" else "flies" if kind in ("wasp", "drone") else "moves"}', f'When it {STEP.get(kind, "walks (move)").split(" (")[0]}.', STEP.get(kind, 'walks (move)'))
     NEW[f'{kind}-attack'] = (f'{called} attacks', ATTACK[kind][0].upper() + ATTACK[kind][1:].split(' (')[0] + '.', ATTACK[kind])
@@ -90,6 +96,7 @@ for kind, called in CALLED.items():
 def group(i):
     """The heading on the listening page."""
     kind = i.split('-')[0]
+    if kind in WORLDS: return kind
     if kind in WORLD_OF: return WORLD_OF[kind]
     if kind in ('queen', 'commander', 'warden', 'twins', 'foreman'): return 'bosses'
     return 'weapons'
@@ -104,7 +111,7 @@ def said():
     return out
 
 # Where the name in PICKS.md is not the one above.
-PICKED_AS = {'frag-throw': 'Frag grenade thrown', 'frag-bounce': 'Frag grenade bounces', 'frag-blast': 'Frag grenade goes off', 'queen-roar': 'Hive Queen roars',
+PICKED_AS = {**{f'{w}-{k}': f'{t}: {n}' for w, (t, _) in WORLDS.items() for k, n in (('floor', 'footsteps'), ('door', 'door'), ('air', 'background'))}, 'commander-theme': 'Commander: theme', 'warden-theme': 'Warden: theme', 'twins-theme': 'The Twins: theme', 'foreman-theme': 'The Foreman: theme', 'frag-throw': 'Frag grenade thrown', 'frag-bounce': 'Frag grenade bounces', 'frag-blast': 'Frag grenade goes off', 'queen-roar': 'Hive Queen roars',
              'queen-call': 'Hive Queen calls her brood', 'commander-attack': 'Commander orders a volley', 'warden-attack': 'Warden slams the shield',
              'foreman-entrance': 'The Foreman arrives', 'foreman-death': 'The Foreman dies', 'twins-entrance': 'The Twins arrive',
              'knight-step': 'Knight walks', 'knight-attack': 'Knight strikes', 'knight-death': 'Knight falls apart', 'ghost-step': 'Ghost drifts', 'ghost-attack': 'Ghost wails', 'ghost-death': 'Ghost fades',

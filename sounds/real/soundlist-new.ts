@@ -62,6 +62,28 @@
 //   yeti-land: strike, leap, by a yeti
 //   beetle-roll: strike, roll
 //   thug-bottle: thug attack, throw
+//   commander-theme: music in that boss room, instead of music-boss
+//   warden-theme: music in that boss room, instead of music-boss
+//   twins-theme: music in that boss room, instead of music-boss
+//   foreman-theme: music in that boss room, instead of music-boss
+//   pirate-floor: your steps (move) in the pirate world, instead of step
+//   pirate-door: the door in the pirate world
+//   pirate-air: a loop while in the pirate world
+//   mine-floor: your steps (move) in the mine world, instead of step
+//   mine-door: the door in the mine world
+//   mine-air: a loop while in the mine world
+//   castle-floor: your steps (move) in the castle world, instead of step
+//   castle-door: the door in the castle world
+//   castle-air: a loop while in the castle world
+//   jungle-floor: your steps (move) in the jungle world, instead of step
+//   jungle-door: the door in the jungle world
+//   jungle-air: a loop while in the jungle world
+//   volcano-floor: your steps (move) in the volcano world, instead of step
+//   volcano-door: the door in the volcano world
+//   volcano-air: a loop while in the volcano world
+//   neon-floor: your steps (move) in the neon world, instead of step
+//   neon-door: the door in the neon world
+//   neon-air: a loop while in the neon world
 //   crab-step: walks (move)
 //   crab-attack: pincers (attack, bite)
 //   crab-hurt: a hit on it
@@ -199,6 +221,28 @@ export const NEW: Record<string, Sound> = {
   'yeti-land': { pack: 'mine', name: "Yeti lands", versions: [["Crash and freeze", "yeti-land-crash-and-freeze"], ["Ice shatters", "yeti-land-ice-shatters"], ["Stamp and crackle", "yeti-land-stamp-and-crackle"]] },
   'beetle-roll': { pack: 'jungle', name: "Beetle rolls", versions: [["Rumbling ball", "beetle-roll-rumbling-ball"], ["Stone wheel", "beetle-roll-stone-wheel"], ["Crashing through", "beetle-roll-crashing-through"]] },
   'thug-bottle': { pack: 'neon', name: "Bottle thrown", versions: [["Bottle smash", "thug-bottle-bottle-smash"], ["Green glass", "thug-bottle-green-glass"], ["Clink and shatter", "thug-bottle-clink-and-shatter"]] },
+  'commander-theme': { name: "Commander: theme", loop: true, versions: [["Parade ground on real drums", "commander-theme-parade-ground-on-real-drums"], ["Tighter march", "commander-theme-tighter-march"]] },
+  'warden-theme': { name: "Warden: theme", loop: true, versions: [["Locked gate on organ", "warden-theme-locked-gate-on-organ"], ["Locked gate in chains", "warden-theme-locked-gate-in-chains"]] },
+  'twins-theme': { name: "The Twins: theme", loop: true, versions: [["Harp and marimba", "twins-theme-harp-and-marimba"], ["Two pianos", "twins-theme-two-pianos"]] },
+  'foreman-theme': { name: "The Foreman: theme", loop: true, versions: [["Smithy work song", "foreman-theme-smithy-work-song"], ["Anvils and brass", "foreman-theme-anvils-and-brass"]] },
+  'pirate-floor': { pack: 'pirate', name: "Pirate ship: footsteps", versions: [["Planks", "pirate-floor-planks"], ["Creaking deck", "pirate-floor-creaking-deck"], ["Wet boards", "pirate-floor-wet-boards"]] },
+  'pirate-door': { pack: 'pirate', name: "Pirate ship: door", versions: [["Creaking hatch", "pirate-door-creaking-hatch"], ["Bolt and timbers", "pirate-door-bolt-and-timbers"], ["Rope and chain", "pirate-door-rope-and-chain"]] },
+  'pirate-air': { name: "Pirate ship: background", loop: true, versions: [["Waves on the hull", "pirate-air-waves-on-the-hull"], ["Creaking at sea", "pirate-air-creaking-at-sea"], ["Below deck", "pirate-air-below-deck"]] },
+  'mine-floor': { pack: 'mine', name: "Frozen mine: footsteps", versions: [["Snow and a tink", "mine-floor-snow-and-a-tink"], ["Crunch and ice", "mine-floor-crunch-and-ice"], ["Deep powder", "mine-floor-deep-powder"]] },
+  'mine-door': { pack: 'mine', name: "Frozen mine: door", versions: [["Breaking free", "mine-door-breaking-free"], ["Long crack then give", "mine-door-long-crack-then-give"], ["Ice falls away", "mine-door-ice-falls-away"]] },
+  'mine-air': { name: "Frozen mine: background", loop: true, versions: [["Cold wind", "mine-air-cold-wind"], ["Dripping cold", "mine-air-dripping-cold"], ["Ice groans", "mine-air-ice-groans"]] },
+  'castle-floor': { pack: 'castle', name: "Haunted castle: footsteps", versions: [["Flagstones in a hall", "castle-floor-flagstones-in-a-hall"], ["Boots that echo", "castle-floor-boots-that-echo"], ["Grit on stone", "castle-floor-grit-on-stone"]] },
+  'castle-door': { pack: 'castle', name: "Haunted castle: door", versions: [["Great oak", "castle-door-great-oak"], ["Stone grinding", "castle-door-stone-grinding"], ["Portcullis", "castle-door-portcullis"]] },
+  'castle-air': { name: "Haunted castle: background", loop: true, versions: [["Draughty hall", "castle-air-draughty-hall"], ["Crypt", "castle-air-crypt"], ["Clock somewhere", "castle-air-clock-somewhere"]] },
+  'jungle-floor': { pack: 'jungle', name: "Jungle temple: footsteps", versions: [["Leaf litter", "jungle-floor-leaf-litter"], ["Grass and twigs", "jungle-floor-grass-and-twigs"], ["Damp earth", "jungle-floor-damp-earth"]] },
+  'jungle-door': { pack: 'jungle', name: "Jungle temple: door", versions: [["Brush through leaves", "jungle-door-brush-through-leaves"], ["Vines torn back", "jungle-door-vines-torn-back"], ["Leaves then stone", "jungle-door-leaves-then-stone"]] },
+  'jungle-air': { name: "Jungle temple: background", loop: true, versions: [["Forest birds", "jungle-air-forest-birds"], ["Night insects", "jungle-air-night-insects"], ["Falls nearby", "jungle-air-falls-nearby"]] },
+  'volcano-floor': { pack: 'volcano', name: "Volcano forge: footsteps", versions: [["Cinders", "volcano-floor-cinders"], ["Black gravel", "volcano-floor-black-gravel"], ["Iron walkway", "volcano-floor-iron-walkway"]] },
+  'volcano-door': { pack: 'volcano', name: "Volcano forge: door", versions: [["Forge gate", "volcano-door-forge-gate"], ["Steam and iron", "volcano-door-steam-and-iron"], ["Chains haul it", "volcano-door-chains-haul-it"]] },
+  'volcano-air': { name: "Volcano forge: background", loop: true, versions: [["Slow lava", "volcano-air-slow-lava"], ["Thick bubbles", "volcano-air-thick-bubbles"], ["Lava and embers", "volcano-air-lava-and-embers"]] },
+  'neon-floor': { pack: 'neon', name: "Neon rooftops: footsteps", versions: [["Wet roof", "neon-floor-wet-roof"], ["Dry concrete", "neon-floor-dry-concrete"], ["Roof grating", "neon-floor-roof-grating"]] },
+  'neon-door': { pack: 'neon', name: "Neon rooftops: door", versions: [["Sliding door", "neon-door-sliding-door"], ["Fire exit", "neon-door-fire-exit"], ["Roller shutter", "neon-door-roller-shutter"]] },
+  'neon-air': { name: "Neon rooftops: background", loop: true, versions: [["City below", "neon-air-city-below"], ["Vents and hum", "neon-air-vents-and-hum"], ["Busy streets", "neon-air-busy-streets"]] },
   'crab-step': { pack: 'pirate', name: "Crab moves", versions: [["Sideways scuttle", "crab-step-sideways-scuttle"], ["Hard shell steps", "crab-step-hard-shell-steps"], ["Claws on planks", "crab-step-claws-on-planks"]] },
   'crab-attack': { pack: 'pirate', name: "Crab attacks", versions: [["Pincer clack", "crab-attack-pincer-clack"], ["Snip and crunch", "crab-attack-snip-and-crunch"], ["Shears", "crab-attack-shears"]] },
   'crab-hurt': { pack: 'pirate', name: "Crab hurt", versions: [["Shell tick and hiss", "crab-hurt-shell-tick-and-hiss"], ["Chitter", "crab-hurt-chitter"], ["Bubbling squeak", "crab-hurt-bubbling-squeak"]] },
@@ -278,6 +322,7 @@ export const NEW_CREDITS = [
   "Bone snap · crunch / 00156, by abernatchez1 (https://freesound.org/s/503137/)",
   "Breaking glass / 00113, by sgossner (https://freesound.org/s/375118/)",
   "Breath · heavy / 00169, by Nox_Sound (https://freesound.org/s/554906/)",
+  "Bubble / 00717, by Sol5 (https://freesound.org/s/447061/)",
   "Bullet drop / 00473, by MPierluissi (https://freesound.org/s/460859/)",
   "Bullet drop · metal / 00103, by BlondPanda (https://freesound.org/s/777990/)",
   "Cloth movement · jacket / 00269, by BlondPanda (https://freesound.org/s/778514/)",
@@ -289,6 +334,7 @@ export const NEW_CREDITS = [
   "Cough · loud / 00019, by SoundBiterSFX (https://freesound.org/s/732014/)",
   "Door movement · metal, heavy / 00319, by kyles (https://freesound.org/s/407301/)",
   "Door movement · metal, heavy / 01822, by MRGNZZ (https://freesound.org/s/685782/)",
+  "Drip / 00028, by ShadowSilhouette (https://freesound.org/s/489747/)",
   "Fall · heavy / 01789, by CosmicEmbers (https://freesound.org/s/160738/)",
   "Fall · thud / 02774, by OptronTeamFilms (https://freesound.org/s/553741/)",
   "Fall · thud / 03079, by deleted_user_2104797 (https://freesound.org/s/346693/)",

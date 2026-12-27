@@ -25,7 +25,7 @@ Recordings are fetched one at a time when first needed. Levels are 8 dB above th
 
 ## The sounds that were still missing
 
-`missing.py` (other weapons, the spitter, the five bosses) and `worlds.py` (the other six worlds' enemies), with names, notes and the game event of each in `names.py`. `build.py` makes them along with the rest (name ids to make only those) and `page.py` puts them first on the listening page. Nobody has listened to them yet: they were checked by measuring.
+`missing.py` (other weapons, the spitter, the five bosses) and `worlds.py` (the other six worlds' enemies), `themes.py` (four boss tunes), `places.py` (footsteps, door and background of the six worlds), with names, notes and the game event of each in `names.py`. `build.py` makes them along with the rest (name ids to make only those) and `page.py` puts them first on the listening page. Nobody has listened to them yet: they were checked by measuring.
 
 ```bash
 python3 -I sounds/real/export.py /tmp/snd/out   # public/sounds/<pack>.json and sounds/real/soundlist-new.ts
