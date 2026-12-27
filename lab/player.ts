@@ -104,7 +104,7 @@ function* walks(s: FightState): Generator<FightState> {
   for (let i = 0; i < field.length; i++) {
     if (field[i] === UNREACHED || field[i] === 0) continue;
     const to = { x: i % GRID_W, y: Math.floor(i / GRID_W) };
-    if (safe && safe[i] !== UNREACHED) yield { ...s, players: [{ ...p, ...to, ap: p.ap - 1 }], undo: [...s.undo, { id: p.id, x: p.x, y: p.y }] };
+    if (safe && safe[i] !== UNREACHED) yield { ...s, players: [{ ...p, ...to, ap: p.ap - 1 }], undo: [...s.undo, { id: p.id, x: p.x, y: p.y, path: [] }] };
     else {
       const r = applyAction(s, p.id, { type: 'move', ...to });
       if (r.ok) yield r.state;

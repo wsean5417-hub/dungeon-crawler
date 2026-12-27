@@ -1,5 +1,6 @@
 import { GRENADE, GUNS, MELEE } from './balance';
 import { mix } from './random';
+import { checkTally, type Tally } from './stats';
 import type { GunKind, MeleeKind, Recruit } from './types';
 import { type Levels, open, UPGRADES, type UpgradeId } from './upgrades';
 
@@ -18,6 +19,8 @@ export interface Profile {
   upgrades: Levels;
   /** The furthest world ever cleared, from 1. 0 for none yet. */
   best: number;
+  /** What has been counted over all runs. Too much for a recovery code, so it stays in one browser. */
+  tally?: Tally;
 }
 export type Kit = Omit<Recruit, 'id' | 'name'>;
 
@@ -127,7 +130,7 @@ export function fromCode(text: string): Profile | null {
 /** Reads a profile that was saved or typed in, and may be damaged. Null if it makes no sense. */
 export function checkProfile(value: unknown): Profile | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { earned, owned, melee, gun, grenades, upgrades, best } = value as Record<string, unknown>;
+  const { earned, owned, melee, gun, grenades, upgrades, best, tally: counted } = value as Record<string, unknown>;
   const whole = (n: unknown, most: number): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most;
   if (!whole(earned, MOST_XP) || !whole(best, 255) || !Array.isArray(owned) || typeof grenades !== 'boolean') return null;
   if (typeof upgrades !== 'object' || upgrades === null || Array.isArray(upgrades)) return null;
@@ -139,5 +142,6 @@ export function checkProfile(value: unknown): Profile | null {
   }
   const holds = (item: unknown, free: string, all: object) => typeof item === 'string' && Object.hasOwn(all, item) && (item === free || (has as string[]).includes(item));
   if (!holds(melee, 'sword', MELEE) || !holds(gun, 'handgun', GUNS) || (grenades && !has.includes('grenades'))) return null;
-  return { earned, owned: has, melee: melee as MeleeKind, gun: gun as GunKind, grenades, upgrades: levels, best };
+  const tally = checkTally(counted);
+  return { earned, owned: has, melee: melee as MeleeKind, gun: gun as GunKind, grenades, upgrades: levels, best, ...(Object.keys(tally).length && { tally }) };
 }

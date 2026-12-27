@@ -1,3 +1,19 @@
+# Progress
+
+Kept up to date while the work goes on. Started 27 December, 21:45 UTC. Main game untouched.
+
+- [ ] Player's model: a helper, branch `body` (`/home/user/dungeon-body`).
+- [ ] Floors and lamp rooms: a helper, branch `floors` (`/home/user/dungeon-floors`).
+- [ ] Missing sounds: a helper, branch `sounds` (`/home/user/dungeon-sounds`). Still to be wired into `next` afterwards.
+- [x] Stats: the counting (`src/engine/stats.ts`).
+- [ ] Win screen, two doors, endless, boss rush.
+- [ ] Stats page (goes into the ship).
+- [ ] Main menu aboard the ship.
+- [ ] Fight screen.
+- [ ] Animation check, once the new body is in.
+- [ ] Small things (purple tiles, Twins being kept running, Animations page).
+- [ ] Desert tomb.
+
 # Tonight, in this order
 
 1. The player's model (further down). First, because every animation of theirs has to be checked on the body they end up with.

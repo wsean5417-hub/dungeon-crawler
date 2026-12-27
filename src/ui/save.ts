@@ -3,6 +3,7 @@ import { LIVES } from '../engine/balance';
 import { checkProfile, newProfile, type Profile } from '../engine/profile';
 import { ROOMS } from '../engine/rooms';
 import { enterRoom, type Run } from '../engine/run';
+import { checkTally } from '../engine/stats';
 import type { FightState } from '../engine/types';
 import { ROOM_NAMES } from './doors';
 
@@ -66,7 +67,7 @@ function checkRun(value: unknown): Run | null {
     if (!whole || run.room > ROOMS || run.lives < 1 || run.lives > LIVES || run.path.length !== run.room + 1 || run.players.length !== 1) return null;
     if (!run.path.every((kind) => Object.hasOwn(ROOM_NAMES, kind)) || (run.path[run.room] === 'boss') !== (run.room === ROOMS)) return null;
     // Throws if anything in it is unknown.
-    return enterRoom(run).players[0]!.hp > 0 ? run : null;
+    return enterRoom(run).players[0]!.hp > 0 ? { ...run, ...(run.tally && { tally: checkTally(run.tally) }) } : null;
   } catch {
     return null;
   }

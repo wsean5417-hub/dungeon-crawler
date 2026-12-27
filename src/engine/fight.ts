@@ -157,10 +157,10 @@ function carryOut(state: FightState, playerId: string, action: unknown): Result 
       const reason = walk(next, player, a, events);
       if (reason) return fail(reason);
       // Using a med cell clears the list, because it cannot be put back.
-      if (events.length === 1) next.undo.push({ id: player.id, x, y });
+      const path = (events[0] as { path: Vec[] }).path;
+      if (events.length === 1) next.undo.push({ id: player.id, x, y, path });
       else next.undo = [];
       // Being seen cannot be undone either, or players could peek.
-      const path = (events[0] as { path: Vec[] }).path;
       alert(next, events, spotters(next, player, path));
       break;
     }

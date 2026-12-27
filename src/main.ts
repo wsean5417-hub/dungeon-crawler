@@ -6,6 +6,7 @@ import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, ri
 import { makeTest, ROOMS } from './engine/rooms';
 import { cannotPush, cannotTurn, canReset, locked, resetCost, untilFree, ways, wired } from './engine/puzzle';
 import { gunOf } from './engine/upgrades';
+import { add, count as tallyOf } from './engine/stats';
 import { bossOf, enterRoom, loseLife, nextRoom, nextWorld, startCampaign, startRun, type Run, behind, xpFor } from './engine/run';
 import { fromCode, kitOf, newProfile, type Profile, toCode, xpOf } from './engine/profile';
 import { createFight } from './engine/scenarios';
@@ -44,6 +45,9 @@ let state: FightState | null = null;
 let run: Run | null = null;
 /** What this browser keeps: XP and what it bought, and the run in progress. */
 let saved: Save = load();
+/** When something was last done, and the longest pause that still counts as playing. */
+let acted = 0;
+const AWAY = 60_000;
 /** What becomes of the run once the room on screen has been left or lost. Decided and saved at once, and shown after the animations. */
 let settled: Run | null = null;
 let shop: Shop;
@@ -227,7 +231,9 @@ function init() {
       return;
     }
     field.value = '';
-    saved = { profile, run: null, fight: null };
+    // A code has no room for the stats, so those of this browser stay.
+    const { tally } = saved.profile;
+    saved = { profile: { ...profile, ...(tally && { tally }) }, run: null, fight: null };
     store(saved);
     showMenu();
     $('restore-says').textContent = `Welcome back. You have ${xpOf(profile)} XP to spend.`;
@@ -384,7 +390,9 @@ function play() {
   if (next?.status !== 'playing') {
     next = next?.status === 'cleared' ? nextWorld(next, team(saved.profile)) : startCampaign(newSeed(), team(saved.profile));
     fight = null;
+    if (next.level === 1) keep({ profile: { ...saved.profile, tally: add(saved.profile.tally, { runs: 1 }) }, run: next, fight: null });
   }
+  acted = performance.now();
   run = next;
   test = false;
   const now = next;
@@ -698,7 +706,7 @@ async function act(action: Action) {
   selected = null;
   state = result.state;
   const after = state;
-  record(before, after);
+  record(before, after, result.events, action);
   if (action.type === 'hint') {
     const e = result.events.find((e) => e.type === 'hint');
     if (e?.type === 'hint') told = { stand: e.stand, at: e.at };
@@ -775,16 +783,23 @@ async function act(action: Action) {
 }
 
 /** Saves what an action led to. Leaving a room or losing it counts from this moment, so that closing the page takes nothing back. */
-function record(before: FightState, after: FightState) {
+function record(before: FightState, after: FightState, events: GameEvent[], action: Action) {
+  const now = performance.now();
+  const seconds = Math.round(Math.min(AWAY, now - acted) / 1000);
+  acted = now;
   if (!run) return;
+  const tally = add(tallyOf(before, after, events, ME, action), { seconds, ...(after.status === 'left' && before.status !== 'left' && { xp: xpFor(run, after) }), ...(after.status === 'lost' && { lives: 1 }) });
+  run = { ...run, tally: add(run.tally, tally) };
+  const profile = { ...saved.profile, tally: add(saved.profile.tally, tally) };
   if (after.status === 'left' && before.status !== 'left') {
     settled = nextRoom(run, after);
     const best = settled.status === 'cleared' ? Math.max(saved.profile.best, run.level ?? 1) : saved.profile.best;
-    keep({ profile: { ...saved.profile, best, earned: saved.profile.earned + xpFor(run, after) }, run: settled, fight: null });
+    if (settled.status === 'cleared') profile.tally = add(profile.tally, { worlds: run.level ?? 1 });
+    keep({ profile: { ...profile, best, earned: saved.profile.earned + xpFor(run, after) }, run: settled, fight: null });
   } else if (after.status === 'lost') {
     settled = loseLife(run, after);
-    keep({ run: settled.status === 'over' ? null : settled, fight: null });
-  } else keep({ run, fight: after });
+    keep({ profile, run: settled.status === 'over' ? null : settled, fight: null });
+  } else keep({ profile, run, fight: after });
 }
 
 /** Through the door: on to the next room, or the end of the run. */

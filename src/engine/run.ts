@@ -3,6 +3,7 @@ import { GOAL_HEALTH, LIVES, XP } from './balance';
 import { dice, mix } from './random';
 import { makeRoom, makeTest, ROOMS, type Door, type Side } from './rooms';
 import { threatOf } from './scaling';
+import type { Tally } from './stats';
 import { statsFor, suits, UPGRADE_IDS } from './upgrades';
 import type { BossKind, FightState, Recruit, RoomKind, WorldId } from './types';
 import { BOSSES, WORLD_IDS } from './worlds';
@@ -26,6 +27,8 @@ export interface Run {
   bosses?: BossKind[];
   /** XP earned so far. */
   earned?: number;
+  /** What has been counted so far. */
+  tally?: Tally;
   /** Where this room can be entered, if the one before it had two doors. */
   side?: Side | undefined;
   /** Whose enemies live here. The space station if left out. */
@@ -55,7 +58,7 @@ export function nextWorld(run: Run, players: Recruit[]): Run {
   const fresh = WORLD_IDS.filter((w) => !past.includes(w));
   const pool = fresh.length ? fresh : WORLD_IDS.filter((w) => w !== past.at(-1));
   const world = pool[dice(mix(run.seed, 104))(pool.length)]!;
-  return { ...startRun(mix(run.seed, 105), players, level, world), threat: threat(level, players), past, bosses: [...(run.bosses ?? []), bossOf(run)], earned: run.earned ?? 0 };
+  return { ...startRun(mix(run.seed, 105), players, level, world), threat: threat(level, players), past, bosses: [...(run.bosses ?? []), bossOf(run)], earned: run.earned ?? 0, ...(run.tally && { tally: run.tally }) };
 }
 
 /** What leaving a cleared room is worth to each player. */

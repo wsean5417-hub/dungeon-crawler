@@ -367,7 +367,7 @@ export interface FightState {
   /** How many enemies there have been, once a boss has called any. */
   called?: number;
   /** Moves that can still be undone, oldest first. Cleared by anything that is not a move. */
-  undo: { id: string; x: number; y: number }[];
+  undo: { id: string; x: number; y: number; path: Vec[] }[];
 }
 
 export type ScenarioId = 'standard' | 'hard';
