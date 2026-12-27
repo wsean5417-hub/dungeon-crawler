@@ -573,15 +573,23 @@ if (rugged > 0.) {
   };
   return m;
 }
-/** Makes the upper half see-through, except along the edges, as far as the attribute `clear` says for each. For things one tile wide. */
-export function clearTop(m: MeshStandardMaterial): MeshStandardMaterial {
+/** Half the width, the full height and half the depth of the part of a shape above `from`. */
+export function sizeAbove(g: BufferGeometry, from: number): Vector3 {
+  const at = g.getAttribute('position');
+  const size = new Vector3();
+  for (let i = 0; i < at.count; i++) if (at.getY(i) > from) size.set(Math.max(size.x, Math.abs(at.getX(i))), Math.max(size.y, at.getY(i)), Math.max(size.z, Math.abs(at.getZ(i))));
+  return size;
+}
+/** Makes the upper half see-through, except along the edges, as far as the attribute `clear` says for each. `frame` is half as wide, as high and half as deep as what it is on. */
+export function clearTop(m: MeshStandardMaterial, frame: Vector3): MeshStandardMaterial {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (s, renderer) => {
     before.call(m, s, renderer);
+    s.uniforms.frame = { value: frame };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float clear; varying float vClear; varying vec3 vInside;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInside = position; vClear = clear;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vClear; varying vec3 vInside;').replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vClear; varying vec3 vInside; uniform vec3 frame;').replace('#include <opaque_fragment>', `#include <opaque_fragment>
 // How far in from the sides and the top. Two of them are small only along an edge.
-vec3 deep = vec3(.44 - abs(vInside.x), .44 - abs(vInside.z), 1.34 - vInside.y);
+vec3 deep = vec3(frame.x - abs(vInside.x), frame.z - abs(vInside.z), frame.y - vInside.y);
 float second = max(min(deep.x, deep.y), min(max(deep.x, deep.y), deep.z));
 float rim = 1. - smoothstep(.05, .08, second);
 gl_FragColor.a *= mix(1., mix(.4, .95, rim), smoothstep(.5, .72, vInside.y) * vClear);`);

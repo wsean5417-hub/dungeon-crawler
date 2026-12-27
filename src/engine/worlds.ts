@@ -36,7 +36,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   crab: 'Scuttles sideways in straight lines, and spends a turn turning round. Its shell soaks up most of a hit: shove it onto its back.',
   pirate: 'One pistol shot, then he comes running with a cutlass. Defend against the blade and he loses his balance.',
   cannoneer: 'Lobs a cannonball over everything. It lands on the red tiles a turn later, whoever is there. Useless up close.',
-  burrower: 'Digs in where only grenades reach it, and bursts out where the ground cracks. Step away, then hit it before it digs in again. You can walk over it, but do not be on top when it comes up. A fire barrel going off beside it forces it up early.',
+  burrower: 'Digs in where only grenades reach it, then bursts out where the ground cracks. Step away, then hit it. A fire barrel forces it up early, and it throws off anyone standing on it.',
   miner: 'One throws his only pickaxe and has to fetch it, so stand on it. The other lights dynamite, and drops it if he falls or is shoved.',
   yeti: 'Leaps onto the red tiles and leaves ice that stays. Everyone who walks on ice is slowed to half. Up close it knocks you across the ice.',
   ghost: 'Drifts through crates, and nothing can hurt it inside one. It has to come out to touch you, and a fire barrel going off beside it drives it out.',

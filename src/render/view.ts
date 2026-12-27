@@ -33,13 +33,13 @@ import { markOf, spill, type Symbol, wayOut } from './emblem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
 import { litOf, trace } from '../engine/puzzle';
-import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
+import type { Barrel, Crate, Enemy, EnemyKind, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import type { Moves } from './moves/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId } from '../engine/worlds';
 import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound, realShield } from './foes';
-import { type Prop, realUnit, realWeapon } from './real';
+import { type Prop, realUnit, realWeapon, sizeAbove } from './real';
 import { type Exhibit, StageSet } from './set';
 import { HALL, LEFT, type Look, propOf, RIGHT } from './theme';
 
@@ -78,6 +78,8 @@ const matrix = new Matrix4();
 const add = (to: Color, c: Color, much: number) => to.setRGB(to.r + c.r * much, to.g + c.g * much, to.b + c.b * much);
 const v3 = new Vector3();
 
+/** How far those reach behind the middle of their tile and in front of it who do not fit on one. */
+const LONG: Partial<Record<EnemyKind, [back: number, front: number]>> = { queen: [-1, 0.8], foreman: [-1.2, 0.3], burrower: [-0.8, 0.6] };
 type Range = Weapon | 'threat' | 'aim' | 'blast' | null;
 
 export interface UnitView {
@@ -366,6 +368,8 @@ void main() {
     this.world = look.world;
     for (const { mesh, prop } of this.props) mesh.geometry = propOf(look.world, prop);
     this.tall.geometry.setAttribute('clear', this.clear);
+    // The see-through half keeps its edges, so those have to be where this world's block has them.
+    this.set.frame.copy(sizeAbove(this.tall.geometry, 0.72));
     // Some worlds have thicker doors than others.
     for (const { slab, onDoor } of this.doors) {
       slab.geometry.computeBoundingBox();
@@ -1230,6 +1234,35 @@ void main() {
     if (!this.painted) return;
     this.painted[2] = danger;
     this.repaint();
+  }
+
+  /** The long ones turn on the spot until neither end is inside somebody, a crate or a wall. Only for show. */
+  settle(): void {
+    for (const u of this.units.values()) {
+      const long = LONG[u.kind as EnemyKind];
+      if (!long || u.shape === 'mound') continue;
+      const { x, z } = u.body.position;
+      const near: Vec[] = [...this.crateList, ...this.barrelList].map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 }));
+      for (const o of this.units.values()) if (o !== u) near.push({ x: o.body.position.x, y: o.body.position.z });
+      const inside = (yaw: number) => {
+        let deep = 0;
+        for (const end of long) for (const far of [end * 0.7, end]) {
+          const [px, pz] = [x + Math.cos(yaw) * far, z - Math.sin(yaw) * far];
+          deep += Math.max(0, 0.15 - px, 0.15 - pz, px - this.w + 0.15, pz - this.h + 0.15);
+          for (const n of near) deep += Math.max(0, 0.62 - Math.hypot(n.x - px, n.y - pz));
+        }
+        return deep;
+      };
+      const was = u.body.rotation.y;
+      let [turn, least] = [0, inside(was)];
+      if (least < 0.05) continue;
+      for (let i = 1; i <= 16; i++) {
+        const by = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 8);
+        const cost = inside(was + by) + Math.abs(by) * 0.04;
+        if (cost < least - 0.05) [turn, least] = [by, cost];
+      }
+      if (turn) void this.tween(260, (t) => (u.body.rotation.y = was + turn * t * (2 - t)));
+    }
   }
 
   private painted: Parameters<View['paint']> | null = null;

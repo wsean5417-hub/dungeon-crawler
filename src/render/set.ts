@@ -55,7 +55,8 @@ interface Bearing {
 export class StageSet {
   readonly solid = realMaterial();
   /** The top half of a tall crate hides the tile behind it, so it turns clear, but for its frame, while something is there. */
-  readonly glassy = clearTop(realMaterial({ transparent: true }));
+  readonly frame = new Vector3(0.44, 1.34, 0.44);
+  readonly glassy = clearTop(realMaterial({ transparent: true }), this.frame);
   readonly shade = new MeshBasicMaterial({ map: spot('rgba(0,0,0,.85)'), transparent: true, depthWrite: false });
   readonly shadeGeometry = new PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2);
   /** Fire, smoke, water and ice. */

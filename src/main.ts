@@ -35,7 +35,7 @@ const STEPS: Record<string, [number, number]> = {
   arrowup: [0, -1], w: [0, -1],
   arrowdown: [0, 1], s: [0, 1],
 };
-const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', q: 'aim', g: 'throw', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun', '3': 'use-shove' };
+const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', q: 'aim', g: 'throw', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun', '3': 'use-shove', '4': 'use-walk' };
 
 let view: View;
 let state: FightState | null = null;
@@ -184,6 +184,10 @@ function init() {
   button('use-sword').onclick = () => attack('sword');
   button('use-gun').onclick = () => attack('gun');
   button('use-shove').onclick = () => selected && void act({ type: 'shove', target: selected });
+  button('use-walk').onclick = () => {
+    const on = state?.enemies.find((e) => e.id === selected);
+    if (on && canReach(on)) void act({ type: 'move', x: on.x, y: on.y });
+  };
   button('play-run').onclick = () => {
     if (busy) return;
     if (test) return startTest();
@@ -516,8 +520,8 @@ type Target = Enemy | Barrel;
 const isBarrel = (t: Target): t is Barrel => 'leaves' in t;
 /** Everything that can be attacked. */
 const targets = (s: FightState): Target[] => [...s.enemies, ...s.barrels];
-/** The same, without anything under the ground that the player can simply walk over or is standing on. */
-const solid = (s: FightState): Target[] => targets(s).filter((t) => !('burrowed' in t && t.burrowed && (canReach(t) || (t.x === me(s).x && t.y === me(s).y))));
+/** The same, without anything under the ground that the player is standing on. */
+const solid = (s: FightState): Target[] => targets(s).filter((t) => !('burrowed' in t && t.burrowed && t.x === me(s).x && t.y === me(s).y));
 /** Crates to push and mirrors to turn, while the door is locked. */
 const pieces = (s: FightState): Crate[] => (locked(s) ? s.crates.filter((c) => c.loose || c.mirror || c.lamp !== undefined) : []);
 /** Where the player can slide or step to next, in rooms where they cannot simply walk. */
@@ -847,7 +851,8 @@ function select(id: string | null) {
     return;
   }
   const mine = isBarrel(enemy) && caught(state, enemy, me(state));
-  $('target-name').textContent = isBarrel(enemy) ? `${barrelName(look.world, enemy.leaves)}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Hurts everyone on the red tiles.'}` : `${enemy.name}, ${enemy.hp} health`;
+  const under = !isBarrel(enemy) && enemy.burrowed === true;
+  $('target-name').textContent = isBarrel(enemy) ? `${barrelName(look.world, enemy.leaves)}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Hurts everyone on the red tiles.'}` : `${enemy.name}, ${under ? 'under the ground. Only grenades reach it, and fire barrels force it up.' : `${enemy.hp} health`}`;
   const you = me(state);
   const free = quickStab(you) && state.status === 'fighting' ? ', free' : '';
   const names = [['sword', MELEE_NAMES[you.melee], isBarrel(enemy) ? '' : you.melee === 'axe' ? ' to all around' : free], ['gun', GUN_NAMES[you.gun], you.gun === 'shotgun' && !isBarrel(enemy) ? ' in a cone' : '']] as const;
@@ -855,17 +860,25 @@ function select(id: string | null) {
     const b = button(`use-${weapon}`);
     const p = previewAttack(state, me(state), enemy, weapon);
     b.disabled = !p.ok;
+    b.hidden = under;
     const key = document.createElement('kbd');
     key.textContent = weapon === 'sword' ? '1' : '2';
     b.replaceChildren(p.ok ? `${name}: ${p.damage}${p.cover ? ' (in cover)' : extra || ' damage'}` : `${name}: ${p.reason.toLowerCase()}`, key);
   }
   const shove = button('use-shove');
-  shove.hidden = isBarrel(enemy);
+  shove.hidden = isBarrel(enemy) || under;
   const why = isBarrel(enemy) ? null : cannotShove(state, me(state), enemy);
   shove.disabled = why !== null;
   const key = document.createElement('kbd');
   key.textContent = '3';
   shove.replaceChildren(why ? `Shove: ${why.toLowerCase()}` : 'Shove back', key);
+  // Walking onto one takes a second press, so that nobody does by accident what was meant as an attack.
+  const onto = button('use-walk');
+  onto.hidden = !under;
+  onto.disabled = !under || !canReach(enemy);
+  const four = document.createElement('kbd');
+  four.textContent = '4';
+  onto.replaceChildren(onto.disabled ? 'Too far to walk onto' : 'Walk onto it', four);
   box.hidden = false;
   placeTarget(enemy);
   paint();
@@ -1118,6 +1131,7 @@ function refresh() {
   }
   view.setMood(ME, p.burning ? 'burning' : 'normal');
   if (!p.aiming) endStance(view, ME);
+  view.settle();
   $('room').textContent = run ? `${(run.level ?? 1) > 1 ? `World ${run.level}, ` : ''}${run.room < ROOMS ? `${(run.level ?? 1) > 1 ? 'room' : 'Room'} ${run.room + 1}${(run.level ?? 1) > 1 ? '' : ` of ${ROOMS}`}` : (run.level ?? 1) > 1 ? 'boss' : 'Boss room'}` : test ? 'Testing' : 'Practice';
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
