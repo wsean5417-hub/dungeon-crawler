@@ -23,13 +23,14 @@ if (vSurface.z == 0.) {
   vec2 flatly = w.x > w.y && w.x > w.z ? vSpot.zy : w.y > w.z ? vSpot.xz : vSpot.xy;
   float speck = noise3(vSpot * 58.) * .62 + noise3(vSpot * 131. + 9.) * .38;
   if (painted) {
-    float much = edge * .43 + dirt * .4 + speck * .6 - .98;
+    float much = edge * .41 + dirt * .4 + speck * .62 - 1.;
     bare = smoothstep(0., .035, much);
     // Scratches, long and thin, most of them where it is worn anyway.
     if (near > 0.) {
       vec2 r = vec2(flatly.x * .82 + flatly.y * .57, flatly.y * .82 - flatly.x * .57);
-      float a = noise3(vec3(flatly.x * 21., flatly.y * 420., 3.)), b = noise3(vec3(r.x * 16., r.y * 380., 8.));
-      float line = max(smoothstep(.88, .95, a), smoothstep(.89, .95, b)) * smoothstep(.42, .62, noise3(vSpot * 13. + 4.));
+      float bow = noise3(vSpot * 9.) * 5.;
+      float a = noise3(vec3(flatly.x * 9., flatly.y * 260. + bow * 2., 3.)), b = noise3(vec3(r.x * 7., r.y * 300. + bow, 8.));
+      float line = max(smoothstep(.87, .97, a), smoothstep(.88, .97, b)) * smoothstep(.5, .68, noise3(vSpot * 17. + 4.));
       bare = max(bare, line * .75 * near);
     }
     // The coat below shows round every chip.
@@ -39,15 +40,15 @@ if (vSurface.z == 0.) {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .315, .3), bare * .85);
     high = -bare * .0012 + speck * .0005;
   } else if (kind == ${KIND.cloth}.) {
-    vec2 thread = flatly / .0062;
+    vec2 thread = flatly / .0042;
     vec2 cell = abs(fract(thread) - .5) * 2.;
     float over = mod(floor(thread.x) + floor(thread.y), 2.);
     float weave = mix(1. - cell.x * cell.x, 1. - cell.y * cell.y, over);
-    float shown = 1. - smoothstep(.0012, .0036, pixel);
-    diffuseColor.rgb *= mix(1., .55 + .75 * weave, shown);
+    float shown = 1. - smoothstep(.0008, .0024, pixel);
+    diffuseColor.rgb *= mix(1., .68 + .5 * weave, shown);
     // Where it rubs it is paler.
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + .006, (edge * .5 + smoothstep(.55, .8, speck) * .3) * (1. - crease));
-    high = weave * .0011 * shown + abs(noise3(vSpot * vec3(24., 40., 24.)) - .5) * .009;
+    high = weave * .0007 * shown + abs(noise3(vSpot * vec3(24., 40., 24.)) - .5) * .009;
     rougher = .1;
   } else if (kind == ${KIND.rubber}.) {
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + vec3(.012, .011, .01), edge * smoothstep(.35, .7, speck) + .25 * smoothstep(.5, .75, dirt));
@@ -56,13 +57,13 @@ if (vSurface.z == 0.) {
     bare = smoothstep(.55, .95, edge * .8 + speck * .5);
     diffuseColor.rgb = mix(diffuseColor.rgb, max(diffuseColor.rgb * 1.6, vec3(.3, .305, .31)), bare * .65);
     float drawn = noise3(vec3(flatly.x * 16., flatly.y * 520., 1.));
-    diffuseColor.rgb *= mix(1., .82 + .36 * drawn, nearer);
-    rougher = (drawn - .5) * .2 * near - bare * .12;
+    diffuseColor.rgb *= mix(1., .9 + .2 * drawn, nearer);
+    rougher = (drawn - .5) * .1 * near - bare * .12;
     high = drawn * .0004 * nearer;
   } else if (kind == ${KIND.wood}.) {
-    float ring = noise3(vSpot * vec3(11., 95., 95.)), pore = noise3(vSpot * vec3(40., 330., 330.));
-    diffuseColor.rgb *= (.55 + .8 * ring) * mix(1., .7 + .5 * pore, near);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .16, .09), edge * smoothstep(.45, .75, speck) * .7);
+    float ring = noise3(vSpot * vec3(9., 70., 70.)), pore = noise3(vSpot * vec3(40., 330., 330.));
+    diffuseColor.rgb *= (.7 + .5 * ring) * mix(1., .7 + .5 * pore, near);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .085, .05), edge * smoothstep(.45, .75, speck) * .5);
     high = ring * .0015 + pore * .0008 * near;
   } else if (kind == ${KIND.glass}.) {
     diffuseColor.rgb = mix(vec3(.075, .09, .115), vec3(.012), smoothstep(.72, 1., edge));

@@ -9,6 +9,10 @@ export const smooth = (from: number, to: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** How finely everything is made. Below 1, bevels and small things get by with fewer points. */
+export const grain = { fine: 1 };
+const rough = () => grain.fine < 1;
+
 /** Points, which way each faces, triangles, and how much of a sharp edge each point is on, where paint wears off first. */
 export class Shape {
   p: number[] = [];
@@ -176,12 +180,44 @@ function tidy(s: Shape): Shape {
   return o;
 }
 
-/** A block with properly rounded edges. With `steps` 0 its edges are only cut off, for things too small to tell. */
-export function brick(w: number, h: number, d: number, x: number, y: number, z: number, r = 0.008, steps = 1): Shape {
+/** A block with its edges cut off, or if `r` is 0 not even that. */
+function block(half: readonly [number, number, number], x: number, y: number, z: number, r: number): Shape {
   const s = new Shape();
+  const o = V(x, y, z);
+  /** A corner of a face, seen from the middle. */
+  const spot = (axis: number, signs: readonly number[]) => {
+    const p = signs.map((q, i) => q * (half[i]! - (i === axis ? 0 : r)));
+    return V(p[0]!, p[1]!, p[2]!).add(o);
+  };
+  const face = (axis: number, sign: number) => { const n = [0, 0, 0]; n[axis] = sign; return V(n[0]!, n[1]!, n[2]!); };
+  const right = (ids: number[], way: Vector3) => {
+    const [a, b, c] = [s.at(ids[0]!), s.at(ids[1]!), s.at(ids[2]!)];
+    if (b.sub(a).cross(c.sub(a)).dot(way) < 0) ids.reverse();
+    if (ids.length === 4) s.quad(ids[0]!, ids[1]!, ids[2]!, ids[3]!);
+    else s.tri(ids[0]!, ids[1]!, ids[2]!);
+  };
+  const turns = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+  for (let axis = 0; axis < 3; axis++) for (const sign of [1, -1]) {
+    const [a, b] = [(axis + 1) % 3, (axis + 2) % 3];
+    const n = face(axis, sign);
+    right(turns.map(([u, v]) => { const q = [0, 0, 0]; q[axis] = sign; q[a] = u; q[b] = v; return s.point(spot(axis, q), n, r ? 0.12 : 0.5); }), n);
+  }
+  if (!r) return s;
+  for (let along = 0; along < 3; along++) for (const [u, v] of turns) {
+    const [a, b] = [(along + 1) % 3, (along + 2) % 3];
+    const at = (end: number, axis: number) => { const q = [0, 0, 0]; q[along] = end; q[a] = u; q[b] = v; return s.point(spot(axis, q), face(axis, axis === a ? u : v), 0.9); };
+    right([at(-1, a), at(1, a), at(1, b), at(-1, b)], face(a, u).add(face(b, v)));
+  }
+  for (const i of [1, -1]) for (const j of [1, -1]) for (const k of [1, -1]) right([0, 1, 2].map((axis) => s.point(spot(axis, [i, j, k]), face(axis, [i, j, k][axis]!), 1)), V(i, j, k));
+  return s;
+}
+/** A block with rounded edges. With `steps` 0 it is too small for anybody to see how they are made. */
+export function brick(w: number, h: number, d: number, x: number, y: number, z: number, r = 0.008, steps = 1): Shape {
   const half = [w / 2, h / 2, d / 2] as const;
   r = Math.min(r, w / 2.05, h / 2.05, d / 2.05);
-  const turns = steps ? Array.from({ length: steps + 1 }, (_, i) => Math.tan(((1 - i / steps) * Math.PI) / 4)) : [1, 0];
+  if (!steps || rough()) return block(half, x, y, z, steps || grain.fine > 1.2 ? r * 0.8 : 0);
+  const s = new Shape();
+  const turns = Array.from({ length: steps + 1 }, (_, i) => Math.tan(((1 - i / steps) * Math.PI) / 4));
   const line = [...turns.map((t) => [-1, -t] as const), ...[...turns].reverse().map((t) => [1, t] as const)];
   for (let axis = 0; axis < 3; axis++) for (const sign of [1, -1]) {
     const [a, b] = [(axis + 1) % 3, (axis + 2) % 3];
@@ -255,6 +291,11 @@ export const rod = (a: Vector3, b: Vector3, r: number, sides = 12, bevel = 0.2, 
   const c = Math.min(0.49, (bevel * r) / a.distanceTo(b));
   return turned(a, b, [[0, 0], [r * (1 - bevel), 0], [r, c], [to, 1 - c], [to * (1 - bevel), 1], [0, 1]], sides);
 };
+/** The head of a bolt, `high` above `p`. */
+export const stud = (p: Vector3, out: Vector3, r: number, high = 0.005): Shape => {
+  const d = out.clone().normalize();
+  return turned(p.clone().addScaledVector(d, -0.003), p.clone().addScaledVector(d, high), rough() ? [[r, 0], [r * 0.75, 1], [0, 1]] : [[r, 0], [r, 0.65], [r * 0.7, 1], [0, 1]], rough() ? 6 : 8);
+};
 /** A ring that lies square to `way`. */
 export function hoop(c: Vector3, way: Vector3, r: number, thick: number, sides = 20, around = 6, { flat = 1, tall = 1, hint }: { flat?: number; tall?: number; hint?: Vector3 } = {}): Shape {
   const s = new Shape();
@@ -311,7 +352,8 @@ export function strap(path: { p: Vector3; out: Vector3 }[], wide: number, thick:
   const s = new Shape();
   const n = path.length;
   const b = Math.min(wide * 0.3, thick) * round * 2;
-  const cut: [number, number, number][] = [[-wide / 2, -thick * 0.6, 0.3], [-wide / 2, thick * 0.55, 1], [-wide / 2 + b, thick, 0.8], [wide / 2 - b, thick, 0.8], [wide / 2, thick * 0.55, 1], [wide / 2, -thick * 0.6, 0.3]];
+  const cut: [number, number, number][] = rough() ? [[-wide / 2, -thick * 0.5, 0.8], [-wide / 2 + b * 0.5, thick, 0.5], [wide / 2 - b * 0.5, thick, 0.5], [wide / 2, -thick * 0.5, 0.8]]
+    : [[-wide / 2, -thick * 0.6, 0.3], [-wide / 2, thick * 0.55, 1], [-wide / 2 + b, thick, 0.8], [wide / 2 - b, thick, 0.8], [wide / 2, thick * 0.55, 1], [wide / 2, -thick * 0.6, 0.3]];
   path.forEach(({ p, out }, i) => {
     const way = path[closed ? (i + 1) % n : Math.min(n - 1, i + 1)]!.p.clone().sub(path[closed ? (i + n - 1) % n : Math.max(0, i - 1)]!.p).normalize();
     const side = out.clone().cross(way).normalize();
@@ -359,10 +401,13 @@ export function plating(where: (u: number, v: number) => Vector3, { nu = 6, nv =
   const bent = (u: number, v: number) => where(u * Math.sqrt(1 - (round * v * v) / 2), v * Math.sqrt(1 - (round * u * u) / 2));
   const middle = bent(0, 0);
   const [lu, lv] = [middle.distanceTo(bent(0.9, 0)) / 0.9, middle.distanceTo(bent(0, 0.9)) / 0.9];
+  let rims = 0;
   type Line = [at: number, high: number, edge: number];
   const lines = (n: number, l: number): Line[] => {
     const b = Math.min(0.4, bevel / l);
-    const rim: Line[] = [[-1, -sink, 0.4], [-1, thick * 0.6, 1], [-1 + b * 0.35, thick * 0.9, 1], [-1 + b, thick, 0.5]];
+    const rim: Line[] = !rough() ? [[-1, -sink, 0.4], [-1, thick * 0.6, 1], [-1 + b * 0.35, thick * 0.9, 1], [-1 + b, thick, 0.5]]
+      : [[-1, -sink, 1], [-1 + b * 0.55, thick, 0.62]];
+    rims = rim.length;
     const inner: Line[] = Array.from({ length: Math.max(0, n - 1) }, (_, i) => [mix(-1 + b, 1 - b, (i + 1) / n), thick, 0]);
     return [...rim, ...inner, ...rim.map(([a, h, e]): Line => [-a, h, e]).reverse()];
   };
@@ -375,7 +420,7 @@ export function plating(where: (u: number, v: number) => Vector3, { nu = 6, nv =
   };
   const ids = us.map(([u, hu, eu], a) => vs.map(([v, hv, ev], b) => {
     const p = bent(u, v).addScaledVector(face(clamp(u, -0.97, 0.97), clamp(v, -0.97, 0.97)), Math.min(hu, hv));
-    const rim = a < 4 || b < 4 || a > us.length - 5 || b > vs.length - 5;
+    const rim = a < rims || b < rims || a >= us.length - rims || b >= vs.length - rims;
     return s.point(p, undefined, rim ? Math.max(eu, ev) : 0);
   }));
   for (let i = 1; i < us.length; i++) for (let j = 1; j < vs.length; j++) s.quad(ids[i - 1]![j - 1]!, ids[i]![j - 1]!, ids[i]![j]!, ids[i - 1]![j]!);
@@ -433,6 +478,7 @@ export function cut(outline: [number, number][], thick: number, bevel: number, s
 /** Rounded corners for an outline: each is replaced by a few points. */
 export function soften(outline: [number, number][], r: number, steps = 2): [number, number][] {
   const n = outline.length;
+  if (rough()) steps = 1;
   return outline.flatMap((p, i): [number, number][] => {
     const [a, b] = [outline[(i + n - 1) % n]!, outline[(i + 1) % n]!];
     const [da, db] = [Math.hypot(a[0] - p[0], a[1] - p[1]), Math.hypot(b[0] - p[0], b[1] - p[1])];

@@ -7,12 +7,12 @@ import { body } from './chosen';
 import { build, type Piece, RUST } from './kit';
 import { knucklesOf, suit } from './suit';
 import { WEAPONS } from './weapons';
-import { V } from './mesh';
+import { grain, V } from './mesh';
 import type { Skeleton } from '../rig';
 
 /** `close` is for a picture that the player fills: about three times as many points. */
 export type Detail = 'room' | 'close';
-const FINE: Record<Detail, number> = { room: 1, close: 1.7 };
+const FINE: Record<Detail, number> = { room: 0.45, close: 1.3 };
 const cache = new Map<string, BufferGeometry>();
 const kept = (key: string, make: () => BufferGeometry) => {
   let g = cache.get(key);
@@ -40,7 +40,10 @@ export const playerModel = (melee: MeleeKind, gun: GunKind, detail: Detail = 'ro
   if (joints) g.userData.skeleton = joints;
   return g;
 });
-export const playerWeapon = (kind: MeleeKind | GunKind | 'grenade', detail: Detail = 'room') => kept(`${kind} ${detail}`, () => build(WEAPONS[kind](FINE[detail])));
+export const playerWeapon = (kind: MeleeKind | GunKind | 'grenade', detail: Detail = 'room') => kept(`${kind} ${detail}`, () => {
+  grain.fine = FINE[detail];
+  return build(WEAPONS[kind](FINE[detail]));
+});
 
 /** How the player moves and what their surface is made of. Goes with whichever model is chosen. */
 export const PLAYER_BUILD: Build = body() === 'new' ? 'hero' : 'person';

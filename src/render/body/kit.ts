@@ -6,8 +6,8 @@ import { clamp, type Shape, V } from './mesh';
 export const KIND = { plain: 0, paint: 1, cloth: 2, rubber: 3, glass: 4, metal: 5, wood: 6, suit: 7 } as const;
 export interface Look { color: string; rough: number; metal: number; glow?: number; bump?: number; kind: number }
 /** `suit` is the paint that differs between players. Its colour here is the first player's. */
-export const RUST: Look = { color: '#8c4524', rough: 0.46, metal: 0.3, bump: 0.3, kind: KIND.suit };
-export const PALE: Look = { color: '#a39b8a', rough: 0.5, metal: 0.25, bump: 0.35, kind: KIND.paint };
+export const RUST: Look = { color: '#8c4524', rough: 0.46, metal: 0.3, bump: 0.18, kind: KIND.suit };
+export const PALE: Look = { color: '#a39b8a', rough: 0.5, metal: 0.25, bump: 0.2, kind: KIND.paint };
 export const CLOTH: Look = { color: '#34322f', rough: 0.92, metal: 0, bump: 0.35, kind: KIND.cloth };
 export const RUBBER: Look = { color: '#1a1b1c', rough: 0.72, metal: 0, bump: 0.2, kind: KIND.rubber };
 export const STRAP: Look = { color: '#3a2d20', rough: 0.78, metal: 0, bump: 0.3, kind: KIND.cloth };

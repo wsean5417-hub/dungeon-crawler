@@ -1,7 +1,7 @@
 /** What the player holds. Everything lies along x with the grip at the middle, and reaches exactly as far as the old ones did. */
 import type { GunKind, MeleeKind } from '../../engine/types';
 import { BRASS, but, DARK, GUN, KIND, LEATHER, lit, type Look, type Piece, piece, RUBBER, STEEL, WOOD } from './kit';
-import { brick, cut, hoop, hose, mix, plating, rod, Shape, smooth, soften, strap, turned, V } from './mesh';
+import { brick, cut, hoop, hose, mix, plating, rod, Shape, smooth, soften, strap, stud, turned, V } from './mesh';
 
 const X = V(1, 0, 0);
 const CYAN = '#7fe9ff';
@@ -10,7 +10,7 @@ const wound = (from: number, to: number, r: number, turns: number, fine: number,
   const n = Math.round(turns * 3 * Math.min(1.35, fine));
   return turned(V(from, 0, 0), V(to, 0, 0), [[r * 0.9, 0], ...Array.from({ length: n }, (_, i): [number, number] => [r * (1 + 0.055 * Math.sin(((i + 0.5) / n) * turns * Math.PI * 2)), (i + 0.5) / n]), [r * 0.9, 1]], Math.round(12 * fine), { flat });
 };
-const bolt = (x: number, y: number, z: number, r = 0.006, side = Math.sign(z) || 1) => turned(V(x, y, z - 0.003 * side), V(x, y, z + 0.0045 * side), [[r, 0], [r, 0.7], [r * 0.7, 1], [0, 1]], 8);
+const bolt = (x: number, y: number, z: number, r = 0.006, side = Math.sign(z) || 1) => stud(V(x, y, z), V(0, 0, side), r, 0.0045);
 const both = (make: (s: number) => Shape) => make(1).add(make(-1));
 
 const sword = (fine: number): Piece[] => {
@@ -44,7 +44,7 @@ const dagger = (fine: number): Piece[] => {
   ];
 };
 const axe = (fine: number): Piece[] => {
-  const n = Math.round(12 * fine);
+  const n = Math.max(8, Math.round(12 * fine));
   /** The big blade: swept at the top, with a beard below. */
   const big: [number, number][] = [[0.415, -0.035], [0.515, -0.035], [0.545, -0.1], [0.605, -0.185], [0.675, -0.252], [0.6, -0.282], [0.52, -0.297], [0.44, -0.3], [0.35, -0.288], [0.25, -0.255], [0.31, -0.215], [0.36, -0.16], [0.395, -0.1]];
   const keen: [number, number][] = [[0.605, -0.222], [0.679, -0.253], [0.6, -0.286], [0.52, -0.302], [0.44, -0.305], [0.35, -0.293], [0.245, -0.256], [0.33, -0.245], [0.44, -0.262], [0.53, -0.256]];
@@ -69,7 +69,7 @@ const axe = (fine: number): Piece[] => {
 
 const POLYMER: Look = { color: '#26282a', rough: 0.68, metal: 0.1, bump: 0.3, kind: KIND.rubber };
 const handgun = (fine: number): Piece[] => {
-  const n = Math.round(12 * fine);
+  const n = Math.max(8, Math.round(12 * fine));
   return [
     // The slide, with its top edges cut off.
     piece(cut(soften([[-0.036, 0.022], [0.26, 0.022], [0.26, 0.074], [0.25, 0.086], [-0.03, 0.086], [-0.04, 0.07]], 0.004, 1), 0.048, 0.007, 0.007), GUN),
@@ -96,7 +96,7 @@ const handgun = (fine: number): Piece[] => {
   ];
 };
 const shotgun = (fine: number): Piece[] => {
-  const n = Math.round(14 * fine);
+  const n = Math.max(8, Math.round(14 * fine));
   return [
     piece(turned(V(0.1, 0.055, 0), V(0.67, 0.055, 0), [[0.026, 0], [0.024, 0.1], [0.0225, 1], [0.0165, 1], [0.0155, 0.9], [0, 0.88]], n), GUN),
     piece(turned(V(0.605, 0.055, 0), V(0.668, 0.055, 0), [[0.024, 0], [0.031, 0], [0.0325, 0.12], [0.0325, 0.42], [0.0285, 0.46], [0.0285, 0.56], [0.0325, 0.6], [0.0325, 0.9], [0.029, 1], [0.022, 1]], n), STEEL),
@@ -114,7 +114,7 @@ const shotgun = (fine: number): Piece[] => {
     piece(both((s) => bolt(-0.035, 0.012, 0.03 * s, 0.006).add(bolt(0.125, 0.0, 0.03 * s, 0.006))), STEEL),
     piece(brick(0.03, 0.01, 0.014, 0.1, 0.05, 0.036, 0.003, 0), STEEL),
     // The sliding wood, grooved for the fingers.
-    piece(turned(V(0.27, 0.004, 0), V(0.45, 0.004, 0), [[0.022, 0], [0.032, 0.02], [0.0345, 0.09], ...[0, 1, 2, 3, 4, 5].flatMap((i): [number, number][] => [[0.0345, 0.15 + i * 0.125], [0.0305, 0.17 + i * 0.125], [0.0305, 0.195 + i * 0.125], [0.0345, 0.215 + i * 0.125]]), [0.032, 0.98], [0.022, 1]], n, { flat: 1.02 }), WOOD),
+    piece(turned(V(0.27, 0.004, 0), V(0.45, 0.004, 0), [[0.022, 0], [0.032, 0.02], [0.0345, 0.09], ...(fine < 1 ? [0.5, 2.5, 4.5] : [0, 1, 2, 3, 4, 5]).flatMap((i): [number, number][] => [[0.0345, 0.15 + i * 0.125], [0.0305, 0.17 + i * 0.125], [0.0305, 0.195 + i * 0.125], [0.0345, 0.215 + i * 0.125]]), [0.032, 0.98], [0.022, 1]], n, { flat: 1.02 }), WOOD),
     piece(cut(soften([[-0.055, 0.0], [0.004, -0.012], [0.004, -0.05], [-0.004, -0.09], [0.002, -0.137], [-0.052, -0.137], [-0.062, -0.09], [-0.055, -0.05]], 0.009, 2), 0.04, 0.0105, 0.0105), WOOD),
     piece(brick(0.058, 0.008, 0.043, -0.025, -0.139, 0, 0.003), DARK),
     piece(cut(soften([[-0.07, 0.052], [-0.07, -0.002], [-0.16, -0.03], [-0.305, -0.055], [-0.305, 0.05], [-0.2, 0.05], [-0.12, 0.046]], 0.012, 2), 0.045, 0.013, 0.012), WOOD),

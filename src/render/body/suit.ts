@@ -6,7 +6,7 @@
 import { Matrix4, Vector3 } from 'three';
 import type { GunKind, MeleeKind } from '../../engine/types';
 import { type Bound, BRASS, but, CLOTH, DARK, GLASS, GUN, lit, type Look, moved, PALE, type Piece, piece, RUBBER, RUST, STEEL, STRAP, type Where } from './kit';
-import { brick, clamp, cone, cut, egg, type Field, hoop, hose, melt, mix, net, plating, type Plating, rod, Shape, smooth, soften, strap, turned, V } from './mesh';
+import { brick, clamp, cone, cut, egg, type Field, grain, hoop, hose, melt, mix, net, plating, type Plating, rod, Shape, smooth, soften, strap, stud, turned, V } from './mesh';
 import { WEAPONS } from './weapons';
 
 const [HIPS, CHEST, SKULL] = [0, 1, 2];
@@ -20,6 +20,8 @@ const LIGHT = '#7fe9ff';
 const HEAD = V(0.03, 1.335, 0);
 const UP = V(0, 1, 0);
 
+/** Soft skins need a little more than plates do. */
+const skin = (fine: number) => (fine < 1 ? fine * 1.25 : fine);
 interface Limb { from: Vector3; elbow: Vector3; to: Vector3 }
 /** Where the arms are drawn. The same as in the old model, or every animation would be off. */
 const armOf = (s: Side, long: boolean): Limb => s === 'R'
@@ -154,7 +156,7 @@ const onto = (p: Vector3, out: Vector3, along: Vector3) => {
 };
 /** A buckle: a frame, with a tongue through it. */
 const buckle = (p: Vector3, out: Vector3, along: Vector3, w: number, h: number, bone: Where): Piece[] => moved([
-  piece(brick(w, 0.007, 0.0055, 0, 0.003, h / 2, 0.002, 0).add(brick(w, 0.007, 0.0055, 0, 0.003, -h / 2, 0.002, 0)).add(brick(0.0055, 0.007, h, w / 2, 0.003, 0, 0.002, 0)).add(brick(0.0055, 0.007, h, -w / 2, 0.003, 0, 0.002, 0)).add(brick(w * 0.9, 0.0045, 0.004, 0, 0.006, 0, 0.001, 0)), STEEL, bone),
+  piece(grain.fine < 1 ? strap([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => ({ p: V((x! * w) / 2, 0.003, (z! * h) / 2), out: V(0, 1, 0) })), 0.0065, 0.004, { closed: true }).add(brick(w * 0.9, 0.0045, 0.004, 0, 0.006, 0, 0)) : brick(w, 0.007, 0.0055, 0, 0.003, h / 2, 0.002, 0).add(brick(w, 0.007, 0.0055, 0, 0.003, -h / 2, 0.002, 0)).add(brick(0.0055, 0.007, h, w / 2, 0.003, 0, 0.002, 0)).add(brick(0.0055, 0.007, h, -w / 2, 0.003, 0, 0.002, 0)).add(brick(w * 0.9, 0.0045, 0.004, 0, 0.006, 0, 0.001, 0)), STEEL, bone),
 ], onto(p, out, along));
 
 // The helmet is drawn as rings round the way it looks, so that the opening for the visor has a clean edge.
@@ -178,7 +180,7 @@ const opening = (a: number) => {
 function helmet(fine: number): Piece[] {
   const parts: Piece[] = [];
   const add = (shape: Shape, look: Look) => parts.push(piece(shape, look, [SKULL, 0, 0], HEAD));
-  const n = Math.round(36 * fine);
+  const n = Math.max(22, Math.round(36 * fine));
   const grid = (rows: { at: (a: number) => Vector3; edge: number }[], turns = n) => {
     const s = new Shape();
     for (const { at, edge } of rows) for (let i = 0; i < turns; i++) s.point(at((i / turns) * Math.PI * 2), undefined, edge);
@@ -188,7 +190,7 @@ function helmet(fine: number): Piece[] {
     }
     return s.shade();
   };
-  const back = Math.round(9 * fine);
+  const back = Math.max(6, Math.round(9 * fine));
   const outer = grid([
     { at: (a) => shellAt(toward(a, opening(a) - 0.02), -0.016), edge: 0.2 },
     { at: (a) => shellAt(toward(a, opening(a) - 0.01), -0.002), edge: 1 },
@@ -211,7 +213,7 @@ function helmet(fine: number): Piece[] {
     return SKULL_AT.clone().addScaledVector(d, r);
   };
   const glass = new Shape();
-  const m = Math.round(28 * fine);
+  const m = Math.max(20, Math.round(28 * fine));
   for (let j = 0; j <= g; j++) for (let i = 0; i < m; i++) {
     const a = (i / m) * Math.PI * 2;
     const d = toward(a, (opening(a) - 0.03) * Math.max(0.002, j / g));
@@ -227,14 +229,14 @@ function helmet(fine: number): Piece[] {
     const d = V(Math.cos(q), Math.sin(q), 0);
     return { p: shellAt(d, high), out: d };
   }), wide, thick);
-  add(comb(0.66, 2.75, 0.056, 0.005, 0.0, 12), DARK);
+  if (fine >= 1) add(comb(0.66, 2.75, 0.056, 0.005, 0.0, 12), DARK);
   add(comb(0.74, 2.62, 0.042, 0.011, 0.002, 12), PALE);
   // The jaw: a dark guard with slots to breathe through, and a filter on either side.
   const low = (a: number, y: number, more: number) => {
     const d = V(Math.cos(a), y, Math.sin(a)).normalize();
     return shellAt(d, more);
   };
-  add(plating((u, v) => low(u * 0.86, mix(-0.72, -0.5, (v + 1) / 2) + 0.03 * u * u, 0.003 + 0.007 * (1 - u * u)), { nu: Math.round(8 * fine), nv: 2, thick: 0.015, bevel: 0.006, out: V(1, -0.4, 0) }), GUN);
+  add(plating((u, v) => low(u * 0.86, mix(-0.72, -0.5, (v + 1) / 2) + 0.03 * u * u, 0.003 + 0.007 * (1 - u * u)), { nu: Math.max(3, Math.round(8 * fine)), nv: 2, thick: 0.015, bevel: 0.006, out: V(1, -0.4, 0) }), GUN);
   for (const k of [-2, -1, 0, 1, 2]) {
     const p = low(k * 0.13, -0.6, 0.024);
     parts.push(...moved([piece(brick(0.0075, 0.006, 0.024, 0, 0, 0, 0.002, 0), DARK, [SKULL, 0, 0], HEAD)], onto(p, V(Math.cos(k * 0.13), -0.5, Math.sin(k * 0.13)), V(0, 0, 1))));
@@ -245,7 +247,7 @@ function helmet(fine: number): Piece[] {
     add(turned(p.clone().addScaledVector(d, 0.015), p.clone().addScaledVector(d, 0.029), [[0.0125, 0.2], [0.0125, 0.8], [0.009, 1], [0, 1]], Math.round(10 * fine)), PALE);
     // Over the ears.
     const ear = V(-0.006, 1.33, 0);
-    add(turned(ear.clone().setZ(0.1 * s), ear.clone().setZ(0.137 * s), [[0.05, 0], [0.05, 0.42], [0.045, 0.58], [0.039, 0.6], [0.037, 0.86], [0.031, 1], [0, 1]], Math.round(18 * fine)), GUN);
+    add(turned(ear.clone().setZ(0.1 * s), ear.clone().setZ(0.137 * s), [[0.05, 0], [0.05, 0.42], [0.044, 0.62], [0.037, 0.66], [0.034, 1], [0, 1]], Math.round(18 * fine)), GUN);
     add(turned(ear.clone().setZ(0.13 * s), ear.clone().setZ(0.145 * s), [[0.024, 0], [0.024, 0.55], [0.019, 0.9], [0, 1]], Math.round(14 * fine)), PALE);
     // A strip of light along the temple, in a frame of its own.
     const strip = (more: number, wide: number, thick: number) => strap(Array.from({ length: 7 }, (_, i) => {
@@ -258,7 +260,7 @@ function helmet(fine: number): Piece[] {
     for (const a of [0.55, -0.6]) {
       const d = toward(s > 0 ? a : Math.PI - a, opening(a) + 0.15);
       const b = shellAt(d);
-      add(turned(b.clone().addScaledVector(d, -0.002), b.clone().addScaledVector(d, 0.006), [[0.0068, 0], [0.0068, 0.6], [0.0045, 1], [0, 1]], 8), STEEL);
+      add(stud(b, d, 0.0068, 0.006), STEEL);
     }
   }
   // A torch on one side only, and an aerial on the other.
@@ -276,7 +278,7 @@ function helmet(fine: number): Piece[] {
 function trunkParts(fine: number, field: Field): Piece[] {
   const parts: Piece[] = [];
   const add = (shape: Shape, look: Look, bone: Where = trunkBone) => parts.push(piece(shape, look, bone));
-  const k = (n: number) => Math.round(n * fine);
+  const k = (n: number) => Math.max(1, Math.round(n * fine));
   const onChest: Bound = [CHEST, 0, 0];
   const onHips: Bound = [HIPS, 0, 0];
   /** Straight in from outside, until it touches the suit. */
@@ -306,7 +308,7 @@ function trunkParts(fine: number, field: Field): Piece[] {
   const lamp = trunk(0.972, 0, 0.034);
   add(cut(soften([[-0.066, -0.014], [-0.054, -0.026], [0.054, -0.026], [0.066, -0.014], [0.066, 0.014], [0.054, 0.024], [-0.054, 0.024], [-0.066, 0.014]], 0.004, 1), 0.022, 0.005, 0.005).move(new Matrix4().makeRotationY(Math.PI / 2).setPosition(lamp.x + 0.002, 0.972, 0)), DARK, onChest);
   add(brick(0.01, 0.017, 0.098, lamp.x + 0.0115, 0.973, 0, 0.004), lit(LIGHT, 4), onChest);
-  for (const s of [1, -1]) add(turned(V(lamp.x + 0.008, 0.972, 0.0585 * s), V(lamp.x + 0.0165, 0.972, 0.0585 * s), [[0.0045, 0], [0.0045, 0.7], [0.003, 1], [0, 1]], 8), STEEL, onChest);
+  for (const s of [1, -1]) add(stud(V(lamp.x + 0.011, 0.972, 0.0585 * s), V(1, 0, 0), 0.0045, 0.0055), STEEL, onChest);
   // A small gauge and two switches, on one side.
   add(turned(V(0.115, 0.936, 0.068), V(0.147, 0.934, 0.0775), [[0.0165, 0], [0.0165, 0.7], [0.014, 1], [0.012, 0.86], [0, 0.86]], k(14)), BRASS, onChest);
   add(turned(V(0.13, 0.935, 0.0725), V(0.1445, 0.9347, 0.0768), [[0.0118, 0], [0.0118, 1], [0, 1]], k(12)), { color: '#c9c2ab', rough: 0.3, metal: 0, bump: 0, kind: 0 }, onChest);
@@ -326,8 +328,8 @@ function trunkParts(fine: number, field: Field): Piece[] {
   // Harness over the shoulders, from the pack to the breastplate.
   for (const s of [1, -1]) {
     const c = V(-0.01, 1.05, 0.112 * s);
-    const path = Array.from({ length: k(9) }, (_, i) => {
-      const a = mix(0.42, 2.72, i / (k(9) - 1));
+    const path = Array.from({ length: k(9) + 3 }, (_, i) => {
+      const a = mix(0.42, 2.72, i / (k(9) + 2));
       const d = V(Math.cos(a), Math.sin(a), 0);
       const p = touch(c.clone().addScaledVector(d, 0.25), d.clone().negate(), 0.006 + 0.02 * smooth(0.95, 0.55, a));
       return { p, out: d };
@@ -343,7 +345,7 @@ function trunkParts(fine: number, field: Field): Piece[] {
   // The collar the helmet turns in, and the bellows between them.
   add(turned(V(-0.003, 1.122, 0), V(-0.002, 1.182, 0), [[0.112, 0], [0.109, 0.35], [0.1, 0.62], [0.101, 0.72], [0.096, 0.94], [0.086, 1], [0.074, 1]], k(26)), GUN, onChest);
   add(hoop(V(-0.003, 1.152, 0), UP, 0.1035, 0.005, k(26), 5), PALE, onChest);
-  add(turned(V(-0.001, 1.14, 0), V(0.002, 1.228, 0), Array.from({ length: 11 }, (_, i): [number, number] => [i % 2 ? 0.081 : 0.073, i / 10]), k(20)), RUBBER, (v) => [CHEST, SKULL, smooth(1.165, 1.212, v.y)]);
+  add(turned(V(-0.001, 1.14, 0), V(0.002, 1.228, 0), Array.from({ length: fine < 1 ? 7 : 11 }, (_, i, all = fine < 1 ? 6 : 10): [number, number] => [i % 2 ? 0.081 : 0.073, i / all]), k(20)), RUBBER, (v) => [CHEST, SKULL, smooth(1.165, 1.212, v.y)]);
 
   // The belt, with whatever may be needed on it.
   const belt = (y: number, more: number) => Array.from({ length: k(26) }, (_, i) => { const a = (i / k(26)) * Math.PI * 2; return { p: trunk(y, a, more), out: trunk(y, a, 1).sub(trunk(y, a)).normalize() }; });
@@ -360,7 +362,7 @@ function trunkParts(fine: number, field: Field): Piece[] {
     parts.push(...moved([
       piece(brick(w, h, d, 0, 0, d / 2, 0.009), look, onHips),
       piece(plating((u, v) => V((u * w * 1.05) / 2, h / 2 + 0.003 - (1 - v) * h * 0.24, d + 0.0015 - 0.007 * Math.max(0, v) ** 3), { nu: 2, nv: k(3), thick: 0.0055, bevel: 0.004, round: 0.18, out: V(0, 0, 1) }), look, onHips),
-      piece(turned(V(0, h * 0.13, d + 0.003), V(0, h * 0.13, d + 0.0115), [[0.0052, 0], [0.0052, 0.6], [0.0035, 1], [0, 1]], 8), BRASS, onHips),
+      piece(stud(V(0, h * 0.13, d + 0.006), V(0, 0, 1), 0.0052, 0.0055), BRASS, onHips),
       piece(brick(w * 0.24, h * 0.5, 0.005, 0, h * 0.32, d + 0.0045, 0.0015, 0), STRAP, onHips),
     ], new Matrix4().makeBasis(UP.clone().cross(out).normalize(), UP, out).setPosition(trunk(y, turn, 0.014).setY(y))));
   };
@@ -406,7 +408,7 @@ function trunkParts(fine: number, field: Field): Piece[] {
 function legParts(s: Side, fine: number): Piece[] {
   const m = sign(s);
   const parts: Piece[] = [];
-  const k = (n: number) => Math.round(n * fine);
+  const k = (n: number) => Math.max(1, Math.round(n * fine));
   const side = (p: Vector3) => V(p.x, p.y, p.z * m);
   const [hip, knee, ankle] = [side(HIP), side(KNEE), side(ANKLE)];
   const [thigh, shin, foot] = [[LEG[s], 0, 0], [LEG[s] + 1, 0, 0], [LEG[s] + 2, 0, 0]] as [Bound, Bound, Bound];
@@ -448,12 +450,12 @@ function legParts(s: Side, fine: number): Piece[] {
     const crease = Math.exp(-(((x - 0.045) / 0.035) ** 2) - ((y - 0.1) / 0.03) ** 2);
     return Math.max(d + 0.0035 * crease * Math.sin((x - y * 0.6) * 230), 0.02 - y, y - 0.204);
   };
-  const cell = 0.0135 / fine;
+  const cell = 0.0135 / skin(fine);
   const LEATHERY: Look = { color: '#26231f', rough: 0.62, metal: 0, bump: 0.5, kind: RUBBER.kind };
   const footed: Piece[] = [piece(net(boot, V(-0.105, 0.0, -0.078), V(0.18, 0.225, 0.078), cell, (v) => v.y > 0.19 && Math.hypot(v.x, v.z) < 0.045), LEATHERY)];
   const print = (grow: number): [number, number][] => ([[-0.088, 0], [-0.074, 0.038], [-0.035, 0.05], [0.02, 0.046], [0.07, 0.054], [0.115, 0.053], [0.15, 0.036], [0.166, 0.004], [0.152, -0.032], [0.115, -0.05], [0.07, -0.05], [0.02, -0.043], [-0.035, -0.049], [-0.074, -0.038]] as [number, number][]).map(([x, z]) => [x + Math.sign(x - 0.04) * grow, (z + Math.sign(z) * grow) * -m]);
   const laid = (outline: [number, number][], y: number, tall: number, bevel: number) => cut(outline, tall, bevel, bevel).move(new Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, y + tall / 2, 0));
-  footed.push(piece(laid(soften(print(0.004), 0.012, 1), 0.016, 0.017, 0.004), RUBBER));
+  footed.push(piece(laid(fine < 1 ? print(0.003) : soften(print(0.004), 0.012, 1), 0.016, 0.017, 0.004), RUBBER));
   // Tread: a heel, and blocks in front with gaps between them.
   const slice = (from: number, to: number) => {
     const all = print(0.001);
@@ -466,7 +468,7 @@ function legParts(s: Side, fine: number): Piece[] {
     };
     return laid([[from, wide(from, 1)], [to, wide(to, 1)], [to, wide(to, -1)], [from, wide(from, -1)]], 0, 0.02, 0.003);
   };
-  footed.push(piece([[-0.08, -0.058], [-0.052, -0.03], [-0.024, -0.002], [0.04, 0.062], [0.068, 0.09], [0.096, 0.118], [0.124, 0.15]].reduce((all, [a, b]) => all.add(slice(a!, b!)), new Shape()), but(RUBBER, { color: '#141414' })));
+  footed.push(piece((fine < 1 ? [[-0.08, -0.002], [0.04, 0.09], [0.1, 0.15]] : [[-0.08, -0.058], [-0.052, -0.03], [-0.024, -0.002], [0.04, 0.062], [0.068, 0.09], [0.096, 0.118], [0.124, 0.15]]).reduce((all, [a, b]) => all.add(slice(a!, b!)), new Shape()), but(RUBBER, { color: '#141414' })));
   // A steel cap over the toes, a plate over the instep, and a heel counter.
   const over = (x: number, a: number, more: number) => {
     // Out from the middle of the foot, until the leather ends.
@@ -533,8 +535,8 @@ function fist([a, c]: [number, number], wrist: Vector3, fine: number, trigger: V
     return melt(d, thumb, 0.006);
   };
   const GLOVE: Look = { color: '#242322', rough: 0.74, metal: 0, bump: 0.45, kind: RUBBER.kind };
-  const skin = net(field, V(-0.085, -a - 0.085, -c - 0.075), V(0.075, a + (trigger ? 0.075 : 0.045), c + 0.055), 0.0092 / fine);
-  const parts: Piece[] = [piece(skin, GLOVE)];
+  const glove = net(field, V(-0.085, -a - 0.085, -c - 0.075), V(0.075, a + (trigger ? 0.075 : 0.045), c + 0.055), 0.0092 / skin(fine));
+  const parts: Piece[] = [piece(glove, GLOVE)];
   // A plate on the back of the hand, and a cap on every knuckle.
   const [near, far] = [wrist.clone().lerp(knuckles[1]!.clone().add(knuckles[2]!).multiplyScalar(0.5), 0.28), knuckles[1]!.clone().add(knuckles[2]!).multiplyScalar(0.5).add(V(0, -0.012, 0))];
   const way = far.clone().sub(near).normalize();
@@ -569,7 +571,7 @@ function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind,
   const { from, elbow, to } = limb;
   const m = sign(s);
   const parts: Piece[] = [];
-  const k = (n: number) => Math.round(n * fine);
+  const k = (n: number) => Math.max(1, Math.round(n * fine));
   const [upper, fore] = [elbow.clone().sub(from), to.clone().sub(elbow)];
   const [onUpper, onFore] = [[ARM[s], 0, 0], [ARM[s] + 1, 0, 0]] as [Bound, Bound];
   const add = (shape: Shape, look: Look, bone: Where) => parts.push(piece(shape, look, bone));
@@ -577,22 +579,22 @@ function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind,
   const outside = elbow.clone().sub(from.clone().add(to).multiplyScalar(0.5)).add(V(0, 0, 0.12 * m)).normalize();
 
   // The shoulder: a dome round the joint, two bands below it, and a pale stripe.
-  const joint = from.clone().add(V(0, 0.0, -0.012 * m));
+  const joint = from.clone().add(V(0, -0.006, -0.038 * m));
   const [o, x] = [V(0, 0.5, 0.87 * m).normalize(), V(1, 0, 0)];
   const down = V(0, -0.87, 0.5 * m).normalize();
   const dome = (more: number, from0: number, to0: number, wide: number) => (u: number, v: number) => {
     const [a, b] = [u * wide, mix(from0, to0, (v + 1) / 2)];
     const d = o.clone().multiplyScalar(Math.cos(b) * Math.cos(a)).addScaledVector(down, Math.sin(b) * Math.cos(a * 0.8)).addScaledVector(x, Math.sin(a)).normalize();
-    return joint.clone().add(V(d.x * (0.083 + more), d.y * (0.08 + more), d.z * (0.08 + more)));
+    return joint.clone().add(V(d.x * (0.072 + more), d.y * (0.065 + more), d.z * (0.073 + more)));
   };
-  add(plating(dome(0.012, -0.92, 0.55, 1.12), { nu: k(9), nv: k(8), thick: 0.0125, bevel: 0.0075, round: 0.42, out: o, back: true }), RUST, onUpper);
+  add(plating(dome(0.012, -0.66, 0.55, 1.12), { nu: k(9), nv: k(8), thick: 0.0125, bevel: 0.0075, round: 0.42, out: o, back: true }), RUST, onUpper);
   add(plating(dome(0.005, 0.4, 0.92, 1.02), { nu: k(8), nv: k(2), thick: 0.0105, bevel: 0.006, round: 0.25, out: V(0, 0, m), back: true }), RUST, onUpper);
   add(plating(dome(-0.001, 0.78, 1.24, 0.92), { nu: k(7), nv: k(2), thick: 0.01, bevel: 0.006, round: 0.25, out: V(0, -0.3, m), back: true }), RUST, onUpper);
-  add(plating(dome(0.024, -0.46, 0.24, 0.84), { nu: k(6), nv: k(2), thick: 0.0065, bevel: 0.005, round: 0.25, out: o }), PALE, onUpper);
+  add(plating(dome(0.0275, -0.46, 0.24, 0.84), { nu: k(6), nv: k(2), thick: 0.0065, bevel: 0.005, round: 0.25, out: o }), PALE, onUpper);
   for (const a of [-0.93, 0.93]) {
     const p = dome(0.026, 0.02, 0.02, a)(1, 0);
     const d = p.clone().sub(joint).normalize();
-    add(turned(p.clone().addScaledVector(d, -0.004), p.clone().addScaledVector(d, 0.004), [[0.0065, 0], [0.0065, 0.6], [0.0045, 1], [0, 1]], 8), STEEL, onUpper);
+    add(stud(p, d, 0.0065, 0.004), STEEL, onUpper);
   }
   // Round the upper arm.
   add(tied(from, elbow, 0.6, 0.0545, 0.021, 0.006, k(14)), STRAP, onUpper);
@@ -605,7 +607,7 @@ function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind,
     if (n.dot(outside) < 0) n.negate();
     return (u: number, v: number) => elbow.clone().addScaledVector(n.clone().multiplyScalar(1 - 0.3 * (u * u + v * v)).addScaledVector(w, u * 0.85 * size).addScaledVector(f, v * 0.95 * size - 0.12).normalize(), 0.0515 + more);
   };
-  add(plating(cup(0, 1.1), { nu: k(4), nv: k(4), thick: 0.0075, bevel: 0.005, round: 0.75, out: outside }), RUBBER, onFore);
+  if (fine >= 1) add(plating(cup(0, 1.1), { nu: k(4), nv: k(4), thick: 0.0075, bevel: 0.005, round: 0.75, out: outside }), RUBBER, onFore);
   add(plating(cup(0.007, 0.84), { nu: k(4), nv: k(4), thick: 0.011, bevel: 0.006, round: 0.75, out: outside }), RUST, onFore);
 
   // The forearm: a plate three quarters of the way round, a pale band, and a strap.
@@ -619,8 +621,8 @@ function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind,
   const way = fore.clone().normalize();
   const p = (back: number) => to.clone().addScaledVector(way, -back);
   add(turned(p(0.126), p(0.094), [[0.034, 0], [0.0415, 0.05], [0.0435, 0.2], [0.0435, 0.7], [0.04, 0.95], [0.031, 1]], k(18)), GUN, onFore);
-  add(hoop(p(0.11), way, 0.0435, 0.0035, k(18), 5), BRASS, onFore);
-  const flex = [0.034, 0.0355, 0.031, 0.0345, 0.0305, 0.0335, 0.0295, 0.031, 0.026, 0.02];
+  if (fine >= 1) add(hoop(p(0.11), way, 0.0435, 0.0035, k(18), 5), BRASS, onFore);
+  const flex = fine < 1 ? [0.034, 0.0335, 0.0325, 0.031, 0.022] : [0.034, 0.0355, 0.031, 0.0345, 0.0305, 0.0335, 0.0295, 0.031, 0.026, 0.02];
   add(turned(p(0.1), p(0.018), flex.map((q, i): [number, number] => [q, i / (flex.length - 1)]), k(14)), RUBBER, wristBone(s, limb));
   if (s === 'L') {
     // A small screen on the forearm.
@@ -665,13 +667,32 @@ function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind,
 const posed = (x: number, y: number, z: number, tilt: number) => new Matrix4().makeRotationZ(tilt).setPosition(x, y, z);
 /** All of the player, with these in hand. `fine` is how many points it gets: 1 for a room, 1.7 for close by. */
 export function suit(melee: MeleeKind, gun: GunKind, fine = 1): Piece[] {
+  grain.fine = fine;
   const long = gun === 'shotgun';
   const arms = { R: armOf('R', long), L: armOf('L', long) };
   const grips = { R: posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0), L: posed(0.32, 0.88, -0.33, melee === 'axe' ? 0.9 : 0.35) };
   const { all, armFields } = suitField(arms);
-  // Never seen: under the breastplate, the pack, the boots, the collar and the shoulders.
-  const covered = (v: Vector3) => v.y < 0.165 || (v.y > 0.92 && v.y < 1.1 && Math.abs(v.z) < 0.115 && Math.abs(v.x) > 0.06) || (v.y > 1.15 && Math.abs(v.z) < 0.09);
-  const skin = net(all, V(-0.17, 0.14, -0.42), V(0.32, 1.22, 0.42), 0.0205 / fine, covered);
+  /** How far along a limb a point is, and how far round from the front. */
+  const on = (a: Vector3, b: Vector3, front: Vector3) => {
+    const way = b.clone().sub(a);
+    const long = way.length();
+    way.normalize();
+    const f = front.clone().addScaledVector(way, -front.dot(way)).normalize();
+    const o = way.clone().cross(f);
+    return (v: Vector3) => { const q = v.clone().sub(a); return [q.dot(way) / long, Math.abs(Math.atan2(q.dot(o), q.dot(f)))] as const; };
+  };
+  const [thigh, shin] = [on(HIP, KNEE, V(1, 0, 0.45)), on(KNEE, V(-0.012, 0.13, 0.137), V(1, 0, 0))];
+  // Never seen: under the breastplate, the bands, the pack, the plates on the legs, the boots and the collar.
+  const covered = (v: Vector3) => {
+    if (v.y < 0.165 || (v.y > 1.15 && Math.abs(v.z) < 0.09)) return true;
+    if (v.y > 0.8) return v.y < 1.105 && Math.abs(v.z) < 0.112 && Math.abs(v.x) > 0.05;
+    const w = V(v.x, v.y, Math.abs(v.z));
+    const [t, a] = thigh(w);
+    if (t > 0.27 && t < 0.68 && a < 0.8) return true;
+    const [u, b] = shin(w);
+    return u > 0.33 && u < 0.8 && b < 1.2;
+  };
+  const cloth = net(all, V(-0.17, 0.14, -0.42), V(0.32, 1.22, 0.42), 0.0205 / skin(fine), covered);
   const inArm = { R: armBone('R', arms.R), L: armBone('L', arms.L) };
   const bone = (v: Vector3): Bound => {
     const s: Side = v.z > 0 ? 'R' : 'L';
@@ -686,12 +707,19 @@ export function suit(melee: MeleeKind, gun: GunKind, fine = 1): Piece[] {
     const [hips, legs] = [trunkBone(v), legBone(s)(v)];
     return hips[2] > 0.02 ? hips : legs;
   };
-  return [
-    piece(skin, CLOTH, bone),
+  const parts = [
+    piece(cloth, CLOTH, bone),
     ...trunkParts(fine, all),
     ...helmet(fine),
     ...SIDES.flatMap((s) => legParts(s, fine)),
     ...armParts('R', arms.R, grips.R, gun, fine),
     ...armParts('L', arms.L, grips.L, melee, fine),
   ];
+  // In a room nobody can tell whether the smallest bolts are there.
+  return fine < 1 ? parts.filter(({ shape, look }) => look.glow || sizeOf(shape) > 0.021) : parts;
 }
+const sizeOf = ({ p }: Shape) => {
+  const [low, high] = [[9, 9, 9], [-9, -9, -9]];
+  p.forEach((x, i) => { low[i % 3] = Math.min(low[i % 3]!, x); high[i % 3] = Math.max(high[i % 3]!, x); });
+  return Math.max(...high.map((x, i) => x - low[i]!));
+};
