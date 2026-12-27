@@ -4,5 +4,5 @@ The user, 27 December 2026: "start coming up with names for the game too, dungeo
 
 A quick web search for games with the same name. It is no trademark check: that comes before anything is sold.
 
-- **Nothing found with this exact name:** Only Just, Eight Doors Down, Airlock & Key, Knock First (but several horror games called Knock).
-- **Taken:** Door to Door (Steam, 2016), Wrong Door (party game), Door Runners (party game).
+- **Nothing found with this exact name:** Only Just (suggested first: from "Won, but only just"), Eight Doors Down, Mind the Doors, Six Rooms and a Boss, One Room Left, Airlock & Key, Knock First (but several horror games called Knock).
+- **Taken:** Barely a Hero (announced on Steam), Door to Door (Steam, 2016), Wrong Door (party game), Door Runners (party game).
