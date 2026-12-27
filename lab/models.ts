@@ -17,8 +17,8 @@ const views = (ask.get('views') ?? 'front,side,back,game').split(',');
 const show = (ask.get('show') ?? 'spitter').split(',');
 const time = Number(ask.get('t') ?? 3);
 const across = Number(ask.get('across') ?? 1);
-const FLOOR: Record<string, string> = { station: '#565d61', mine: '#b9cbd6', jungle: '#4d5b3a', volcano: '#1f1a18', castle: '#3b3836', pirate: '#5f4128', neon: '#1c1a26' };
-const LAMP: Record<string, string> = { station: '#ffd9a0', mine: '#ffd9a0', jungle: '#fff2c4', volcano: '#ff6a2d', castle: '#ffb060', pirate: '#ffd9a0', neon: '#ff3bbd' };
+const FLOOR: Record<string, string> = { station: '#565d61', mine: '#b9cbd6', jungle: '#4d5b3a', volcano: '#1f1a18', castle: '#3b3836', pirate: '#5f4128', neon: '#1c1a26', tomb: '#7e6848' };
+const LAMP: Record<string, string> = { station: '#ffd9a0', mine: '#ffd9a0', jungle: '#fff2c4', volcano: '#ff6a2d', castle: '#ffb060', pirate: '#ffd9a0', neon: '#ff3bbd', tomb: '#ffb468' };
 
 const wide = views.reduce((n, v) => n + (v === 'game' ? size * 0.62 : size), 0);
 const rows = Math.ceil(show.length / across);

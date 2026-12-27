@@ -11,6 +11,7 @@ import { mine, mound } from './foes-mine';
 import { neonRoofs } from './foes-neon';
 import { pirates } from './foes-pirate';
 import { station } from './foes-station';
+import { tomb } from './foes-tomb';
 import { volcano } from './foes-volcano';
 
 export interface Foe {
@@ -24,7 +25,7 @@ export interface Foe {
   bulk?: number;
   world?: string;
 }
-const WORLDS: Record<string, Record<string, Foe>> = { station, castle, pirate: pirates, jungle, volcano, neon: neonRoofs, mine, bosses };
+const WORLDS: Record<string, Record<string, Foe>> = { station, castle, pirate: pirates, jungle, volcano, neon: neonRoofs, mine, tomb, bosses };
 const FOES: Record<string, Foe & { world: string }> = Object.fromEntries(Object.entries(WORLDS).flatMap(([world, kinds]) => Object.entries(kinds).map(([k, f]) => [k, { ...f, world: f.world ?? (world === 'bosses' ? 'station' : world) }])));
 
 /** For `lab`, where shapes nobody has chosen yet can be looked at. */
@@ -60,11 +61,13 @@ export const buildOf = (kind: string, variant = 0): Build => {
   return Array.isArray(build) ? build[variant % build.length]! : build;
 };
 export const looksOf = (kind: string): number => FOES[kind]?.looks.length ?? 1;
-/** Which of its looks an enemy has: one for each nature, or else they take turns. Armour looks different once it wakes up, and the Warden without his shield. */
-export function lookOf({ kind, nature, number, asleep, armed }: Enemy): number {
+/** Which of its looks an enemy has: one for each nature, or else they take turns. Armour looks different once it wakes up, statues while they see you move, mummies in pieces, and the Warden without his shield. */
+export function lookOf({ kind, nature, number, asleep, armed, angry, down }: Enemy): number {
   if (kind === 'warden') return armed === false ? 1 : 0;
   if (kind === 'armour') return asleep ? 0 : 1;
   const natures = NATURES[kind];
+  if (kind === 'statue') return Math.max(0, natures.indexOf(nature)) * 2 + (angry ? 1 : 0);
+  if (kind === 'mummy') return Math.max(0, natures.indexOf(nature)) + (down ? 2 : 0);
   return natures.length > 1 ? Math.max(0, natures.indexOf(nature)) : number % looksOf(kind);
 }
 export const bulkOf = (kind: string): number => FOES[kind]!.bulk ?? 1;

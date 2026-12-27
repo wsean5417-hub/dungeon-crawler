@@ -1460,9 +1460,9 @@ if (import.meta.env.MODE === 'e2e') {
       get home() {
         return home;
       },
-      visit: (room: number, seed: number, kind: RoomKind = 'plain') => {
+      visit: (room: number, seed: number, kind: RoomKind = 'plain', world?: WorldId) => {
         closeTesting();
-        run = { ...startRun(seed, [{ id: ME, name: 'You' }]), room, path: [...Array<RoomKind>(room).fill('plain'), kind] };
+        run = { ...startRun(seed, [{ id: ME, name: 'You' }], undefined, world), room, path: [...Array<RoomKind>(room).fill('plain'), kind] };
         begin(enterRoom(run));
       },
       /** Shows a world's testing area. */

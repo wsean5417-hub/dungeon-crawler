@@ -8,9 +8,9 @@ import { CURL_CODE, Rig, RIG_CODE, rig } from './rig';
  */
 const POSES_A_SECOND = 12;
 
-export type Build = 'person' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg' | 'stilts';
+export type Build = 'person' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg' | 'stilts' | 'stone' | 'heap' | 'swarm';
 /** How many times larger than a person these are. They move the same way. */
-export const TALLER: Partial<Record<Build, number>> = { big: 1.18, huge: 1.36 };
+export const TALLER: Partial<Record<Build, number>> = { big: 1.18, huge: 1.36, stone: 1.24 };
 
 /** Models face along x, with one side at positive z and the other at negative z. All sizes are in tiles. */
 const PERSON = `
@@ -52,6 +52,35 @@ const BENDS: Record<Build, string> = {
   person: PERSON,
   big: larger(TALLER.big!),
   huge: larger(TALLER.huge!),
+  // Walks like the others, but between two steps nothing about it moves at all.
+  stone: larger(TALLER.stone!).replace(/\b(beat|glance)\b/g, '0.'),
+  // Bones and bandages: now and then one of them jumps, and all of them do when it is about to get up. That is what `walk` says here.
+  heap: `
+float own = hash31(q * 17.);
+float often = smoothstep(.86 - .8 * walk, .96 - .8 * walk, noise3(vec3(beat * 1.3, own * 40., 2.)) );
+float high = smoothstep(.03, .12, q.y);
+p += high * often * (.008 + .016 * walk) * vec3(sin(beat * 43. + own * 60.), abs(sin(beat * 37. + own * 90.)) * 1.5, sin(beat * 51. + own * 30.));
+p.xz = turn(p.xz, q.xz, high * often * sin(beat * 29. + own * 20.) * (.05 + .13 * walk));
+p.y += high * walk * .035 * (1. + own);`,
+  // Pinned to two numbers of its own, and how many have to be left for it to be there at all.
+  swarm: `
+float here = step(q.y, left);
+float t = beat * (.35 + .75 * fract(q.x * 7.31)) * (fract(q.z * 5.17) < .5 ? 1. : -1.) + q.x * 40.;
+float reach = .03 + .42 * sqrt(q.z);
+vec2 at = reach * vec2(cos(t + .5 * sin(t * 2.3)), sin(t + .4 * sin(t * 1.7 + 2.)));
+vec2 way = vec2(-sin(t), cos(t)) * (fract(q.z * 5.17) < .5 ? 1. : -1.);
+// Going somewhere, they all turn that way and string out.
+way = normalize(mix(way, vec2(1., .5 * sin(beat * 5. + q.x * 20.)), walk * .85) + vec2(.0001));
+at = mix(at, vec2(at.x * 1.15 - .1, at.y * .8), walk);
+float heap = (1. - smoothstep(.08, .4, length(at))) * (.35 + .65 * fract(q.x * 13.7)) * .17 * left;
+vec3 small = p * here;
+small.y += here * abs(sin(beat * 19. + q.x * 50.)) * .006;
+if (left <= 0.) {
+  // Nobody left but a few on their backs.
+  small = q.y < .2 ? vec3(p.x, .075 - p.y, -p.z) : vec3(0.);
+  heap = 0.;
+}
+p = vec3(at.x + small.x * way.x - small.z * way.y, heap + small.y, at.y + small.x * way.y + small.z * way.x);`,
   bug: BUG,
   // Its legs reach out to the sides, because that is where it goes. It snaps its claws.
   crab: `${BUG.replace('p.x += reach * walk', 'p.z += reach * walk')}
@@ -165,7 +194,7 @@ p.xz = turn(p.xz, vec2(.05, 0.), glance * .4 * face);`,
 };
 
 /** The code that bends a model, by itself, so that `lab/bends.ts` can measure what it does. */
-export const bendCode = (build: Build): string => `uniform float beat, walk, stride;
+export const bendCode = (build: Build): string => `uniform float beat, walk, stride, left;
 uniform vec2 swing;
 attribute vec3 about;
 ${NOISE}
@@ -196,6 +225,10 @@ export class Pose {
   readonly material: MeshStandardMaterial = realMaterial();
   private readonly beat = { value: 0 };
   private readonly walk = { value: 0 };
+  /** How much of a swarm there is, from 0 to 1. */
+  readonly left = { value: 1 };
+  /** From 0 to 1, how much a heap of bones is rattling. */
+  rattle = 0;
   private readonly stride = { value: 0 };
   /** How far the waist is turned, and from 0 to 1 how flat an axe is held. */
   readonly swing = { value: new Vector2() };
@@ -215,7 +248,7 @@ export class Pose {
     material.customProgramCacheKey = () => `pose ${build}`;
     material.onBeforeCompile = (s, renderer) => {
       before.call(material, s, renderer);
-      Object.assign(s.uniforms, { beat: this.beat, walk: this.walk, stride: this.stride, swing: this.swing });
+      Object.assign(s.uniforms, { beat: this.beat, walk: this.walk, stride: this.stride, swing: this.swing, left: this.left });
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
 ${bendCode(build)}`)
@@ -257,6 +290,8 @@ if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fad
   reset(): void {
     this.last = null;
     this.walk.value = 0;
+    this.left.value = 1;
+    this.rattle = 0;
     this.swing.value.set(0, 0);
     this.material.color.set(0xffffff);
     this.held = false;
@@ -272,7 +307,7 @@ if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fad
     // A long jump is an undo or a shove, not a step.
     const walking = far > 0.001 && far < 0.8 && !this.held;
     if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : this.build === 'egg' ? 2 : this.build === 'stilts' ? 1.3 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
-    this.walk.value += ((walking ? 1 : 0) - this.walk.value) * Math.min(1, dt * 14);
+    this.walk.value += ((this.build === 'heap' ? this.rattle : walking ? 1 : 0) - this.walk.value) * Math.min(1, dt * 14);
     this.beat.value = Math.floor((now / 1000 + this.own) * POSES_A_SECOND) / POSES_A_SECOND % 3600;
   }
 }

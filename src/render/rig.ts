@@ -203,7 +203,7 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
   const beast = KINDS[kind] ?? KINDS[kind.split(' ')[0]!];
   if (beast) return bindBeast(parts, beast, by);
   const heavy = build === 'brute';
-  if (!heavy && !['person', 'big', 'huge'].includes(build)) return;
+  if (!heavy && !['person', 'big', 'huge', 'stone'].includes(build)) return;
   const like = heavy ? LIKE_A_BRUTE : LIKE_A_PERSON;
   const arms: Skeleton['arms'] = {};
   for (const [g] of parts) {

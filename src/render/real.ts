@@ -206,7 +206,7 @@ const HEADS: Partial<Record<Build, { about: Vector3; has: (c: Vector3) => boolea
   person: { about: V(0.03, 1.335, 0), has: (c) => c.y > 1.2 && Math.hypot(c.x, c.z) < 0.26 },
   brute: { about: V(0.3, 1.22, 0), has: (c) => c.y > 1.05 && c.x > 0.15 && Math.abs(c.z) < 0.3 },
 };
-for (const build of ['big', 'huge', 'ghost'] as const) HEADS[build] = HEADS.person;
+for (const build of ['big', 'huge', 'stone', 'ghost'] as const) HEADS[build] = HEADS.person;
 const box = new Box3();
 /**
  * Writes down for each point whom it goes along with. A head and everything on it are one piece, and so is
@@ -214,7 +214,7 @@ const box = new Box3();
  */
 export function settle(parts: Part[], build: Build, by = 1, kind = ''): Part[] {
   const head = HEADS[build];
-  const walks = ['person', 'big', 'huge', 'egg', 'brute', 'stilts'].includes(build);
+  const walks = ['person', 'big', 'huge', 'stone', 'egg', 'brute', 'stilts'].includes(build);
   for (const [g] of parts) {
     const p = g.getAttribute('position');
     const c = box.setFromBufferAttribute(p as BufferAttribute).getCenter(V(0, 0, 0));

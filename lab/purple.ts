@@ -12,7 +12,7 @@ import { GRID_W } from '../src/engine/balance';
 import { gauss, luck, SKILLS, type SkillName, TOO_LONG, turn } from './player';
 
 const [secs, skill, first] = process.argv.slice(2) as [string, SkillName, string];
-const worlds: WorldId[] = ['station', 'pirate', 'mine', 'castle', 'jungle', 'volcano', 'neon'];
+const worlds: WorldId[] = ['station', 'pirate', 'mine', 'castle', 'jungle', 'volcano', 'neon', 'tomb'];
 type Row = { n: number; hit: number; ready: number; near: number; none: number; steps: number };
 const rows = new Map<string, Row>();
 const add = (key: string, what: 'hit' | 'ready' | 'near' | 'none', steps: number) => {

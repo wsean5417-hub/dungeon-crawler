@@ -213,8 +213,8 @@ const jar = (x: number, z: number, s: number, stuff: Stuff, lid = false): Part[]
 export const tomb: Theme = {
   name: 'Desert tomb',
   outside: 'dunes',
-  lip: ['#75603f', 0.9, 0, 0, 1.4],
-  posts: STONE,
+  lip: ['#75603f', 0.92, 0, 0, 0.39],
+  posts: ['#86704c', 0.92, 0, 0, 0.39],
   names: { crate: 'Sarcophagus', tall: 'Broken pillar', barrel: 'Clay jar' },
   floors,
   ground,
@@ -344,7 +344,7 @@ export const tomb: Theme = {
     loose: () => [
       // Blue, because that is how the puzzle speaks of them. On runners, so that it can be pushed.
       ...[-0.24, 0.24].map((z): Part => [slab(0.82, 0.1, 0.12, 0, 0.05, z, 0.03), ['#5b3e25', 0.8, 0, 0, 1.3]]), [slab(0.76, 0.5, 0.76, 0, 0.35, 0, 0.03), ['#2c659a', 0.6, 0.05, 0, 0.9]],
-      ...[0.13, 0.59].map((y): Part => [slab(0.82, 0.07, 0.82, 0, y, 0, 0.02), ['#b98d3e', 0.42, 0.6, 0, 0.7]]), ...[-1, 1].flatMap((s) => [-1, 1].map((t): Part => [slab(0.07, 0.46, 0.07, s * 0.375, 0.36, t * 0.375, 0.02), ['#b98d3e', 0.42, 0.6, 0, 0.7]])),
+      ...[0.13, 0.57].map((y): Part => [slab(0.82, 0.07, 0.82, 0, y, 0, 0.02), ['#b98d3e', 0.42, 0.6, 0, 0.7]]), [slab(0.7, 0.05, 0.7, 0, 0.6, 0, 0.02), ['#2c659a', 0.6, 0.05, 0, 0.9]], [ball(0.1, 0, 0.62, 0, [1, 0.24, 1], 16), GOLD], ...[-1, 1].flatMap((s) => [-1, 1].map((t): Part => [slab(0.07, 0.46, 0.07, s * 0.375, 0.36, t * 0.375, 0.02), ['#b98d3e', 0.42, 0.6, 0, 0.7]])),
       ...range(4).flatMap((i) => move([[ball(0.06, 0, 0.37, 0.385, [1, 1.15, 0.35], 14), GOLD], ...[-1, 1].map((s): Part => [tube([V(s * 0.05, 0.38, 0.388), V(s * 0.15, 0.46, 0.388), V(s * 0.27, 0.42, 0.386)], 0.022, 0.006, 6), GOLD])], new Matrix4().makeRotationY(i * 1.5708))),
     ],
     mirror: () => [
