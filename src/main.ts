@@ -322,7 +322,9 @@ function init() {
     saved = load();
     run = null;
     state = null;
-    location.reload();
+    // Once, when somebody looks at it, and not after every move made in the other one.
+    if (document.hidden) document.addEventListener('visibilitychange', () => location.reload(), { once: true });
+    else location.reload();
   });
   showFirst();
   if (saved.run?.status === 'cleared') showCleared(saved.run);
@@ -366,16 +368,15 @@ function play() {
   }
   run = next;
   test = false;
-  try {
-    begin(fight ?? enterRoom(next));
-  } catch (e) {
+  const now = next;
+  begin(fight ?? enterRoom(now)).catch((e) => {
     // Better to lose what was done in the room than to be shut out of the run for good.
     if (!fight) throw e;
     console.warn(e);
-    fight = null;
-    begin(enterRoom(next));
-  }
-  if (!fight) showTitle(next);
+    void begin(enterRoom(now));
+    showTitle(now);
+  });
+  if (!fight) showTitle(now);
 }
 
 function showMenu() {
