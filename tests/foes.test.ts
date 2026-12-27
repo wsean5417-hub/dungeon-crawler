@@ -139,6 +139,25 @@ describe('burrower', () => {
     const ways = Array.from({ length: 20 }, (_, i) => end({ ...on, round: on.round + i }).state.players[0]!);
     expect(new Set(ways.map((w) => `${w.x},${w.y}`)).size).toBeGreaterThan(3);
   });
+  it('is forced up unhurt by a fire barrel beside it, and untouched by the others', () => {
+    for (const leaves of ['fire', 'ice', 'water'] as const) for (const x of [6, 5]) {
+      const s = put(room([['burrower', 7, 4]]), 0, { burrowed: true, windup: [{ x: 7, y: 4 }], trick: 'burst' });
+      s.barrels = [{ id: 'barrel:0', x, y: 4, leaves }];
+      const { state, events } = ok(s, { type: 'attack', target: 'barrel:0', weapon: 'gun' });
+      const up = leaves === 'fire' && x === 6;
+      expect(foe(state)).toMatchObject({ x: 7, y: 4, hp: ENEMY.burrower.hp, windup: up ? null : [{ x: 7, y: 4 }] });
+      expect(foe(state).burrowed).toBe(up ? undefined : true);
+      expect(of(events, 'stance').map((e) => e.now)).toEqual(up ? ['surface'] : []);
+      expect(previewAttack(state, state.players[0]!, foe(state), 'gun').ok).toBe(up);
+    }
+  });
+  it('throws off whoever stands on it when a fire barrel forces it up', () => {
+    const s = put(room([['burrower', 4, 4]]), 0, { burrowed: true });
+    s.barrels = [{ id: 'barrel:0', x: 5, y: 4, leaves: 'fire' }];
+    const { state } = ok(s, { type: 'attack', target: 'barrel:0', weapon: 'gun' });
+    expect(touching(state.players[0]!, foe(state))).toBe(true);
+    expect(state.players[0]!.dazed).toBe(2);
+  });
   it('still blocks other enemies while it is under the ground', () => {
     const s = put(room([['burrower', 7, 4], ['crawler', 9, 4]]), 0, { burrowed: true });
     expect(blockedTiles(s, s.players[0])[tileIndex(7, 4)]).toBe(0);

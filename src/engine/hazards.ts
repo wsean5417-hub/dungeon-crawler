@@ -1,6 +1,7 @@
 import { ACID, blastOf, BURN, ENEMY, FIRE_ROUNDS, GRID_W } from './balance';
 import { hurt } from './damage';
 import { blockedTiles, cratesOnly, distance, inRoom, tileIndex, touching } from './grid';
+import { throwOff } from './tricks';
 import type { Barrel, Enemy, FightState, FloorKind, FloorTile, GameEvent, Player, Unit, Vec } from './types';
 
 type Fighter = Player | Enemy;
@@ -54,6 +55,20 @@ export function flushOut(state: FightState, events: GameEvent[]): void {
   }
 }
 
+/** Fuel going off near something under the ground brings it up where it is, and throws off whoever stands on it. */
+function digOut(state: FightState, barrel: Vec, events: GameEvent[]): void {
+  for (const e of state.enemies) {
+    if (!e.burrowed || e.hp <= 0 || !inBlast(barrel, e)) continue;
+    delete e.burrowed;
+    for (const p of state.players) if (same(p, e)) throwOff({ state, me: e, events }, p);
+    events.push({ type: 'stance', id: e.id, now: 'surface' });
+    if (!e.windup) continue;
+    e.windup = null;
+    delete e.trick;
+    events.push({ type: 'windup', id: e.id, tiles: [] });
+  }
+}
+
 /** Fuel going off beside a crate drives out whoever hides inside, even if the crate holds. They come out on the side of the blast. Ice and water do not bother them in there. */
 function driveOut(state: FightState, barrel: Vec, events: GameEvent[]): void {
   for (const e of state.enemies) {
@@ -74,13 +89,14 @@ function driveOut(state: FightState, barrel: Vec, events: GameEvent[]): void {
   }
 }
 
-/** Sets off a barrel and any others in reach. Fuel breaks crates; the rest only burst. Everyone standing nearby is hurt, whichever side they are on. */
+/** Sets off a barrel and any others in reach. Fuel breaks crates; the rest only burst. Everyone standing nearby is hurt, whichever side they are on, but not those who were hiding or under the ground when it started. */
 export function explode(state: FightState, first: Barrel, events: GameEvent[]): void {
   const calm = state.status === 'exploring';
+  const safe = new Set<Fighter>(state.enemies.filter((e) => e.inside || e.burrowed));
   for (const barrel of chain(state, first)) {
     const { x, y, leaves } = barrel;
     state.barrels = state.barrels.filter((b) => b !== barrel);
-    const near = [...state.players, ...state.enemies].filter((u) => u.hp > 0 && inBlast(barrel, u));
+    const near = [...state.players, ...state.enemies].filter((u) => u.hp > 0 && !safe.has(u) && inBlast(barrel, u));
     const hits = near.map((u) => {
       const before = u.hp;
       // The Foreman never did read the label.
@@ -96,7 +112,10 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
     spill(state, barrel, leaves);
     events.push({ type: 'blast', x, y, hits, floor: state.floor, ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) });
     flushOut(state, events);
-    if (leaves === 'fire') driveOut(state, barrel, events);
+    if (leaves === 'fire') {
+      driveOut(state, barrel, events);
+      digOut(state, barrel, events);
+    }
     for (const u of near) touchFloor(state, u, [u], events);
   }
 }
