@@ -1,6 +1,6 @@
-import { ACID, blastOf, BURN, ENEMY, FIRE_ROUNDS } from './balance';
+import { ACID, blastOf, BURN, ENEMY, FIRE_ROUNDS, GRID_W } from './balance';
 import { hurt } from './damage';
-import { cratesOnly, inRoom, tileIndex, touching } from './grid';
+import { blockedTiles, cratesOnly, distance, inRoom, tileIndex, touching } from './grid';
 import type { Barrel, Enemy, FightState, FloorKind, FloorTile, GameEvent, Player, Unit, Vec } from './types';
 
 type Fighter = Player | Enemy;
@@ -54,6 +54,26 @@ export function flushOut(state: FightState, events: GameEvent[]): void {
   }
 }
 
+/** Fuel going off beside a crate drives out whoever hides inside, even if the crate holds. They come out on the side of the blast. Ice and water do not bother them in there. */
+function driveOut(state: FightState, barrel: Vec, events: GameEvent[]): void {
+  for (const e of state.enemies) {
+    if (!e.inside || e.hp <= 0 || !inBlast(barrel, e)) continue;
+    const taken = blockedTiles(state, e);
+    let to: Vec | null = null;
+    for (let i = 0; i < taken.length; i++) {
+      const t = { x: i % GRID_W, y: Math.floor(i / GRID_W) };
+      if (taken[i] === 1 || !inRoom(state, t.x, t.y)) continue;
+      // Right beside the crate if possible, and then as close to the blast as it gets.
+      const far = (v: Vec) => (touching(v, e) ? 0 : 100 * distance(v, e)) + distance(v, barrel);
+      if (!to || far(t) < far(to)) to = t;
+    }
+    if (!to) continue;
+    delete e.inside;
+    events.push({ type: 'stance', id: e.id, now: 'appear' }, { type: 'move', id: e.id, path: [to] });
+    Object.assign(e, to);
+  }
+}
+
 /** Sets off a barrel and any others in reach. Fuel breaks crates; the rest only burst. Everyone standing nearby is hurt, whichever side they are on. */
 export function explode(state: FightState, first: Barrel, events: GameEvent[]): void {
   const calm = state.status === 'exploring';
@@ -76,6 +96,7 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
     spill(state, barrel, leaves);
     events.push({ type: 'blast', x, y, hits, floor: state.floor, ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) });
     flushOut(state, events);
+    if (leaves === 'fire') driveOut(state, barrel, events);
     for (const u of near) touchFloor(state, u, [u], events);
   }
 }

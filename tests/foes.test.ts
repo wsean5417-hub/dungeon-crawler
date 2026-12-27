@@ -228,6 +228,25 @@ describe('ghost', () => {
     expect(previewAttack(hid, hid.players[0]!, foe(hid), 'gun')).toMatchObject({ ok: false });
     expect(foe(ok(s, fire()).state).hp).toBe(ENEMY.ghost.hp - 4);
   });
+  it('is driven out at once by a fire barrel beside it, but safe from the others', () => {
+    for (const leaves of ['fire', 'ice', 'water'] as const) for (const tall of [false, true]) {
+      const s = put(room([['ghost', 7, 4]], { crates: [{ ...crate(7, 4), tall }] }), 0, { inside: true });
+      s.barrels = [{ id: 'barrel:0', x: 6, y: 4, leaves }];
+      const { state, events } = ok(s, { type: 'attack', target: 'barrel:0', weapon: 'gun' });
+      if (leaves !== 'fire') {
+        expect(foe(state)).toMatchObject({ inside: true, x: 7, y: 4, hp: ENEMY.ghost.hp });
+        continue;
+      }
+      expect(foe(state).inside).toBeUndefined();
+      expect(state.crates.some((c) => c.x === foe(state).x && c.y === foe(state).y)).toBe(false);
+      expect(distance(foe(state), { x: 7, y: 4 })).toBeLessThanOrEqual(2);
+      expect(of(events, 'stance')).toMatchObject([{ now: 'appear' }]);
+      expect(previewAttack(state, state.players[0]!, foe(state), 'gun')).toMatchObject({ ok: true });
+      // Not one that is further away.
+      s.barrels = [{ id: 'barrel:0', x: 5, y: 4, leaves }];
+      expect(foe(ok(s, { type: 'attack', target: 'barrel:0', weapon: 'gun' }).state).inside).toBe(true);
+    }
+  });
   it('still comes for you where there are no crates', () => {
     expect(hp(end(end(room([['ghost', 9, 4]])).state).state)).toBe(20 - ENEMY.ghost.damage);
   });
