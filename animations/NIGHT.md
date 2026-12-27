@@ -13,6 +13,7 @@ Small things to take along:
 
 - The Animations page still shows the beetle's old roll. In the game it follows the red tiles since 27 December. Build the page again.
 - Try a fix for the Twins being kept running: `lab/loops.ts` can hit them for four turns or more without an answer in 41% of fights. Going after far players faster did not help. They are already the hardest boss for the simulated players, so it must not make a normal fight harder.
+- **The purple tiles that show where an enemy can attack** (`threatened()` in `src/engine/ai.ts`). The user, 27 December: "feel like I'm playing based off them but the enemies only end up moving 1 or 2 tiles so I'm hiding for no reason". First measure, for every kind in many simulated fights: how far it could go against how far it goes, and how often it attacks a player who stands on a purple tile, near its edge and well inside. Then compare the ways out: tiles where an attack is likely in full colour and barely possible ones faint, or only what it does on its very next turn, with attacks that take a turn to prepare told apart from ones that hit at once. It must never leave out a tile where somebody can be hit. Show nothing of their plans (the user's rule). Making enemies come further would change the difficulty: ask first.
 - The user said on 27 December to use more agents as and when needed, for this and other jobs.
 
 # The big animation check and fix
