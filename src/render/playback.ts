@@ -7,7 +7,7 @@ import { enrage, strike, THROWN } from './stunts';
 import type { UnitView, View } from './view';
 
 const STANCES: Partial<Record<Stance, string>> = {
-  burrow: 'Digs in', wake: 'Wakes up', sleep: 'Dozes off', angry: 'Angry!', calm: 'Calms down', flip: 'On its back', aside: 'Shield aside', hide: 'Hides', draw: 'Draws a blade', fetched: 'Got it back', dizzy: 'Dizzy', reload: 'Reloading',
+  burrow: 'Digs in', wake: 'Wakes up', sleep: 'Dozes off', angry: 'Angry!', calm: 'Calms down', flip: 'On its back', aside: 'Shield aside', hide: 'Hides', draw: 'Draws a blade', fetched: 'Got it back', reload: 'Reloading',
 };
 const ORDERS = { fire: 'Fire!', advance: 'Advance!', help: 'Fall in!' } as const;
 
@@ -250,6 +250,11 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
           break;
         }
         if (e.now === 'burrow' || e.now === 'surface' || e.now === 'wake') view.effects.dust(u.body.position.x - 0.5, u.body.position.z - 0.5, 0.7);
+        if (e.now === 'dizzy') {
+          // The same as being shoved into something, so it looks and is called the same.
+          await stun(view, e.id);
+          break;
+        }
         if (STANCES[e.now]) view.floatText(e.id, STANCES[e.now]!, '#ffd166');
         await view.wait(STANCES[e.now] ? 300 : 120);
         break;

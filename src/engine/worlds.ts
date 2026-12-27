@@ -42,7 +42,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   ghost: 'Drifts through anything, and it takes no damage while it hides in low cover, such as a coffin. It has to come out to attack, and a fire barrel exploding beside it drives it out.',
   knight: 'His shield blocks all damage from the front, and he faces the way he last walked. Get behind him, where he cannot strike, or shove the shield aside. Keep away for long and he runs with it down.',
   armour: 'Stands still until someone comes near or damages it, then swings a huge axe. Dozes off again if you stay away.',
-  beetle: 'Curls up, then rolls along the red diagonal, bouncing off crates and walls. A bounce that misses leaves it dizzy.',
+  beetle: 'Curls up, then rolls along the red diagonal, bouncing off crates and walls. If it bounces and hits nobody, it is stunned.',
   wasp: 'Flies in, stings in melee and flies off again. Aim where it will come in, or run after it.',
   snapper: 'Sits still unless it is left alone for long, but reels you in from 6 tiles away, if it can see you, and bites a turn later. Any damage makes it let go.',
   cinder: 'Leaves fire when it dies. One kind explodes beside you, so shove it back to its friends. The other trails fire.',
