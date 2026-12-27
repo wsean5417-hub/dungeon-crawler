@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const STORE = 'dungeon-sounds-real';
-let mine = { choices: {}, volume: 70 };
+let mine = { choices: {}, volume: 40 };
 try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.choices) mine = s; } catch { /* Nothing saved, or not allowed. */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch { /* Copying still works. */ } };
 const ALL = GROUPS.flatMap((g) => g.sounds);
