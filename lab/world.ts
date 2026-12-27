@@ -51,7 +51,7 @@ export function playWorld(seed: number, me: Omit<Recruit, 'id' | 'name'>, skill:
       if (s.status !== 'exploring') {
         if (s.round > TOO_LONG) out.stuck++;
         out.lost++;
-        run = loseLife(run);
+        run = loseLife(run, s);
         continue;
       }
     }

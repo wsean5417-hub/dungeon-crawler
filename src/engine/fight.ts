@@ -369,6 +369,9 @@ function alert(state: FightState, events: GameEvent[]): void {
 }
 
 function clearRoom(state: FightState, events: GameEvent[]): void {
+  // Whatever still has a burning fuse goes off at once, so it pays to stand clear before the last blow.
+  for (let due; (due = state.barrels.find((b) => b.fuse !== undefined)); ) explode(state, due, events);
+  if (state.players.every((p) => p.hp <= 0)) return lose(state, events);
   state.status = 'exploring';
   state.undo = [];
   state.grenades = [];

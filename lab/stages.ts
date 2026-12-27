@@ -27,7 +27,7 @@ for (let n = +first; Date.now() < end; n++) {
       const won = s.status === 'exploring';
       Object.assign(row, { enemies: enterRoom(run).enemies.length, before, after: s.players[0]!.hp, won, rounds: s.round, goal, met: s.goal?.status === 'won', stuck: s.round > TOO_LONG });
       if (!won) {
-        run = loseLife(run);
+        run = loseLife(run, s);
         console.log(JSON.stringify({ ...row, over: run.status === 'over' }));
         continue;
       }

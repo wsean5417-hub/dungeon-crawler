@@ -28,6 +28,8 @@ export interface Run {
   side?: Side | undefined;
   /** Whose enemies live here. The space station if left out. */
   world?: WorldId;
+  /** The team won this room, but went down with the last enemy. It stays won. */
+  beaten?: boolean;
   status: 'playing' | 'cleared' | 'over';
 }
 
@@ -130,6 +132,10 @@ export const goalRoom = (seed: number): number => dice(mix(seed, 106))(ROOMS);
 /** Sets up the room the run has reached. Trying a room again gives the same layout. */
 export function enterRoom(run: Run): FightState {
   const state = run.path[run.room] === 'boss' ? makeTest('plain', [], mix(run.seed, run.room), run.players, { boss: bossOf(run), level: run.threat ?? run.level, world: run.world }) : ordinary(run);
+  if (run.beaten) {
+    // Only the way out is left. What was dropped here is gone.
+    Object.assign(state, { enemies: [], status: 'exploring', goal: null });
+  }
   if (!isHarder(run.path[run.room]!) && run.room !== goalRoom(run.seed)) state.goal = null;
   state.players.forEach((p, i) => {
     p.hp = run.players[i]!.hp;
@@ -162,19 +168,21 @@ export function nextRoom(run: Run, fight: FightState): Run {
     return { ...p, hp: rested + bonus };
   });
   const earned = (run.earned ?? 0) + xpFor(run, fight);
-  if (run.room === ROOMS) return { ...run, players, earned, status: 'cleared' };
+  const { beaten: _, ...on } = run;
+  if (run.room === ROOMS) return { ...on, players, earned, status: 'cleared' };
   const chosen = fight.players.find((p) => p.leaving)?.leaving;
   const door = Math.max(0, fight.exits.findIndex((e) => e.id === chosen));
   // Two passages part ways: the room behind the upper one lies further up, so it is entered near its lower end, and the other way round.
   // A tile stays free between it and the other passage.
   const [upper, lower] = fight.exits;
   const side: Side | undefined = upper && lower && { near: door ? 'top' : 'bottom', most: lower.tiles[0]!.y - upper.tiles[0]!.y - 2 };
-  return { ...run, players, earned, side, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };
+  return { ...on, players, earned, side, room: run.room + 1, path: [...run.path, behind(run.seed, run.room)[door]!] };
 }
 
-/** Costs a life. The room starts again at the health it was entered with, or half if that is more, so that losing never pays. */
-export function loseLife(run: Run): Run {
+/** Costs a life. The room starts again at the health it was entered with, or half if that is more, so that losing never pays. `fight` is how it ended: with nobody left to fight, the room stays won. */
+export function loseLife(run: Run, fight?: FightState): Run {
   if (run.status !== 'playing') return run;
   const lives = run.lives - 1;
-  return { ...run, lives, players: run.players.map((p) => ({ ...p, hp: Math.max(p.hp, Math.ceil(statsFor(p.upgrades).hp / 2)) })), status: lives > 0 ? 'playing' : 'over' };
+  const beaten = fight && !fight.puzzle && !fight.enemies.length;
+  return { ...run, lives, ...(beaten && { beaten }), players: run.players.map((p) => ({ ...p, hp: Math.max(p.hp, Math.ceil(statsFor(p.upgrades).hp / 2)) })), status: lives > 0 ? 'playing' : 'over' };
 }

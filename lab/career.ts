@@ -55,7 +55,7 @@ for (let n = +first; Date.now() < end; n++) {
             row.lost++;
             if (run.room === ROOMS) row.bossLost++;
             row.stuck += +(s.round > TOO_LONG);
-            run = loseLife(run);
+            run = loseLife(run, s);
             continue;
           }
         }

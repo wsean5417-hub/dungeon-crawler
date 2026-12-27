@@ -24,6 +24,18 @@ describe('a run', () => {
     expect(leave(run, 20)).toBe(run);
   });
 
+  it('keeps a room won if the last enemy takes the player along, for one life', () => {
+    let run = startRun(9, solo);
+    while (run.room < ROOMS) run = leave(run, 20);
+    const fight = { ...enterRoom(run), status: 'lost' as const };
+    expect(loseLife(run, fight).beaten).toBeUndefined();
+    const after = loseLife(run, { ...fight, enemies: [], pickups: [{ x: 5, y: 5 }] });
+    expect(after).toMatchObject({ lives: LIVES - 1, status: 'playing', room: ROOMS, beaten: true });
+    expect(enterRoom(after)).toMatchObject({ status: 'exploring', enemies: [], pickups: [], goal: null });
+    expect(leave(after, 20)).toMatchObject({ status: 'cleared' });
+    expect(leave(after, 20).beaten).toBeUndefined();
+  });
+
   it('goes nowhere until the room has been left', () => {
     const run = startRun(9, solo);
     expect(nextRoom(run, enterRoom(run))).toBe(run);

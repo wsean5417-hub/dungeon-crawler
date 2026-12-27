@@ -250,6 +250,24 @@ describe('the Foreman', () => {
     expect(hp(stayed)).toBeLessThan(20);
     expect(stayed.barrels.some((b) => s.barrels.some((o) => o.id === b.id))).toBe(false);
   });
+  it('takes whoever stands by his burning barrels with him', () => {
+    const last = (at: number) => {
+      const s = put(end(room([['foreman', 9, 4]])).state, 0, { x: 5, y: 4, hp: 1, windup: null });
+      s.barrels = [{ id: 'b', x: at, y: 5, leaves: 'fire', fuse: 1 }];
+      return s;
+    };
+    const near = stand(last(4), 4, 4);
+    near.players[0]!.hp = 2;
+    const down = ok(near, slash());
+    expect(down.state).toMatchObject({ status: 'lost', enemies: [], barrels: [] });
+    expect(down.events.map((e) => e.type)).not.toContain('cleared');
+    const hurt = ok(stand(last(4), 4, 4), slash()).state;
+    expect(hurt.status).toBe('exploring');
+    expect(hp(hurt)).toBeLessThan(20);
+    const clear = ok(stand(last(12), 4, 4), slash()).state;
+    expect(clear).toMatchObject({ status: 'exploring', barrels: [] });
+    expect(hp(clear)).toBe(20);
+  });
   it('throws three in the second half', () => {
     expect(end(put(room([['foreman', 9, 4]]), 0, half('foreman'))).state.barrels).toHaveLength(3);
   });

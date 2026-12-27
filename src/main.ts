@@ -763,7 +763,7 @@ function record(before: FightState, after: FightState) {
     const best = settled.status === 'cleared' ? Math.max(saved.profile.best, run.level ?? 1) : saved.profile.best;
     keep({ profile: { ...saved.profile, best, earned: saved.profile.earned + xpFor(run, after) }, run: settled, fight: null });
   } else if (after.status === 'lost') {
-    settled = loseLife(run);
+    settled = loseLife(run, after);
     keep({ run: settled.status === 'over' ? null : settled, fight: null });
   } else keep({ run, fight: after });
 }
@@ -794,6 +794,7 @@ function goDown(fight: FightState) {
   }
   run = settled!;
   if (run.status === 'over') showPanel('Run over', `You reached ${run.room < ROOMS ? `room ${run.room + 1} of ${ROOMS}` : `the ${bossName(run)}`} in world ${run.level ?? 1}, the ${WORLDS[run.world ?? 'station'].name}. This run earned you ${run.earned ?? 0} XP, and you have ${xpOf(saved.profile)} to spend.`, 'over');
+  else if (run.beaten) showPanel('Won, but only just', `The last enemy is down, and so were you. You have ${count(run.lives, 'life', 'lives')} left. The room stays clear, so walk to the exit. Anything dropped on the floor is gone.`, 'retry');
   else showPanel('You went down', `${lasted} You have ${count(run.lives, 'life', 'lives')} left. The room starts again, and you go in with ${run.players[0]!.hp} health.`, 'retry');
 }
 
@@ -1178,7 +1179,7 @@ function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'ret
   $('panel-title').textContent = title;
   $('panel-text').textContent = text;
   $('howto').hidden = kind !== 'menu';
-  button('play-run').textContent = kind === 'retry' ? 'Try again' : kind === 'cleared' ? 'Next world' : kind === 'menu' && saved.run ? 'Carry on' : kind === 'test' ? 'Fight again' : kind === 'over' ? 'New run' : 'Start a run';
+  button('play-run').textContent = kind === 'retry' ? (run?.beaten ? 'Carry on' : 'Try again') : kind === 'cleared' ? 'Next world' : kind === 'menu' && saved.run ? 'Carry on' : kind === 'test' ? 'Fight again' : kind === 'over' ? 'New run' : 'Start a run';
   $('panel').hidden = false;
   $('shop').hidden = true;
   // What a player carries is settled when they enter a world.

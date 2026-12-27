@@ -478,6 +478,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         );
         break;
       case 'cleared':
+        view.mark([]);
         await view.openDoors();
         break;
       case 'goal':
