@@ -1,3 +1,9 @@
+# Tonight, in this order
+
+1. The player's model (last part of this file). First, because every animation of theirs has to be checked on the body they end up with.
+2. The big animation check and fix.
+3. The missing sounds.
+
 # The big animation check and fix
 
 Asked for on 27 December: "There are still a lot of animations that involve weird wrist or arm movements like the hammer smash for the foreman, and then lots of clipping through other objects like the wardens shield charge. Get these fixes lined up to be an overnight big test and fix."
@@ -63,3 +69,18 @@ Rules:
 - Loudness by kind, as in `spec.py`. The user found it very loud at first.
 
 Then into the testing area: `src/ui/soundlist.ts`, the packs in `public/sounds` and their upload, the cues in `src/ui/theatre.ts` (`Score`, `VOICED`, the "no sounds of its own yet" note), the credits, and the sounds page. Check with a run through every world that each one plays at the right moment, and nothing asks for a file that is not there.
+
+---
+
+# The player's model
+
+Asked for on 27 December: "Also throw in some work on the players model for tonight, make it higher res and more realistic."
+
+- **Keep who it is:** the rust-orange armoured spacesuit with the dark visor, the pale chest plates, the light on the chest and the pack on the back. Finer and more real, not somebody else. The user likes the mix of realism and clay, and dislikes goofy wrists.
+- **Shape:** proper proportions, and shoulders, elbows, knees, neck and waist that join up where there are gaps between blocks now. Real hands with fingers round the grips. Boots with soles. A helmet with a rim, a seal and a visor that reflects. Plates with edges and thickness, straps, buckles, hoses, seams and folds in the cloth.
+- **Surface:** more detail in the material: scratched paint with metal under it, worn edges, dirt in the creases, woven cloth, rubber, a little shine on the visor. Sharp when the camera is close, not only from above.
+- **Weapons too**, where they look rough beside the new body: sword, dagger, axe, handgun, shotgun, grenade.
+- **It still has to work with everything:** the joints (`rig.ts`), all weapon pairs, scorch marks and blood, being see-through, dying, up to four players in different colours later on.
+- **And run well:** measure triangles and frame time before and after with four players on screen, on the phone settings as well. A lighter version for far away if it needs one. The main cost must not be the download either.
+- Made in code, or from assets that may go into a game sold on Steam, with the source written down.
+- **To compare:** the old one stays in the testing area as a switch, Old and New body, until the user has chosen. Pictures of both from the front, side, back and close up, looked at before it goes on the link.
