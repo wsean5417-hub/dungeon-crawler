@@ -6,3 +6,4 @@ dist-e2e/
 
 # Not chosen from yet, and easily made again. See src/ui/soundlist.ts
 public/sounds/
+dist-ship/

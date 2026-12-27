@@ -12,6 +12,7 @@ import {
   GreaterDepth,
   InstancedBufferAttribute,
   InstancedMesh,
+  type Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -175,6 +176,15 @@ function healthBars(u: Player | Enemy): HTMLElement {
  * Draws the fight. It renders only when something has changed, so a player who is thinking costs
  * no GPU time or battery.
  */
+/** Something else that is drawn instead of a room: the ship. */
+export interface Aboard {
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  /** `now` is in ms and `dt` in seconds. True while it needs every frame. */
+  tick(now: number, dt: number): boolean;
+  resize(w: number, h: number): void;
+}
+
 export class View {
   readonly units = new Map<string, UnitView>();
   private readonly renderer: WebGLRenderer;
@@ -350,6 +360,7 @@ void main() {
     this.sizes.observe(canvas.parentElement!);
     canvas.addEventListener('webglcontextrestored', () => {
       this.set.surround(this.renderer);
+      if (this.aboard) this.aboard.scene.environment = this.glow;
       this.renderer.shadowMap.needsUpdate = true;
       this.invalidate();
     });
@@ -392,6 +403,26 @@ void main() {
   }
 
   /** Back to the game's own camera. */
+  /** Shows something else than the room, or the room again. */
+  board(set: Aboard | null): void {
+    if (this.aboard === set) return;
+    this.aboard = set;
+    set?.resize(this.width, this.height);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.shape = '';
+    this.resize();
+    this.invalidate();
+  }
+  private aboard: Aboard | null = null;
+  /** The light that comes from all sides, for whatever else is drawn here. */
+  get glow() {
+    return this.scene.environment;
+  }
+  /** The dark patch under somebody. */
+  get shade(): [Material, BufferGeometry] {
+    return [this.set.shade, this.set.shadeGeometry];
+  }
+
   refit(): void {
     this.placeCamera();
     this.frameUp();
@@ -427,6 +458,7 @@ void main() {
     }
     this.renderer.setPixelRatio(this.maxRatio);
     this.renderer.setSize(w, h, false);
+    this.aboard?.resize(w, h);
     for (const d of this.pins) d.size = null;
     this.frameUp();
     // Resizing wipes the canvas, so waiting for the next frame would show a blank flash.
@@ -466,6 +498,7 @@ void main() {
   }
 
   private draw(): void {
+    if (this.aboard) return this.renderer.render(this.aboard.scene, this.aboard.camera);
     this.placeLabels();
     this.renderer.render(this.scene, this.camera);
   }
@@ -542,6 +575,19 @@ void main() {
         this.tweens.delete(t);
         t.done();
       }
+    }
+    if (this.aboard) {
+      const since = this.lastFrame ? now - this.lastFrame : 0;
+      const busy = this.aboard.tick(now, Math.min(0.1, since / 1000)) || this.tweens.size > 0;
+      this.renderer.shadowMap.autoUpdate = false;
+      if (!this.blind) this.draw();
+      // Twelve poses a second are enough while nobody goes anywhere, but the camera drifts as well.
+      this.calm = Math.max(this.reducedMotion ? 80 : busy ? 0 : 30, this.rest);
+      this.watchSpeed(now, this.calm + 30);
+      this.stale = false;
+      if (busy) this.invalidate();
+      else this.rested();
+      return;
     }
     let fading = this.seeThrough();
     for (const { strip, light, lamps, way, usable } of this.doors) {

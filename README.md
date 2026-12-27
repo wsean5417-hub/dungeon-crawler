@@ -1,4 +1,6 @@
-# Dungeon Crawler
+# Faint Pulse
+
+Working title. The repository, the save key and the folder names still say dungeon crawler.
 
 A turn-based co-op dungeon crawler for the browser. Clear six rooms and a boss, then move on to a harder level with a new theme.
 
@@ -75,6 +77,7 @@ npm run dev
 - **Every enemy is slower than the player,** so keeping your distance and picking your ground pays off.
 - **Looks tell enemies apart.** Each `Nature` has its own model, so players can learn who does what. The game never explains it or says what comes next.
 - **Actions must be impossible to miss.** The count is in words beside the buttons, a kill announces its bonus action, End turn only lights up when no actions are left, and asks once more if some are.
+- **You live aboard a small ship between runs.** The menu is laid over it: whatever you pick, you walk there. The world your run is in hangs below. Code in `src/ship/`.
 - **Rules are learned on the way.** The start screen has one paragraph. Rooms give one tip each, and the full list is folded away.
 - **Restart button (T)** is for testing only. Remove it before release.
 - **Troopers either move or shoot each turn.** Doing both made killing them first the only good plan. The exception: a marksman who is hit in the open by someone behind cover goes round that cover for up to three turns, firing from the hip at half damage. Before, both stood still and traded shots. Sending him to cover instead made that worse, and making him move without firing gave him away for free. Hunters go round cover anyway.

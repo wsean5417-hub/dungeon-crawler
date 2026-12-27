@@ -2,8 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Dungeon Crawler</title>
-    <meta name="claude:search" content="A turn-based tactics game set in realistic rooms, seen from an angled 2.5D view. The player moves a space marine across a 10 by 8 tile grid and fights aliens and space troopers with a sword and a handgun. Early prototype of a dungeon crawler, similar in feel to Into the Breach or XCOM." />
+    <title>Faint Pulse</title>
+    <meta name="claude:search" content="Faint Pulse, a turn-based tactics game set in realistic rooms, seen from an angled 2.5D view. You live aboard a small ship and go down into seven worlds, room by room, with fights, puzzles and a boss at the end of each." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#14282c" />
     <link rel="icon" href="data:," />
@@ -65,6 +65,33 @@
       </section>
     </div>
     <div id="overlay">
+      <!-- The menu aboard the ship. The room is not drawn meanwhile. -->
+      <section id="aboard" aria-label="Main menu" hidden>
+        <svg class="rim" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path class="shell" fill-rule="evenodd" d="M-1 -1H101V101H-1ZM3 7Q50 -2.5 97 7Q101 50 97 93Q50 102.5 3 93Q-1 50 3 7Z" />
+          <path class="seal" d="M3 7Q50 -2.5 97 7Q101 50 97 93Q50 102.5 3 93Q-1 50 3 7Z" />
+        </svg>
+        <div id="ab-title">
+          <p id="ab-kicker" hidden></p>
+          <h1>Faint Pulse</h1>
+          <svg id="ab-pulse" viewBox="0 0 600 60" preserveAspectRatio="none" aria-hidden="true"><path /></svg>
+          <p id="ab-says"></p>
+        </div>
+        <dl id="ab-reads"></dl>
+        <nav id="ab-choices" aria-label="Where to">
+          <button id="ab-run" type="button">Continue</button>
+          <button id="ab-armoury" type="button"><span>Armoury</span> <b id="ab-xp"></b></button>
+          <button id="ab-friends" type="button">Friends</button>
+          <button id="ab-settings" type="button">Settings</button>
+          <button id="ab-stats" type="button">Stats</button>
+          <button id="ab-end" type="button" hidden>End this run</button>
+        </nav>
+        <section id="ab-side" aria-labelledby="ab-side-title" hidden>
+          <header><h1 id="ab-side-title"></h1><button id="ab-back" class="primary" type="button">Back</button></header>
+          <div id="ab-friends-page"><p>Nobody is answering yet. Soon you will be able to call up to three friends aboard with a code, and go down there together.</p></div>
+          <div id="ab-more"></div>
+        </section>
+      </section>
       <div id="panel">
         <h1 id="panel-title">Clear the ship</h1>
         <p id="panel-text">Six rooms and a boss, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.</p>
@@ -94,6 +121,7 @@
             <button id="play-testing" type="button">Testing area</button>
             <button id="test-xp" type="button">100 more XP</button>
             <button id="test-world" type="button">Skip to world 2</button>
+            <button id="test-menu" type="button">Start screen: new</button>
             <button id="test-moves" type="button">New animations: off</button>
             <button id="test-win" type="button">Win screen</button>
             <button id="test-endless" type="button">Endless</button>

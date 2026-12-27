@@ -1,0 +1,159 @@
+/** Where everything is aboard the ship, and how to walk there. Only numbers, so that it can be tested without drawing anything. */
+export interface Spot {
+  x: number;
+  z: number;
+}
+/** The lounge at the tail, the armoury a few steps down, and the cockpit above the door to the run. */
+export const DECKS = { lounge: 0, armoury: -0.9, cockpit: 0.6 };
+/** Steps go up along x, between two places. */
+const STEPS = [
+  { x0: -2.75, x1: -4.05, z0: 0.85, z1: 2.15, from: DECKS.armoury, to: DECKS.lounge },
+  { x0: 1.95, x1: 4, z0: -2.35, z1: -1.05, from: DECKS.armoury, to: DECKS.cockpit },
+];
+/** How high the floor is there. */
+export function floorAt(x: number, z: number): number {
+  for (const s of STEPS) {
+    const k = (x - s.x0) / (s.x1 - s.x0);
+    if (z > s.z0 && z < s.z1 && k >= 0 && k <= 1) return s.from + (s.to - s.from) * k;
+  }
+  return x < -4 ? DECKS.lounge : x >= 4 ? DECKS.cockpit : DECKS.armoury;
+}
+
+/** What nobody can walk through: middle, half as wide and half as deep. */
+export const FURNITURE: Record<string, [x: number, z: number, w: number, d: number]> = {
+  bar: [-5.25, -1.35, 0.95, 0.3],
+  robot: [-5.25, -2.05, 0.95, 0.35],
+  sofa: [-7.75, -1.98, 0.85, 0.32],
+  table: [-8.2, -0.95, 0.36, 0.36],
+  bunks: [-7.75, 2.02, 0.88, 0.36],
+  lockers: [-6.15, 2.1, 0.6, 0.24],
+  guns: [-2.1, -2.3, 1.5, 0.15],
+  bench: [0.4, -2.05, 1.0, 0.4],
+  crate: [1.45, 2.02, 0.38, 0.38],
+  crates: [-3.45, -0.55, 0.38, 0.38],
+  radio: [6.35, 0.8, 0.52, 0.52],
+  panel: [6.05, -1.85, 0.45, 0.12],
+  console: [8.15, 0, 0.3, 1],
+  seats: [7.15, 0, 0.35, 0.8],
+};
+
+/** Places to stand, and which way to look there: an angle, 0 along x and growing to the left. */
+export const SOUTH = -Math.PI / 2;
+export const NORTH = Math.PI / 2;
+interface Place extends Spot {
+  /** Which way to face, or null for whichever way they came. */
+  yaw: number | null;
+  /** Where one can go straight on to. */
+  to: string[];
+}
+const at = (x: number, z: number, yaw: number | null, ...to: string[]): Place => ({ x, z, yaw, to });
+/** The names with a number are the same place for a second, third and fourth player. */
+export const PLACES = {
+  tail: at(-7.6, 0.4, null, 'middle', 'airlock'),
+  middle: at(-5.7, 0.35, null, 'top'),
+  top: at(-4.25, 1.5, null, 'foot'),
+  foot: at(-2.45, 1.5, null, 'floor'),
+  floor: at(-1.3, 0.6, null, 'hall'),
+  hall: at(1.05, 0.55, null, 'below', 'ready'),
+  below: at(1.72, -0.75, null, 'step'),
+  step: at(1.95, -1.65, null, 'landing'),
+  landing: at(4.25, -1.65, null, 'deck'),
+  deck: at(5.0, -0.75, null),
+  ready: at(2.3, 0.95, 0),
+
+  airlock: at(-8.35, 0.4, 0),
+  door: at(2.75, 0.95, 0, 'ready'),
+  door2: at(2.35, 0.3, 0, 'hall'),
+  door3: at(2.35, 1.6, 0, 'hall'),
+  door4: at(3.0, 1.65, 0, 'ready'),
+  weapons: at(-2.1, -1.05, SOUTH, 'foot', 'floor'),
+  weapons2: at(-1.05, -1.3, NORTH, 'floor'),
+  weapons3: at(-3.05, -1.45, NORTH, 'weapons'),
+  weapons4: at(-0.75, -0.75, 2.2, 'floor'),
+  bench: at(0.0, -1.2, NORTH, 'floor', 'hall'),
+  bench2: at(0.85, -1.2, NORTH, 'hall', 'below'),
+  bench3: at(-0.6, -1.3, NORTH, 'floor'),
+  bench4: at(1.55, -0.6, 2.2, 'hall'),
+  bar: at(-5.25, -0.62, NORTH, 'middle'),
+  bar2: at(-4.55, -0.62, NORTH, 'middle'),
+  bar3: at(-5.95, -0.62, NORTH, 'middle'),
+  bar4: at(-4.6, 0.05, NORTH, 'middle', 'bar2'),
+  radio: at(5.5, 0.8, 0, 'deck'),
+  radio2: at(6.35, 1.55, NORTH, 'aft'),
+  radio3: at(6.35, 0.05, SOUTH, 'deck'),
+  radio4: at(5.55, 1.45, 0.4, 'radio', 'aft'),
+  aft: at(5.1, 1.55, null, 'deck', 'radio'),
+  panel: at(6.05, -1.35, NORTH, 'deck'),
+  panel2: at(5.35, -1.35, 0.9, 'deck', 'landing'),
+  panel3: at(6.75, -1.1, 2.4, 'deck'),
+  panel4: at(5.35, -0.55, 0.6, 'deck'),
+
+  // Only for passing the time.
+  sofa: at(-7.75, -1.45, SOUTH, 'couch'),
+  couch: at(-6.75, -0.75, null, 'middle', 'tail', 'sofa'),
+  crate: at(1.45, 1.5, NORTH, 'hall'),
+  window: at(4.75, 1.75, SOUTH, 'aft'),
+  admire: at(-1.35, -0.55, 2.1, 'floor'),
+  outside: at(-4.7, 0.95, -0.35, 'middle', 'top'),
+  bunk: at(-7.2, 1.05, SOUTH, 'tail', 'middle'),
+} satisfies Record<string, Place>;
+export type PlaceId = keyof typeof PLACES;
+export const placeOf = (id: PlaceId): Place => PLACES[id];
+
+const ways = new Map<PlaceId, Set<PlaceId>>();
+for (const [a, { to }] of Object.entries(PLACES) as [PlaceId, Place][]) for (const b of to as PlaceId[]) for (const [x, y] of [[a, b], [b, a]] as const) (ways.get(x) ?? ways.set(x, new Set()).get(x)!).add(y);
+const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+export const allWays = (): [PlaceId, PlaceId][] => [...ways].flatMap(([a, to]) => [...to].filter((b) => a < b).map((b): [PlaceId, PlaceId] => [a, b]));
+
+/** The shortest way from where somebody is to one of the places, without the place they are at. */
+export function wayTo(from: Spot, goal: PlaceId): Spot[] {
+  // They may be between two places, so they start from either end of the nearest stretch.
+  let start: PlaceId[] = [];
+  let near = Infinity;
+  for (const [a, b] of allWays()) {
+    const [p, q] = [placeOf(a), placeOf(b)];
+    const long = far(p, q) || 1;
+    const k = Math.max(0, Math.min(1, ((from.x - p.x) * (q.x - p.x) + (from.z - p.z) * (q.z - p.z)) / (long * long)));
+    const d = far(from, { x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k });
+    if (d < near - 1e-6) [near, start] = [d, [a, b]];
+  }
+  const cost = new Map<PlaceId, number>(start.map((s) => [s, far(from, placeOf(s))]));
+  const back = new Map<PlaceId, PlaceId>();
+  const open = new Set(start);
+  while (open.size) {
+    const now = [...open].reduce((a, b) => (cost.get(a)! <= cost.get(b)! ? a : b));
+    open.delete(now);
+    if (now === goal) break;
+    for (const next of ways.get(now) ?? []) {
+      const c = cost.get(now)! + far(placeOf(now), placeOf(next));
+      if (c >= (cost.get(next) ?? Infinity) - 1e-9) continue;
+      cost.set(next, c);
+      back.set(next, now);
+      open.add(next);
+    }
+  }
+  const out: Spot[] = [];
+  for (let p: PlaceId | undefined = goal; p; p = back.get(p)) out.unshift({ x: placeOf(p).x, z: placeOf(p).z });
+  if (out.length > 1 && far(from, out[0]!) < 0.05) out.shift();
+  return out;
+}
+export const lengthOf = (from: Spot, path: Spot[]): number => path.reduce((sum, p, i) => sum + far(i ? path[i - 1]! : from, p), 0);
+
+/** Where somebody is off to. This is all that has to be known about another player. */
+export type Errand = 'waiting' | 'armoury' | 'bench' | 'friends' | 'settings' | 'stats' | 'door' | 'gone';
+const FOR: Record<Exclude<Errand, 'waiting'>, PlaceId[]> = {
+  armoury: ['weapons', 'weapons2', 'weapons3', 'weapons4'],
+  bench: ['bench', 'bench2', 'bench3', 'bench4'],
+  friends: ['radio', 'radio2', 'radio3', 'radio4'],
+  settings: ['panel', 'panel2', 'panel3', 'panel4'],
+  stats: ['bar', 'bar2', 'bar3', 'bar4'],
+  door: ['door', 'door2', 'door3', 'door4'],
+  gone: ['airlock'],
+};
+export const IDLE: PlaceId[] = ['sofa', 'crate', 'window', 'admire', 'outside', 'floor', 'hall', 'bar', 'bunk', 'middle'];
+/** Where to go for that: the first place nobody else has. */
+export function placeFor(errand: Errand, taken: ReadonlySet<PlaceId>, dice: () => number, not?: PlaceId): PlaceId {
+  if (errand !== 'waiting') return FOR[errand].find((p) => !taken.has(p)) ?? FOR[errand][0]!;
+  const free = IDLE.filter((p) => !taken.has(p) && p !== not);
+  return free[Math.floor(dice() * free.length)] ?? 'floor';
+}

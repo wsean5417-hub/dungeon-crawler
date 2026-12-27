@@ -34,9 +34,19 @@ export class Shop {
     private readonly leave: () => void,
   ) {}
 
-  open(profile: Profile): void {
+  /** Only one half of it, or everything if this is null. */
+  private part: 'weapons' | 'upgrades' | null = null;
+  /** Why nothing can be changed now, or nothing if it can. */
+  private shut = '';
+  /** Goes to the other half. */
+  turn: ((part: 'weapons' | 'upgrades') => void) | null = null;
+
+  open(profile: Profile, part: 'weapons' | 'upgrades' | null = null, shut = ''): void {
+    // Going from one half to the other does not end the visit, so there is still a way back.
+    if (!part || !this.part || part === this.part) this.past = [];
     this.profile = profile;
-    this.past = [];
+    this.part = part;
+    this.shut = shut;
     this.draw();
     this.box.querySelector('.goods')!.scrollTop = 0;
     this.box.querySelector<HTMLElement>('#shop-done')!.focus({ preventScroll: true });
@@ -59,7 +69,7 @@ export class Shop {
     const { profile: p } = this;
     const top = this.box.querySelector('.goods')?.scrollTop ?? 0;
     const head = el('header');
-    const title = el('h1', '', 'Shop');
+    const title = el('h1', '', this.part ? 'Armoury' : 'Shop');
     const purse = el('b', 'xp', `${xpOf(p)} XP`);
     purse.setAttribute('role', 'status');
     const undo = this.button('shop-undo', 'Undo', () => this.show(this.past.pop()!, 'shop-undo'));
@@ -69,12 +79,19 @@ export class Shop {
     head.append(title, purse, undo, done);
 
     const goods = el('div', 'goods');
-    goods.append(
-      ...WEAPONS.map(({ title, items }) => this.group(title, items.map((i) => this.item(i)))),
+    if (this.shut) goods.append(el('p', 'note', this.shut));
+    if (this.part !== 'upgrades') goods.append(...WEAPONS.map(({ title, items }) => this.group(title, items.map((i) => this.item(i)))));
+    if (this.part !== 'weapons') goods.append(
       el('p', 'note', `Each upgrade makes the next one 5 XP dearer. The next costs ${upgradePrice(p.upgrades)} XP.`),
       ...GROUPS.map(({ title, ids }) => this.group(title, ids.filter((id) => suits(id, kitOf(p)) || (p.upgrades[id] && !UPGRADES[id].needs)).map((id) => this.upgrade(id)))),
     );
-    this.box.replaceChildren(head, goods);
+    const tabs = el('div', 'tabs');
+    if (this.part) for (const [part, name] of [['weapons', 'Weapons'], ['upgrades', 'Upgrades']] as const) {
+      const b = this.button(`shop-${part}`, name, () => this.turn?.(part));
+      b.setAttribute('aria-pressed', String(part === this.part));
+      tabs.append(b);
+    }
+    this.box.replaceChildren(head, ...(this.part ? [tabs] : []), goods);
     goods.scrollTop = top;
   }
 
@@ -118,7 +135,7 @@ export class Shop {
       : this.button(id, `${itemPrice(item as Item)} XP`, () => this.set(buyItem(this.profile, item as Item), id));
     if (mine) b.setAttribute('aria-pressed', String(held));
     // Only grenades can be left behind.
-    b.disabled = mine ? held && item !== 'grenades' : xpOf(p) < itemPrice(item as Item);
+    b.disabled = !!this.shut || (mine ? held && item !== 'grenades' : xpOf(p) < itemPrice(item as Item));
     b.setAttribute('aria-label', `${NAMES[item]}: ${b.textContent}`);
     // Without the name, which is right above it.
     return this.row(NAMES[item], ABOUT[item === 'grenades' ? 'grenade' : item].replace(/^[^:]+: (.)/, (_, c: string) => c.toUpperCase()), b);
@@ -130,7 +147,7 @@ export class Shop {
     const has = p.upgrades[id] ?? 0;
     const why = cannotBuy(p, id);
     const b = this.button(`buy-${id}`, why && why !== 'Not enough XP' ? why : `${upgradePrice(p.upgrades)} XP`, () => this.set(buy(this.profile, id), `buy-${id}`));
-    b.disabled = why !== null;
+    b.disabled = !!this.shut || why !== null;
     b.setAttribute('aria-label', `${name}: ${why === 'Not enough XP' ? `${upgradePrice(p.upgrades)} XP, not enough` : (why ?? `buy for ${upgradePrice(p.upgrades)} XP`)}`);
     return this.row(name, about, b, [has, max]);
   }

@@ -1,0 +1,260 @@
+/** Somebody aboard. Goes where they are told, and finds something to do when nobody tells them anything. */
+import { type BufferGeometry, Mesh, Object3D, type Material } from 'three';
+import { Pose } from '../render/pose';
+import { realUnit, realWeapon } from '../render/real';
+import { between, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
+import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, EASY, idles, type Kit, SEATED } from './acts';
+import { type Errand, floorAt, lengthOf, placeFor, type PlaceId, placeOf, type Spot, wayTo } from './plan';
+
+const FPS = 12;
+/** Tiles a second, just strolling. */
+const STROLL = 1.25;
+const soft = (k: number) => k * k * (3 - 2 * k);
+
+export class Mate {
+  readonly body = new Object3D();
+  readonly shadow: Mesh;
+  private readonly model: Mesh;
+  private readonly pose = new Pose('person');
+  private readonly grenade: Mesh;
+  x = -5.7;
+  z = 0.35;
+  yaw = SOUTH_WEST;
+  errand: Errand = 'waiting';
+  /** Where they stand, or are on their way to. */
+  place: PlaceId = 'middle';
+  private path: Spot[] = [];
+  private speed = STROLL;
+  private there: (() => void)[] = [];
+  private stepped = 0;
+  private held = 0;
+  private act: Act | null = null;
+  private since = 0;
+  private last: Act | null = null;
+  private waits = 0;
+  private from: Numbers | null = null;
+  private blend = 1;
+  private shown: Numbers | null = null;
+  private frame = -1;
+  private clock = 0;
+  /** Another pose instead of everything else, such as arms out. */
+  private hold: Stance | null = null;
+  /** Something to do as soon as they stand still. */
+  private next: Act | null = null;
+
+  constructor(private kit: Kit, shade: Material, shadeShape: BufferGeometry, private readonly dice: () => number, private readonly still: boolean) {
+    this.model = new Mesh(realUnit('player', kit.melee, kit.gun), this.pose.material);
+    this.model.receiveShadow = true;
+    this.pose.held = true;
+    this.shadow = new Mesh(shadeShape, shade);
+    this.shadow.renderOrder = 1;
+    this.grenade = new Mesh(realWeapon('grenade'), undefined);
+    this.grenade.matrixAutoUpdate = false;
+    this.grenade.visible = false;
+    this.body.add(this.model, this.grenade);
+    this.put();
+  }
+  /** Its look, for what a hand holds. */
+  set solid(m: Material) {
+    this.grenade.material = m;
+  }
+  get walking(): boolean {
+    return this.path.length > 0;
+  }
+  get carried(): Kit {
+    return this.kit;
+  }
+
+  carry(kit: Kit): void {
+    if (kit.melee !== this.kit.melee || kit.gun !== this.kit.gun) {
+      this.model.geometry = realUnit('player', kit.melee, kit.gun);
+      // Its joints may be elsewhere.
+      this.from = this.shown = null;
+      this.blend = 1;
+      this.frame = -1;
+    }
+    this.kit = kit;
+  }
+
+  /** Off they go. Done when they are there. `quick` is for somebody who is waiting to see it. */
+  send(errand: Errand, taken: ReadonlySet<PlaceId>, quick = false): Promise<void> {
+    if (errand === this.errand && errand !== 'waiting' && !this.walking) return Promise.resolve();
+    this.errand = errand;
+    this.place = placeFor(errand, taken, this.dice, this.place);
+    this.path = wayTo(this, this.place);
+    const long = lengthOf(this, this.path);
+    this.speed = quick ? Math.max(2.4, long / 2) : STROLL;
+    this.begin(null);
+    this.hold = null;
+    this.waits = 0;
+    for (const done of this.there.splice(0)) done();
+    if (!long || (this.still && errand !== 'waiting')) this.arrive();
+    if (!this.path.length) return Promise.resolve();
+    return new Promise((done) => this.there.push(done));
+  }
+  /** There at once. */
+  arrive(): void {
+    const { x, z, yaw } = placeOf(this.place);
+    Object.assign(this, { x, z, yaw: yaw ?? this.yaw });
+    this.path = [];
+    this.settle();
+  }
+  private settle(): void {
+    this.begin(null);
+    this.hold = this.errand === 'armoury' && this.place === 'weapons' ? ARMS_OUT : this.errand === 'bench' ? SEATED : this.errand === 'door' ? ARMED : null;
+    for (const done of this.there.splice(0)) done();
+  }
+  /** Something particular, now or once they are there. */
+  play(act: Act): void {
+    this.next = act;
+  }
+  private begin(act: Act | null): void {
+    this.act = act;
+    this.since = 0;
+    this.from = this.shown;
+    this.blend = this.from ? 0 : 1;
+  }
+
+  /** `others` are the ones not to walk into. */
+  tick(dt: number, others: Mate[]): void {
+    this.clock += dt;
+    this.since += dt;
+    this.blend = Math.min(1, this.blend + dt * 4);
+    if (this.path.length) this.walk(dt, others);
+    else {
+      const { yaw } = placeOf(this.place);
+      if (yaw !== null) this.turn(yaw, dt * 6);
+      this.pass(dt);
+    }
+    this.put();
+    const f = Math.floor(this.clock * FPS);
+    if (f !== this.frame) {
+      this.frame = f;
+      this.show();
+    }
+    this.pose.update(this.clock * 1000, dt, this.x, this.z, this.yaw);
+  }
+
+  private walk(dt: number, others: Mate[]): void {
+    let go = this.speed * dt;
+    const to = this.path[0]!;
+    const heading = Math.atan2(to.z - this.z, to.x - this.x);
+    // Lets somebody pass who is right in front, but not for ever.
+    const blocked = others.some((o) => {
+      const [x, z] = [o.x - this.x, o.z - this.z];
+      const d = Math.hypot(x, z);
+      return d < 0.62 && x * Math.cos(heading) + z * Math.sin(heading) > d * 0.5;
+    });
+    if (blocked && this.held < 1.2) {
+      this.held += dt;
+      return;
+    }
+    if (!blocked) this.held = Math.max(0, this.held - dt);
+    while (go > 0 && this.path.length) {
+      const p = this.path[0]!;
+      const d = Math.hypot(p.x - this.x, p.z - this.z);
+      const k = Math.min(1, go / (d || 1));
+      this.x += (p.x - this.x) * k;
+      this.z += (p.z - this.z) * k;
+      this.stepped += Math.min(go, d);
+      go -= d;
+      if (k >= 1) this.path.shift();
+    }
+    this.turn(-heading, dt * 10);
+    if (!this.path.length) this.settle();
+  }
+  private turn(yaw: number, much: number): void {
+    const by = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw));
+    this.yaw += Math.sign(by) * Math.min(Math.abs(by), much * Math.max(0.25, Math.min(1, Math.abs(by) * 2)));
+  }
+
+  /** Finds something to do. */
+  private pass(dt: number): void {
+    if (this.next) {
+      this.begin(this.next);
+      this.next = null;
+      return;
+    }
+    if (this.act) {
+      if (this.since > this.act.beats.at(-1)![0]) {
+        this.last = this.act;
+        // Whatever comes next starts from here.
+        this.begin(null);
+        this.waits = 0.4 + this.dice() * 1.2;
+      }
+      return;
+    }
+    if (this.hold || this.still) return;
+    this.waits -= dt;
+    if (this.waits > 0) return;
+    const busy = this.errand !== 'waiting' ? BUSY[this.place] : undefined;
+    const all = busy ?? idles(this.errand === 'waiting' ? this.place : null, this.kit);
+    // Never the same twice running.
+    const fresh = all.filter((a) => a.beats !== this.last?.beats);
+    const from = fresh.length ? fresh : all;
+    this.begin(from[Math.floor(this.dice() * from.length)]!);
+    this.wandered++;
+  }
+  /** How many things they have done since they got there. After a few they go somewhere else: see `ship.ts`. */
+  wandered = 0;
+
+  private put(): void {
+    const y = floorAt(this.x, this.z);
+    this.body.position.set(this.x, y, this.z);
+    this.body.rotation.y = this.yaw;
+    this.shadow.position.set(this.x, y + 0.03, this.z);
+  }
+
+  /** Feet stay where they are put down, on steps as well. */
+  private gait(): Stance {
+    const long = this.speed > 1.8 ? 1.5 : 1.05;
+    const [fx, fz] = [Math.cos(this.yaw), -Math.sin(this.yaw)];
+    const here = floorAt(this.x, this.z);
+    const foot = (late: number): [number, number, number, number] => {
+      const p = (((this.stepped / long + late) % 1) + 1) % 1;
+      const down = p < 0.5;
+      const reach = (down ? 0.25 - p : p - 0.75) * long;
+      const step = floorAt(this.x + fx * reach, this.z + fz * reach) - here;
+      return [reach, Math.max(-0.12, Math.min(0.24, step)) + (down ? 0 : Math.sin((p - 0.5) * 2 * Math.PI) * 0.13), 0, down ? Math.max(0, p - 0.34) * 3 : 0.5 * (1 - (p - 0.5) * 2)];
+    };
+    const [R, L] = [foot(0), foot(0.5)];
+    const swing = (R[0] / long) * (this.speed > 1.8 ? 0.95 : 0.7);
+    const bent = this.speed > 1.8 ? 0.13 : 0;
+    const arm = (k: number, s: number): Stance['R'] => ({ p: [0.09 - k * 0.5, 0.68 + bent + Math.abs(k) * 0.12, 0.3 * s], way: [0.45 - k, -0.9 + bent * 4, 0], edge: [0.9, 0.45 - k, 0] });
+    return { ...EASY, footR: R, footL: L, turn: (L[0] - R[0]) * 0.2, twist: (R[0] - L[0]) * 0.3, lean: this.speed > 1.8 ? 0.13 : 0.04, hip: [0, -0.02 - Math.abs(R[0]) * 0.12, 0], R: arm(swing, 1), L: arm(-swing, -1) };
+  }
+
+  private show(): void {
+    const sk = skeletonOf(this.model.geometry);
+    const { rig } = this.pose;
+    if (!sk || !rig) return;
+    const rest = restOf(sk);
+    const pose = (s: Stance) => stand(sk, rest, s === ARMED ? s : { ...EASY, ...s });
+    let n: Numbers;
+    if (this.path.length) n = pose(this.gait());
+    else if (this.act) n = sample(this.act.beats, this.since, pose, pose(this.hold ?? EASY));
+    else n = pose(this.hold ?? EASY);
+    if (this.from && this.blend < 1) n = between(this.from, n, soft(this.blend), new Float64Array(n));
+    rig.set(sk, n);
+    this.shown = new Float64Array(n);
+    this.grenade.visible = !!this.act?.grenade && this.since > 0.3 && this.since < 4.9;
+    if (this.grenade.visible) this.grenade.matrix.copy(rig.holds.R);
+  }
+
+  dispose(): void {
+    this.body.removeFromParent();
+    this.shadow.removeFromParent();
+    this.pose.material.dispose();
+    this.pose.depth?.dispose();
+  }
+}
+const SOUTH_WEST = -2.2;
+
+function sample(beats: Beat[], t: number, pose: (s: Stance) => Numbers, first: Numbers): Numbers {
+  const i = beats.findIndex(([at]) => at >= t);
+  if (i < 0) return pose(beats.at(-1)![1]);
+  const [at, s] = beats[i]!;
+  const [was, before] = i ? [beats[i - 1]![0], pose(beats[i - 1]![1])] : [0, first];
+  const to = pose(s);
+  return between(before, to, soft((t - was) / (at - was || 1)), new Float64Array(to));
+}

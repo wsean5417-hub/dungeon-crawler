@@ -1,0 +1,185 @@
+/** The weapon wall, and the two arms on a rail in front of it that bring what you pick and take back what you had. */
+import { type Material, Mesh, type MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
+import { forge, realWeapon } from '../render/real';
+import { DECKS, placeOf } from './plan';
+import { robotArm } from './set';
+import type { Kit } from './acts';
+
+export type Piece = 'sword' | 'dagger' | 'axe' | 'handgun' | 'shotgun' | 'grenade';
+const WALL = { x: -2.1, y: DECKS.armoury, z: -2.3 };
+/** Where each hangs: along the wall, how high, how it is tilted and how large. */
+const SLOTS: Record<Piece, [x: number, y: number, tilt: number, size: number][]> = {
+  axe: [[-1.22, 1.05, 0.1, 0.72]], sword: [[-0.38, 1.05, 0.1, 0.7]], dagger: [[0.72, 1.07, 0.15, 0.85]],
+  handgun: [[-1.2, 0.6, 0, 0.95]], shotgun: [[-0.4, 0.6, 0, 0.8]], grenade: [[0.72, 0.52, 0, 1.1], [0.94, 0.52, 0, 1.1], [1.16, 0.52, 0, 1.1]],
+};
+const RAIL = { y: DECKS.armoury + 1.86, z: WALL.z + 0.75 };
+const X = new Vector3(1, 0, 0);
+const v = Array.from({ length: 5 }, () => new Vector3());
+
+class RobotArm {
+  readonly group = new Object3D();
+  private readonly base: Mesh;
+  private readonly upper: Mesh;
+  private readonly lower: Mesh;
+  readonly holds: Mesh;
+  /** Where its claw is, and where it is going. */
+  readonly at = new Vector3();
+  readonly goal = new Vector3();
+  private rail: number;
+  private readonly tilt = new Quaternion();
+
+  constructor(readonly side: 1 | -1, solid: Material) {
+    const piece = (parts: Parameters<typeof forge>[0]) => {
+      const m = new Mesh(forge(parts), solid);
+      m.receiveShadow = true;
+      this.group.add(m);
+      return m;
+    };
+    this.base = piece(robotArm.base());
+    this.upper = piece(robotArm.upper());
+    this.lower = piece(robotArm.lower());
+    this.holds = new Mesh(undefined, solid);
+    this.holds.visible = false;
+    this.group.add(this.holds);
+    this.rail = WALL.x + side * 1.15;
+    this.goal.copy(this.home);
+    this.at.copy(this.home);
+  }
+  /** Out of the way. */
+  get home(): Vector3 {
+    return new Vector3(WALL.x + this.side * 1.2, DECKS.armoury + 1.38, WALL.z + 0.95);
+  }
+  take(what: Piece | null): void {
+    this.holds.visible = what !== null;
+    if (what) this.holds.geometry = realWeapon(what);
+  }
+  tick(now: number, dt: number): boolean {
+    const far = this.at.distanceTo(this.goal);
+    this.at.lerp(this.goal, 1 - Math.exp(-dt * 9));
+    // Never quite still, like anything held by motors.
+    const hum = Math.sin(now * 1.3 + this.side) * 0.012;
+    const end = v[0]!.copy(this.at).setY(this.at.y + hum);
+    this.rail += (Math.max(WALL.x - 1.45, Math.min(WALL.x + 1.45, end.x + this.side * 0.16)) - this.rail) * (1 - Math.exp(-dt * 7));
+    this.base.position.set(this.rail, RAIL.y, RAIL.z);
+    const from = v[1]!.set(this.rail, RAIL.y - 0.08, RAIL.z);
+    const [a, b] = robotArm.long;
+    const way = v[2]!.subVectors(end, from);
+    const d = Math.max(0.12, Math.min(way.length(), (a + b) * 0.995));
+    way.normalize();
+    const x = (a * a - b * b + d * d) / (2 * d);
+    // The elbow goes outwards and up.
+    const out = v[3]!.set(this.side, 0.5, 0.25);
+    out.addScaledVector(way, -out.dot(way)).normalize();
+    const elbow = v[4]!.copy(from).addScaledVector(way, x).addScaledVector(out, Math.sqrt(Math.max(0, a * a - x * x)));
+    this.upper.position.copy(from);
+    this.upper.quaternion.setFromUnitVectors(X, out.subVectors(elbow, from).normalize());
+    this.lower.position.copy(elbow);
+    this.lower.quaternion.setFromUnitVectors(X, out.copy(from).addScaledVector(way, d).sub(elbow).normalize());
+    this.holds.position.copy(from).addScaledVector(way, d).y -= 0.03;
+    this.holds.quaternion.setFromAxisAngle(v[2]!.set(0, 0, 1), this.side < 0 ? 0.5 : Math.PI - 0.35).premultiply(this.tilt.setFromAxisAngle(v[2]!.set(0, 1, 0), -0.25 * this.side + hum * 6));
+    return far > 0.02;
+  }
+}
+
+export class Armoury {
+  readonly group = new Object3D();
+  private readonly wall = new Map<Piece, Mesh[]>();
+  private readonly arms: [RobotArm, RobotArm];
+  private readonly dark: MeshStandardMaterial;
+  private kit: Kit = { melee: 'sword', gun: 'handgun', grenades: false };
+  private owned: ReadonlySet<Piece> = new Set();
+  private busy = 0;
+
+  constructor(private readonly solid: MeshStandardMaterial) {
+    this.dark = solid.clone();
+    this.dark.onBeforeCompile = solid.onBeforeCompile;
+    this.dark.color.set(0x2a3440);
+    for (const [piece, slots] of Object.entries(SLOTS) as [Piece, (typeof SLOTS)[Piece]][]) {
+      this.wall.set(piece, slots.map(([x, y, tilt, size]) => {
+        const m = new Mesh(realWeapon(piece), solid);
+        m.position.set(WALL.x + x, WALL.y + y, WALL.z + 0.12);
+        m.rotation.z = tilt;
+        m.scale.setScalar(size);
+        m.receiveShadow = true;
+        this.group.add(m);
+        return m;
+      }));
+    }
+    this.arms = [new RobotArm(-1, solid), new RobotArm(1, solid)];
+    this.group.add(...this.arms.map((a) => a.group));
+  }
+
+  /** What is on the wall: yours, not bought yet, or an empty place because it is in somebody's hands. */
+  stock(kit: Kit, owned: ReadonlySet<Piece>): void {
+    this.kit = kit;
+    this.owned = owned;
+    for (const [piece, meshes] of this.wall) {
+      const held = this.arms.some((a) => a.holds.visible && a.holds.geometry === realWeapon(piece));
+      const gone = piece !== 'grenade' && (piece === kit.melee || piece === kit.gun || held);
+      meshes.forEach((m, i) => {
+        m.visible = !gone && !(piece === 'grenade' && kit.grenades && i < 2);
+        m.material = owned.has(piece) ? this.solid : this.dark;
+      });
+    }
+  }
+  private slot(piece: Piece): Vector3 {
+    const [x, y] = SLOTS[piece][0]!;
+    return new Vector3(WALL.x + x, WALL.y + y + 0.12, WALL.z + 0.4);
+  }
+  /** One of the hands of whoever is on the platform. They face the camera, so their right is on its left. */
+  private hand(side: 1 | -1): Vector3 {
+    const { x, z } = placeOf('weapons');
+    return new Vector3(x + side * 0.6, DECKS.armoury + 1.18, z + 0.02);
+  }
+
+  /** While somebody is there, the arms offer what they own and do not carry. */
+  offer(on: boolean): void {
+    if (this.busy) return;
+    const spare = (['axe', 'dagger', 'sword', 'shotgun', 'handgun'] as const).filter((p) => this.owned.has(p) && p !== this.kit.melee && p !== this.kit.gun);
+    const melee = spare.find((p) => SLOTS[p][0]![1] > 0.8);
+    const gun = spare.find((p) => SLOTS[p][0]![1] < 0.8);
+    this.arms.forEach((a, i) => {
+      const what = on ? (i ? melee : gun) : undefined;
+      a.take(what ?? null);
+      a.goal.copy(on && what ? new Vector3(WALL.x + a.side * 1.0, DECKS.armoury + 1.42, WALL.z + 1.35) : a.home);
+    });
+    this.stock(this.kit, this.owned);
+  }
+
+  /** Brings it to the hand it goes in. `swap` is called as it arrives, and what was there goes back to the wall. */
+  async bring(what: Piece, wait: (ms: number) => Promise<unknown>, swap: () => void): Promise<void> {
+    const mine = ++this.busy;
+    const old = what === 'grenade' ? null : SLOTS[what][0]![1] > 0.8 ? this.kit.melee : this.kit.gun;
+    // The gun is in the right hand.
+    const side = what === 'handgun' || what === 'shotgun' || what === 'grenade' ? -1 : 1;
+    const arm = this.arms[side < 0 ? 0 : 1];
+    const late = () => mine !== this.busy;
+    if (!arm.holds.visible || arm.holds.geometry !== realWeapon(what)) {
+      arm.take(null);
+      arm.goal.copy(this.slot(what));
+      await wait(380);
+      if (late()) return swap();
+      arm.take(what);
+      this.stock(this.kit, this.owned);
+    }
+    arm.goal.copy(this.hand(side));
+    await wait(430);
+    swap();
+    if (late()) return;
+    arm.take(old && old !== what ? old : null);
+    if (old && old !== what) arm.goal.copy(this.slot(old));
+    await wait(420);
+    if (late()) return;
+    arm.take(null);
+    this.busy = 0;
+    this.offer(true);
+  }
+  /** Whatever they were at is done. */
+  stop(): void {
+    this.busy = 0;
+  }
+  tick(now: number, dt: number): boolean {
+    const [a, b] = this.arms.map((arm) => arm.tick(now, dt));
+    return !!a || !!b;
+  }
+}

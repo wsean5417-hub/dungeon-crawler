@@ -17,6 +17,7 @@ import { runReport, statsPage } from './ui/ledger';
 import { goalHint, goalText, puzzleHint, roomName, SIGNS } from './ui/doors';
 import { keeps, load, type Save, store, watchOthers } from './ui/save';
 import type { PuzzleKind } from './engine/types';
+import { Home, kitText } from './ui/aboard';
 import { Shop } from './ui/shop';
 import { nextTip } from './ui/tips';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, starOf, Tour } from './ui/testing';
@@ -28,6 +29,8 @@ import { CHOSEN, prepare, trying, tryOut } from './render/moves/chosen';
 import { endStance, flow } from './render/moves/act';
 import { playEvents } from './render/playback';
 import { type Spot, View } from './render/view';
+import * as acts from './ship/acts';
+import { Ship } from './ship/ship';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (id: string) => $<HTMLButtonElement>(id);
@@ -54,6 +57,27 @@ const SAMPLE: Tally = { taken: 412, biggest: 26, turns: 540, rooms: 49, seconds:
 /** What becomes of the run once the room on screen has been left or lost. Decided and saved at once, and shown after the animations. */
 let settled: Run | null = null;
 let shop: Shop;
+/** The menu aboard the ship, or null with the old start screen. */
+let home: Home | null = null;
+let ship: Ship;
+const MENU = 'dungeon-crawler-menu';
+const PLACE = 'dungeon-crawler-place';
+/** Browsers that keep nothing answer null. */
+const recall = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const remember = (key: string, value: string): boolean => {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+};
 /** The hint asked for in a puzzle room, until the next push or turn. */
 let told: { stand: Vec; at: Vec } | null = null;
 let practice: ScenarioId = 'hard';
@@ -354,23 +378,45 @@ function init() {
     tour.resized();
   }).observe($('stage'));
 
-  shop = new Shop($('shop'), saved.profile, (profile) => keep({ profile }), () => {
+  shop = new Shop($('shop'), saved.profile, (profile) => {
+    keep({ profile });
+    home?.changed(profile);
+  }, () => {
+    if (home?.open) return home.back();
     $('shop').hidden = true;
     $('panel').hidden = false;
     if (saved.run?.status === 'cleared') showCleared(saved.run);
     else showMenu();
   });
-  button('play-stats').onclick = () => {
+  const openStats = () => {
     $('panel').hidden = true;
     $('stats').hidden = false;
     $('stats-all').replaceChildren(...statsPage(saved.profile.tally, saved.profile.best));
     $('stats-all').scrollTop = 0;
     button('stats-done').focus({ preventScroll: true });
   };
+  button('play-stats').onclick = openStats;
   button('stats-done').onclick = () => {
+    if (home?.open) return home.back();
     $('stats').hidden = true;
     $('panel').hidden = false;
     button('play-stats').focus({ preventScroll: true });
+  };
+  // For testing only: the old start screen, until the new one has been chosen.
+  const old = recall(MENU) === 'old' || (import.meta.env.MODE === 'e2e' && recall(MENU) !== 'new');
+  if (!old) {
+    ship = new Ship(view.reducedMotion, ...view.shade);
+    home = new Home(ship, shop, { run: play, stats: openStats });
+    button('ab-end').onclick = () => {
+      if (sure('ab-end', 'Lose this run?')) return;
+      keep({ run: null, fight: null });
+      showMenu();
+    };
+  }
+  button('test-menu').textContent = `Start screen: ${old ? 'old' : 'new'}`;
+  button('test-menu').onclick = () => {
+    if (remember(MENU, old ? 'new' : 'old')) location.reload();
+    else button('test-menu').textContent = 'This browser keeps nothing';
   };
   watchOthers(() => {
     // Two at once would undo each other's progress, so the one in front starts again from what was saved last.
@@ -436,12 +482,55 @@ function play() {
   if (!fight) showTitle(now);
 }
 
+/** Lets go of the ship, because a room is about to be shown. */
+function ashore() {
+  if (!home?.open) return;
+  home.hide();
+  $('app').classList.remove('aboard');
+  view.board(null);
+}
+/** The ship, with these words on the visor. */
+function aboard(kicker: string, says: string) {
+  const now = saved.run;
+  const { profile } = saved;
+  if (now?.world) remember(PLACE, now.world);
+  const last = recall(PLACE);
+  const world = now?.world ?? (WORLD_IDS.includes(last as WorldId) ? (last as WorldId) : 'station');
+  const me = now?.status === 'playing' ? (saved.fight ?? now).players[0] : undefined;
+  const hp = me && 'hp' in me && typeof me.hp === 'number' ? me.hp : null;
+  const most = me && 'maxHp' in me && typeof me.maxHp === 'number' ? me.maxHp : PLAYER.hp + 6 * (profile.upgrades.health ?? 0);
+  const [melee, gun] = [now?.players[0]?.melee ?? profile.melee, now?.players[0]?.gun ?? profile.gun];
+  select(null);
+  $('code').textContent = toCode(profile);
+  $('keeps').hidden = keeps;
+  button('copy').textContent = 'Copy';
+  $('howto').hidden = $('progress').hidden = $('for-testing').hidden = false;
+  $('overlay').hidden = false;
+  $('app').inert = true;
+  $('app').classList.add('aboard');
+  view.covered = true;
+  ship.show(world, view.glow);
+  view.board(ship);
+  home!.show({
+    kicker, says, world, profile,
+    run: !now ? 'New run' : now.status === 'playing' ? 'Continue' : now.extra ? 'Next round' : 'Next world',
+    going: !!now,
+    health: hp === null ? 1 : Math.max(0, Math.min(1, hp / most)),
+    shut: now?.status === 'playing' ? 'What you carry is settled until this world is done. You can look, but not buy.' : '',
+    reads: [
+      ...(hp === null ? [] : [['Health', String(hp)] as [string, string]]), ...(now ? [['Lives', String(now.lives)] as [string, string]] : []),
+      ['Carrying', kitText({ ...profile, melee, gun })], ...(profile.best ? [['Worlds beaten', `${profile.best} of ${WORLD_IDS.length}`] as [string, string]] : []),
+    ],
+  });
+  if (self === top || navigator.userActivation?.hasBeenActive) button('ab-run').focus({ preventScroll: true });
+}
+
 function showMenu() {
   const now = saved.run;
   const xp = xpOf(saved.profile);
   if (now?.extra) showPanel('Welcome back', `${now.extra.mode === 'pick' ? 'You won. Two doors are waiting, just for fun' : `${now.extra.mode === 'rush' ? `Boss rush, ${count(now.extra.done, 'boss', 'bosses')} beaten` : `Endless, ${count(now.extra.done, 'room', 'rooms')} cleared`}, with ${count(now.lives, 'life', 'lives')} left`}.`, 'menu');
   else if (now) showPanel('Welcome back', `${WORLDS[now.world ?? 'station'].name}, ${now.room < ROOMS ? `room ${now.room + 1} of ${ROOMS}` : 'the boss'}, with ${count(now.lives, 'life', 'lives')} left.`, 'menu');
-  else if (!saved.profile.earned) showPanel('Clear the ship', 'Six rooms and a boss, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.', 'menu');
+  else if (!saved.profile.earned) showPanel('Clear the ship', home ? 'Somebody has to go down there. Six rooms and a boss, three lives.' : 'Six rooms and a boss, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.', 'menu');
   else showPanel('Clear the ship', `Every run starts on the space station. You have ${xp} XP to spend.`, 'menu');
 }
 
@@ -456,6 +545,10 @@ function showCleared(now: Run) {
 }
 
 function openShop() {
+  if (home) {
+    aboard('', '');
+    return void home.visit('armoury');
+  }
   $('panel').hidden = true;
   $('shop').hidden = false;
   shop.open(saved.profile);
@@ -492,6 +585,7 @@ const newSeed = () => (import.meta.env.MODE === 'e2e' ? 1 : Math.floor(Math.rand
 /** The showroom, with everything there is and the choices for a fight. */
 function openTesting() {
   if (busy) return;
+  ashore();
   test = true;
   run = null;
   select(null);
@@ -556,6 +650,7 @@ function startPractice(scenario: ScenarioId) {
 /** Puts a fight on screen and hands over the controls. */
 async function begin(fight: FightState, through?: number) {
   if (busy) return;
+  ashore();
   if (run) look = lookFor(run.world ?? 'station', run.seed, run.room, run.path[run.room]!);
   state = fight;
   told = null;
@@ -1282,6 +1377,9 @@ function hint(text: string) {
 
 /** `kind` decides what the buttons offer. */
 function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'retry' | 'over' | 'test' | 'cleared' | 'won', tally?: Tally) {
+  // Between fights you are aboard. Every other panel belongs to the room behind it.
+  if (home && (kind === 'menu' || kind === 'cleared')) return aboard(kind === 'cleared' ? title : '', text);
+  ashore();
   select(null);
   $('panel-title').textContent = title;
   $('panel-text').textContent = text;
@@ -1351,6 +1449,13 @@ if (import.meta.env.MODE === 'e2e') {
       rest: (ms: number) => (view.rest = ms),
       get view() {
         return view;
+      },
+      get ship() {
+        return ship;
+      },
+      acts,
+      get home() {
+        return home;
       },
       visit: (room: number, seed: number, kind: RoomKind = 'plain') => {
         closeTesting();

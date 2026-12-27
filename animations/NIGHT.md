@@ -6,10 +6,10 @@ Kept up to date while the work goes on. Started 27 December, 21:45 UTC. Main gam
 - [ ] Floors and lamp rooms: a helper, branch `floors` (`/home/user/dungeon-floors`).
 - [ ] Missing sounds: a helper, branch `sounds` (`/home/user/dungeon-sounds`). Still to be wired into `next` afterwards.
 - [x] Stats: the counting (`src/engine/stats.ts`).
-- [ ] Win screen, two doors, endless, boss rush.
-- [ ] Stats page (goes into the ship).
-- [ ] Main menu aboard the ship.
-- [ ] Fight screen.
+- [x] Win screen, two doors, endless, boss rush.
+- [x] Stats page.
+- [x] Main menu aboard the ship (`src/ship/`, `src/ui/aboard.ts`). The old start screen is behind a testing switch.
+- [ ] Fight screen: a helper, branch `hud` (`/home/user/dungeon-hud`).
 - [ ] Animation check, once the new body is in.
 - [ ] Small things (purple tiles, Twins being kept running, Animations page).
 - [ ] Desert tomb.
