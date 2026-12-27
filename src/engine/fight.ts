@@ -539,7 +539,9 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
   if (state.enemies.length === 0) return clearRoom(state, events);
   state.round++;
   for (const p of state.players) {
-    p.ap = PLAYER.ap;
+    p.ap = PLAYER.ap - (p.dazed === 2 ? 1 : 0);
+    if (p.dazed === 2) p.dazed = 1;
+    else delete p.dazed;
     p.struck = false;
     p.defending = false;
     p.aiming = null;

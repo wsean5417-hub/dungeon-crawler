@@ -95,7 +95,7 @@ export function face(turn: Turn, dir: Vec): void {
 }
 
 /** Lays something on the floor. Water washes acid and fire away. Whoever stands there feels it. */
-export function spread(state: FightState, tiles: Vec[], kind: FloorKind, left: number, events: GameEvent[], quiet = false): void {
+export function spread(state: FightState, tiles: Vec[], kind: FloorKind, left: number | null, events: GameEvent[], quiet = false): void {
   const walls = cratesOnly(state);
   const wet = (t: Vec) => state.floor.some((f) => f.kind === 'water' && same(f, t));
   const dry = tiles.filter((t) => inRoom(state, t.x, t.y) && !walls[tileIndex(t.x, t.y)] && (kind === 'ice' || !wet(t)));
@@ -132,7 +132,7 @@ function ignite(state: FightState, tiles: Vec[], fires: number, events: GameEven
 }
 
 /** Lands a wind-up where the enemy stands, or moves it to `to` first. */
-export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 0, bounces }: { to?: Vec; floor?: FloorKind; left?: number; fires?: number; bounces?: Vec[] } = {}): Hit[] {
+export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 0, bounces }: { to?: Vec; floor?: FloorKind; left?: number | null; fires?: number; bounces?: Vec[] } = {}): Hit[] {
   const { state, me, events } = turn;
   const tiles = me.windup!;
   const trick = me.trick!;
@@ -275,7 +275,7 @@ export function fling(turn: Turn, target: Player, dir: Vec, far: number, damage:
   const icy = (t: Vec) => state.floor.some((f) => f.kind === 'ice' && same(f, t));
   for (let i = 0; i < far || (icy(at) && i < SLIP); i++) {
     const next = { x: at.x + dir.x, y: at.y + dir.y };
-    const there = [...state.players, ...state.enemies].find((u) => u !== target && u.hp > 0 && same(u, next));
+    const there = [...state.players, ...state.enemies].find((u) => u !== target && u.hp > 0 && same(u, next) && !('burrowed' in u && u.burrowed));
     const solid = !inRoom(state, next.x, next.y) || walls[tileIndex(next.x, next.y)] === 1 || pinched(walls, at, next) || state.players.some((p) => p !== target && same(p, next));
     if (solid || there || state.barrels.some((b) => same(b, next))) {
       into = next;
@@ -290,6 +290,24 @@ export function fling(turn: Turn, target: Player, dir: Vec, far: number, damage:
   touchFloor(state, target, [target], events);
   if (into) setOffAll(state, [into], events);
   clearFallen(state, events);
+}
+
+/** Coming up under a player: they are thrown to a free tile beside it, nobody can tell which, and are stunned. */
+export function throwOff(turn: Turn, player: Player): void {
+  const { state, me, events } = turn;
+  const taken = blockedTiles(state, player);
+  taken[tileIndex(me.x, me.y)] = 1;
+  const free = allTiles.filter((_, i) => taken[i] !== 1);
+  const beside = free.filter((t) => reaches(state, me, t));
+  const to = beside.length ? beside[dice(mix(state.round * 97 + me.number, tileIndex(me.x, me.y)))(beside.length)]! : free.sort((a, b) => distance(a, me) - distance(b, me))[0];
+  if (!to) return;
+  letGo(state, player, events);
+  Object.assign(player, { x: to.x, y: to.y });
+  events.push({ type: 'fling', id: me.id, target: player.id, how: 'throw', to: { x: to.x, y: to.y }, hits: [] });
+  if (player.hp <= 0) return;
+  player.dazed = 2;
+  events.push({ type: 'stunned', id: player.id });
+  touchFloor(state, player, [player], events);
 }
 
 /** Frees a player from whoever is holding them. */

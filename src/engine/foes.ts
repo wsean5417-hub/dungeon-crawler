@@ -2,7 +2,7 @@ import { ACID, ENEMY, FIRE_ROUNDS, GRID_H, GRID_W } from './balance';
 import { bossReach, BOSSES_ACT, bossFallen } from './bosses';
 import { clearFallen } from './damage';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, inRoom, pathTo, sees, strikes, tileIndex, UNREACHED } from './grid';
-import { ahead, allTiles, area, calmDown, closeHit, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, towards, type Turn, walkTo, ways, wound } from './tricks';
+import { ahead, allTiles, area, calmDown, closeHit, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, throwOff, towards, type Turn, walkTo, ways, wound } from './tricks';
 import type { Enemy, EnemyKind, FightState, GameEvent, Player, Vec } from './types';
 
 /**
@@ -20,7 +20,7 @@ export const FOE = {
   ramrod: { damage: 3 },
   burrower: { bite: 4 },
   miner: { fists: 2, swing: 5, dynamite: 6 },
-  yeti: { swat: 5, ice: 4 },
+  yeti: { swat: 5 },
   /** How many turns a knight walks after someone before he starts to run. */
   knight: { patience: 3 },
   lancer: { damage: 4 },
@@ -266,12 +266,13 @@ function cannoneer(turn: Turn): void {
   ready(turn, 'cannonball', area(state, middle));
 }
 
-/** Tunnels under everything and bursts out beside you, one turn after the ground cracks. Counter: step off the cracks, then hit it before it digs in again. */
+/** Tunnels under everything and bursts out beside you, one turn after the ground cracks. Counter: step off the cracks, then hit it before it digs in again. Anyone can walk over it, but whoever is still on top when it comes up is thrown off and stunned. */
 function burrower(turn: Turn): void {
   const { state, me } = turn;
   const { move, damage } = stats(me);
   if (me.burrowed && me.windup) {
     delete me.burrowed;
+    for (const p of state.players) if (same(p, me)) throwOff(turn, p);
     land(turn, damage);
     return;
   }
@@ -284,7 +285,7 @@ function burrower(turn: Turn): void {
     stance(turn, 'burrow');
   }
   const taken = blockedTiles(state, me);
-  const spots = allTiles.filter((t, i) => distance(t, me) <= move && taken[i] !== 1);
+  const spots = allTiles.filter((t, i) => distance(t, me) <= move && (taken[i] !== 1 || same(t, me)));
   // As close as it can, from the side it is on.
   const to = best(spots, (t) => -Math.max(1, rings(t, target)) * 100 - distance(t, target) * 10 - distance(t, me))!;
   const path: Vec[] = [];
@@ -334,12 +335,12 @@ function miner(turn: Turn): void {
   stance(turn, 'dropped');
 }
 
-/** Leaps on you from afar, and leaves ice that slows your next escape. Counter: be gone when it lands, and get off the ice. Up close it swats you across it. */
+/** Leaps on you from afar, and leaves ice for good, which takes twice the steps to cross. Counter: be gone when it lands, and get off the ice. Up close it swats you across it. */
 function yeti(turn: Turn): void {
   const { state, me } = turn;
   const { damage, range } = stats(me);
   if (me.windup) {
-    land(turn, damage, { to: landing(turn, me.windup[0]!, me.windup), floor: 'ice', left: FOE.yeti.ice });
+    land(turn, damage, { to: landing(turn, me.windup[0]!, me.windup), floor: 'ice', left: null });
     return;
   }
   const target = prey(turn);

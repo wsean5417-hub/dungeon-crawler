@@ -381,7 +381,10 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         break;
       }
       case 'stunned':
-        await stun(view, e.id);
+        if (view.units.get(e.id)?.kind === 'player') {
+          view.floatText(e.id, 'Stunned', '#ffd166');
+          await view.wait(350);
+        } else await stun(view, e.id);
         break;
       case 'patrol':
         // All at once, so waiting for them is quick.

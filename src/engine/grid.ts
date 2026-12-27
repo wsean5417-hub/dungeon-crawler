@@ -26,11 +26,11 @@ const DIRS = [
 /** True inside this room. */
 export const inRoom = (state: FightState, x: number, y: number) => x >= 0 && y >= 0 && x < state.w && y < state.h;
 
-/** Tiles that stop movement. Once a room is clear, players can pass each other, so nobody can block the way out. */
+/** Tiles that stop movement. Once a room is clear, players can pass each other, so nobody can block the way out. Players also walk over whatever is under the ground. */
 export function blockedTiles(state: FightState, ignore?: Unit): Uint8Array {
   const blocked = ground(state);
   for (const p of state.players) if (p !== ignore && state.status !== 'exploring') blocked[tileIndex(p.x, p.y)] = 1;
-  for (const e of state.enemies) if (e !== ignore) blocked[tileIndex(e.x, e.y)] = 1;
+  for (const e of state.enemies) if (e !== ignore && !(e.burrowed && ignore?.kind === 'player')) blocked[tileIndex(e.x, e.y)] = 1;
   return blocked;
 }
 

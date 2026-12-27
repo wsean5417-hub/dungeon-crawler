@@ -37,6 +37,8 @@ export function broken(s: FightState): string | null {
     if (!inRoom(s, u.x, u.y)) return `${u.id} is outside`;
     if (!Number.isInteger(u.hp) || u.hp < 0 || u.hp > u.maxHp) return `${u.id} has ${u.hp} health`;
     const i = tileIndex(u.x, u.y);
+    // Players can stand on something under the ground.
+    if ('burrowed' in u && u.burrowed && s.players.some((p) => p.x === u.x && p.y === u.y)) continue;
     // The room is clear once everyone has gone, and then players can pass each other.
     if (seen.has(i) && s.status !== 'exploring') return `two on ${u.x},${u.y}`;
     seen.add(i);

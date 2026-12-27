@@ -58,6 +58,8 @@ let look: Look;
 let tour: Tour;
 let selected: string | null = null;
 let hover = -1;
+/** The enemy pointed at in the turn order. */
+let listed = '';
 /** Stands for the first door in `hover`: one past the last tile. The second door comes after it. */
 const DOOR = GRID_W * GRID_H;
 /** Tile chosen with the arrow keys, or -1 while the pointer is in use. */
@@ -100,7 +102,7 @@ function init() {
       paint();
       return;
     }
-    const { tile, enemy } = view.pick(e.clientX, e.clientY, [...targets(state), ...pieces(state)]);
+    const { tile, enemy } = view.pick(e.clientX, e.clientY, [...solid(state), ...pieces(state)]);
     const at = enemy ?? tile;
     const door = atDoor(e, !at);
     const next = door ? spotIndex(door) : at && (enemy || canReach(at) || isHere(at)) ? tileIndex(at.x, at.y) : -1;
@@ -130,7 +132,7 @@ function init() {
       aimAt(aimSpot(e));
       return;
     }
-    const { tile, enemy } = view.pick(e.clientX, e.clientY, [...targets(state), ...pieces(state)]);
+    const { tile, enemy } = view.pick(e.clientX, e.clientY, [...solid(state), ...pieces(state)]);
     cursor = -1;
     if (e.pointerType === 'touch') hover = -1;
     const door = atDoor(e, !tile && !enemy);
@@ -270,10 +272,12 @@ function init() {
     const enemy = state?.enemies.find((u) => e.target instanceof HTMLElement && u.id === e.target.dataset.id);
     if (busy || aiming || !enemy) return;
     hover = tileIndex(enemy.x, enemy.y);
+    listed = enemy.id;
     cursor = -1;
     paint();
   });
   $('order').addEventListener('pointerout', () => {
+    listed = '';
     if (hover < 0) return;
     hover = -1;
     paint();
@@ -308,7 +312,7 @@ function init() {
       const spot = spotAt(cursor);
       if (spot) return leave(spot.door, spot.row);
       const tile = { x: cursor % GRID_W, y: Math.floor(cursor / GRID_W) };
-      choose(tile, [...targets(state), ...pieces(state)].find((u) => u.x === tile.x && u.y === tile.y) ?? null);
+      choose(tile, [...solid(state), ...pieces(state)].find((u) => u.x === tile.x && u.y === tile.y) ?? null);
       if (selected) document.querySelector<HTMLElement>('#target button:enabled')?.focus({ preventScroll: true });
       return;
     }
@@ -512,6 +516,8 @@ type Target = Enemy | Barrel;
 const isBarrel = (t: Target): t is Barrel => 'leaves' in t;
 /** Everything that can be attacked. */
 const targets = (s: FightState): Target[] => [...s.enemies, ...s.barrels];
+/** The same, without anything under the ground that the player can simply walk over or is standing on. */
+const solid = (s: FightState): Target[] => targets(s).filter((t) => !('burrowed' in t && t.burrowed && (canReach(t) || (t.x === me(s).x && t.y === me(s).y))));
 /** Crates to push and mirrors to turn, while the door is locked. */
 const pieces = (s: FightState): Crate[] => (locked(s) ? s.crates.filter((c) => c.loose || c.mirror || c.lamp !== undefined) : []);
 /** Where the player can slide or step to next, in rooms where they cannot simply walk. */
@@ -987,7 +993,7 @@ function paint(s = state) {
   const lit = target ? tileIndex(target.x, target.y) : busy ? -1 : aiming ? (aimTile ? tileIndex(aimTile.x, aimTile.y) : -1) : cursor >= 0 ? cursor : hover;
   // Pointing at a tile shows what you could hit from there, choosing an enemy shows what you can hit from
   // here, and pointing at an enemy shows what it could hit.
-  const under = target || aiming ? undefined : targets(s).find((e) => tileIndex(e.x, e.y) === lit);
+  const under = target || aiming ? undefined : listed ? s.enemies.find((e) => e.id === listed) : solid(s).find((e) => tileIndex(e.x, e.y) === lit);
   const pointed = under && !isBarrel(under) ? under : undefined;
   const zone = pointed && threatened(s, pointed);
   const barrel = [target, under].find((t) => t && isBarrel(t)) as Barrel | undefined;
@@ -1113,7 +1119,7 @@ function refresh() {
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
   if (over(state)) hint('');
-  view.setStatus(ME, [p.held && 'Held', p.marked && 'Marked', p.burning && 'On fire', p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
+  view.setStatus(ME, [p.dazed && 'Stunned', p.held && 'Held', p.marked && 'Marked', p.burning && 'On fire', p.aiming && 'Ready to fire', p.defending && 'Defending'].filter(Boolean).join(', '));
   paint();
 }
 

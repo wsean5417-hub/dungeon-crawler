@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { threatened } from '../src/engine/ai';
-import { ACID, ENEMY, KNOCKED, MARKED } from '../src/engine/balance';
-import { applyAction, previewAttack } from '../src/engine/fight';
+import { ACID, ENEMY, GRID_W, KNOCKED, MARKED } from '../src/engine/balance';
+import { applyAction, moveField, previewAttack } from '../src/engine/fight';
 import { FOE } from '../src/engine/foes';
-import { distance, tileIndex } from '../src/engine/grid';
+import { blockedTiles, distance, tileIndex, touching, UNREACHED } from '../src/engine/grid';
 import { NATURES } from '../src/engine/scenarios';
 import type { EnemyKind } from '../src/engine/types';
 import { ABOUT, WORLDS } from '../src/engine/worlds';
@@ -121,6 +121,29 @@ describe('burrower', () => {
     expect(foe(stayed).burrowed).toBeUndefined();
     expect(hp(end(ok(dug, move(1, 4)).state).state)).toBe(20);
   });
+  it('can be walked over, and throws off and stuns whoever is on top when it comes up', () => {
+    const dug = end(room([['burrower', 7, 4]])).state;
+    const { x, y } = foe(dug);
+    const on = ok(dug, move(x, y)).state;
+    expect(on.players[0]).toMatchObject({ x, y });
+    // Straight across and off the cracks is fine.
+    expect(end(ok(on, move(x + 2, y)).state).state.players[0]).toMatchObject({ hp: 20, ap: 2 });
+    const { state, events } = end(on);
+    const [p] = state.players;
+    expect(touching(p!, foe(state))).toBe(true);
+    expect(foe(state)).toMatchObject({ x, y });
+    expect(p).toMatchObject({ hp: 20 - ENEMY.burrower.damage, ap: 1 });
+    expect(of(events, 'stunned')).toEqual([{ type: 'stunned', id: 'p0' }]);
+    // Only for one turn, and never the same way for certain.
+    expect(end(state).state.players[0]).toMatchObject({ ap: 2 });
+    const ways = Array.from({ length: 20 }, (_, i) => end({ ...on, round: on.round + i }).state.players[0]!);
+    expect(new Set(ways.map((w) => `${w.x},${w.y}`)).size).toBeGreaterThan(3);
+  });
+  it('still blocks other enemies while it is under the ground', () => {
+    const s = put(room([['burrower', 7, 4], ['crawler', 9, 4]]), 0, { burrowed: true });
+    expect(blockedTiles(s, s.players[0])[tileIndex(7, 4)]).toBe(0);
+    expect(blockedTiles(s, s.enemies[1])[tileIndex(7, 4)]).toBe(1);
+  });
   it('can be blown up under the ground', () => {
     const dug = end(room([['burrower', 7, 4]], { kit: { grenades: 1 } })).state;
     const { x, y } = foe(dug);
@@ -167,6 +190,23 @@ describe('yeti', () => {
     const stayed = end(s).state;
     expect(hp(stayed)).toBe(20 - ENEMY.yeti.damage);
     expect(distance(foe(stayed), stayed.players[0]!)).toBe(1);
+  });
+  it('leaves its ice for good, and ice slows everyone but hurts nobody', () => {
+    let s = end(ok(end(room([['yeti', 8, 4]])).state, move(2, 2)).state).state;
+    const iced = s.floor.filter((f) => f.kind === 'ice').map((f) => tileIndex(f.x, f.y));
+    for (let i = 0; i < 8; i++) s = end({ ...s, players: s.players.map((p) => ({ ...p, hp: 20 })) }).state;
+    expect(s.floor.filter((f) => f.kind === 'ice').map((f) => tileIndex(f.x, f.y))).toEqual(expect.arrayContaining(iced));
+    const ice = Array.from({ length: 12 }, (_, x) => x).flatMap((x) => Array.from({ length: 8 }, (_, y) => ({ x, y, kind: 'ice' as const, left: null })));
+    const far = (floor: typeof ice) => {
+      const r = room([['crawler', 11, 4]]);
+      r.floor = floor;
+      const steps = [...moveField(r, r.players[0]!)].map((n, i) => (n === UNREACHED ? 0 : distance({ x: i % GRID_W, y: Math.floor(i / GRID_W) }, r.players[0]!)));
+      const after = end(r).state;
+      return { you: Math.max(...steps), it: 11 - foe(after).x + Math.abs(foe(after).y - 4), hp: hp(ok(r, move(5, 4)).state) };
+    };
+    const [dry, icy] = [far([]), far(ice)];
+    expect([dry.you, dry.it > 1]).toEqual([4, true]);
+    expect(icy).toMatchObject({ you: 2, it: Math.floor(dry.it / 2), hp: 20 });
   });
   it('knocks you across the ice until something stops you', () => {
     const s = room([['yeti', 5, 4]]);

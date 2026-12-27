@@ -251,6 +251,8 @@ export interface Player extends Unit {
   hints: number;
   /** Where they stood when their turn began. */
   from: Vec;
+  /** Stunned: 2 until their next turn starts with an action less, and 1 during it. */
+  dazed?: 1 | 2;
   /** The enemy holding this player, who cannot walk until it is hurt or shoved. */
   held?: string;
   /** The drone that has marked this player. Every enemy hits harder until it falls or loses sight of them. */
@@ -416,7 +418,7 @@ export type GameEvent =
   | { type: 'bang'; x: number; y: number; hits: Hit[] }
   /** `shot` if a shotgun did it from afar. `to` is where the target ends up. `hits` is empty when it had room to move. `solid` if it hit a crate or wall, even if that finished it. */
   | { type: 'shove'; id: string; target: string; to: Vec; hits: Hit[]; solid: boolean; stunned: boolean; shot?: true }
-  /** A stunned enemy lost an action. */
+  /** A stunned enemy lost an action, or a player is about to. */
   | { type: 'stunned'; id: string }
   /** Enemies who have noticed nobody wander about, all at once. */
   | { type: 'patrol'; steps: { id: string; to: Vec }[] }

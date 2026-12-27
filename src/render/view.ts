@@ -1425,6 +1425,17 @@ void main() {
     return { x: ((v3.x + 1) / 2) * this.width, y: ((1 - v3.y) / 2) * this.height, behind: v3.z > 1 };
   }
 
+  /** A mound sinks under whoever walks over it, so that their feet stay on top. */
+  private tread(u: UnitView): void {
+    let high = 1;
+    if (u.shape === 'mound') for (const o of this.units.values()) {
+      if (o.kind === 'player') high = Math.min(high, Math.max(0.12, Math.hypot(o.body.position.x - u.body.position.x, o.body.position.z - u.body.position.z) * 1.6 - 0.5));
+    }
+    if (Math.abs(u.model.scale.y - high) < 0.001) return;
+    u.model.scale.y = high;
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
   private placeLabels(): void {
     // On small screens they would cover each other, so those with no room wait until the camera is closer.
     const shown: { x: number; y: number; w: number; h: number }[] = [];
@@ -1438,8 +1449,11 @@ void main() {
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
     }
     for (const u of this.units.values()) {
-      const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, u.height + 0.1);
-      u.label.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translateY(-100%)`;
+      this.tread(u);
+      // Whoever is under a player's feet has its health shown above theirs.
+      const rider = u.shape === 'mound' ? [...this.units.values()].find((o) => o.kind === 'player' && Math.hypot(o.body.position.x - u.body.position.x, o.body.position.z - u.body.position.z) < 0.4) : undefined;
+      const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, (rider ?? u).height + 0.1);
+      u.label.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y - (rider?.label.offsetHeight ?? 0)).toFixed(1)}px) translateY(-100%)`;
     }
   }
 
