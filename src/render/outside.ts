@@ -59,6 +59,26 @@ const VIEWS = {
   float along = in_.x < in_.y ? p.y : p.x;
   float car = smoothstep(.93, 1., fract(along * .35 + time * (tall > .5 ? .12 : -.1) + tall * 7.));
   c = mix(c, vec3(.02, .012, .03) + sign * .05 + car * mix(vec3(1., .8, .5), vec3(1., .1, .06), step(.5, tall)) * .8, street);`,
+  dunes: `
+  // Seen as far as the sky: long crests, lit by the moon on one side, and what the wind carries over them.
+  vec2 q = p + vec2(noise3(vec3(p * .13, 2.)), noise3(vec3(p * .11, 5.))) * 5.;
+  float a = fract(q.y * .17 + q.x * .05 + noise3(vec3(q * .16, 9.)) * .8);
+  float slope = a < .74 ? a / .74 : (1. - a) / .26;
+  float lit = a < .74 ? .35 + .65 * a : .12;
+  float fine = sin((p.y * 1.0 + p.x * .35) * 15. + noise3(vec3(p * .8, 1.)) * 9.) * (1. - smoothstep(.6, .74, a)) * smoothstep(0., .2, a);
+  c = mix(vec3(.020, .019, .030), vec3(.105, .088, .082), lit * slope);
+  c += vec3(.03, .026, .022) * fine * .35 * lit;
+  c += vec3(.12, .11, .105) * smoothstep(.70, .74, a) * (1. - smoothstep(.74, .78, a)) * .5;
+  float gust = noise3(vec3(p * vec2(.35, .9) - vec2(time * .5, time * .12), time * .1));
+  c += vec3(.07, .06, .05) * smoothstep(.55, .9, gust) * smoothstep(.5, .74, a) * .7;
+  // The sky begins behind the last of them.
+  float sky = smoothstep(-6.4, -7.4, p.y + noise3(vec3(p.x * .22, 1., 3.)) * 1.6);
+  vec2 cell = floor(p * 2.4);
+  float h = hash31(vec3(cell, 1.));
+  vec2 at = fract(p * 2.4) - .5 - (vec2(hash31(vec3(cell, 2.)), hash31(vec3(cell, 3.))) - .5) * .7;
+  vec3 night = vec3(.010, .014, .032) + vec3(.03, .035, .06) * smoothstep(.4, .8, noise3(vec3(p * .16 + p.yx * .1, 4.)));
+  night += step(.5, h) * smoothstep(.1, .0, length(at)) * mix(vec3(.7, .8, 1.), vec3(1., .88, .65), hash31(vec3(cell, 5.))) * (.3 + .9 * h * h) * (.85 + .15 * sin(time * 2. + h * 60.));
+  c = mix(c, night, sky);`,
 };
 export type Outside = keyof typeof VIEWS;
 

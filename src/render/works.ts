@@ -109,6 +109,9 @@ const PALE: Stuff = ['#77747a', 0.8, 0, 0, 1.2];
 const WAX: Stuff = ['#cfc3a2', 0.5, 0, 0, 0.5];
 const MOSSY: Stuff = ['#66634f', 0.88, 0, 0, 1.6];
 const DARK_STONE: Stuff = ['#46453a', 0.88, 0, 0, 1.5];
+const SANDSTONE: Stuff = ['#8d744f', 0.9, 0, 0, 1.5];
+const DARK_SAND: Stuff = ['#5f4a30', 0.9, 0, 0, 1.4];
+const CAT: Stuff = ['#1f1c1a', 0.4, 0.1, 0, 0.6];
 const LEAF: Stuff = ['#41592a', 0.85, 0, 0, 1.6];
 const CLAY: Stuff = ['#7a4a2c', 0.75, 0, 0, 0.8];
 const COPPER: Stuff = ['#8a4a26', 0.42, 0.85, 0, 0.8];
@@ -275,6 +278,29 @@ export const WORKS: Record<WorldId, Works> = {
     loose: [() => papers('#8a7f95', '#8a2a62'), () => loop(['#0f0e13', 0.5, 0, 0, 0.3], 0.19), () => shards(14, [['#8a2a62', 0.5, 0, 0, 0], ['#23708a', 0.5, 0, 0, 0], ['#8a7a2a', 0.5, 0, 0, 0]], 16), () => loop(['#33283f', 0.5, 0, 0, 0.3], 0.14)],
     foot: () => footing(BLACK, CHROME, 28),
     stock: [() => box(['#1d1a26', 0.75, 0.05, 0, 0.9], GUNMETAL), () => [...box(BLACK, CHROME, 0.62, 0.72, 0.5), ring(0.22, 0.02, 0, 0.34, 0.27, CHROME, 26), disc(0.2, 0.02, 0, 0.34, 0.26, RUBBER, 26)], () => reel(0.34, 0.34, GUNMETAL, RUBBER), () => [...put(-0.12, 0, 0, box(['#4a3a2a', 0.8, 0, 0, 1], ['#33281e', 0.8, 0, 0, 1], 0.5, 0.36, 0.44)), ...put(0.24, 0, 0.2, box(LEATHER, GUNMETAL, 0.3, 0.26, 0.3))]],
+  },
+  // The disc of the sun in its boat, with writing that starts to glow, and bronze that raises the slabs.
+  tomb: {
+    wire: (long) => [flat(0.17, 0.01, long, SANDSTONE), flat(0.07, 0.016, long, ['#2c2014', 0.9, 0, 0, 0.6]), ...clamps(long, BRASS, 0.13, 0.02, 0.8)],
+    core: (long) => [[plain(long - 0.7, 0.02, 0.054, long / 2, 0.01, 0), glow('#f0a030', 2.8)]],
+    feed: ['#4a3822', 0.92, 0, 0, 1.2],
+    body: () => [
+      ...housing(BRASS, ['#2a1e13', 0.9, 0, 0, 1], 0.57), [slab(1.7, 0.22, 0.2, 0, 0.11, 0.02, 0.04), DARK_SAND], [slab(1.5, 0.12, 0.18, 0, 0.27, 0.02, 0.03), SANDSTONE],
+      // Two pillars, a beam with a cornice, and steps either side.
+      ...[-0.72, 0.72].flatMap((x): Part[] => [[taper(V(x, 0.2, 0.03), V(x, 1.2, 0.03), 0.095, 0.08, 18), SANDSTONE], [taper(V(x, 1.14, 0.03), V(x, 1.28, 0.03), 0.08, 0.125, 18), ['#2b5a6c', 0.7, 0, 0, 1]], ...[1.02, 1.08].map((y): Part => [at(new TorusGeometry(0.084, 0.012, 6, 20).rotateX(TURN), x, y, 0.03), BRASS])]),
+      ...[-1, 1].flatMap((s): Part[] => [[slab(0.78, 0.5, 0.17, s * 1.24, 0.25, 0.02, 0.04), SANDSTONE], [slab(0.86, 0.09, 0.2, s * 1.24, 0.53, 0.03, 0.03), DARK_SAND], ...[-0.26, 0, 0.26].map((x): Part => [slab(0.17, 0.3, 0.03, s * 1.24 + x, 0.25, 0.105, 0.01), x ? ['#7f3b22', 0.85, 0, 0, 1] : ['#2b5a6c', 0.8, 0, 0, 1]]), ...put(s * 1.24, 0.57, 0.06, jar(0.4), 0, 1).map(([g, st]): Part => [g, st])]),
+      ...[-2, 2].flatMap((x) => small(x, BRASS, ['#2a1e13', 0.9, 0, 0, 1])),
+    ],
+    lights: () => [ring(0.49, 0.014, 0, 0.86, 0.03, glow('#f0a030', 2), 48), ...[-1, 1].flatMap((s): Part[] => [...[-0.26, 0, 0.26].flatMap((x, i): Part[] => [[plain(0.018, 0.17, 0.01, s * 1.24 + x, 0.25, 0.123), glow('#f0a030', 2)], [plain(0.09, 0.018, 0.01, s * 1.24 + x, 0.2 + i * 0.05, 0.123), glow('#f0a030', 2)]]), ...[0.5, 0.72, 0.94].map((y): Part => [plain(0.05, 0.07, 0.01, s * 0.72, y, 0.12), glow('#f0a030', 1.8)])])],
+    wheel: () => [disc(0.3, 0.06, 0, 0, 0, ['#a8702c', 0.34, 0.9, 0, 0.5], 36), ring(0.3, 0.026, 0, 0, 0.02, BRASS), [ball(0.12, 0, 0, 0.025, [1, 1, 0.4], 18), ['#9a3a22', 0.4, 0.2, 0, 0.5]], ...spread(12, () => [[taper(V(0, 0.3, 0), V(0, 0.46, 0), 0.016, 0.012, 7), BRASS], [ball(0.028, 0, 0.47, 0.005, [1, 0.7, 0.6], 9), BRASS]])],
+    bits: [
+      () => put(-0.02, 0, 0, jar(0.66)).map(([g, s]): Part => [g.scale(1, 1, 0.55), s]), () => heap(6, [SANDSTONE, DARK_SAND], 8, 0.22, 0.1), () => [-0.13, 0.08].flatMap((x, i) => put(x, 0, 0, jar(0.44 - i * 0.1), 0, 1).map(([g, s]): Part => [g.scale(1, 1, 0.8), s])),
+      // A small cat of black stone.
+      () => [[slab(0.26, 0.07, 0.17, 0, 0.035, 0, 0.012), SANDSTONE], [ball(0.075, -0.02, 0.16, 0, [1, 1.35, 0.85], 14), CAT], [ball(0.05, 0.035, 0.23, 0, [1, 1.5, 0.9], 12), CAT], [ball(0.05, 0.05, 0.33, 0, [1.05, 0.95, 0.95], 12), CAT], [ball(0.024, 0.095, 0.32, 0, [1.2, 0.8, 1], 8), CAT], ...[-1, 1].flatMap((s): Part[] => [[taper(V(0.04, 0.35, s * 0.03), V(0.035, 0.42, s * 0.038), 0.02, 0.002, 6), CAT], [taper(V(0.06, 0.24, s * 0.03), V(0.08, 0.075, s * 0.03), 0.018, 0.016, 7), CAT]]), [at(new TorusGeometry(0.046, 0.009, 5, 16).rotateX(TURN), 0.04, 0.275, 0), BRASS]],
+    ],
+    loose: [() => shards(9, [SANDSTONE, DARK_SAND], 14), () => shards(10, [CLAY], 9), () => papers('#a8915e', '#4a2c1c'), () => loop(ROPE, 0.18)],
+    foot: () => footing(DARK_SAND, BRASS, 8),
+    stock: [() => jar(1.15), () => box(SANDSTONE, ['#8a6430', 0.45, 0.6, 0, 0.8], 0.74, 0.44, 0.62), () => heap(14, [SANDSTONE, DARK_SAND], 13, 0.36, 0.17).map(([g, s], i): Part => [g.translate(0, 0, ((i % 5) - 2) * 0.12), s]), () => [...put(-0.2, 0, 0, jar(0.86)), ...put(0.24, 0, 0.1, jar(0.62))]],
   },
 };
 

@@ -12,6 +12,7 @@ import { mine } from './worlds/mine';
 import { neon } from './worlds/neon';
 import { pirate } from './worlds/pirate';
 import { station } from './worlds/station';
+import { tomb } from './worlds/tomb';
 import { volcano } from './worlds/volcano';
 
 /** Which floor, walls and lights of a world, by number. 'all' shows one of each side by side. */
@@ -53,6 +54,8 @@ export interface Theme {
   /** Rooms mix two that can be repeated, or put one that cannot in the middle of those. */
   walls: Wall[];
   lights: Light[];
+  /** Light falls in from above here and there, with dust in it. */
+  beams?: true;
   /** The edges of the room, and the posts beside the doors. */
   lip: Stuff;
   posts: Stuff;
@@ -64,13 +67,13 @@ export interface Theme {
   names?: Partial<Record<Prop, string>>;
 }
 
-const FILLS: Record<FloorKind, string> = { fire: 'Fuel barrel', ice: 'Coolant barrel', water: 'Water barrel', acid: 'Acid barrel' };
+const FILLS: Record<FloorKind, string> = { fire: 'Fuel barrel', ice: 'Coolant barrel', water: 'Water barrel', acid: 'Acid barrel', sand: 'Sand barrel' };
 /** What a barrel is called, which depends on the world. */
 export const barrelName = (world: WorldId, leaves: FloorKind): string => {
   const { barrel } = THEMES[world].names ?? {};
   return barrel ? `${barrel} (${leaves})` : FILLS[leaves];
 };
-export const THEMES: Record<WorldId, Theme> = { station, pirate, mine, castle, jungle, volcano, neon };
+export const THEMES: Record<WorldId, Theme> = { station, pirate, mine, castle, jungle, volcano, neon, tomb };
 
 /** A wall section with a lamp on it is two tiles wide. */
 export const SECTION = 2;

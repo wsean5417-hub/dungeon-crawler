@@ -29,6 +29,7 @@ import type { GunKind, MeleeKind, Vec } from '../engine/types';
 import type { WorldId } from '../engine/worlds';
 import { Effects } from './effects';
 import { Backdrop } from './outside';
+import { Beams } from './beams';
 import { clearTop, haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
 import { groundOf, lay, type Plan } from './ground';
 import { HALL, lampsOf, LEFT, type Look, moodOf, propOf, realHall, realRoom, RIGHT, SECTION, sectionsOf, THEMES } from './theme';
@@ -69,6 +70,8 @@ export class StageSet {
   private readonly halo = this.many(new PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2), haloMaterial(), TILES);
   private readonly contacts = this.many(flat, this.shade, 2 * TILES);
   private readonly shafts = this.many(shaftGeometry(), new MeshBasicMaterial({ vertexColors: true, blending: AdditiveBlending, transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }), LAMPS);
+  /** What falls in from above, in the worlds that have it. */
+  private readonly beams = new Beams();
   private readonly lamps = Array.from({ length: LAMPS }, () => new PointLight(0xffffff, 0, 6.5, 1.7));
   private readonly flares: Sprite[] = [];
   private readonly sun = new DirectionalLight();
@@ -108,7 +111,7 @@ export class StageSet {
     this.contacts.renderOrder = 1;
     this.halo.renderOrder = 5;
     this.shafts.renderOrder = 6;
-    this.group.add(this.backdrop.mesh, this.contacts, this.halo, this.effects.group, this.shafts, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits, this.halls, this.ends, this.gate, this.glows, this.wheels);
+    this.group.add(this.backdrop.mesh, this.contacts, this.halo, this.effects.group, this.shafts, this.beams.mesh, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits, this.halls, this.ends, this.gate, this.glows, this.wheels);
     for (const m of [this.halls, this.ends, this.gate]) m.castShadow = m.receiveShadow = true;
     scene.add(this.group);
     scene.environment = this.environment.texture;
@@ -187,6 +190,7 @@ export class StageSet {
     const mood = moodOf(look);
     const sections = sectionsOf(w);
     const colours = lampsOf(look, sections);
+    this.beams.show(THEMES[look.world].beams ? w : 0, h, look.seed ?? 0, mood.sky);
     this.shafts.count = 0;
     this.lamps.forEach((l, i) => {
       const lit = i < sections;
@@ -360,6 +364,7 @@ export class StageSet {
   /** Whatever moves by itself. */
   tick(now: number, movers: Parameters<Effects['tick']>[1]): boolean {
     this.backdrop.tick(now);
+    if (!this.still) this.beams.tick(now);
     const starting = this.work(now);
     return this.effects.tick(now, movers) || starting;
   }
