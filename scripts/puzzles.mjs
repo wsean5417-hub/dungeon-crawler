@@ -99,6 +99,16 @@ async function solveOn(name) {
     const { puzzle, goal } = (await game()).s;
     if (!puzzle.solved || (goal && goal.status !== 'won')) errors.push(`The ${kind} puzzle was not solved the short way`);
     await shot(`${kind}-done`);
+    if (kind === 'ice') {
+      // Still slippery: stand beside it, and slide.
+      const way = await page.evaluate(() => window.__game.slide());
+      await mark();
+      await point(way.x, way.y, 0);
+      await landed();
+      const [p] = (await game()).s.players;
+      if (p.x !== way.x || p.y !== way.y) errors.push('The ice is not slippery once solved');
+      await shot('ice-after');
+    }
   }
   console.log(`${name}: ${errors.length ? errors.join('\n  - ') : 'all puzzles solved, ok'}`);
   failed ||= errors.length > 0;

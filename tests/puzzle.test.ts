@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction } from '../src/engine/fight';
+import { GRID_W } from '../src/engine/balance';
+import { applyAction, moveField } from '../src/engine/fight';
 import { cratesOnly, distanceField, tileIndex, UNREACHED } from '../src/engine/grid';
 import { INNER, type Board, readLayout } from '../src/engine/boards';
 import { solution } from '../src/engine/hint';
 import { LAYOUTS } from '../src/engine/layouts';
-import { closeOff, locked, PUZZLES, trace } from '../src/engine/puzzle';
+import { closeOff, locked, PUZZLES, trace, ways } from '../src/engine/puzzle';
 import { dice } from '../src/engine/random';
 import { makeRoom } from '../src/engine/rooms';
 import type { Action, FightState, Puzzle, PuzzleKind } from '../src/engine/types';
@@ -134,6 +135,41 @@ describe('puzzle rooms', () => {
     expect(ok(r.state, { type: 'undo' }).state).toMatchObject({ players: [{ x: 8, y: 3 }], puzzle: { lit: [1] } });
     s = ok(r.state, { type: 'reset' }).state;
     expect(s).toMatchObject({ puzzle: { lit: [] }, players: [{ hp: 18 }] });
+  });
+
+  it('stay slippery once solved, and still let everyone slide back off and out of the door', () => {
+    for (const when of ['early', 'late'] as const) for (const layout of LAYOUTS.ice[when]) {
+      let s = roomOf('ice', readLayout('ice', layout));
+      for (const step of solution(s, s.players[0]!)!) {
+        Object.assign(s.players[0]!, step.stand);
+        s = ok(s, actionFor(s, step)).state;
+      }
+      expect(locked(s)).toBe(false);
+      const icy = new Set(s.floor.map((f) => tileIndex(f.x, f.y)));
+      // Everywhere they can stop, and from where: walking and sliding, for as long as they like.
+      const from = new Map<number, number[]>();
+      const list = [s.players[0]!];
+      const seen = new Set([tileIndex(list[0]!.x, list[0]!.y)]);
+      for (const at of list) {
+        const here = { ...s, players: [{ ...s.players[0]!, ...at, leaving: 'door' }] };
+        moveField(here, here.players[0]!).forEach((d, i) => d !== UNREACHED && expect(d === 0 || !icy.has(i)).toBe(true));
+        const next = ways(here, at).map((path) => {
+          const r = ok(here, { type: 'step', ...path.at(-1)! });
+          expect(r.state).toMatchObject({ puzzle: s.puzzle!, goal: s.goal!, players: [{ ...path.at(-1)!, leaving: null }] });
+          return path.at(-1)!;
+        });
+        walk(here).forEach((d, i) => d !== UNREACHED && next.push({ x: i % GRID_W, y: Math.floor(i / GRID_W) }));
+        for (const t of next) {
+          const i = tileIndex(t.x, t.y);
+          from.set(i, [...(from.get(i) ?? []), tileIndex(at.x, at.y)]);
+          if (!seen.has(i)) seen.add(i) && list.push({ ...s.players[0]!, ...t });
+        }
+      }
+      const door = s.exits[0]!.tiles[0]!;
+      const out = new Set([tileIndex(door.x, door.y)]);
+      for (const i of out) for (const before of from.get(i) ?? []) out.add(before);
+      expect([...seen].filter((i) => !out.has(i)), layout).toEqual([]);
+    }
   });
 
   it('light a circuit only in one unbroken line', () => {

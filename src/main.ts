@@ -954,6 +954,8 @@ const restingHint = () => {
   if (state && locked(state)) return told ? `Stand on the gold tile, ${TOLD[state.puzzle!.kind]} that is lit up` : goalNote;
   if (state?.status === 'exploring') {
     const two = state.exits.length > 1;
+    const { x, y } = me(state);
+    if (state.puzzle?.kind === 'ice' && state.floor.some((f) => f.x === x && f.y === y)) return 'Door open, but the ice is still slippery. Slide back off it to leave';
     if (doorSteps(state).every((n) => n === Infinity)) return two ? 'Walk to a lit passage. The ordinary one, or the one with a sign?' : 'Room clear. Walk to the lit passage to leave';
     return `${PRESS} ${two ? 'a' : 'the'} lit passage to go to the next room`;
   }
@@ -1061,7 +1063,7 @@ function paint(s = state) {
   // Where a crate would go.
   const to = piece?.loose && !stuck ? tileIndex(2 * piece.x - me(s).x, 2 * piece.y - me(s).y) : -1;
   /** Lamps that would change, and tiles that can be slid or stepped to. */
-  const steps = new Set(busy || !locked(s) ? [] : (piece?.lamp !== undefined ? s.crates.filter((c) => c.lamp !== undefined && wired(piece, c)) : landings(s).filter((t) => !canReach(t))).map((t) => tileIndex(t.x, t.y)));
+  const steps = new Set(busy || over(s) ? [] : (piece?.lamp !== undefined ? s.crates.filter((c) => c.lamp !== undefined && wired(piece, c)) : landings(s).filter((t) => !canReach(t))).map((t) => tileIndex(t.x, t.y)));
   if (!busy && !over(s)) hint(piece ? (stuck ?? (piece.loose ? 'Push it away from you' : piece.mirror ? 'Turn this mirror' : 'Press it to switch every lamp marked')) : steps.has(lit) ? (s.puzzle!.kind === 'ice' ? 'Slide to here' : 'Step on it') : spot ? describeDoor(spot.door) : barrel ? describeBarrel(barrel) : pointed ? describeReach(pointed) : restingHint());
   const usable = doorSteps(s).map((n) => n < Infinity);
   const walking = !!reach && !target && !under && !aiming;
@@ -1293,6 +1295,8 @@ if (import.meta.env.MODE === 'e2e') {
       plan: () => botPlan(state!, ME).actions,
       /** The next thing to do in a puzzle room. */
       nextStep: () => nextStep(state!),
+      /** Somewhere to slide to. */
+      slide: () => landings(state!)[0],
       /** What is behind each door. */
       behind: () => behind(run!.seed, run!.room),
       /** Next tile on the way to the first door. */

@@ -76,7 +76,8 @@ const icyTiles = (state: FightState) => {
 /** Every way to go on over ice or plates from where the player is: the tiles passed, up to where they stop. */
 export function ways(state: FightState, player: Vec): Vec[][] {
   const { puzzle } = state;
-  if (!puzzle || puzzle.solved) return [];
+  // Ice stays slippery once the door is open.
+  if (!puzzle || (puzzle.solved && puzzle.kind !== 'ice')) return [];
   const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
   if (puzzle.kind === 'ice') {
     const [solid, icy] = [cratesOnly(state), icyTiles(state)];
@@ -92,9 +93,8 @@ export function ways(state: FightState, player: Vec): Vec[][] {
 /** Closes tiles to walking that can only be crossed by solving the puzzle. */
 export function closeOff(state: FightState, player: Vec, tiles: Uint8Array): void {
   const { puzzle } = state;
-  if (!puzzle || puzzle.solved) return;
-  if (puzzle.kind === 'ice') icyTiles(state).forEach((ice, i) => ice && (tiles[i] = 1));
-  if (puzzle.kind !== 'circuit') return;
+  if (puzzle?.kind === 'ice') icyTiles(state).forEach((ice, i) => ice && (tiles[i] = 1));
+  if (puzzle?.kind !== 'circuit' || puzzle.solved) return;
   for (const p of puzzle.plates) tiles[tileIndex(p.x, p.y)] = 1;
   // Nobody steps off half way.
   if (puzzle.plates.some((p) => same(p, player))) tiles.fill(1);
@@ -127,6 +127,7 @@ export const untilFree = ({ kind, tried = 0 }: Puzzle) => Math.max(0, (kind === 
  * Returns the reason if it is not possible.
  */
 export function solve(state: FightState, player: Player, a: Record<string, unknown>, events: GameEvent[]): string | null {
+  if (state.puzzle!.solved) return step(state, player, a, events);
   const reason = step(state, player, a, events);
   if (reason === null && a.type !== 'undo' && a.type !== 'reset') state.puzzle = { ...state.puzzle!, tried: (state.puzzle!.tried ?? 0) + 1 };
   if (state.goal?.status === 'open') state.goal = { ...state.goal, done: taken(state.puzzle!) };
@@ -135,12 +136,18 @@ export function solve(state: FightState, player: Player, a: Record<string, unkno
 
 function step(state: FightState, player: Player, a: Record<string, unknown>, events: GameEvent[]): string | null {
   const puzzle = state.puzzle!;
-  if (puzzle.solved) return 'The door is already open';
+  if (puzzle.solved && (a.type !== 'step' || puzzle.kind !== 'ice')) return 'The door is already open';
   if (a.type === 'step') {
     if (!('lit' in puzzle)) return 'There is nothing to step on';
     const path = ways(state, player).find((p) => p.at(-1)!.x === a.x && p.at(-1)!.y === a.y);
     if (!path) return puzzle.kind === 'ice' ? 'You would not stop there' : puzzle.lit.length ? 'The line has to go on from where it ends' : 'Stand beside it to step on it';
     const end = path.at(-1)!;
+    if (puzzle.solved) {
+      // Only sliding about: it counts for nothing, and whoever does it is no longer waiting to leave.
+      Object.assign(player, { x: end.x, y: end.y, leaving: null });
+      events.push({ type: 'step', id: player.id, path, lit: puzzle.lit });
+      return null;
+    }
     const plate = puzzle.plates.findIndex((p) => same(p, end));
     const next = remember(puzzle, -1, player) as typeof puzzle;
     if (plate >= 0 && !puzzle.lit.includes(plate)) next.lit = [...puzzle.lit, plate];

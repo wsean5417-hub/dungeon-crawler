@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { applyAction } from '../src/engine/fight';
 import { solution } from '../src/engine/hint';
 import { buy, buyItem, cannotBuy, fromCode, ITEMS, kitOf, newProfile, type Profile, toCode, xpOf } from '../src/engine/profile';
-import { locked } from '../src/engine/puzzle';
+import { locked, ways } from '../src/engine/puzzle';
 import { dice, mix } from '../src/engine/random';
 import { enterRoom, loseLife, nextRoom, nextWorld, type Run, startCampaign } from '../src/engine/run';
 import type { Action, FightState } from '../src/engine/types';
@@ -45,6 +45,9 @@ function press(s: FightState, roll: Roll, turn: number): Action {
     if (turn < 60 && roll(2)) return wild;
     return solution(s, s.players[0]!)?.length ? nextStep(s) : { type: roll(2) ? 'undo' : 'reset' };
   }
+  // Off the ice again, one way or another.
+  const slides = ways(s, s.players[0]!);
+  if (slides.length && roll(2)) return { type: 'step', ...slides[roll(slides.length)]!.at(-1)! };
   if (s.status === 'exploring' && roll(3)) return { type: 'exit', exit: s.exits[roll(s.exits.length)]!.id };
   return roll(12) ? randomAction(s, 'me', roll) : { type: 'undo' };
 }
