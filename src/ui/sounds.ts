@@ -3,10 +3,10 @@ import { CREDITS, SOUNDS } from './soundlist';
 
 const STORE = 'dungeon-crawler-sounds';
 interface Choice { pick?: string; note?: string }
-const saved: { on: boolean; mine: Record<string, Choice> } = { on: true, mine: {} };
+const saved: { on: boolean; volume: number; mine: Record<string, Choice> } = { on: true, volume: 50, mine: {} };
 try {
   const was = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Partial<typeof saved> | null;
-  if (was?.mine) Object.assign(saved, { on: was.on !== false, mine: was.mine });
+  if (was?.mine) Object.assign(saved, { on: was.on !== false, mine: was.mine, ...(typeof was.volume === 'number' && { volume: Math.min(100, Math.max(0, was.volume)) }) });
 } catch {
   // Nothing saved, or not allowed.
 }
@@ -22,11 +22,14 @@ const NONE = 'none of these';
 let ctx: AudioContext | null = null;
 let out: GainNode;
 const loaded = new Map<string, Promise<AudioBuffer | null>>();
+/** Squared, because that is closer to how loudness is heard. */
+const gain = () => (saved.volume / 100) ** 2;
 /** Browsers only allow sound after something was pressed. */
 function ready(): AudioContext {
   if (!ctx) {
     ctx = new AudioContext();
     out = ctx.createGain();
+    out.gain.value = gain();
     out.connect(ctx.destination);
   }
   if (ctx.state !== 'running') void ctx.resume();
@@ -158,6 +161,19 @@ export function soundBar(): HTMLElement {
     if (saved.on) ready();
     b.textContent = text();
   }), all);
+  const slider = el('input');
+  slider.id = 'sounds-volume';
+  slider.type = 'range';
+  slider.max = '100';
+  slider.value = String(saved.volume);
+  slider.oninput = () => {
+    saved.volume = Number(slider.value);
+    if (ctx) out.gain.setTargetAtTime(gain(), ctx.currentTime, 0.02);
+  };
+  slider.onchange = save;
+  const label = el('label', 'Volume', 'volume');
+  label.append(slider);
+  box.append(label);
   return box;
 }
 
