@@ -1,11 +1,10 @@
 /** What a world looks like: its floors, walls, lights and the things standing about in it. */
 import type { FloorKind } from '../engine/types';
-import { BufferAttribute, type BufferGeometry, CanvasTexture, Color, Matrix4, type MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
-import { dice } from '../engine/random';
+import type { Floor, Ground } from './ground';
+import { BufferAttribute, type BufferGeometry, Color, Matrix4, Vector3 } from 'three';
 import type { WorldId } from '../engine/worlds';
 import type { Outside } from './outside';
-import { fill, type Pen, type Roll, SIZE } from './pens';
-import { forge, glow, GUNMETAL, kept, move, type Part, plain, type Prop, PROPS, realMaterial, slab, type Stuff } from './real';
+import { forge, glow, GUNMETAL, kept, move, type Part, plain, type Prop, PROPS, slab, type Stuff } from './real';
 import { flattened, halved } from './wreck';
 import { castle } from './worlds/castle';
 import { jungle } from './worlds/jungle';
@@ -21,20 +20,12 @@ export interface Look {
   floor: number | 'all';
   wall: number | 'all';
   light: number | 'all';
+  /** What the mix of floors is rolled from. Without it the room is all one floor. */
+  seed?: number;
+  /** A bold floor to lay into it, by number, for rooms that always have one. */
+  also?: number;
 }
 
-export interface Floor {
-  name: string;
-  /** How much of a metal it is. */
-  metal: number;
-  /** All tiles lie one way, instead of each being turned at random so that the same marks do not repeat in rows. */
-  fixed?: boolean;
-  draw: (colour: Pen, height: Pen, rough: Pen, roll: Roll) => void;
-  /** What gives light, on black. */
-  shine?: (light: Pen) => void;
-  /** The colour a tile is tinted. */
-  tint?: (x: number, y: number) => string;
-}
 export interface Wall {
   name: string;
   /** Something there is only one of, such as a planet outside or a treasure chest, so it is never twice in a room. */
@@ -58,6 +49,7 @@ export interface Theme {
   /** What is all around the room. */
   outside: Outside;
   floors: Floor[];
+  ground: Ground;
   /** Rooms mix two that can be repeated, or put one that cannot in the middle of those. */
   walls: Wall[];
   lights: Light[];
@@ -200,8 +192,8 @@ function sideWall(wall: Wall, lip: Stuff, right: boolean, w: number, from: numbe
   return [...parts, [slab(0.36, 0.14, to - from + 0.08, x, 1.54, middle + 0.09, 0.04), lip], [slab(0.08, 0.09, to - from, x + side * 0.19, 0.045, middle, 0.02), lip]];
 }
 
-/** Everything solid round the room. `doors` are the middles of the gaps in the right wall, and `entry` of the one in the left wall, if there is one. */
-export function realRoom(w: number, h: number, doors: number[], look: Look, entry: number | null): BufferGeometry {
+/** Everything solid round the room, and whatever `more` there is. `doors` are the middles of the gaps in the right wall, and `entry` of the one in the left wall, if there is one. */
+export function realRoom(w: number, h: number, doors: number[], look: Look, entry: number | null, more: Part[] = []): BufferGeometry {
   const { walls, lip, posts, lamp = hood } = THEMES[look.world];
   const parts: Part[] = [[plain(w + 0.9, 0.5, h + 0.9, w / 2, -0.3, h / 2), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
   const count = sectionsOf(w);
@@ -235,38 +227,5 @@ export function realRoom(w: number, h: number, doors: number[], look: Look, entr
     parts.push([plain(0.26, 0.02, 1.98, x, -0.045, z), ['#020303', 1, 0, 0, 0]]);
     for (const s of [-1, 1]) parts.push([slab(0.09, 0.07, 1.98, x + s * 0.17, -0.012, z, 0.015), posts]);
   }
-  return forge(parts);
+  return forge([...parts, ...more]);
 }
-
-const canvas = () => {
-  const el = document.createElement('canvas');
-  el.width = el.height = SIZE;
-  return el;
-};
-export function floorMaterial({ draw, shine }: Floor, seed: number): MeshStandardMaterial {
-  const [c, h, r] = [canvas(), canvas(), canvas()];
-  draw(c.getContext('2d')!, h.getContext('2d')!, r.getContext('2d')!, dice(seed + 5));
-  const texture = (el: HTMLCanvasElement) => {
-    const t = new CanvasTexture(el);
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.anisotropy = 8;
-    return t;
-  };
-  const map = texture(c);
-  map.colorSpace = SRGBColorSpace;
-  const options = { map, bumpMap: texture(h), bumpScale: 2.5, roughnessMap: texture(r) };
-  if (!shine) return realMaterial(options);
-  const e = canvas();
-  fill(e.getContext('2d')!, '#000');
-  shine(e.getContext('2d')!);
-  const emissiveMap = texture(e);
-  emissiveMap.colorSpace = SRGBColorSpace;
-  return realMaterial({ ...options, emissive: 0xffffff, emissiveMap, emissiveIntensity: 1.6 });
-}
-export const floorGeometry = ({ metal }: Floor) => {
-  const g = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const n = g.getAttribute('position').count;
-  g.setAttribute('color', new BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  g.setAttribute('surface', new BufferAttribute(new Float32Array(Array.from({ length: n }, () => [1, metal, 0, 0.35]).flat()), 4));
-  return g;
-};

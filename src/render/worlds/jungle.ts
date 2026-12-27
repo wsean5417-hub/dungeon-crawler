@@ -1,7 +1,7 @@
 /** An overgrown temple: carved stone, roots, vines and moss. */
 import { ConeGeometry, TorusGeometry } from 'three';
 import { dice } from '../../engine/random';
-import { blobs, blotches, CUTS, cracks, fill, planks, seams, SIZE, specks, stones } from '../pens';
+import { floors, ground } from '../floors/jungle';
 import { at, ball, flesh, glow, type Part, plain, slab, type Stuff, taper, V } from '../real';
 import type { Theme } from '../theme';
 
@@ -53,37 +53,8 @@ export const jungle: Theme = {
   lip: DARK,
   posts: STONE,
   names: { crate: 'Carved block', tall: 'Idol', barrel: 'Clay urn' },
-  floors: [
-    { name: 'Mossy slabs', metal: 0, draw: (c, h, r, roll) => { stones(c, h, r, roll, CUTS.mixed, ['#66634f', '#5b5946', '#716d57'], { gap: 4, round: 9, mortar: '#26301a' }); specks(c, h, roll, 600); blotches(c, h, roll, 7, ['rgba(70,96,36,.55)', 'rgba(48,74,26,.55)'], 12, 42, 0.12); seams(c, h, 2.4); } },
-    {
-      name: 'Sun carving', metal: 0,
-      draw: (c, h, r, roll) => {
-        stones(c, h, r, roll, CUTS.one, ['#736e58'], { gap: 5, round: 8, mortar: '#24281a' });
-        for (const [pen, col, w] of [[c, 'rgba(36,34,22,.8)', 5], [h, '#282828', 6]] as const) {
-          pen.strokeStyle = col; pen.lineWidth = w;
-          for (const s of [94, 62, 26]) { pen.beginPath(); pen.arc(128, 128, s, 0, 7); pen.stroke(); }
-          for (let i = 0; i < 12; i++) { const a = i * 0.5236; pen.beginPath(); pen.moveTo(128 + Math.cos(a) * 66, 128 + Math.sin(a) * 66); pen.lineTo(128 + Math.cos(a + 0.16) * 90, 128 + Math.sin(a + 0.16) * 90); pen.stroke(); }
-        }
-        specks(c, h, roll, 700); blotches(c, h, roll, 5, ['rgba(66,92,34,.5)'], 12, 40, 0.1);
-      },
-    },
-    {
-      name: 'Jungle floor', metal: 0,
-      draw: (c, h, r, roll) => {
-        fill(c, '#40331f'); fill(h, '#707070'); fill(r, '#f0f0f0');
-        blotches(c, h, roll, 14, ['rgba(64,84,30,.5)', 'rgba(28,22,12,.5)', 'rgba(86,70,42,.4)'], 16, 56, 0.12);
-        for (const col of ['#5c4a1f', '#6a3f1c', '#46601f', '#3a5220']) blobs([[c, col], [h, 'rgba(255,255,255,.3)']], roll, 13, 9, 0.42);
-        specks(c, h, roll, 700); seams(c, h, 1.2);
-      },
-    },
-    { name: 'Rope bridge', metal: 0, fixed: true, draw: (c, h, r, roll) => { planks(c, h, r, roll, 4, ['#6e5636', '#5f4a2e', '#7a613e']); for (const x of [26, 230]) for (const [pen, col] of [[c, '#a78a55'], [h, '#ffffff']] as const) { pen.strokeStyle = col; pen.lineWidth = 7; pen.setLineDash([9, 3]); pen.beginPath(); pen.moveTo(x, 0); pen.lineTo(x, SIZE); pen.stroke(); pen.setLineDash([]); } blotches(c, h, roll, 5, ['rgba(70,96,36,.45)'], 10, 34); seams(c, h, 2); } },
-    { name: 'Old bricks', metal: 0, draw: (c, h, r, roll) => { stones(c, h, r, roll, CUTS.bond, ['#6d5a40', '#60503a', '#786448', '#57533c'], { gap: 3, round: 6, mortar: '#28301c' }); specks(c, h, roll, 600); cracks([[c, 'rgba(24,22,14,.8)'], [h, '#282828']], roll, 2, 1.5); blotches(c, h, roll, 4, ['rgba(70,96,36,.5)'], 10, 30, 0.1); seams(c, h, 2.2); } },
-    {
-      name: 'Glowing glyphs', metal: 0,
-      draw: (c, h, r, roll) => { stones(c, h, r, roll, CUTS.four, ['#56564a', '#4c4d42', '#5f5e50'], { gap: 5, round: 6, mortar: '#1b2016' }); specks(c, h, roll, 600); glyphs(c, '#2f4a38'); glyphs(h, '#303030'); seams(c, h, 2.2); },
-      shine: (e) => glyphs(e, '#0f5a36'),
-    },
-  ],
+  floors,
+  ground,
   walls: [
     { name: 'Overgrown blocks', parts: (x, w) => [...blocks(x, w, 4), ...[0.2, 0.62, 1.1, 1.5, 1.85].flatMap((dx, i) => vine(x + dx, 1.5, [0.9, 0.5, 1.15, 0.7, 0.45][i]!, i + 3)), moss(x + 0.5, 0.05, 0.06, 0.16), moss(x + 1.4, 0.04, 0.08, 0.18)] },
     { name: 'Stone face', once: true, parts: (x, w) => [...blocks(x, w, 9), ...face(x + w / 2, 0.72, 0, 1.35), ...vine(x + 0.25, 1.5, 0.8, 4), ...vine(x + w - 0.22, 1.5, 1.0, 8), moss(x + 0.8, 1.23, 0.05, 0.13)] },
@@ -152,12 +123,3 @@ export const jungle: Theme = {
   },
 };
 
-/** Four signs, one on each stone. */
-function glyphs(pen: CanvasRenderingContext2D, color: string) {
-  pen.strokeStyle = color; pen.lineWidth = 6; pen.lineCap = pen.lineJoin = 'round';
-  const line = (...points: number[]) => { pen.beginPath(); for (let i = 0; i < points.length; i += 2) pen.lineTo(points[i]!, points[i + 1]!); pen.stroke(); };
-  pen.beginPath(); pen.arc(64, 64, 26, 0, 7); pen.stroke(); line(64, 64, 64, 65);
-  line(164, 92, 192, 36, 220, 92, 164, 92); line(180, 70, 204, 70);
-  line(40, 170, 88, 170, 88, 212, 54, 212, 54, 190, 74, 190);
-  line(166, 192, 180, 176, 194, 192, 208, 176, 222, 192); line(166, 212, 222, 212);
-}

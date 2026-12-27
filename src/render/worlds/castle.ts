@@ -1,7 +1,7 @@
 /** A vampire's castle: dark stone, candles, red cloth and coloured glass. */
 import { TorusGeometry } from 'three';
 import { dice } from '../../engine/random';
-import { blotches, CUTS, cracks, fill, planks, seams, SIZE, specks, stones } from '../pens';
+import { floors, ground } from '../floors/castle';
 import { at, ball, flesh, glow, type Part, plain, slab, type Stuff, taper, V } from '../real';
 import type { Theme } from '../theme';
 
@@ -42,23 +42,8 @@ export const castle: Theme = {
   lip: DARK,
   posts: STONE,
   names: { crate: 'Coffin', tall: 'Stone pillar', barrel: 'Wine cask' },
-  floors: [
-    { name: 'Flagstones', metal: 0, draw: (c, h, r, roll) => { stones(c, h, r, roll, CUTS.mixed, ['#55535a', '#4c4a50', '#5f5c61', '#48454e'], { mortar: '#19181d' }); specks(c, h, roll, 500); cracks([[c, 'rgba(12,11,15,.7)'], [h, '#303030']], roll, 2, 1.3); seams(c, h, 2.4); } },
-    {
-      name: 'Red carpet', metal: 0, fixed: true,
-      draw: (c, h, r, roll) => {
-        fill(c, '#6e141b'); fill(h, '#a0a0a0'); fill(r, '#f4f4f4');
-        for (let i = 0; i < SIZE; i += 3) { c.fillStyle = i % 2 ? 'rgba(0,0,0,.14)' : 'rgba(255,190,150,.05)'; c.fillRect(0, i, SIZE, 1.5); h.fillStyle = 'rgba(0,0,0,.14)'; h.fillRect(0, i, SIZE, 1.5); }
-        c.strokeStyle = '#a87c34'; c.lineWidth = 3;
-        for (const [x, y] of [[128, 128], [0, 0], [256, 0], [0, 256], [256, 256]] as const) for (const s of [54, 34]) { c.beginPath(); c.moveTo(x, y - s); c.quadraticCurveTo(x + s * 0.3, y - s * 0.3, x + s, y); c.quadraticCurveTo(x + s * 0.3, y + s * 0.3, x, y + s); c.quadraticCurveTo(x - s * 0.3, y + s * 0.3, x - s, y); c.quadraticCurveTo(x - s * 0.3, y - s * 0.3, x, y - s); c.stroke(); }
-        blotches(c, h, roll, 5, ['rgba(20,4,6,.35)'], 20, 60); seams(c, h, 1.4);
-      },
-    },
-    { name: 'Chess marble', metal: 0.1, tint: (x, y) => ((x + y) % 2 ? '#7d7a78' : '#2c2a30'), draw: (c, h, r, roll) => { fill(c, '#d8d4cc'); fill(h, '#a0a0a0'); fill(r, '#4c4c4c'); cracks([[c, 'rgba(70,66,74,.4)']], roll, 7, 1.5); cracks([[c, 'rgba(255,255,255,.35)']], roll, 4, 1); seams(c, h, 2); } },
-    { name: 'Crypt cobbles', metal: 0, draw: (c, h, r, roll) => { stones(c, h, r, roll, CUTS.cobbles, ['#47474d', '#3e3e45', '#525057', '#3a3b3f'], { gap: 4, round: 22, mortar: '#121216' }); blotches(c, h, roll, 6, ['rgba(52,66,44,.4)'], 14, 44); seams(c, h, 2); } },
-    { name: 'Old oak', metal: 0, fixed: true, draw: (c, h, r, roll) => { planks(c, h, r, roll, 4, ['#3b2618', '#33211a', '#46301f']); seams(c, h, 2); } },
-    { name: 'Graves', metal: 0, draw: (c, h, r, roll) => { stones(c, h, r, roll, CUTS.one, ['#5b5a5e'], { gap: 7, round: 5, mortar: '#17191a' }); for (const [pen, col] of [[c, 'rgba(24,23,28,.75)'], [h, '#2c2c2c']] as const) { pen.fillStyle = col; pen.fillRect(118, 60, 20, 136); pen.fillRect(84, 92, 88, 20); pen.strokeStyle = col; pen.lineWidth = 5; pen.strokeRect(30, 30, 196, 196); } specks(c, h, roll, 700); blotches(c, h, roll, 5, ['rgba(58,72,48,.4)'], 16, 50); cracks([[c, 'rgba(12,12,15,.8)'], [h, '#202020']], roll, 2, 1.8); } },
-  ],
+  floors,
+  ground,
   walls: [
     { name: 'Great blocks', parts: (x, w) => [...blocks(x, w, 4), ...[0.35, w - 0.35].flatMap((dx) => [[slab(0.12, 0.3, 0.12, x + dx, 0.42, 0, 0.02), IRON] as Part, ...[0, 1, 2, 3].map((i): Part => [at(new TorusGeometry(0.035, 0.009, 6, 14).rotateY(i % 2 ? 1.57 : 0), x + dx, 0.3 - i * 0.055, 0.07), IRON])])] },
     {

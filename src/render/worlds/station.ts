@@ -1,7 +1,7 @@
 /** The space station: worn metal and lamps. */
 import { TorusGeometry } from 'three';
 import { dice } from '../../engine/random';
-import { bolts, fill, seams, SIZE } from '../pens';
+import { floors, ground } from '../floors/station';
 import { at, ball, glow, GUNMETAL, type Part, plain, slab, STEEL, taper, V } from '../real';
 import type { Theme } from '../theme';
 
@@ -10,92 +10,8 @@ export const station: Theme = {
   outside: 'stars',
   lip: ['#343b3e', 0.5, 0.7, 0, 0.7],
   posts: ['#4c565b', 0.45, 0.75, 0, 0.7],
-  floors: [
-    // Deck plates: a raised lozenge pattern inside a bolted edge.
-    {
-      name: 'Deck plates', metal: 0.75,
-      draw: (c, h, r) => {
-        fill(c, '#4f5559'); fill(h, '#808080'); fill(r, '#8a8a8a');
-        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) for (const [pen, col] of [[c, '#666d71'], [h, '#d8d8d8'], [r, '#5c5c5c']] as const) {
-          pen.save(); pen.translate(32 + x * 27.5, 32 + y * 27.5); pen.rotate((x + y) % 2 ? 0.785 : -0.785);
-          pen.fillStyle = col; pen.beginPath(); pen.ellipse(0, 0, 10, 3.2, 0, 0, 7); pen.fill(); pen.restore();
-        }
-        seams(c, h, 5); bolts(c, h);
-      },
-    },
-    // Grating: bars over a dark drop.
-    {
-      name: 'Grating', metal: 0.8, fixed: true,
-      draw: (c, h, r) => {
-        fill(c, '#0c0f10'); fill(h, '#101010'); fill(r, '#d0d0d0');
-        for (const [pen, col, dark] of [[c, '#7b8387', '#596064'], [h, '#d0d0d0', '#a0a0a0'], [r, '#606060', '#707070']] as const) {
-          pen.fillStyle = dark; for (let i = 0; i < 5; i++) pen.fillRect(0, 22 + i * 51, SIZE, 7);
-          pen.fillStyle = col; for (let i = 0; i < 13; i++) pen.fillRect(4 + i * 20, 0, 7, SIZE);
-          pen.strokeStyle = col; pen.lineWidth = 20; pen.strokeRect(0, 0, SIZE, SIZE);
-        }
-        seams(c, h, 4);
-      },
-    },
-    // Rubber with round studs.
-    {
-      name: 'Rubber studs', metal: 0,
-      draw: (c, h, r) => {
-        fill(c, '#33373a'); fill(h, '#707070'); fill(r, '#c8c8c8');
-        for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) for (const [pen, col] of [[c, '#454a4e'], [h, '#d0d0d0'], [r, '#9a9a9a']] as const) {
-          pen.fillStyle = col; pen.beginPath(); pen.arc(26 + x * 41, 26 + y * 41, 13, 0, 7); pen.fill();
-        }
-        seams(c, h, 4);
-      },
-    },
-    // Concrete: stained, with a crack.
-    {
-      name: 'Concrete', metal: 0,
-      draw: (c, h, r, roll) => {
-        fill(c, '#5d5b56'); fill(h, '#909090'); fill(r, '#e0e0e0');
-        for (let i = 0; i < 900; i++) {
-          const [x, y, s] = [roll(SIZE), roll(SIZE), 0.5 + roll(20) / 10];
-          const dark = roll(2);
-          c.fillStyle = dark ? 'rgba(40,38,34,.28)' : 'rgba(210,205,190,.2)'; c.fillRect(x, y, s, s);
-          h.fillStyle = dark ? 'rgba(0,0,0,.4)' : 'rgba(255,255,255,.2)'; h.fillRect(x, y, s, s);
-        }
-        for (const [pen, col] of [[c, 'rgba(25,23,20,.75)'], [h, '#202020']] as const) {
-          pen.strokeStyle = col; pen.lineWidth = 1.6; pen.beginPath(); pen.moveTo(0, 90);
-          for (const [x, y] of [[40, 104], [70, 92], [108, 128], [150, 120], [176, 160], [216, 158], [256, 186]] as const) pen.lineTo(x, y);
-          pen.stroke();
-        }
-        seams(c, h, 3);
-      },
-    },
-    // White tiles, four to a square.
-    {
-      name: 'White tiles', metal: 0.05,
-      draw: (c, h, r) => {
-        fill(c, '#33393a'); fill(h, '#404040'); fill(r, '#d0d0d0');
-        for (const [pen, col] of [[c, '#8d9391'], [h, '#d0d0d0'], [r, '#484848']] as const) {
-          pen.fillStyle = col;
-          for (const x of [0, 1]) for (const y of [0, 1]) { pen.beginPath(); pen.roundRect(4 + x * 126, 4 + y * 126, 121, 121, 6); pen.fill(); }
-        }
-      },
-    },
-    // Rusted plates with a hazard edge worn half away.
-    {
-      name: 'Rusted plates', metal: 0.4, fixed: true,
-      draw: (c, h, r, roll) => {
-        fill(c, '#4c3b30'); fill(h, '#808080'); fill(r, '#d8d8d8');
-        c.save(); c.beginPath(); c.rect(12, 212, 232, 26); c.clip(); c.lineWidth = 15;
-        for (let i = -1; i < 9; i++) { c.strokeStyle = 'rgba(176,132,38,.75)'; c.beginPath(); c.moveTo(i * 32, 244); c.lineTo(i * 32 + 34, 206); c.stroke(); }
-        c.restore();
-        for (let i = 0; i < 70; i++) {
-          const [x, y, s] = [roll(SIZE), roll(SIZE), 6 + roll(38)];
-          const g = c.createRadialGradient(x, y, 0, x, y, s);
-          g.addColorStop(0, ['rgba(126,58,22,.5)', 'rgba(50,28,18,.5)', 'rgba(150,84,36,.38)'][roll(3)]!); g.addColorStop(1, 'rgba(0,0,0,0)');
-          c.fillStyle = g; c.fillRect(x - s, y - s, 2 * s, 2 * s);
-          h.fillStyle = `rgba(${roll(2) ? '255,255,255' : '0,0,0'},.1)`; h.beginPath(); h.arc(x, y, s * 0.5, 0, 7); h.fill();
-        }
-        seams(c, h, 5); bolts(c, h);
-      },
-    },
-  ],
+  floors,
+  ground,
   walls: [
     // Hull panels: bolted plates of different sizes.
     {

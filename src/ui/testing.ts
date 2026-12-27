@@ -64,7 +64,7 @@ export const lineupOf = ({ enemies, look }: Setup): EnemyKind[] => {
 export const settle = ({ world, floor, wall, light }: Look): Look => {
   const { floors, walls, lights } = THEMES[world];
   const one = (choice: number | 'all', of: unknown[]) => (choice === 'all' ? Math.floor(Math.random() * of.length) : choice);
-  return { world, floor: one(floor, floors), wall: one(wall, walls), light: one(light, lights) };
+  return { world, floor: one(floor, floors), wall: one(wall, walls), light: one(light, lights), seed: Math.floor(Math.random() * 2 ** 31) };
 };
 
 interface Pin {
@@ -266,7 +266,7 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
     ),
     group('How tough', choice('level', [1, 2, 3, 4].map((n): [number, string] => [n, `World ${n}`]), setup.level, (v) => (setup.level = v), 'fight'), note('Enemies get tougher in every world. Compare with and without upgrades.')),
     group('Room', choice('room', (Object.keys(ROOMS) as TestRoom[]).map((r): [TestRoom, string] => [r, ROOM_NAMES[r]]), setup.room, (v) => (setup.room = v), 'fight'), note(ROOMS[setup.room])),
-    group('Floor', choice('floor', numbered(floors), look.floor, (v) => (look.floor = v), 'look')),
+    group('Floor', choice('floor', numbered(floors.map(({ name, small }) => ({ name: small ? `${name} (patches)` : name }))), look.floor, (v) => (look.floor = v), 'look')),
     group('Walls', choice('wall', numbered(walls), look.wall, (v) => (look.wall = v), 'look')),
     group('Lights', choice('light', numbered(lights), look.light, (v) => (look.light = v), 'look')),
     note('The fight uses these too. Anything left on All is picked at random.'),
