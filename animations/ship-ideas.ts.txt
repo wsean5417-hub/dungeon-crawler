@@ -1,4 +1,4 @@
-// Drew the pictures on "Ship layout ideas": numbers 1 to 6, and 7 to 11 (the last part). Kept as a starting point; not part of the game.
+// Drew the pictures on "Ship layout ideas": numbers 1 to 6, and 7 to 12 (the last part; `three` is the chosen one). Kept as a starting point; not part of the game.
 import { ACESFilmicToneMapping, AdditiveBlending, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFSoftShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Scene, SpotLight, Sprite, SpriteMaterial, TorusGeometry, Vector3, WebGLRenderer } from 'three';
 import { BoxGeometry, ExtrudeGeometry, Shape, Vector2 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -270,15 +270,22 @@ const two = (more: number, four = false) => { ship(); const L = -8 - more;
   thrust(L - 0.8, 1.3, -2.3, 1.0); thrust(L - 0.8, -0.2, 3.1, 0.75); wing(L + 4.6, 4.3, -0.5); };
 const who = (r: string, g: string) => ({ ...PLAYER, plate: r, light: g });
 const human = (x: number, z: number, f: number, pose: 'stand' | 'puzzled' | 'hold', skin = PLAYER) => { const o = you(x, z, f, pose === 'puzzled' ? 1 : pose === 'hold' ? 2 : 0) as any; void skin; return o; };
+/** Eight: lounge, a few steps down to the armoury, and up again to the cockpit with the way out under it. */
+const three = (m: number, four = false) => { ship(); const T = -9 - m, D = -4 - m;
+  body([[T, -2.6], [4, -2.6], [8.6, -1.5], [9.6, 0], [8.6, 1.5], [4, 2.6], [T, 2.6]], -0.9, 0.9); body([[T, -2.5], [D + 0.4, -2.5], [D + 0.4, 2.5], [T, 2.5]], 0, 0.8); deck(T, -2.5, 5, 5, 3);
+  lift(-0.9, () => { deck(D, -2.5, 8 + m, 5, 0); deck(2, -0.5, 2, 3, 1, 0.012); tall(D, -2.5, 4, -2.5, { kinds: [0, 1, 2, 0], bend: 0.01, lit: '' }); it.rack(D + 1.9 + m * 0.2, -2.25, 3 + m * 0.3); it.works(0.55 - m * 0.3, -2.0, 2.2 + m * 0.5, four ? 3 : 2);
+    make(PROPS.door(), [3.6, 0, 0.95], [0, 0, 0], 1.08); make([...[-1.2, 1.2].flatMap((s): Part[] => [[slab(0.4, 1.42, 0.26, 0, 0.71, s, 0.03), EDGE], [plain(0.42, 1.05, 0.06, 0, 0.72, s), glow('#ff9a2e', 5)]]), [slab(0.42, 0.18, 2.66, 0, 1.5, 0, 0.04), EDGE], [plain(0.44, 0.05, 2.0, 0, 1.5, 0), glow('#ffb35a', 4)]], [3.62, 0, 0.95]); light(2.5, 1.0, '#ffb070', 9, 3.8, 1.1); tag('Door to the run', 3.6, 0.95, 1.72);
+    steps(D + 1.1, 1.5, 0.9, 1.3, Math.PI / 2); steps(2.05, -1.75, 1.5, 1.2, -Math.PI / 2); light(-0.4 - m / 2, 0.6, '#ffd6a0', 8, 6); if (m) light(D + 1.6, 0.6, '#ffd6a0', 5, 5); it.crate(D + 0.6, 0.1); it.crate(1.6, 2.05, 0.1);
+    if (four) { const h = human as any; h(D + 1.6, -1.35, F, 'hold'); h(2.5, 0.2, 0.1, 'stand'); tag('Picking a weapon', D + 2.0, -0.3, 0.15); tag('Ready', 2.2, 0.9, 0); } });
+  lift(0.6, () => { body([[4, -2.5], [8.6, -1.5], [9.6, 0], [8.6, 1.5], [4, 2.5]], 0, 1.3); deck(4, -2, 4, 4, 0); deck(8, -1, 1, 2, 0); windows(4, -2.5, 8.6, -1.5); windows(8.6, -1.5, 9.6, 0); windows(9.6, 0, 8.6, 1.5); wall(4, 2.5, 8.6, 1.5, false, 0.2); it.pilot(8.1, 0, -Math.PI / 2); it.radio(6.3, 0.75); it.panel(6.1, -1.8, -0.2); rail(4.1, -0.95, 4.1, 2.35); light(6.4, 0, '#9fd8ff', 6, 5); tall(D, -2.5, 4, -2.5, { kinds: [0, 2, 1, 0], bend: 0.9 }); });
+  tall(T, -2.5, D, -2.5, { kinds: [1, 0] }); tall(T, 2.5, T, -2.5, { lit: '', pipes: false, bend: 0.01 }); wall(T, 2.5, D, 2.5, false, 0.25); rail(D - 0.05, -2.3, D - 0.05, 0.8);
+  it.lock(T, 0.4); it.sofa(T + 1.7, -1.9, 0, 2.2); it.rug(T + 1.8, -0.8, 3, 2); it.table(T + 1.7, -0.8); it.beds(T + 1.6, 1.8, Math.PI); it.lockers(T + 3.4, 1.9, 2, Math.PI); it.keeper(D - 0.75, -1.95); light(T + 2.5, 0, '#ffd6a0', 8, 6); if (four) { (human as any)(T + 1.0, 0.5, 0, 'stand'); tag('Just joined', T + 1.5, 1.0, 0.1); }
+  thrust(T - 0.8, 0.9, -1.4, 0.95); thrust(T - 0.8, -0.1, 1.6, 0.95); wing(D, 2.8, -1.1); };
 Object.assign(SCENES, {
   twofloor() { two(0); human(0.2, 1.9, -0.6, 'puzzled'); look([1.6, 9.0, 15.2], [0.35, 0.25, -0.2], 42); },
   /** Eight: one long room on three levels, a few steps apart. */
-  steps() { ship(); body([[-9, -2.6], [4, -2.6], [8.6, -1.5], [9.6, 0], [8.6, 1.5], [4, 2.6], [-9, 2.6]], -0.9, 0.9); body([[-9, -2.5], [-3.6, -2.5], [-3.6, 2.5], [-9, 2.5]], 0, 0.8);
-    deck(-9, -2, 5, 4, 3); deck(-9, -2.5 as any, 5, 5, 3, -0.004); lift(-0.9, () => { deck(-4, -3 + 0.5, 8, 5, 0); tall(-4, -2.5, 4, -2.5, { kinds: [0, 1, 2, 0] , bend: 0.01, lit: '' }); it.rack(-1.5, -2.25, 3.6); it.works(2.1, -2.0, 2.6, 2); it.run(3.98, 0.05); it.crate(-3.4, 0.2); human(0.4, 0.3, -0.5, 'puzzled'); light(0, 0.6, '#ffd6a0', 8, 6); light(2.6, 0.8, '#ffd6a0', 4, 4); });
-    lift(0.6, () => { body([[4, -2.5], [8.6, -1.5], [9.6, 0], [8.6, 1.5], [4, 2.5]], 0, 1.3); deck(4, -2, 4, 4, 0); deck(8, -1, 1, 2, 0); windows(4, -2.5, 8.6, -1.5); windows(8.6, -1.5, 9.6, 0); windows(9.6, 0, 8.6, 1.5); wall(4, 2.5, 8.6, 1.5, false, 0.2); it.pilot(8.1, 0, -Math.PI / 2); it.radio(5.6, 0.7); it.panel(5.4, -1.95, -0.2); rail(4.1, -2.3, 4.1, 1.1); light(6.4, 0, '#9fd8ff', 6, 5); });
-    lift(0.6, () => { tall(-4, -2.5, 4, -2.5, { kinds: [0, 2, 1, 0], bend: 0.9 }); }); tall(-9, -2.5, -4, -2.5, { kinds: [1, 0] }); lift(0, () => tall(-9, 2.5, -9, -2.5, { lit: '', pipes: false, bend: 0.01 })); wall(-9, 2.5, -4, 2.5, false, 0.25);
-    steps(-3.7, 0 - 0.9, 0, 0.01); lift(-0.9, () => { steps(-2.9, 1.5, 0.9, 1.3, Math.PI / 2); steps(2.1, 1.75, 1.5, 1.2, -Math.PI / 2); }); rail(-4.05, -2.3, -4.05, 0.8);
-    it.lock(-9, 0.4); it.sofa(-7.3, -1.9, 0, 2.2); it.rug(-7.2, -0.8, 3, 2); it.table(-7.3, -0.8); it.beds(-7.4, 1.8, Math.PI); it.lockers(-5.6, 1.9, 2, Math.PI); it.keeper(-4.75, -1.95); light(-6.5, 0, '#ffd6a0', 8, 6); thrust(-9.8, 0.9, -1.4, 0.95); thrust(-9.8, -0.1, 1.6, 0.95); wing(-4, 2.8, -1.1); look([-2.6, 8.2, 14.6], [-0.6, -0.2, -0.2], 44); },
+  steps() { three(0); human(-0.3, 0.9, -0.5, 'puzzled'); look([-6.4, 8.0, 13.2], [-0.35, -0.55, -0.1], 43); },
+  steps4() { three(4, true); const h = human as any; h(-0.6, 1.3, 2.6, 'puzzled'); lift(-0.9, () => { }); look([-8.4, 9.0, 15.4], [-2.0, -0.6, 0], 45); },
   /** Nine: cut open from the side, two whole floors, with a tall room at the front that joins them. */
   stack() { ship(); body([[-9, -2], [6, -2], [9.6, -0.9], [9.6, 0.9], [6, 2], [-9, 2]], 0, 0.9); deck(-9, -2, 15, 4, 3); deck(-9, -2, 5, 4, 0, 0.012); deck(6, -1, 3, 2, 3); tall(-9, -2, 5, -2, { kinds: [0, 1, 0, 2, 0], bend: 0.01, lit: '' , pipes: false}); tall(-9, 2, -9, -2, { high: 2, lit: '', pipes: false, bend: 0.01 });
     lift(2.2, () => { body([[-9, -2], [0, -2], [0, 0.6], [-9, 0.6]], 0, 0.12); deck(-9, -2, 9, 2, 3); deck(-9, -0.45, 9, 1, 3, -0.004); tall(-9, -2, 5, -2, { kinds: [0, 2, 1, 0], bend: 0.9 }); it.beds(-7.8, -1.5); it.lockers(-6.4, -1.7, 3); it.sofa(-3.4, -1.5, 0, 2); it.table(-3.4, -0.5); it.rug(-3.4, -0.6, 2.6, 1.6); it.radio(-1.0, -0.9); it.plant(-1.9, -1.6); rail(-9, 0.55, 0, 0.55); rail(0, 0.55, 0, -0.7); light(-7, -0.2, '#ffd6a0', 5, 5); light(-3, 0, '#ffd6a0', 6, 5); });
