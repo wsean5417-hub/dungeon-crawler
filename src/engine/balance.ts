@@ -56,6 +56,8 @@ export interface EnemyStats {
   /** Never touches the floor, whatever is on it. */
   flies?: true;
   fireproof?: true;
+  /** What does far more to it than to others: see `WEAK`. */
+  weak?: keyof typeof WEAK;
   /** Leaves a med cell. People who fight from afar do not, so going for them first removes a gun but wins no health. */
   loot?: true;
 }
@@ -75,12 +77,12 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   ghost: { hp: 8, move: 3, damage: 4, weapon: 'claws', loot: true, flies: true },
   knight: { hp: 9, move: 2, damage: 6, weapon: 'fists' },
   armour: { hp: 20, move: 2, damage: 7, weapon: 'fists', heavy: true, loot: true },
-  beetle: { hp: 9, move: 3, damage: 7, weapon: 'claws', loot: true },
-  wasp: { hp: 8, move: 4, damage: 5, weapon: 'claws', loot: true, flies: true },
-  snapper: { hp: 12, move: 0, damage: 7, range: 6, weapon: 'claws', heavy: true, loot: true },
-  cinder: { hp: 7, move: 4, damage: 7, weapon: 'claws', fireproof: true },
-  stoker: { hp: 14, move: 3, damage: 6, range: 4, weapon: 'fists', loot: true, fireproof: true },
-  hammerer: { hp: 24, move: 3, damage: 7, weapon: 'fists', heavy: true, loot: true, fireproof: true },
+  beetle: { hp: 9, move: 3, damage: 7, weapon: 'claws', loot: true, weak: 'fire' },
+  wasp: { hp: 8, move: 4, damage: 5, weapon: 'claws', loot: true, flies: true, weak: 'fire' },
+  snapper: { hp: 12, move: 0, damage: 7, range: 6, weapon: 'claws', heavy: true, loot: true, weak: 'fire' },
+  cinder: { hp: 7, move: 4, damage: 7, weapon: 'claws', fireproof: true, weak: 'water' },
+  stoker: { hp: 14, move: 3, damage: 6, range: 4, weapon: 'fists', loot: true, fireproof: true, weak: 'water' },
+  hammerer: { hp: 24, move: 3, damage: 7, weapon: 'fists', heavy: true, loot: true, fireproof: true, weak: 'water' },
   thug: { hp: 10, move: 3, damage: 5, range: 4, weapon: 'fists' },
   drone: { hp: 4, move: 3, damage: 1, range: 6, weapon: 'fists', flies: true },
   bouncer: { hp: 22, move: 2, damage: 3, weapon: 'fists', heavy: true, loot: true },
@@ -103,6 +105,13 @@ export const GUARD = { damage: 3 };
 /** Hurts everyone within one tile of the barrel. Fuel explodes; the rest only burst. */
 export const BARREL = { damage: 6, burst: 2 };
 export const blastOf = ({ leaves }: { leaves: string }): number => (leaves === 'fire' ? BARREL.damage : BARREL.burst);
+/**
+ * What the jungle takes from fire, and the volcano from water: `barrel` from one of those going off, and `floor` a turn while
+ * they burn, or for standing in the water, which does nothing to anyone else.
+ */
+export const WEAK = { fire: { barrel: 9, floor: 4 }, water: { barrel: 8, floor: 2 } };
+/** The same for somebody in particular. */
+export const blastOn = (barrel: { leaves: string }, kind: EnemyKind | 'player'): number => (kind !== 'player' && ENEMY[kind].weak === barrel.leaves ? WEAK[ENEMY[kind].weak].barrel : blastOf(barrel));
 
 /** Damage at the start of a burning unit's turn, and for how many turns. */
 export const BURN = { damage: 2, turns: 2 };

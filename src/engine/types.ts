@@ -397,6 +397,8 @@ export interface Hit {
   hp: number;
   cover: boolean;
   defended: boolean;
+  /** Fire on something from the jungle, or water on something from the volcano. */
+  weak?: true;
   /** A parry stopped it. */
   parried?: true;
   /** It would have put a player down, but for their second wind. */

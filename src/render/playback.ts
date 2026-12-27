@@ -652,7 +652,7 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
   if (!u) return;
   onHit(hit);
   view.setHealth(hit.target, hit.hp / (maxHp.get(hit.target) ?? hit.hp));
-  view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : hit.damage ? `-${hit.damage}` : view.units.get(hit.target)?.kind === 'knight' || view.units.get(hit.target)?.kind === 'warden' ? 'Blocked! Shove it' : 'Blocked', u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
+  view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : hit.damage ? `${hit.weak ? 'Weak! ' : ''}-${hit.damage}` : view.units.get(hit.target)?.kind === 'knight' || view.units.get(hit.target)?.kind === 'warden' ? 'Blocked! Shove it' : 'Blocked', u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
   const react = chosen(view, u, hit.hp <= 0 ? 'die' : hit.damage && !hit.defended ? 'hurt' : 'blocked');
   if (react) {
     const whole = perform(react, { view, u, target: from, to: from ? placeOf(from) : placeOf(u), hits: [hit] }, async () => {});

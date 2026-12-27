@@ -1,4 +1,4 @@
-import { ACID, blastOf, BURN, ENEMY, FIRE_ROUNDS, GRID_W } from './balance';
+import { ACID, blastOn, BURN, ENEMY, FIRE_ROUNDS, GRID_W, WEAK } from './balance';
 import { hurt } from './damage';
 import { blockedTiles, cratesOnly, distance, inRoom, tileIndex, touching } from './grid';
 import { throwOff } from './tricks';
@@ -9,6 +9,7 @@ const same = (a: Vec, b: Vec) => a.x === b.x && a.y === b.y;
 /** A hazard suit keeps whatever is on the floor from hurting whoever wears them. */
 const suited = (unit: Fighter) => unit.kind === 'player' && unit.stats.hazard;
 const fireproof = (unit: Fighter) => suited(unit) || (unit.kind !== 'player' && ENEMY[unit.kind].fireproof === true);
+const weakTo = (unit: Fighter, what: string) => unit.kind !== 'player' && ENEMY[unit.kind].weak === what;
 const inBlast = (barrel: Vec, tile: Vec) => same(barrel, tile) || touching(barrel, tile);
 
 /** A barrel and every other one it would set off, in the order they go. */
@@ -100,7 +101,8 @@ export function explode(state: FightState, first: Barrel, events: GameEvent[]): 
     const hits = near.map((u) => {
       const before = u.hp;
       // The Foreman never did read the label.
-      const hit = hurt(u, blastOf(barrel) * (u.kind === 'foreman' ? 2 : 1), false, 'blast');
+      const hit = hurt(u, blastOn(barrel, u.kind) * (u.kind === 'foreman' ? 2 : 1), false, 'blast');
+      if (weakTo(u, leaves) && hit.damage) hit.weak = true;
       // Once the room is clear it can hurt, but never put anyone down.
       if (calm && hit.hp < 1) {
         u.hp = hit.hp = 1;
@@ -128,9 +130,11 @@ export function touchFloor(state: FightState, unit: Fighter, path: Vec[], events
   if (unit.hp <= 0 || !grounded(unit)) return;
   let changed = false;
   let acid = false;
+  let wet = false;
   for (const t of path) {
     const kind = state.floor.find((f) => same(f, t))?.kind;
     acid ||= kind === 'acid';
+    wet ||= kind === 'water';
     if (kind === 'fire' && !fireproof(unit)) unit.burning = BURN.turns;
     else if (kind === 'water' && unit.burning) unit.burning = 0;
     else continue;
@@ -139,13 +143,19 @@ export function touchFloor(state: FightState, unit: Fighter, path: Vec[], events
   if (changed) events.push({ type: 'burning', target: unit.id, on: unit.burning > 0 });
   // One dose, however many tiles of it were crossed.
   if (acid && !suited(unit)) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
+  if (wet && weakTo(unit, 'water') && unit.hp > 0) douse(unit, events);
 }
+/** Water on something from the volcano. */
+const douse = (unit: Fighter, events: GameEvent[]) => void events.push({ type: 'burn', hit: { ...hurt(unit as Unit, WEAK.water.floor, false, 'burn'), weak: true } });
 
 /** Fire and acid, which enemies walk round if they can. */
 export const harmful = (f: FloorTile) => f.kind === 'fire' || f.kind === 'acid';
+/** The same for one of them. */
+export const harms = (f: FloorTile, kind: Enemy['kind']) => (f.kind === 'fire' ? !ENEMY[kind].fireproof : f.kind === 'acid' || f.kind === ENEMY[kind].weak);
 
-/** What acid does to anyone still standing in it. */
+/** What acid does to anyone still standing in it, and water to those from the volcano. */
 export function soak(state: FightState, unit: Fighter, events: GameEvent[]): void {
+  if (unit.hp > 0 && grounded(unit) && weakTo(unit, 'water') && state.floor.some((f) => f.kind === 'water' && same(f, unit))) return douse(unit, events);
   if (unit.hp > 0 && grounded(unit) && !suited(unit) && state.floor.some((f) => f.kind === 'acid' && same(f, unit))) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
 }
 
@@ -154,7 +164,8 @@ export function burn(state: FightState, unit: Fighter, events: GameEvent[]): voi
   if (unit.hp > 0 && grounded(unit) && !fireproof(unit) && state.floor.some((f) => f.kind === 'fire' && same(f, unit))) unit.burning = BURN.turns;
   if (unit.hp <= 0 || !unit.burning) return;
   unit.burning--;
-  events.push({ type: 'burn', hit: hurt(unit as Unit, BURN.damage, false, 'burn') });
+  const weak = weakTo(unit, 'fire');
+  events.push({ type: 'burn', hit: { ...hurt(unit as Unit, weak ? WEAK.fire.floor : BURN.damage, false, 'burn'), ...(weak && { weak }) } });
   if (!unit.burning && unit.hp > 0) events.push({ type: 'burning', target: unit.id, on: false });
 }
 

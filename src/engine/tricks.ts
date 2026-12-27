@@ -2,7 +2,7 @@ import { snap, watcher } from './ai';
 import { ENEMY, FIRE_ROUNDS, GRID_H, GRID_W, KNOCKED, MARKED, SLIP } from './balance';
 import { clearFallen, hurt, type Harm } from './damage';
 import { blockedTiles, cratesOnly, distance, distanceField, ground, inRoom, pathTo, pinched, strikes, tileIndex, UNREACHED } from './grid';
-import { explode, flushOut, harmful, smash, touchFloor } from './hazards';
+import { explode, flushOut, harms, smash, touchFloor } from './hazards';
 import { dice, mix } from './random';
 import type { Enemy, EnemyKind, FightState, FloorKind, GameEvent, Hit, Player, Stance, Trick, Unit, Vec } from './types';
 import { isBoss, isHeavy } from './worlds';
@@ -223,7 +223,7 @@ export function ways({ state, me }: Turn, target: Vec, move: number): Ways {
   const open = ground(state);
   const here = tileIndex(me.x, me.y);
   const blocked = blockedTiles(state, me);
-  const bad = state.floor.filter((f) => harmful(f) && !(f.kind === 'fire' && ENEMY[me.kind].fireproof)).map((f) => tileIndex(f.x, f.y));
+  const bad = state.floor.filter((f) => harms(f, me.kind)).map((f) => tileIndex(f.x, f.y));
   const allies = state.enemies.filter((e) => e !== me).map((e) => tileIndex(e.x, e.y));
   const without = (avoid: number[]) => {
     const tiles = open.slice();

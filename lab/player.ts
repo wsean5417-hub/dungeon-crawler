@@ -1,4 +1,4 @@
-import { ACID, blastOf, ENEMY, GRID_W, GUARD, MARKED, WEAPONS } from '../src/engine/balance';
+import { ACID, blastOf, blastOn, ENEMY, GRID_W, GUARD, MARKED, WEAPONS } from '../src/engine/balance';
 import { directDamage } from '../src/engine/foes';
 import { dodging } from '../src/engine/damage';
 import { applyAction, cannotShove, cannotThrow, carefulField, inBang, moveField, previewAttack } from '../src/engine/fight';
@@ -167,7 +167,7 @@ export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): num
   }
   for (const b of s.barrels) if (b.fuse !== undefined) {
     if (inBang(b, me)) damage += blastOf(b);
-    for (const e of s.enemies) if (inBang(b, e)) left -= 0.5 * blastOf(b);
+    for (const e of s.enemies) if (inBang(b, e)) left -= 0.5 * blastOn(b, e.kind);
   }
   const gun = k.never !== 'gun';
   let ready = 0;

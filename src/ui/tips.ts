@@ -1,3 +1,4 @@
+import { ENEMY } from '../engine/balance';
 import type { FightState } from '../engine/types';
 
 interface Tip {
@@ -9,9 +10,11 @@ interface Tip {
 /** Most useful first: something new in the room beats a general tip. */
 const TIPS: Tip[] = [
   { fits: (s) => s.enemies.some((e) => e.kind === 'queen'), text: 'Stand on an egg to squash it before it hatches.' },
-  { fits: (s) => s.enemies.some((e) => e.kind === 'commander'), text: 'Leave the Commander without troops, and he has to fight you himself.' },
   { fits: (s) => s.alertedAt === null, text: 'They have not noticed you. Keep off the eyes, and get into position before you strike.' },
-  { fits: (s) => s.barrels.length > 0, text: 'Barrels explode when hit. Fuel deals the most damage and breaks crates. Troopers will shoot one beside you.' },
+  { fits: (s) => s.barrels.some((b) => b.leaves === 'fire') && s.enemies.some((e) => ENEMY[e.kind].weak === 'fire'), text: 'Everything in the jungle is weak to fire. It takes more damage from fuel barrels, and burns harder.' },
+  { fits: (s) => s.barrels.some((b) => b.leaves === 'water') && s.enemies.some((e) => ENEMY[e.kind].weak === 'water'), text: 'Everything in the volcano is weak to water. Burst a water barrel beside it, or shove it into a puddle.' },
+  { fits: (s) => s.barrels.length > 0 && s.enemies.some((e) => e.kind === 'trooper'), text: 'Barrels explode when hit, and fuel ones break crates. Troopers will shoot one beside you.' },
+  { fits: (s) => s.barrels.length > 0 && s.enemies.every((e) => e.kind !== 'trooper'), text: 'Barrels explode when hit, and fuel ones break crates. Keep a tile away.' },
   { fits: (s) => s.enemies.some((e) => e.kind === 'brute'), text: 'Red tiles are where the brute will hit. Aliens take damage from it too, so lure them in.' },
   { fits: (s) => s.crates.some((c) => c.tall), text: 'Tall steel crates block all gunfire, both ways.' },
   { fits: () => true, text: 'Anyone behind a low crate takes half damage from shots across it, you included.' },
