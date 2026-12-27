@@ -1,0 +1,223 @@
+// Drew the pictures on "Ship layout ideas" (the last part). Kept as a starting point; not part of the game.
+import { ACESFilmicToneMapping, AdditiveBlending, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFSoftShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Scene, SpotLight, Sprite, SpriteMaterial, TorusGeometry, Vector3, WebGLRenderer } from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { arm, at, ball, EDGE, forge, frame, glow, GUNMETAL, LEATHER, limb, move, type Part, plain, PROPS, realMaterial, realUnit, realWeapon, RUBBER, slab, soldier, spot, STEEL, type Stuff, taper, V } from '../src/render/real';
+import { FOE_KINDS, realFoe } from '../src/render/foes';
+import { floorGeometry, floorMaterial, THEMES } from '../src/render/theme';
+
+const W = 1600, H = 900;
+const renderer = new WebGLRenderer({ canvas: document.querySelector('canvas')!, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFSoftShadowMap;
+const env = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const solid = realMaterial();
+const cam = new PerspectiveCamera(36, W / H, 0.05, 80);
+let scene: Scene;
+type P = [number, number, number];
+
+const put = (g: BufferGeometry, p: P = [0, 0, 0], turn: P = [0, 0, 0], size = 1, m: any = solid) => {
+  const o = new Mesh(g, m); o.position.set(...p); o.rotation.set(...turn); o.scale.setScalar(size);
+  o.castShadow = o.receiveShadow = m === solid; scene.add(o); return o;
+};
+const make = (parts: Part[], p?: P, turn?: P, size?: number) => put(forge(parts), p, turn, size);
+const gun = (k: any, p: P, turn: P = [0, 0, 0], size = 1) => put(realWeapon(k), p, turn, size);
+const flare = spot('rgba(255,255,255,1)');
+const shine = (p: P, c: string, w: number, h = w, o = 0.5) => { const s = new Sprite(new SpriteMaterial({ map: flare, color: c, blending: AdditiveBlending, transparent: true, depthWrite: false, opacity: o })); s.position.set(...p); s.scale.set(w, h, 1); scene.add(s); };
+const lamp = (p: P, c: string, power: number, far = 7) => { const l = new PointLight(c, power, far, 1.7); l.position.set(...p); scene.add(l); };
+const beam = (from: P, to: P, c: string, power: number, angle = 0.5, shade = true, cone = 0) => {
+  const l = new SpotLight(c, power, 14, angle, 0.6, 1.5); l.position.set(...from); l.target.position.set(...to); l.castShadow = shade; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.0004; l.shadow.normalBias = 0.02; l.shadow.radius = 4; scene.add(l, l.target);
+  if (cone) { const d = new Vector3(...to).sub(new Vector3(...from)); const n = d.length(); const g = new ConeGeometry(Math.tan(angle) * n * 0.75, n, 40, 1, true).translate(0, -n / 2, 0); const cs = new Float32Array(g.getAttribute('position').count * 3); const q = g.getAttribute('position'); for (let i = 0; i < q.count; i++) cs.fill(1 + q.getY(i) / n, i * 3, i * 3 + 3); g.setAttribute('color', new (q.constructor as any)(cs, 3));
+    const m = new Mesh(g, new MeshBasicMaterial({ color: c, vertexColors: true, blending: AdditiveBlending, transparent: true, opacity: cone, depthWrite: false, side: DoubleSide })); m.position.set(...from); m.quaternion.setFromUnitVectors(new Vector3(0, -1, 0), d.normalize()); scene.add(m); }
+};
+const PANEL: Stuff = ['#59646a', 0.5, 0.65, 0, 0.7], DARK: Stuff = ['#1d2326', 0.6, 0.6, 0, 0.5], ORANGE: Stuff = ['#8c4524', 0.48, 0.35, 0, 0.55], FOAM: Stuff = ['#141618', 1, 0, 0, 0.8];
+const floors = new Map<number, any>();
+/** Floor, a wall two panels high, ribs and beams overhead. */
+const room = (w: number, d: number, kind: number, wall: number, { x0 = -w / 2, high = 2, sides = true, roof = true } = {}) => {
+  const f = THEMES.station.floors[kind]!;
+  if (!floors.has(kind)) floors.set(kind, floorMaterial(f, kind));
+  const tiles = new InstancedMesh(floorGeometry(f), floors.get(kind), Math.ceil(w) * Math.ceil(d));
+  let i = 0; for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) tiles.setMatrixAt(i++, new Matrix4().makeRotationY(f.fixed ? 0 : ((x * 7 + z * 13 + x * z) % 4) * Math.PI / 2).setPosition(x0 + x + 0.5, 0, z + 0.5));
+  tiles.receiveShadow = true; scene.add(tiles);
+  const parts: Part[] = [];
+  const back = (how: Matrix4, long: number) => { for (let s = 0; s < long / 2; s++) for (let y = 0; y < high; y++) parts.push(...move(THEMES.station.walls[y % 2 ? 0 : wall]!.parts(0, 2), how.clone().multiply(new Matrix4().makeTranslation(s * 2, y * 1.5, 0))));
+    for (let s = 0; s <= long / 2; s++) parts.push(...move([[slab(0.2, high * 1.5, 0.3, 0, high * 0.75, 0, 0.04), PANEL], [slab(0.3, 0.16, 0.42, 0, 0.08, 0, 0.03), DARK], [slab(0.28, 0.14, 0.4, 0, 1.52, 0, 0.03), DARK]], how.clone().multiply(new Matrix4().makeTranslation(s * 2, 0, 0)))); };
+  back(new Matrix4().makeTranslation(x0, 0, 0), w);
+  if (sides) { back(new Matrix4().makeRotationY(Math.PI / 2).setPosition(x0, 0, Math.ceil(d / 2) * 2), d); back(new Matrix4().makeRotationY(-Math.PI / 2).setPosition(x0 + w, 0, 0), d); }
+  if (roof) { const y = high * 1.5; parts.push([plain(w, 0.1, d, x0 + w / 2, y + 0.2, d / 2), DARK]); for (let s = 0; s <= w / 2; s++) parts.push([slab(0.22, 0.24, d, x0 + s * 2, y, d / 2, 0.04), PANEL]); for (let z = 1; z < d; z += 2) parts.push([slab(w, 0.12, 0.14, x0 + w / 2, y + 0.06, z, 0.03), DARK]); for (const z of [0.5, 0.75]) parts.push([taper(V(x0, y - 0.1, z), V(x0 + w, y - 0.1, z), 0.05, 0.05, 12), z > 0.6 ? ORANGE : EDGE]); }
+  make(parts);
+};
+const PLAYER = { suit: '#2f2e2c', plate: '#8c4524', trim: '#a39b8a', light: '#7fe9ff' };
+type Hands = { r: [P, P]; l: [P, P]; has?: [any, P, P][]; nod?: P; skin?: typeof PLAYER };
+/** Someone standing about. Right is +z. Hands: elbow and palm. */
+const person = (p: P, face: number, { r, l, has = [], nod = [0, 0, 0], skin = PLAYER }: Hands, size = 1) => {
+  const parts = soldier({ ...skin, hands: [...arm(skin.suit, skin.plate, V(0, 1.12, 0.25), V(...r[0]), V(...r[1])), ...arm(skin.suit, skin.plate, V(0, 1.12, -0.25), V(...l[0]), V(...l[1]))] });
+  const how = new Matrix4().makeTranslation(0.01, 1.2, 0).multiply(new Matrix4().makeRotationY(nod[1]).multiply(new Matrix4().makeRotationZ(nod[2])).multiply(new Matrix4().makeRotationX(nod[0]))).multiply(new Matrix4().makeTranslation(-0.01, -1.2, 0));
+  for (const [g] of parts) { g.computeBoundingBox(); const c = g.boundingBox!.getCenter(V(0, 0, 0)); if (c.y > 1.22 && Math.hypot(c.x, c.z) < 0.26) g.applyMatrix4(how); }
+  const all = new Group(); const body = new Mesh(forge(parts), solid); body.castShadow = body.receiveShadow = true; all.add(body);
+  for (const [k, at, turn] of has) { const m = new Mesh(typeof k === 'string' ? realWeapon(k as any) : k, solid); m.position.set(...at); m.rotation.set(...turn); m.castShadow = true; all.add(m); }
+  all.position.set(...p); all.rotation.y = face; all.scale.setScalar(size); scene.add(all); return all;
+};
+const DOWN: [P, P] = [[0.0, 0.85, 0.34], [0.08, 0.6, 0.34]], DOWNL: [P, P] = [[0.0, 0.85, -0.34], [0.08, 0.6, -0.34]];
+const F = -Math.PI / 2; // facing the camera
+const B = Math.PI / 2; // facing the back wall
+const strip = (w: number, p: P, c = '#bff6ff', much = 4) => { make([[slab(w + 0.08, 0.06, 0.08, 0, 0.03, -0.01, 0.015), DARK], [plain(w, 0.025, 0.05, 0, -0.005, 0.02), glow(c, much)]], p); shine([p[0], p[1], p[2] + 0.08], c, w * 1.5, 0.5, 0.3); };
+const glass = (c = '#9fe8ff', o = 0.12) => new MeshStandardMaterial({ color: c, transparent: true, opacity: o, roughness: 0.05, metalness: 0.2, side: DoubleSide, depthWrite: false });
+const look = (from: P, to: P, fov = 36) => { cam.position.set(...from); cam.lookAt(...to); cam.fov = fov; cam.updateProjectionMatrix(); };
+
+const SCENES: Record<string, () => void> = {
+  wall() {
+    room(8, 6, 3, 0); scene.environmentIntensity = 0.28;
+    make([[slab(5, 2.05, 0.08, 0, 1.45, 0.16, 0.03), DARK], ...frame(5.1, 2.15, 0.14, 0.07, PANEL).map(([g, s]): Part => [g.translate(0, 0.38, 0.18), s]), ...[-1.62, 0, 1.62].flatMap((x): Part[] => [[slab(1.5, 0.82, 0.03, x, 1.94, 0.2, 0.02), FOAM], [slab(1.5, 0.82, 0.03, x, 1.0, 0.2, 0.02), FOAM]])]);
+    for (const x of [-1.62, 0, 1.62]) { strip(1.3, [x, 2.38, 0.26]); strip(1.3, [x, 1.44, 0.26]); lamp([x, 2.2, 0.55], '#c9f4ff', 0.8, 2.2); lamp([x, 1.25, 0.55], '#c9f4ff', 0.6, 2.2); }
+    gun('axe', [-1.72, 1.86, 0.3], [0, 0, 0.12], 1.25); gun('sword', [-0.4, 1.86, 0.28], [0, 0, 0.12], 1.15); gun('dagger', [1.45, 1.88, 0.28], [0, 0, 0.2], 1.4);
+    gun('handgun', [-1.78, 0.98, 0.3], [0, 0, 0], 1.5); gun('shotgun', [-0.22, 0.98, 0.3], [0, 0, 0], 1.3); for (const x of [1.3, 1.62, 1.94]) gun('grenade', [x, 0.82, 0.32], [0, x, 0], 1.7);
+    person([-0.75, 0, 1.75], B - 0.25, { r: [[0.18, 1.12, 0.42], [0.38, 1.32, 0.34]], l: DOWNL, nod: [0, 0.35, 0.2] }, 1.12);
+    beam([2.4, 3, 4.5], [-0.6, 0.8, 1.2], '#ffc68a', 34, 0.42); look([1.5, 1.35, 5.1], [0.1, 1.3, 0], 35);
+  },
+  bench() {
+    room(8, 6, 0, 1); scene.environmentIntensity = 0.22;
+    make([[slab(3.6, 0.09, 1.5, 0, 0.85, 1.6, 0.02), ['#6b5036', 0.6, 0.05, 0, 0.9]], [slab(3.7, 0.12, 0.08, 0, 0.84, 2.36, 0.02), EDGE], ...[-1.6, 1.6].flatMap((x): Part[] => [[slab(0.12, 0.85, 0.12, x, 0.42, 2.2), EDGE], [slab(0.12, 0.85, 0.12, x, 0.42, 1), EDGE]]), [slab(1.5, 0.012, 0.75, 0, 0.9, 1.78, 0.005), ['#24423f', 0.95, 0, 0, 0.9]],
+      [slab(0.5, 0.26, 0.3, -1.35, 1.03, 1.1, 0.03), ORANGE], [slab(0.2, 0.03, 0.05, -1.35, 1.19, 1.1, 0.01), STEEL], ...[0, 1, 2, 3, 4].map((i): Part => [taper(V(0.95 + i * 0.09, 0.9, 1.25), V(0.95 + i * 0.09, 1.02, 1.25), 0.024, 0.024, 12), ['#a03a22', 0.5, 0.1, 0, 0.3]]), [slab(0.3, 0.02, 0.2, 1.3, 0.905, 1.95, 0.01), ['#cfc7ae', 0.9, 0, 0, 0.3]],
+      [taper(V(-0.95, 0.9, 1.05), V(-0.75, 1.55, 1.0), 0.02, 0.02), EDGE], [taper(V(-0.75, 1.55, 1.0), V(-0.3, 1.78, 1.35), 0.018, 0.018), EDGE], [at(new ConeGeometry(0.17, 0.2, 24, 1, true), -0.24, 1.76, 1.4), ORANGE], [ball(0.05, -0.24, 1.7, 1.4), glow('#ffd9a0', 6)]]);
+    shine([-0.24, 1.68, 1.45], '#ffcf90', 1.1, 1.1, 0.55); beam([-0.24, 1.68, 1.4], [0, 0.88, 1.85], '#ffd6a0', 15, 0.95, true, 0.09);
+    gun('shotgun', [-0.12, 0.96, 1.78], [-Math.PI / 2, 0, 0.12], 1.15); gun('sword', [-1.5, 0.95, 1.95], [Math.PI / 2, 0, 0.5], 1); gun('handgun', [0.95, 0.95, 1.62], [-Math.PI / 2, 0, -0.5], 1.2); gun('dagger', [0.62, 0.95, 1.38], [Math.PI / 2, 0, -0.2], 1.1); gun('grenade', [1.4, 0.9, 1.5], [0, 0, 0], 1.1); gun('grenade', [1.25, 0.9, 1.33], [0, 1, 0], 1.1);
+    // Your own arms, at the edge of the view.
+    const mine = (s: number): Part[] => [[limb(V(0.75 * s, 0.8, 3.0), V(0.4 * s, 0.98, 2.28), 0.075), ['#2f2e2c', 0.9, 0, 0, 0.9]], [limb(V(0.66 * s, 0.86, 2.85), V(0.5 * s, 0.96, 2.5), 0.095), ORANGE], [slab(0.13, 0.07, 0.16, 0.37 * s, 0.97, 2.2, 0.03), RUBBER], ...[-0.05, -0.017, 0.017, 0.05].map((x): Part => [limb(V(0.36 * s + x, 0.975, 2.13), V(0.345 * s + x * 1.1, 0.945, 2.0), 0.017), RUBBER]), [limb(V(0.31 * s, 0.965, 2.22), V(0.25 * s, 0.94, 2.12), 0.019), RUBBER]];
+    make([...mine(1), ...mine(-1)]);
+    strip(1.6, [1.8, 2.35, 0.3], '#7fe9ff', 3); lamp([1.8, 2.2, 0.8], '#7fe9ff', 2, 4); lamp([-2.5, 1.8, 1], '#ff8a4a', 1.4, 4); beam([1.5, 2.8, 3.5], [0, 0.8, 1.9], '#bfe6ff', 9, 0.6);
+    look([0, 1.72, 3.05], [0, 0.98, 1.62], 52);
+  },
+  tubes() {
+    room(12, 8, 1, 4); scene.environmentIntensity = 0.16;
+    const items: [string, boolean, P, P][] = [['sword', true, [-0.42, 0.0, 0], [0, 0, 0.9]], ['dagger', false, [-0.1, 0, 0], [0, 0, 1.2]], ['axe', true, [-0.05, -0.05, 0], [0, 0, 1.45]], ['shotgun', true, [-0.12, -0.05, 0], [0, 0.4, 0.9]], ['grenade', false, [0, -0.1, 0], [0, 0, 0]]];
+    items.forEach(([k, own, off, turn], i) => { const x = (i - 2) * 1.45, z = 1.2 + Math.abs(i - 2) * 0.55, c = own ? '#8fefff' : '#ff4a3a';
+      make([[taper(V(0, 0, 0), V(0, 0.42, 0), 0.5, 0.44, 40), GUNMETAL], [at(new TorusGeometry(0.42, 0.02, 8, 48).rotateX(Math.PI / 2), 0, 0.43, 0), glow(c, 4)], [taper(V(0, 2.0, 0), V(0, 2.3, 0), 0.44, 0.5, 40), GUNMETAL], [at(new TorusGeometry(0.42, 0.02, 8, 48).rotateX(Math.PI / 2), 0, 2.0, 0), glow(c, 4)], [taper(V(0, 2.3, 0), V(0, 3, 0), 0.09, 0.09, 12), EDGE], [slab(0.4, 0.1, 0.03, 0, 0.22, 0.47, 0.01), DARK], [plain(0.26, 0.02, 0.02, 0, 0.22, 0.48), glow(c, 3)]], [x, 0, z]);
+      put(new CylinderGeometry(0.4, 0.4, 1.57, 48, 1, true), [x, 1.215, z], [0, 0, 0], 1, glass(c, own ? 0.13 : 0.2)); gun(k, [x + off[0], 1.2 + off[1], z + off[2]], turn, k === 'dagger' || k === 'grenade' ? 1.7 : 1.05); beam([x, 2.05, z + 0.02], [x, 0.4, z], c, own ? 9 : 3, 0.42, false, own ? 0.09 : 0.06); lamp([x, 1.4, z + 0.7], c, own ? 1.3 : 0.6, 2.6); });
+    person([-0.95, 0, 3.0], B - 0.5, { r: DOWN, l: [[0.12, 0.92, -0.36], [0.3, 1.12, -0.24]], nod: [0, 0.1, 0.1] }, 1.08); beam([2, 3, 6], [-0.8, 0.9, 2.8], '#a8c8ff', 20, 0.4);
+    look([0.75, 1.5, 6.4], [0.1, 1.22, 1], 37);
+  },
+  arms() {
+    room(10, 8, 0, 2); scene.environmentIntensity = 0.24;
+    make([[taper(V(0, 0, 0), V(0, 0.12, 0), 1.05, 0.98, 48), GUNMETAL], [at(new TorusGeometry(0.86, 0.022, 8, 64).rotateX(Math.PI / 2), 0, 0.125, 0), glow('#8fefff', 4)], [at(new TorusGeometry(1.3, 0.07, 10, 64).rotateX(Math.PI / 2), 0, 2.92, 0), PANEL], [at(new TorusGeometry(1.3, 0.025, 8, 64).rotateX(Math.PI / 2), 0, 2.84, 0), glow('#8fefff', 4)]], [0, 0, 3]);
+    const claw = (a: P, b: P, c: P, to: P): Part[] => [[ball(0.12, ...a), GUNMETAL], [taper(V(...a), V(...b), 0.07, 0.055, 14), ORANGE], [ball(0.085, ...b), GUNMETAL], [taper(V(...b), V(...c), 0.055, 0.04, 14), PANEL], [taper(V(b[0], b[1] + 0.09, b[2]), V(c[0], c[1] + 0.06, c[2]), 0.018, 0.018, 8), STEEL], [ball(0.065, ...c), GUNMETAL], [taper(V(...c), V(...to), 0.04, 0.035, 10), EDGE], [slab(0.12, 0.08, 0.13, ...to, 0.02), DARK], [ball(0.02, to[0], to[1] + 0.05, to[2] + 0.06), glow('#ffb03a', 5)]];
+    make([...claw([-1.2, 2.85, 2.8], [-1.75, 2.15, 3.2], [-1.3, 1.62, 3.5], [-1.02, 1.42, 3.55]), ...claw([1.2, 2.85, 2.8], [1.85, 2.2, 3.1], [1.4, 1.7, 3.4], [1.12, 1.5, 3.5]), ...claw([-0.6, 2.85, 1.9], [-1.5, 2.5, 1.9], [-1.35, 1.9, 2.1], [-1.15, 1.95, 2.4]), ...claw([0.7, 2.85, 1.9], [1.5, 2.6, 1.8], [1.45, 2.05, 2.1], [1.2, 2.05, 2.4])]);
+    gun('axe', [-1.0, 1.36, 3.55], [0, 0.2, 1.25], 1.05); gun('shotgun', [1.05, 1.44, 3.5], [0, Math.PI - 0.3, 0.12], 1.1); gun('sword', [-1.2, 1.9, 2.45], [0, 0, 2.5], 1); gun('handgun', [1.2, 1.98, 2.45], [0, Math.PI, 0], 1.3);
+    person([0, 0.12, 3], F, { r: [[0.02, 0.98, 0.5], [0.12, 0.92, 0.78]], l: [[0.02, 0.98, -0.5], [0.12, 0.92, -0.78]], nod: [0.1, -0.45, 0.02] }, 1.08);
+    beam([0, 2.8, 3.3], [0, 0, 3.1], '#c5f5ff', 20, 0.6, true, 0.05); beam([1.5, 2.2, 6.5], [0, 1, 3], '#ffd2a8', 22, 0.4); lamp([-2.5, 1.5, 2], '#ff7a3a', 3, 5); lamp([2.6, 1.5, 1.5], '#4ac8ff', 3, 5); look([0.55, 1.35, 7.4], [0, 1.42, 3], 34);
+  },
+  keeper() {
+    room(8, 6, 3, 0); scene.environmentIntensity = 0.26;
+    // A counter with a cage above it, and shelves behind.
+    make([[slab(5.2, 1.0, 0.55, 0, 0.5, 2.1, 0.04), PANEL], [slab(5.4, 0.09, 0.75, 0, 1.02, 2.12, 0.03), ['#4a3524', 0.55, 0.05, 0, 0.8]], ...[-1.9, -0.65, 0.65, 1.9].map((x): Part => [slab(1.0, 0.6, 0.05, x, 0.5, 2.4, 0.03), ORANGE]), [slab(5.4, 0.35, 0.4, 0, 2.62, 2.1, 0.05), PANEL], ...[-2.6, -1.25, 1.25, 2.6].map((x): Part => [slab(0.12, 1.6, 0.12, x, 1.8, 2.1, 0.03), GUNMETAL]), ...Array.from({ length: 9 }, (_, i): Part[] => [[taper(V(-2.5 + i * 0.145, 1.05, 2.1), V(-2.5 + i * 0.145, 2.5, 2.1), 0.011, 0.011, 6), STEEL], [taper(V(1.35 + i * 0.145, 1.05, 2.1), V(1.35 + i * 0.145, 2.5, 2.1), 0.011, 0.011, 6), STEEL]]).flat(), ...[0.9, 1.6, 2.2].map((y): Part => [slab(5, 0.05, 0.4, 0, y, 0.4, 0.01), EDGE]), ...Array.from({ length: 11 }, (_, i): Part => [slab(0.3 + (i % 3) * 0.05, 0.22 + (i % 4) * 0.05, 0.28, -2.2 + i * 0.43, 0.92 + 0.13 + (i % 4) * 0.025 + (i % 2 ? 0.71 : 0), 0.4, 0.02), i % 3 ? ['#7a6238', 0.72, 0.25, 0, 0.8] : ['#3f4a34', 0.6, 0.3, 0, 0.7]])]);
+    make([[slab(1.7, 0.24, 0.05, 0, 0, 0, 0.02), DARK], ...[-0.55, -0.33, -0.11, 0.11, 0.33, 0.55].map((x, i): Part => [plain(i % 2 ? 0.1 : 0.15, 0.06, 0.02, x, 0, 0.025), glow('#ffb03a', 4)])], [0, 2.62, 2.33]); shine([0, 2.62, 2.45], '#ffb03a', 2.6, 0.8, 0.3);
+    // The keeper: an old robot with one eye, a cap and four thin arms.
+    const T: Stuff = ['#6a7a5a', 0.55, 0.4, 0, 0.9], k: P = [0.05, 0, 1.35];
+    make([[slab(0.62, 0.75, 0.42, 0, 1.15, 0, 0.12), T], [slab(0.36, 0.26, 0.05, 0, 1.2, 0.21, 0.02), DARK], ...[-0.1, 0, 0.1].map((x): Part => [ball(0.022, x, 1.26, 0.24), glow(['#ff5a3c', '#ffb03a', '#4fff7a'][Math.round(x * 10) + 1]!, 5)]), [taper(V(0, 1.5, 0), V(0.02, 1.68, 0.03), 0.07, 0.07), RUBBER], [slab(0.42, 0.32, 0.36, 0.03, 1.83, 0.05, 0.1), T], [taper(V(0.03, 1.84, 0.2), V(0.03, 1.84, 0.3), 0.12, 0.13, 28), GUNMETAL], [ball(0.095, 0.03, 1.84, 0.27, [1, 1, 0.5]), glow('#ffb03a', 3.4)], [slab(0.3, 0.05, 0.05, 0.03, 1.985, 0.2, 0.02), DARK], [at(new CylinderGeometry(0.2, 0.22, 0.12, 28), 0.03, 2.05, 0.02), ['#2f3b46', 0.9, 0, 0, 0.9]], [slab(0.36, 0.025, 0.2, 0.03, 2.0, 0.22, 0.01), ['#1c242b', 0.6, 0, 0, 0.5]], [taper(V(-0.2, 1.9, 0), V(-0.28, 2.25, 0), 0.01, 0.006), STEEL],
+      [limb(V(-0.33, 1.35, 0), V(-0.5, 1.15, 0.3), 0.05), GUNMETAL], [limb(V(-0.5, 1.15, 0.3), V(-0.28, 1.3, 0.72), 0.042), T], [slab(0.09, 0.06, 0.12, -0.26, 1.3, 0.78, 0.02), RUBBER], [limb(V(0.33, 1.35, 0), V(0.55, 1.12, 0.3), 0.05), GUNMETAL], [limb(V(0.55, 1.12, 0.3), V(0.32, 1.28, 0.72), 0.042), T], [slab(0.09, 0.06, 0.12, 0.3, 1.28, 0.78, 0.02), RUBBER]], k);
+    gun('shotgun', [-0.05, 1.33, 2.16], [-0.5, 0, 0.05], 1.15);
+    gun('dagger', [-0.95, 1.09, 2.25], [-Math.PI / 2, 0, 0.4], 1.1); gun('grenade', [0.95, 1.07, 2.2], [0, 0, 0], 1.1); gun('axe', [-1.95, 1.9, 0.5], [0, 0, 0.15], 1); gun('sword', [1.1, 1.95, 0.5], [0, 0, 0.1], 1);
+    person([-0.62, 0, 3.15], B - 0.75, { r: [[0.1, 0.9, 0.4], [0.32, 1.05, 0.3]], l: [[0.15, 1.05, -0.42], [0.08, 1.33, -0.24]], nod: [0.3, -0.1, 0.08] }, 1.1);
+    shine([0.08, 1.84, 1.75], '#ffb03a', 0.8, 0.8, 0.6); lamp([0, 2.35, 1.6], '#ffd09a', 6, 4); beam([-0.4, 2.4, 1.9], [0, 1.1, 2.0], '#ffd09a', 12, 0.8); beam([1.8, 3, 5.5], [-0.4, 0.8, 2.6], '#9fdcff', 26, 0.45); lamp([2.2, 2.3, 0.9], '#ff9a4a', 2, 3); lamp([-2.2, 2.3, 0.9], '#ff9a4a', 2, 3);
+    look([1.15, 1.6, 5.6], [0.05, 1.42, 1.9], 36);
+  },
+  hold() {
+    room(12, 9, 5, 2, { x0: -6 }); scene.environmentIntensity = 0.2;
+    const chest = (p: P, turn: number, lit: string, items: [any, P, P, number][]) => { const g = new Group(); const parts: Part[] = [[slab(1.3, 0.34, 0.7, 0, 0.17, 0, 0.04), ['#3f4a34', 0.6, 0.3, 0, 0.8]], ...[-0.5, 0.5].map((x): Part => [slab(0.08, 0.36, 0.73, x, 0.18, 0, 0.02), EDGE]), [slab(1.18, 0.02, 0.58, 0, 0.345, 0, 0.005), FOAM], ...[[1.2, 0.02, 0, 0.3], [1.2, 0.02, 0, -0.3], [0.02, 0.6, 0.6, 0], [0.02, 0.6, -0.6, 0]].map(([w, d, x, z]): Part => [plain(w!, 0.02, d!, x!, 0.355, z!), glow(lit, 3)])]; const lid: Part[] = [[slab(1.3, 0.1, 0.7, 0, 0.05, 0.35, 0.03), ['#3f4a34', 0.6, 0.3, 0, 0.8]], [slab(1.16, 0.02, 0.56, 0, -0.005, 0.35, 0.005), FOAM], ...[-0.5, 0.5].map((x): Part => [slab(0.08, 0.13, 0.72, x, 0.05, 0.35, 0.02), EDGE])]; const a = new Mesh(forge(parts), solid), b = new Mesh(forge(lid), solid); b.position.set(0, 0.35, -0.36); b.rotation.x = -1.9; g.add(a, b); for (const [k, at, t, s] of items) { const m = new Mesh(realWeapon(k), solid); m.position.set(...at); m.rotation.set(...t); m.scale.setScalar(s); g.add(m); } for (const o of g.children) o.castShadow = o.receiveShadow = true; g.position.set(...p); g.rotation.y = turn; scene.add(g); lamp([p[0], p[1] + 0.75, p[2] + 0.15], lit, 1.6, 2.2); };
+    const L = -Math.PI / 2;
+    chest([-1.6, 0, 3.4], 0.35, '#8fefff', [['axe', [-0.12, 0.4, 0], [L, 0, 0.1], 1.1]]); chest([0.3, 0, 2.5], 0, '#8fefff', [['shotgun', [-0.18, 0.4, 0], [L, 0, 0.05], 1.15]]); chest([2.1, 0, 3.4], -0.4, '#ffb03a', [['grenade', [-0.35, 0.33, 0], [0.3, 0, 0], 1.3], ['grenade', [0, 0.33, 0], [0.3, 1, 0], 1.3], ['grenade', [0.35, 0.33, 0], [0.3, 2, 0], 1.3]]); chest([-0.95, 0, 1.2], 0.12, '#8fefff', [['sword', [-0.35, 0.4, 0], [L, 0, 0.1], 1.05]]); chest([1.6, 0, 1.2], -0.15, '#8fefff', [['handgun', [-0.35, 0.4, 0.05], [L, 0, 0.1], 1.4], ['dagger', [0.15, 0.4, -0.05], [L, 0, 0.1], 1.2]]);
+    for (const [k, x, z, t, s] of [['tall', -3.9, 1.1, 0.1, 1.15], ['tall', -2.9, 0.8, -0.05, 1.15], ['crate', 3.4, 1, 0.2, 1.1], ['crate', 4.4, 1.5, -0.1, 1.2], ['tall', 4.5, 3.1, 0.2, 1.15], ['crate', -4.2, 2.6, 0.3, 1.1]] as const) make((PROPS as any)[k](), [x, 0, z], [0, t, 0], s); make(PROPS.crate(), [3.5, 0.7, 1], [0, 0.6, 0], 0.9);
+    person([0.35, 0, 4.0], B + 0.1, { r: [[0.0, 0.9, 0.46], [0.14, 0.86, 0.28]], l: [[0.14, 1.0, -0.44], [0.12, 1.3, -0.2]], nod: [0, 0.05, -0.35] }, 1.1);
+    beam([-0.5, 3, 4.5], [0.2, 0, 2.6], '#ffd9ae', 42, 0.85, true, 0.05); lamp([-4, 2.2, 2], '#4ac8ff', 3, 5); lamp([4.4, 2.3, 2], '#ff7a3a', 3, 5); look([-1.0, 2.75, 7.3], [0.25, 0.55, 2.35], 38);
+  },
+  holo() {
+    room(12, 10, 2, 4); scene.environmentIntensity = 0.1; const c = '#6fe6ff';
+    const ghost = new MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), wire = new MeshBasicMaterial({ color: c, wireframe: true, transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false });
+    make([[taper(V(0, 0, 0), V(0, 0.08, 0), 1.75, 1.7, 64), GUNMETAL], [at(new TorusGeometry(1.6, 0.02, 8, 80).rotateX(Math.PI / 2), 0, 0.085, 0), glow(c, 4)], [at(new TorusGeometry(0.62, 0.015, 8, 60).rotateX(Math.PI / 2), 0, 0.085, 0), glow(c, 4)]], [0, 0, 3.6]);
+    const ring: [string, number, number, P][] = [['sword', 2.75, 1.25, [0, 0, 0.5]], ['axe', 2.05, 1.3, [0, 0, 0.6]], ['dagger', 1.35, 1.8, [0, 0, 0.5]], ['shotgun', 0.4, 1.35, [0, 0, 0.12]], ['grenade', 3.6, 1.9, [0, 0, 0]]];
+    for (const [k, a, s, t] of ring) { const p: P = [Math.cos(a) * 1.75, 1.25, 3.6 - Math.sin(a) * 1.75]; put(realWeapon(k as any), p, t, s, ghost); put(realWeapon(k as any), p, t, s, wire); shine(p, c, 1.3, 1.1, 0.16); }
+    gun('handgun', [0.62, 1.22, 4.75], [0, Math.PI - 0.3, 0.1], 1.5); shine([0.55, 1.25, 4.7], c, 1.2, 1, 0.22); put(new TorusGeometry(0.34, 0.006, 6, 60), [0.55, 1.23, 4.75], [0, 0, 0], 1, new MeshBasicMaterial({ color: c }));
+    person([0, 0.08, 3.6], F + 0.2, { r: DOWN, l: [[0.22, 1.02, -0.38], [0.5, 1.12, -0.36]], nod: [0, -0.3, 0.04] }, 1.08);
+    lamp([0, 0.5, 4.9], c, 4, 4); lamp([0, 2.6, 2.4], c, 6, 6); beam([-2.2, 2.7, 6.2], [0, 1, 3.6], '#ffd2a8', 22, 0.4); beam([0, 3, 3.6], [0, 0, 3.6], c, 12, 0.6, false, 0.05); look([-0.35, 1.45, 8.3], [0.1, 1.18, 3], 33);
+  },
+  range() {
+    room(6, 12, 3, 1); scene.environmentIntensity = 0.2;
+    make([[slab(5.6, 0.09, 0.5, 0, 0.92, 8.2, 0.03), EDGE], [slab(5.6, 0.9, 0.1, 0, 0.45, 8.1, 0.03), PANEL], ...[-1.5, 1.5].flatMap((x): Part[] => [[slab(0.08, 1.7, 1.0, x, 0.95, 8.1, 0.03), PANEL], [plain(0.02, 1.4, 0.03, x, 0.95, 8.62), glow('#8fefff', 3)]]), ...[-1, 1].map((s): Part => [plain(0.05, 0.012, 7.2, 1.5 * s, 0.01, 4.2), glow('#ffb03a', 2)])]);
+    const target = (p: P, turn = 0) => make([[taper(V(0, 0, 0), V(0, 0.06, 0), 0.3, 0.28, 24), GUNMETAL], [taper(V(0, 0, 0), V(0, 0.55, 0), 0.03, 0.03), EDGE], [slab(0.44, 0.62, 0.06, 0, 0.85, 0, 0.08), ['#b9ab8c', 0.8, 0, 0, 0.9]], [at(new CylinderGeometry(0.15, 0.15, 0.06, 28).rotateX(Math.PI / 2), 0, 1.28, 0), ['#b9ab8c', 0.8, 0, 0, 0.9]], [at(new TorusGeometry(0.17, 0.018, 8, 36), 0, 0.88, 0.035), glow('#ff5a3c', 2)], [at(new TorusGeometry(0.08, 0.018, 8, 36), 0, 0.88, 0.035), glow('#ff5a3c', 2)]], p, [0, turn, 0], 1.1);
+    target([0, 0, 3.4]); target([-1.8, 0, 2], 0.3); target([1.8, 0, 2.2], -0.3); put(realUnit('charger'), [-0.75, 0.0, 1.6], [0, F + 0.3, 0], 1.1);
+    for (const [x, y] of [[-1.8, 1.05], [0.05, 1.0], [-0.1, 0.82]] as P[] as any) make([[ball(0.02, 0, 0, 0), ['#050505', 1, 0, 0, 0]]], [x, y, 3.47]);
+    gun('axe', [-1.15, 1.0, 8.2], [-Math.PI / 2, 0, 0.2], 1); gun('handgun', [0.95, 1.0, 8.22], [-Math.PI / 2, 0, 0.3], 1.2); gun('grenade', [1.3, 0.96, 8.15], [0, 0, 0], 1);
+    person([-0.12, 0, 9.0], B - 0.03, { r: [[0.12, 0.96, 0.36], [0.3, 1.1, 0.16]], l: [[0.26, 0.92, -0.28], [0.58, 1.1, 0.05]], has: [['shotgun', [0.3, 1.18, 0.12], [0, 0, 0.02]]], nod: [0.1, 0, -0.02] }, 1.1);
+    for (const z of [2, 4.5, 7]) { strip(2.2, [0, 2.85, z], '#dff6ff', 5); lamp([0, 2.4, z], '#cfefff', 5, 5); } beam([-1.5, 2.8, 11], [0, 0.9, 8.6], '#ffd2a8', 26, 0.45); beam([0, 2.8, 5], [0, 0.6, 3.3], '#ffffff', 16, 0.4, true, 0.09); look([1.05, 1.72, 11.4], [-0.05, 1.12, 5], 38);
+  },
+  puzzled() {
+    room(12, 6, 3, 0); scene.environmentIntensity = 0.3;
+    const y = 0, z = 3; const S = 1.15;
+    // Axe the wrong way up, staring at the butt end.
+    person([-1.86, y, z], F + 0.15, { r: [[0.1, 0.92, 0.42], [0.36, 1.02, 0.16]], l: [[0.14, 0.9, -0.4], [0.36, 0.86, -0.1]], has: [['axe', [0.38, 0.98, 0.04], [0.15, 0, -1.4]]], nod: [0.32, 0, 0.05] }, S);
+    // Shotgun flat on both palms, held well away.
+    person([-0.62, y, z], F - 0.1, { r: [[0.18, 0.92, 0.36], [0.48, 0.94, 0.26]], l: [[0.18, 0.92, -0.36], [0.48, 0.94, -0.26]], has: [['shotgun', [0.5, 1.04, 0.16], [0, Math.PI / 2, 0]]], nod: [-0.2, 0, -0.42] }, S);
+    // Grenade in one hand, its pin in the other.
+    person([0.62, y, z], F + 0.05, { r: [[0.12, 0.92, 0.4], [0.34, 1.1, 0.3]], l: [[0.12, 0.92, -0.4], [0.34, 1.14, -0.3]], has: [['grenade', [0.38, 1.13, 0.3], [0, 0, 0]], [forge([[new TorusGeometry(0.05, 0.009, 8, 24), STEEL], [taper(V(0.05, 0, 0), V(0.13, 0, 0), 0.007, 0.007), STEEL]]), [0.4, 1.22, -0.3], [0, Math.PI / 2, 0]]], nod: [0, 0.55, -0.1] }, S);
+    // Sword up behind, scratching the helmet.
+    person([1.86, y, z], F - 0.15, { r: [[0.05, 1.3, 0.48], [0.07, 1.5, 0.2]], l: [[0.1, 0.88, -0.38], [0.38, 0.95, -0.32]], has: [['sword', [0.42, 0.98, -0.32], [0, 0.4, 1.15]]], nod: [0.28, 0.35, 0.05] }, S);
+    for (const x of [-1.86, -0.62, 0.62, 1.86]) { beam([x, 2.95, 4.0], [x, 0, 3], '#ffe2bd', 13, 0.38, true); lamp([x, 1.6, 5.2], '#cfe9ff', 2.2, 4); }
+    lamp([0, 1.2, 0.8], '#ff8a4a', 4, 6); lamp([-4, 1.5, 1.5], '#4ac8ff', 4, 5); lamp([4, 1.5, 1.5], '#4ac8ff', 4, 5); look([0, 1.3, 9.2], [0, 1.02, 3], 26);
+  },
+};
+
+import { BufferAttribute, Points, PointsMaterial, InstancedMesh as IM, DirectionalLight } from 'three';
+let tags: [string, P][] = [];
+const tag = (t: string, x: number, z: number, y = 1.5) => tags.push([t, [x, y, z]]);
+const ship = () => { tags = []; scene.environmentIntensity = 0.6; const sun = new DirectionalLight('#dfe9ff', 2.1); sun.position.set(-6, 14, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 40 }); scene.add(sun);
+  const g = new BufferGeometry(); const p = new Float32Array(2400); let r = 7; const n = () => ((r = (r * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 800; i++) { p[i * 3] = (n() - 0.5) * 70; p[i * 3 + 1] = -12 - n() * 10; p[i * 3 + 2] = (n() - 0.5) * 60; } g.setAttribute('position', new BufferAttribute(p, 3)); scene.add(new Points(g, new PointsMaterial({ color: '#b9cce0', size: 0.09 }))); };
+const deck = (x: number, z: number, w: number, d: number, kind: number, y = 0) => { const f = THEMES.station.floors[kind]!; if (!floors.has(kind)) floors.set(kind, floorMaterial(f, kind)); const m = new IM(floorGeometry(f), floors.get(kind), w * d); let i = 0; for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) m.setMatrixAt(i++, new Matrix4().makeRotationY(f.fixed ? 0 : ((a * 7 + b * 13 + a * b) % 4) * Math.PI / 2).setPosition(x + a + 0.5, y + 0.005, z + b + 0.5)); m.receiveShadow = true; scene.add(m); make([[slab(w + 0.5, 0.5, d + 0.5, x + w / 2, y - 0.26, z + d / 2, 0.1), DARK]]); };
+const HULL: Stuff = ['#6d777c', 0.5, 0.6, 0, 0.8];
+/** Low, so that one can look in. `win` puts windows in it. */
+const wall = (x1: number, z1: number, x2: number, z2: number, win = false, h = 1.05) => { const n = Math.hypot(x2 - x1, z2 - z1), t = -Math.atan2(z2 - z1, x2 - x1); const parts: Part[] = win ? [[slab(n, 0.45, 0.2, n / 2, 0.22, 0, 0.03), HULL], [slab(n, 0.12, 0.24, n / 2, h, 0, 0.03), DARK], ...Array.from({ length: Math.round(n) + 1 }, (_, i): Part => [slab(0.1, h, 0.2, (i * n) / Math.round(n), h / 2, 0, 0.02), HULL])] : [[slab(n, h, 0.2, n / 2, h / 2, 0, 0.03), HULL], [slab(n + 0.1, 0.1, 0.28, n / 2, h, 0, 0.03), DARK], [slab(n, 0.12, 0.26, n / 2, 0.07, 0, 0.02), DARK]]; make(parts, [x1, 0, z1], [0, t, 0]); if (win) put(new CylinderGeometry(0.001, 0.001, 0.001), [0, 0, 0]); };
+const light = (x: number, z: number, c = '#ffd6a0', p = 5, far = 5, y = 1.9) => lamp([x, y, z], c, p, far);
+const IT = {
+  run(x: number, z: number, turn = 0) { make(PROPS.door(), [x, 0, z], [0, turn, 0], 1); make([...[-1.08, 1.08].flatMap((s): Part[] => [[slab(0.3, 1.3, 0.2, 0, 0.65, s, 0.03), EDGE], [plain(0.32, 0.9, 0.04, 0, 0.7, s), glow('#ff9a2e', 4)]]), [slab(0.34, 0.16, 2.4, 0, 1.32, 0, 0.04), EDGE]], [x, 0, z], [0, turn, 0]); light(x, z, '#ff8a3c', 5, 3.5, 1.2); tag('Door to the run', x, z); },
+  lock(x: number, z: number, turn = 0) { make([[at(new TorusGeometry(0.72, 0.13, 12, 40).rotateY(Math.PI / 2), 0, 0.74, 0), PANEL], [at(new CylinderGeometry(0.64, 0.64, 0.1, 40).rotateZ(Math.PI / 2), 0, 0.74, 0), GUNMETAL], [at(new TorusGeometry(0.5, 0.025, 8, 40).rotateY(Math.PI / 2), 0.07, 0.74, 0), glow('#6fd0ff', 4)], [at(new TorusGeometry(0.2, 0.03, 8, 24).rotateY(Math.PI / 2), 0.12, 0.74, 0), STEEL], [taper(V(0.12, 0.54, 0), V(0.12, 0.94, 0), 0.02, 0.02), STEEL], [taper(V(0.12, 0.74, -0.2), V(0.12, 0.74, 0.2), 0.02, 0.02), STEEL]], [x, 0, z], [0, turn, 0]); light(x, z, '#6fd0ff', 5, 3.5, 1.2); tag('Airlock', x, z); },
+  arms(x: number, z: number) { const c = (s: number): Part[] => [[taper(V(0.95 * s, 0, -0.5), V(0.95 * s, 1.5, -0.5), 0.08, 0.06), EDGE], [ball(0.1, 0.95 * s, 1.5, -0.5), GUNMETAL], [taper(V(0.95 * s, 1.5, -0.5), V(0.85 * s, 1.75, 0.1), 0.06, 0.05), ORANGE], [ball(0.08, 0.85 * s, 1.75, 0.1), GUNMETAL], [taper(V(0.85 * s, 1.75, 0.1), V(0.62 * s, 1.25, 0.35), 0.045, 0.035), PANEL], [slab(0.12, 0.08, 0.12, 0.62 * s, 1.22, 0.36, 0.02), DARK]]; make([[taper(V(0, 0, 0), V(0, 0.1, 0), 0.85, 0.8, 40), GUNMETAL], [at(new TorusGeometry(0.7, 0.022, 8, 48).rotateX(Math.PI / 2), 0, 0.105, 0), glow('#8fefff', 4)], ...c(1), ...c(-1)], [x, 0, z]); gun('axe', [x - 0.62, 1.0, z + 0.4], [0, 0, 1.3], 0.95); gun('shotgun', [x + 0.55, 1.1, z + 0.4], [0, Math.PI - 0.4, 0.1], 1); light(x, z + 0.3, '#8fefff', 5, 3.5); tag('Weapons', x, z, 2.1); },
+  bench(x: number, z: number, turn = 0) { const g = new Matrix4().makeRotationY(turn).setPosition(x, 0, z); make(move([[slab(1.8, 0.09, 0.75, 0, 0.72, 0, 0.02), ['#6b5036', 0.6, 0.05, 0, 0.9]], ...[-0.8, 0.8].map((s): Part => [slab(0.1, 0.7, 0.65, s, 0.35, 0, 0.02), EDGE]), [slab(0.9, 0.012, 0.45, 0, 0.77, 0.08, 0.004), ['#24423f', 0.95, 0, 0, 0.9]], [slab(0.35, 0.2, 0.22, -0.62, 0.87, -0.15, 0.03), ORANGE], [taper(V(0.65, 0.76, -0.25), V(0.45, 1.3, -0.1), 0.018, 0.018), EDGE], [ball(0.07, 0.42, 1.28, -0.05), glow('#ffd9a0', 5)], [taper(V(0, 0, 0.75), V(0, 0.42, 0.75), 0.17, 0.2, 20), LEATHER]], g)); const o = new Vector3(-0.1, 0.8, 0.08).applyMatrix4(g); gun('handgun', [o.x, o.y, o.z], [-Math.PI / 2, 0, turn + 0.2], 1.1); light(x, z, '#ffcf90', 4, 3, 1.4); tag('Upgrades', x, z, 1.5); },
+  radio(x: number, z: number, turn = 0) { make(move([[taper(V(0, 0, 0), V(0, 0.6, 0), 0.12, 0.09), EDGE], [taper(V(0, 0.6, 0), V(0, 0.68, 0), 0.6, 0.62, 36), PANEL], [at(new TorusGeometry(0.5, 0.018, 8, 48).rotateX(Math.PI / 2), 0, 0.69, 0), glow('#7dffb0', 4)], [slab(0.42, 0.3, 0.24, 0, 0.84, -0.12, 0.03), ['#3f4a34', 0.6, 0.3, 0, 0.7]], ...[-0.1, 0.02, 0.12].map((a): Part => [ball(0.03, a, 0.88, 0.01), glow('#7dffb0', 4)]), [taper(V(0.17, 0.98, -0.15), V(0.26, 1.55, -0.2), 0.012, 0.006), STEEL]], new Matrix4().makeRotationY(turn).setPosition(x, 0, z))); light(x, z, '#7dffb0', 3, 2.6, 1.3); tag('Friends', x, z); },
+  panel(x: number, z: number, turn = 0) { make(move([[slab(0.9, 0.95, 0.16, 0, 0.55, 0, 0.03), PANEL], [plain(0.6, 0.32, 0.02, 0, 0.78, 0.085), glow('#4aa8ff', 1.2)], ...range5.map((i): Part => [ball(0.03, -0.24 + i * 0.12, 0.45, 0.09), glow(['#ff5a3c', '#ffb03a', '#7dffb0', '#7fe9ff', '#ffb03a'][i]!, 4)])], new Matrix4().makeRotationY(turn).setPosition(x, 0, z))); light(x, z + 0.3, '#4aa8ff', 2.5, 2.4, 1.2); tag('Settings', x, z); },
+  keeper(x: number, z: number, turn = 0) { const T: Stuff = ['#6a7a5a', 0.55, 0.4, 0, 0.9]; make(move([[slab(1.7, 0.75, 0.4, 0, 0.38, 0.55, 0.04), PANEL], [slab(1.8, 0.08, 0.55, 0, 0.78, 0.55, 0.03), ['#4a3524', 0.55, 0.05, 0, 0.8]], [slab(0.42, 0.55, 0.3, 0, 0.88, 0, 0.09), T], [slab(0.3, 0.24, 0.27, 0, 1.33, 0.03, 0.07), T], [ball(0.075, 0, 1.34, 0.18, [1, 1, 0.5]), glow('#ffb03a', 4)], [at(new CylinderGeometry(0.15, 0.16, 0.09, 24), 0, 1.5, 0.02), ['#2f3b46', 0.9, 0, 0, 0.9]], [slab(0.26, 0.02, 0.15, 0, 1.465, 0.17, 0.01), ['#1c242b', 0.6, 0, 0, 0.5]], ...[-0.55, -0.3, 0.5].map((a, i): Part => [slab(0.2, 0.16 + i * 0.04, 0.2, a, 0.91 + i * 0.02, 0.5, 0.02), ['#7a6238', 0.72, 0.25, 0, 0.8]])], new Matrix4().makeRotationY(turn).setPosition(x, 0, z))); light(x, z + 0.2, '#ffb03a', 4, 3, 1.7); tag('The robot', x, z, 1.8); },
+  pilot(x: number, z: number, turn = 0) { make(move([[slab(2.0, 0.6, 0.45, 0, 0.3, 0, 0.05), PANEL], [slab(1.9, 0.06, 0.5, 0, 0.64, 0.02, 0.02), DARK], ...[-0.6, 0, 0.6].map((a): Part => [plain(0.45, 0.02, 0.26, a, 0.68, 0.04), glow('#4fd8ff', 1.6)]), ...[-0.5, 0.5].flatMap((a): Part[] => [[slab(0.46, 0.14, 0.44, a, 0.36, 0.85, 0.05), LEATHER], [slab(0.46, 0.62, 0.12, a, 0.7, 1.08, 0.05), LEATHER], [taper(V(a, 0, 0.85), V(a, 0.3, 0.85), 0.12, 0.06), EDGE]])], new Matrix4().makeRotationY(turn).setPosition(x, 0, z))); light(x, z, '#4fd8ff', 3, 3, 1.2); },
+  sofa(x: number, z: number, turn = 0, w = 1.8) { make(move([[slab(w, 0.28, 0.6, 0, 0.24, 0, 0.08), ['#5a2f22', 0.8, 0, 0, 0.8]], [slab(w, 0.4, 0.18, 0, 0.5, -0.26, 0.07), ['#5a2f22', 0.8, 0, 0, 0.8]], [slab(w, 0.08, 0.6, 0, 0.06, 0, 0.02), DARK]], new Matrix4().makeRotationY(turn).setPosition(x, 0, z))); },
+  table(x: number, z: number) { make([[taper(V(0, 0, 0), V(0, 0.36, 0), 0.1, 0.08), EDGE], [taper(V(0, 0.36, 0), V(0, 0.42, 0), 0.5, 0.5, 32), ['#6b5036', 0.6, 0.05, 0, 0.9]], ...[[0.15, 0.1], [-0.2, -0.05]].map(([a, b]): Part => [taper(V(a!, 0.42, b!), V(a!, 0.54, b!), 0.05, 0.06, 14), ORANGE]), ...[0, 1, 2].map((i): Part => [slab(0.1, 0.008, 0.15, 0.02 + i * 0.06, 0.427 + i * 0.004, -0.2, 0.003), ['#d8d2c0', 0.8, 0, 0, 0.1]])], [x, 0, z]); },
+  beds(x: number, z: number, turn = 0) { make(move([0.3, 0.95].flatMap((y): Part[] => [[slab(1.7, 0.1, 0.7, 0, y, 0, 0.03), EDGE], [slab(1.55, 0.12, 0.6, 0, y + 0.1, 0, 0.05), ['#2f4a52', 0.9, 0, 0, 0.9]], [slab(0.3, 0.12, 0.45, -0.62, y + 0.19, 0, 0.05), ['#b9b4a4', 0.9, 0, 0, 0.5]]]).concat([-0.84, 0.84].flatMap((a) => [-0.33, 0.33].map((b): Part => [slab(0.06, 1.35, 0.06, a, 0.67, b, 0.01), EDGE]))), new Matrix4().makeRotationY(turn).setPosition(x, 0, z))); },
+  plant(x: number, z: number) { make([[taper(V(0, 0, 0), V(0, 0.28, 0), 0.15, 0.2, 18), ORANGE], ...Array.from({ length: 9 }, (_, i): Part => [taper(V(0, 0.26, 0), V(Math.cos(i * 2.4) * (0.15 + i * 0.02), 0.85 - i * 0.04, Math.sin(i * 2.4) * (0.15 + i * 0.02)), 0.03, 0.004, 6), ['#3f7a3a', 0.7, 0, 0, 0.6]])], [x, 0, z]); },
+  crate(x: number, z: number, t = 0.2, k: 'crate' | 'tall' = 'crate') { make(PROPS[k](), [x, 0, z], [0, t, 0], 0.85); },
+};
+const range5 = [0, 1, 2, 3, 4];
+const engine = (x: number, z: number, r = 0.7, c = '#6fd0ff') => { make([[at(new CylinderGeometry(r, r * 0.75, 1.4, 32).rotateZ(Math.PI / 2), 0, 0, 0), HULL], [at(new TorusGeometry(r * 0.95, 0.09, 10, 40).rotateY(Math.PI / 2), -0.7, 0, 0), DARK], [at(new CylinderGeometry(r * 0.75, r * 0.75, 0.05, 32).rotateZ(Math.PI / 2), -0.68, 0, 0), glow(c, 4)]], [x, 0.2, z]); shine([x - 1.1, 0.2, z], c, 3.4, 1.9, 0.6); };
+const you = (x: number, z: number, face: number, how = 0) => person([x, 0, z], face, how === 1 ? { r: [[0.05, 1.3, 0.48], [0.07, 1.5, 0.2]], l: DOWNL, nod: [0.28, 0, 0.05] } : how === 2 ? { r: [[0.18, 0.92, 0.36], [0.48, 0.94, 0.26]], l: [[0.18, 0.92, -0.36], [0.48, 0.94, -0.26]], has: [['shotgun', [0.5, 1.04, 0.16], [0, Math.PI / 2, 0]]], nod: [-0.2, 0, -0.42] } : { r: DOWN, l: DOWNL });
+Object.keys(SCENES).forEach((k) => delete SCENES[k]);
+Object.assign(SCENES, {
+  /** One long hull: airlock at the tail, the run at the nose. */
+  long() { ship(); deck(-8, -2, 16, 4, 0); deck(-3, -2, 5, 4, 3, 0.012); wall(-8, -2, -3, -2, true); wall(-3, -2, 2, -2); wall(2, -2, 8, -2); wall(-8, 2, 8, 2, false, 0.35); wall(-8, -2, -8, -0.8); wall(-8, 0.8, -8, 2); wall(8, -2, 8, -1.1); wall(8, 1.1, 8, 2); for (const x of [-3, 2.2]) { wall(x, -2, x, -0.9); wall(x, 1, x, 2, false, 0.35); }
+    IT.lock(-8, 0); IT.run(8, 0); IT.sofa(-5.6, -1.5); IT.table(-5.6, -0.5); IT.radio(-3.9, 1.0); IT.plant(-7.3, -1.5); IT.arms(-1.4, -0.9); IT.bench(0.9, -1.45); IT.keeper(3.7, -1.5); IT.panel(6.2, -1.82); IT.crate(5.1, 1.4); IT.crate(-0.4, 1.4, -0.1); IT.crate(7.3, -1.5, 0.1, 'tall'); you(-5, 0.6, 0.3, 1); engine(-9.1, -1.2); engine(-9.1, 1.3); light(-5.5, 0); light(4.6, 0.3); look([0.6, 12.5, 13.5], [-0.5, -0.1, 0.4], 35); },
+  /** A round middle with a room off every side. */
+  hub() { ship(); deck(-3, -3, 6, 6, 3); deck(-8, -2, 5, 4, 1); deck(3, -2, 5, 4, 0); deck(-2, -7, 4, 4, 4); deck(-2, 3, 4, 3, 1);
+    for (const [a, b, c, d] of [[-3, -3, -2, -3], [2, -3, 3, -3], [-3, -3, -3, -1.1], [3, -3, 3, -1.1], [-3, 1.1, -3, 3], [3, 1.1, 3, 3]] as const) wall(a, b, c, d); wall(-3, 3, -1.1, 3, false, 0.35); wall(1.1, 3, 3, 3, false, 0.35);
+    wall(-8, -2, -3, -2); wall(-8, 2, -3, 2, false, 0.35); wall(-8, -2, -8, 2); wall(3, -2, 8, -2); wall(3, 2, 8, 2, false, 0.35); wall(8, -2, 8, -1.1); wall(8, 1.1, 8, 2); wall(-2, -7, 2, -7, true); wall(-2, -7, -2, -3); wall(2, -7, 2, -3); wall(-2, 3, -2, 6, false, 0.35); wall(2, 3, 2, 6, false, 0.35); wall(-2, 6, 2, 6, false, 0.35);
+    IT.arms(-6.6, -0.6); IT.bench(-4.3, -1.45); IT.run(8, 0); IT.panel(5.3, -1.82); IT.crate(6.9, -1.4); IT.crate(4.0, 1.3, 0.4); IT.pilot(0, -6.3); IT.radio(0.9, -4.1); IT.lock(0, 5.9, Math.PI / 2); IT.table(0, 0); IT.sofa(-1.7, 1.6, Math.PI * 0.75, 1.5); IT.sofa(1.7, 1.6, -Math.PI * 0.75, 1.5); IT.keeper(1.9, -2.3); IT.plant(-2.5, -2.4); you(-0.9, -1.4, -0.6, 1); light(0, 0, '#ffd6a0', 8, 6); light(0, -5, '#9fd8ff', 4); look([0.6, 14.5, 12.5], [0, 0, -0.6], 40); },
+  /** One big room, everything in sight. */
+  open() { ship(); deck(-6, -4, 12, 8, 3); deck(-6, -4, 4, 3, 0, 0.012); deck(3, -1, 3, 3, 5, 0.012); wall(-6, -4, 6, -4); wall(-6, 4, 6, 4, false, 0.35); wall(-6, -4, -6, 0.9, true); wall(-6, 3.1, -6, 4); wall(6, -4, 6, -0.6); wall(6, 1.6, 6, 4);
+    IT.arms(-4.6, -2.6); IT.bench(-2.6, -3.4); IT.keeper(0.3, -3.4); IT.panel(2.4, -3.82); IT.crate(5.3, -3.3, 0.1, 'tall'); IT.crate(4.3, -3.4); IT.run(6, 0.5); IT.lock(-6, 2); IT.radio(3.4, 3.0); IT.sofa(-1.4, 2.3, Math.PI, 2.4); IT.sofa(-3.3, 1.1, Math.PI / 2, 1.5); IT.table(-1.5, 1.1); IT.plant(-5.4, 0.5); IT.plant(5.4, 3.4); you(0.7, 0.4, 0.6, 1); engine(-7.0, -3); light(-1.5, 0.8, '#ffd6a0', 9, 6); light(3, 1.5, '#ffd6a0', 5); look([0.4, 11, 11], [-0.3, 0, -0.1], 35); },
+  /** Two floors: cockpit and sofa upstairs, armoury and doors below. */
+  floors() { ship(); deck(-7, -1, 14, 5, 0); deck(-7, -5, 14, 4, 3, 1.5); make([[slab(14, 1.5, 0.2, 0, 0.75, -1, 0.03), HULL], ...Array.from({ length: 7 }, (_, i): Part => [slab(1.6, 0.21 * (i + 1), 0.3, 0, 0.105 * (i + 1), 1.15 - i * 0.3, 0.02), EDGE]), ...[-6, -4, -2.2, 2.2, 4, 6].map((x): Part => [taper(V(x, 1.5, -1.05), V(x, 2.0, -1.05), 0.025, 0.025), STEEL]), [taper(V(-7, 2, -1.05), V(-1, 2, -1.05), 0.025, 0.025), STEEL], [taper(V(1, 2, -1.05), V(7, 2, -1.05), 0.025, 0.025), STEEL]]);
+    const up = scene.children.length; wall(-7, -5, 7, -5, true); wall(-7, -5, -7, -1); wall(7, -5, 7, -1); IT.pilot(-4.8, -4.4); IT.radio(-1.2, -3.6); IT.sofa(2.4, -4.4); IT.table(2.4, -3.3); IT.beds(5.6, -4.4); IT.plant(0.6, -4.5); you(-2.9, -2.4, 0.8, 1); for (const o of scene.children.slice(up)) o.position.y += 1.5; for (const t of tags) t[1][1] += 1.5;
+    wall(-7, -1, -7, 0.4); wall(-7, 2.6, -7, 4); wall(7, -1, 7, 0.4); wall(7, 2.6, 7, 4); wall(-7, 4, 7, 4, false, 0.3); IT.lock(-7, 1.5); IT.run(7, 1.5); IT.arms(-4.6, 0.6); IT.bench(-2.4, -0.4); IT.keeper(3.0, -0.6); IT.panel(5.6, -0.84); IT.crate(5.6, 3.3); IT.crate(-5.9, 3.3, -0.2); light(-3, 2); light(3, 2.2); light(2, -3, '#ffd6a0', 6, 5, 3.4); look([0.8, 12, 13], [0, 0.4, -0.5], 35); },
+  /** A small landing craft with a ramp. */
+  drop() { ship(); deck(-5, -2, 10, 4, 0); deck(-8, -1, 3, 2, 3); wall(-5, -2, 5, -2); wall(-5, 2, 5, 2, false, 0.35); wall(-8, -1, -5, -1, true); wall(-8, 1, -5, 1, false, 0.35); wall(-8, -1, -8, 1, true); wall(-5, -2, -5, -1); wall(-5, 1, -5, 2, false, 0.35); wall(5, -2, 5, -1.1); wall(5, 1.1, 5, 2);
+    make([[slab(3, 0.12, 2, 0, 0, 0, 0.03), PANEL], ...range5.map((i): Part => [slab(0.08, 0.05, 1.8, -1.1 + i * 0.55, 0.08, 0, 0.01), DARK]), ...[-0.96, 0.96].map((s): Part => [plain(2.9, 0.03, 0.05, 0, 0.075, s), glow('#ff9a2e', 4)])], [6.6, -0.42, 0], [0, 0, -0.28]); light(6.4, 0, '#ff8a3c', 5, 3.5, 1.2); tag('Ramp to the run', 6.7, 0, 0.6);
+    IT.pilot(-7.4, 0, Math.PI / 2); IT.arms(-3.6, -0.9); IT.bench(-1.4, -1.45); IT.keeper(1.0, -1.5); IT.panel(3.0, -1.82); IT.radio(-5.7, 0.5); make([[slab(4, 0.1, 0.45, 0, 0.42, 0, 0.04), LEATHER], ...[-1.6, 0, 1.6].map((x): Part => [slab(0.08, 0.4, 0.4, x, 0.2, 0, 0.02), EDGE])], [0.8, 0, 1.65]); IT.lock(-3.9, 1.95, Math.PI / 2); IT.crate(4.3, -1.4, 0.1, 'tall'); you(2.2, 0.6, -0.4, 1); for (const z of [-2.8, 2.8]) make([[slab(3.4, 0.3, 1.2, 0, 0, 0, 0.12), HULL], [at(new CylinderGeometry(0.42, 0.34, 1.5, 28).rotateZ(Math.PI / 2), -0.4, -0.05, 0), DARK], [at(new CylinderGeometry(0.3, 0.3, 0.05, 28).rotateZ(Math.PI / 2), -1.2, -0.05, 0), glow('#6fd0ff', 4)]], [-1.5, -0.15, z]); light(1, 0.2, '#ffd6a0', 6); look([0.2, 9.5, 10.2], [-0.2, -0.3, 0.3], 42); },
+  /** The open one for four, longer. */
+  friends() { ship(); deck(-8, -4, 16, 9, 3); deck(-8, -4, 6, 3, 0, 0.012); deck(5, -1, 3, 3, 5, 0.012); wall(-8, -4, 8, -4); wall(-8, 5, 8, 5, false, 0.35); wall(-8, -4, -8, 0.9, true); wall(-8, 3.1, -8, 5); wall(8, -4, 8, -0.6); wall(8, 1.6, 8, 5);
+    IT.arms(-6.7, -2.6); IT.arms(-4.3, -2.6); IT.bench(-1.9, -3.4); IT.bench(0.3, -3.4); tags.splice(1, 1); tags.splice(2, 1); IT.keeper(2.8, -3.4); IT.panel(5.1, -3.82); IT.crate(7.3, -3.3, 0.1, 'tall'); IT.run(8, 0.5); IT.lock(-8, 2); IT.radio(4.6, 3.8); IT.sofa(-2, 3.2, Math.PI, 2.8); IT.sofa(-4.2, 1.7, Math.PI / 2, 1.8); IT.sofa(0.3, 1.7, -Math.PI / 2, 1.8); IT.table(-2, 1.6); IT.plant(-7.4, 0.4); IT.plant(7.4, 4.4);
+    you(2.2, 0.2, 2.6, 1); you(-4.3, -2.6, F, 2); you(6.2, 1.0, 0.2); you(-6.9, 2.0, 0); tag('Just joined', -6.8, 2.6, 1.6); tag('Picking a weapon', -3.2, -1.2, 0.7); tag('Ready', 6.3, 1.6, 0.5); light(-2, 1, '#ffd6a0', 9, 6); light(4, 1.5, '#ffd6a0', 6); look([0.8, 12.6, 13], [0, 0, 0.3], 38); },
+});
+(window as any).show = (name: string) => { scene = new Scene(); scene.background = new Color('#04070d'); scene.environment = env; SCENES[name]!(); renderer.render(scene, cam); renderer.render(scene, cam); return tags.map(([t, p]) => { const v = new Vector3(...p).project(cam); return [t, Math.round((v.x + 1) * W / 2), Math.round((1 - v.y) * H / 2)]; }); };
+(window as any).names = Object.keys(SCENES);
