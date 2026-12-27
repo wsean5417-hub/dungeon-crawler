@@ -112,3 +112,9 @@ The user on 27 December, about the pictures on "Main menu ideas" (artifact `2776
   - **Upgrades: the workbench (2).** You sit down and the camera goes into the helmet: your own hands, the weapon or piece of kit under the lamp. Buying an upgrade shows it being fitted. Those that are not on a weapon (health, armour, moving) need something on the bench too: a plate, a boot, an injector.
   - **Puzzled goes with both.** After an arm hands over something new, you hold it wrong and the arm turns it the right way up. At the bench, your hands turn the thing over and stop, and there may be a part left over.
   - Everything can also be reached with one press, without watching. Prices, what an upgrade does and what is owned are always readable, on a phone too.
+
+---
+
+# The fight screen (HUD)
+
+The user, 27 December: "Id also like some mock ups of the in level HUD worked on too". Ideas are on "Fight screen ideas" (1 curved visor, 2 rings on the floor, 3 targeting computer, 4 line-up, 5 film, 6 battered visor, 7 and 8 number 1 in the castle and the neon city, 9 on a phone), drawn by `hud-ideas.cjs.txt`. **Do not build it until the user has chosen.** If they have, it goes after the main menu, as both share the helmet, the lettering and the colours of each world. The notes on it in README.md still count: readable on white floors, the room itself clear, buttons big enough for a thumb.
