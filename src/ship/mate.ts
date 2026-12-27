@@ -1,5 +1,6 @@
 /** Somebody aboard. Goes where they are told, and finds something to do when nobody tells them anything. */
 import { type BufferGeometry, Mesh, Object3D, type Material } from 'three';
+import { PLAYER_BUILD } from '../render/body';
 import { Pose } from '../render/pose';
 import { realUnit, realWeapon } from '../render/real';
 import { between, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
@@ -15,7 +16,7 @@ export class Mate {
   readonly body = new Object3D();
   readonly shadow: Mesh;
   private readonly model: Mesh;
-  private readonly pose = new Pose('person');
+  private readonly pose = new Pose(PLAYER_BUILD);
   private readonly grenade: Mesh;
   x = -5.7;
   z = 0.35;

@@ -38,6 +38,7 @@ import { doorsOpen } from '../engine/fight';
 import type { Barrel, Crate, Enemy, EnemyKind, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import type { Moves } from './moves/types';
 import { Outline } from './outline';
+import { PLAYER_BUILD } from './body';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId } from '../engine/worlds';
 import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound, realShield } from './foes';
@@ -855,7 +856,7 @@ void main() {
     const geometry = own ? realFoe(u.kind, variant) : u.kind === 'player' ? realUnit('player', u.melee, u.gun) : realUnit(u.nature);
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     const height = geometry.boundingBox!.max.y;
-    const pose = this.poseFor(own ? buildOf(u.kind, variant) : old);
+    const pose = this.poseFor(own ? buildOf(u.kind, variant) : u.kind === 'player' ? PLAYER_BUILD : old);
     const { material } = pose;
     const body = new Object3D();
     const model = new Mesh(geometry, material);

@@ -403,13 +403,16 @@ function brute(): Part[] {
 /** The player with these in hand: `long` guns are held lower, and an upright blade has its edge ahead. */
 function armed(melee: Part[], gun: Part[], long: boolean, upright: boolean): Part[] {
   const [suit, plate] = ['#2f2e2c', '#8c4524'];
-  return soldier({ suit, plate, trim: '#a39b8a', light: '#7fe9ff', hands: [
-    ...arm(suit, plate, V(0, 1.12, 0.25), V(0.08, 0.88, 0.33), V(0.32, long ? 0.86 : 0.98, 0.24)),
-    ...arm(suit, plate, V(0, 1.12, -0.25), V(0.04, 0.86, -0.35), V(0.3, 0.88, -0.33)),
-    ...held(gun, posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0)),
-    ...held(melee, posed(0.32, 0.88, -0.33, upright ? 0.9 : 0.35)),
-  ] });
+  return soldier({ suit, plate, trim: '#a39b8a', light: '#7fe9ff', hands: inHands(suit, plate, melee, gun, long, upright) });
 }
+const inHands = (suit: string, plate: string, melee: Part[], gun: Part[], long: boolean, upright: boolean): Part[] => [
+  ...arm(suit, plate, V(0, 1.12, 0.25), V(0.08, 0.88, 0.33), V(0.32, long ? 0.86 : 0.98, 0.24)),
+  ...arm(suit, plate, V(0, 1.12, -0.25), V(0.04, 0.86, -0.35), V(0.3, 0.88, -0.33)),
+  ...held(gun, posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0)),
+  ...held(melee, posed(0.32, 0.88, -0.33, upright ? 0.9 : 0.35)),
+];
+/** Only the player's arms and what is in them, which is all that decides where their joints are. */
+export const armsOf = (melee: MeleeKind, gun: GunKind): Part[] => inHands('#000', '#000', MELEE_PARTS[melee](), GUN_PARTS[gun](), gun === 'shotgun', melee === 'axe');
 /** With weapons that are not in the game yet: only for the page in `animations/`. */
 export const realWith = (key: string, melee: (() => Part[]) | null, gun: (() => Part[]) | null) =>
   kept(`with ${key}`, () => settle(armed((melee ?? MELEE_PARTS.sword)(), (gun ?? GUN_PARTS.handgun)(), !!gun, false), 'person'));
@@ -442,12 +445,14 @@ export const unitParts = (look: 'player' | Nature, melee: MeleeKind = 'sword', g
   : look === 'flanker' ? settle(crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true), 'crawler', 1, 'crawler 1')
   : look === 'smasher' ? settle(brute(), 'brute')
   : settle(person(look, melee, gun), 'person');
+/** Whatever stands in for the player and their weapons: `body/index.ts` puts it here. */
+export const newer: { unit?: (melee: MeleeKind, gun: GunKind) => BufferGeometry; weapon?: (kind: MeleeKind | GunKind | 'grenade') => BufferGeometry } = {};
 export const realUnit = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun') =>
-  kept(look === 'player' ? `player ${melee} ${gun}` : look, () => unitParts(look, melee, gun));
+  look === 'player' && newer.unit ? newer.unit(melee, gun) : kept(look === 'player' ? `player ${melee} ${gun}` : look, () => unitParts(look, melee, gun));
 
 /** A weapon by itself, for looking at. */
 export const realWeapon = (kind: MeleeKind | GunKind | 'grenade') =>
-  kept(`weapon ${kind}`, () => (kind === 'grenade' ? grenadeParts() : kind in MELEE_PARTS ? MELEE_PARTS[kind as MeleeKind]() : GUN_PARTS[kind as GunKind]()));
+  newer.weapon?.(kind) ?? kept(`weapon ${kind}`, () => (kind === 'grenade' ? grenadeParts() : kind in MELEE_PARTS ? MELEE_PARTS[kind as MeleeKind]() : GUN_PARTS[kind as GunKind]()));
 
 /** A frame of bars round a box. */
 export const frame = (w: number, h: number, d: number, bar: number, stuff: Stuff, y0 = 0): Part[] => [
