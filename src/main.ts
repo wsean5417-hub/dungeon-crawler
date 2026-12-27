@@ -1,5 +1,6 @@
 import { GOAL_HEALTH, GRID_H, GRID_W, LIVES, PASSAGE, PLAYER } from './engine/balance';
-import { threatened } from './engine/ai';
+import { strikesNow, threatened } from './engine/ai';
+import { slow } from './engine/foes';
 import { caught } from './engine/hazards';
 import { applyAction, cannotShove, cannotThrow, carefulField, doorsOpen, inBang, intoPassage, lunges, moveField, quickStab, pathToExit, previewAttack } from './engine/fight';
 import { cone, cratesOnly, distance, distanceField, ground, heading, noticed, risky, sees, strikes, tileIndex, unaware, UNREACHED } from './engine/grid';
@@ -1104,7 +1105,7 @@ const spills = (b: Barrel) => b.leaves !== 'fire' || state?.status !== 'explorin
 const describeBarrel = (b: Barrel) =>
   `${barrelName(look.world, b.leaves)}: explodes when hit, and damages everyone on the red tiles.${spills(b) ? ` Leaves ${BARRELS[b.leaves]}.` : ''}${b.leaves === 'fire' ? ' Breaks crates beside it.' : ''}`;
 const describeReach = (e: Enemy) =>
-  e.kind === 'brute' ? `${e.name} can smash purple tiles, or charge in a line` : e.kind === 'crawler' || e.kind === 'trooper' ? `${e.name} can hit purple tiles` : `${e.name}: ${ABOUT[e.kind]}`;
+  `${e.kind === 'brute' ? `${e.name} can smash the tiles beside him, or charge in a line.` : e.kind === 'crawler' || e.kind === 'trooper' ? `${e.name} can hit purple tiles` : `${e.name}: ${ABOUT[e.kind]}`}${slow(e) ? ' Faint tiles: it has to get ready first.' : ''}`;
 
 /** Steps to each door, or Infinity for those more than one move away. */
 const doorSteps = (s: FightState) => s.exits.map((e) => (doorsOpen(s) ? (pathToExit(s, me(s), e)?.length ?? Infinity) : Infinity));
@@ -1211,6 +1212,7 @@ function paint(s = state) {
   const under = target || aiming ? undefined : listed ? s.enemies.find((e) => e.id === listed) : solid(s).find((e) => tileIndex(e.x, e.y) === lit);
   const pointed = under && !isBarrel(under) ? under : undefined;
   const zone = pointed && threatened(s, pointed);
+  const now = pointed && strikesNow(s, pointed);
   const barrel = [target, under].find((t) => t && isBarrel(t)) as Barrel | undefined;
   // Where the player is ready to fire. While choosing, everything in range shows until a tile is pointed at.
   const facing = aiming ? aimTile && heading(me(s), aimTile) : me(s).aiming;
@@ -1255,7 +1257,7 @@ function paint(s = state) {
   view.paint(
     (i) => walking && canReach(at(i)),
     (i) =>
-      zone ? (zone[i] ? 'threat' : null)
+      zone ? (now![i] ? 'threat' : zone[i] ? 'faint' : null)
       : barrel ? (caught(s, barrel, at(i)) ? 'blast' : null)
       : told && i === tileIndex(told.stand.x, told.stand.y) ? 'gun'
       : told && i === tileIndex(told.at.x, told.at.y) ? 'aim'

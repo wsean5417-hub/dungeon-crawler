@@ -3,7 +3,7 @@ import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBo
 import { dice, mix } from './random';
 import { burn, caught, explode, harmful, soak, touchFloor } from './hazards';
 import { clearFallen, hurt } from './damage';
-import { FOES, foeReach, foeTurn, soften } from './foes';
+import { FOES, foeReach, slow, foeTurn, soften } from './foes';
 import { closeHit, tidy, wound } from './tricks';
 import { gunOf, topUp } from './upgrades';
 import { isHeavy } from './worlds';
@@ -428,6 +428,12 @@ function setOff(state: FightState, tile: Vec, events: GameEvent[]): void {
  * Other enemies and barrels are not treated as in the way: those that act first may move, or blow one up.
  */
 export function threatened(state: FightState, enemy: Enemy): Uint8Array {
+  const zone = reachOf(state, enemy);
+  // What it is ready for already.
+  for (const t of enemy.windup ?? []) zone[tileIndex(t.x, t.y)] = 1;
+  return zone;
+}
+function reachOf(state: FightState, enemy: Enemy): Uint8Array {
   const special = foeReach(state, enemy);
   if (special) return special;
   const { move, weapon } = ENEMY[enemy.kind];
@@ -445,4 +451,21 @@ export function threatened(state: FightState, enemy: Enemy): Uint8Array {
     if (hit) zone[i] = 1;
   });
   return zone;
+}
+
+/**
+ * Of those tiles, the ones where it could hit somebody on its very next turn. On the others it can only get ready to, which
+ * leaves a turn to get away. Like the rest this is about what it is able to do, and never about what it will do.
+ */
+export function strikesNow(state: FightState, enemy: Enemy): Uint8Array {
+  const zone = threatened(state, enemy);
+  const how = slow(enemy);
+  if (!how) return zone;
+  const now = new Uint8Array(zone.length);
+  const open = ground({ ...state, enemies: [], barrels: [] });
+  // A beetle ends its roll somewhere else, and can still use its horn there.
+  const from = enemy.kind === 'beetle' && enemy.windup ? [enemy, ...enemy.windup] : [enemy];
+  if (how === 'beside' && !enemy.burrowed) zone.forEach((_, i) => from.some((f) => strikes(open, f, tileAt(i))) && (now[i] = 1));
+  for (const t of enemy.windup ?? []) now[tileIndex(t.x, t.y)] = 1;
+  return now;
 }

@@ -82,7 +82,7 @@ const v3 = new Vector3();
 
 /** How far those reach behind the middle of their tile and in front of it who do not fit on one. */
 const LONG: Partial<Record<EnemyKind, [back: number, front: number]>> = { queen: [-1, 0.8], foreman: [-1.2, 0.3], burrower: [-0.8, 0.6] };
-type Range = Weapon | 'threat' | 'aim' | 'blast' | null;
+type Range = Weapon | 'threat' | 'faint' | 'aim' | 'blast' | null;
 
 export interface UnitView {
   id: string;
@@ -1347,8 +1347,8 @@ void main() {
         const color = new Color(0);
         if (i % GRID_W >= this.w || i >= this.h * GRID_W) return color;
         const range = inRange(i);
-        const tint = range === 'threat' ? THREAT : range === 'blast' ? DANGER : range === 'aim' ? RANGE.gun : range ? RANGE[range] : null;
-        if (tint) add(color, tint, range === 'gun' ? 0.32 : 0.6);
+        const tint = range === 'threat' || range === 'faint' ? THREAT : range === 'blast' ? DANGER : range === 'aim' ? RANGE.gun : range ? RANGE[range] : null;
+        if (tint) add(color, tint, range === 'gun' ? 0.32 : range === 'faint' ? 0.06 : 0.6);
         if (danger.some((d) => d.y * GRID_W + d.x === i)) add(color, DANGER, 0.9);
         return color;
       }),

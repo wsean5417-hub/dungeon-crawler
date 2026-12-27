@@ -782,12 +782,16 @@ export function foeReach(state: FightState, me: Enemy): Uint8Array | null {
       mark((t) => spots.some((s) => rings(s, t) === 1));
       break;
     }
-    case 'knight':
-      melee(walk(move));
+    case 'knight': {
+      // Tired of being led about, he comes twice as far.
+      const steps = (me.clock ?? 0) >= FOE.knight.patience ? move * 2 : me.nature === 'lancer' ? move - 1 : move;
+      const to = walk(steps);
+      melee(to);
       // Behind him, he first has to turn.
-      if (me.nature === 'lancer') mark((t) => walk(move - 1).some((f) => rings(f, t) === 2 && (f.x === t.x || f.y === t.y || Math.abs(f.x - t.x) === Math.abs(f.y - t.y))));
+      if (me.nature === 'lancer') mark((t) => to.some((f) => rings(f, t) === 2 && (f.x === t.x || f.y === t.y || Math.abs(f.x - t.x) === Math.abs(f.y - t.y))));
       allTiles.forEach((t, i) => void (behind(me, t) && (zone[i] = 0)));
       break;
+    }
     case 'armour':
       if (me.asleep) mark((t) => distance(me, t) <= FOE.armour.wakes);
       else mark((t) => walk(move).some((f) => rings(f, t) <= 2));
@@ -795,6 +799,7 @@ export function foeReach(state: FightState, me: Enemy): Uint8Array | null {
     case 'beetle': {
       const paths = walk(move).flatMap((f) => DIRS8.filter((d) => d.x && d.y).flatMap((d) => bounce(open, f, d, FOE.beetle.roll)));
       mark((t) => has(paths, t));
+      melee([me]);
       break;
     }
     case 'snapper':
@@ -821,6 +826,12 @@ export function foeReach(state: FightState, me: Enemy): Uint8Array | null {
   }
   return zone;
 }
+
+/** Those that need a turn to get ready for what they do from afar, and can at most lash out at whoever is beside them until then. */
+export const slow = (e: Enemy): 'never' | 'beside' | null =>
+  e.kind === 'brute' || e.kind === 'hammerer' || e.kind === 'stoker' || e.kind === 'armour' || (e.kind === 'cinder' && e.nature !== 'trailer') ? 'never'
+  : e.kind === 'cannoneer' || e.kind === 'burrower' || e.kind === 'yeti' || e.kind === 'beetle' || e.kind === 'cinder' || (e.kind === 'miner' && e.nature === 'blaster') ? 'beside'
+  : null;
 
 /** Damage from one direct hit, for the simulated players in the tests to judge danger by. */
 export const directDamage = (e: Enemy): number =>

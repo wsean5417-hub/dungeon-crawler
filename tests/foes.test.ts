@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { threatened } from '../src/engine/ai';
+import { strikesNow, threatened } from '../src/engine/ai';
 import { ACID, BARREL, BURN, ENEMY, GRID_W, KNOCKED, MARKED, WEAK } from '../src/engine/balance';
 import { applyAction, moveField, previewAttack } from '../src/engine/fight';
 import { FOE } from '../src/engine/foes';
@@ -572,6 +572,33 @@ it('nobody hits a tile outside the reach the game shows', () => {
       }
     }
   }
+});
+
+it('nobody is hit on a faint tile, whatever everyone does', () => {
+  for (const kind of (Object.keys(ENEMY) as EnemyKind[]).filter((k) => !ENEMY[k].boss)) {
+    for (const nature of NATURES[kind]) {
+      for (let x = 0; x < 12; x++) for (const y of [2, 4]) {
+        if (x === 4 && y === 4) continue;
+        let s = room([[kind, x, y, nature]]);
+        // Three turns of standing still, so that whatever it got ready lands as well.
+        for (let i = 0; i < 3 && s.status === 'fighting' && s.enemies.length; i++) {
+          const now = strikesNow(s, foe(s))[tileIndex(4, 4)];
+          const was = hp(s);
+          const [at, on] = [s.players[0]!, threatened(s, foe(s))[tileIndex(4, 4)]];
+          if (at.x !== 4 || at.y !== 4) break;
+          const r = end(s);
+          if (of(r.events, 'attack').length || of(r.events, 'strike').some((e) => e.hits.length) || (hp(r.state) < was && !of(r.events, 'burn').length)) expect([kind, nature, x, y, i, now, on]).toEqual([kind, nature, x, y, i, 1, 1]);
+          s = r.state;
+        }
+      }
+    }
+  }
+});
+
+it('a knight who is tired of walking after you shows how far he comes', () => {
+  const s = room([['knight', 9, 4, 'sentinel']]);
+  const far = (clock: number) => threatened({ ...s, enemies: [{ ...foe(s), clock }] }, { ...foe(s), clock }).reduce((a, b) => a + b, 0);
+  expect(far(9)).toBeGreaterThan(far(0));
 });
 
 describe('weaknesses', () => {
