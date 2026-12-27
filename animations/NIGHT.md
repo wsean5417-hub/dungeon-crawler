@@ -2,8 +2,9 @@
 
 1. The player's model (further down). First, because every animation of theirs has to be checked on the body they end up with.
 2. The main menu (part after it), because it shows that body close up.
-3. The big animation check and fix.
-4. The missing sounds.
+3. The fight screen (last part of this file), as it shares the helmet with the menu.
+4. The big animation check and fix.
+5. The missing sounds.
 
 # The big animation check and fix
 
@@ -117,4 +118,19 @@ The user on 27 December, about the pictures on "Main menu ideas" (artifact `2776
 
 # The fight screen (HUD)
 
-The user, 27 December: "Id also like some mock ups of the in level HUD worked on too". Ideas are on "Fight screen ideas" (1 curved visor, 2 rings on the floor, 3 targeting computer, 4 line-up, 5 film, 6 battered visor, 7 and 8 number 1 in the castle and the neon city, 9 on a phone), drawn by `hud-ideas.cjs.txt`. **Do not build it until the user has chosen.** If they have, it goes after the main menu, as both share the helmet, the lettering and the colours of each world. The notes on it in README.md still count: readable on white floors, the room itself clear, buttons big enough for a thumb.
+**Chosen on 27 December: number 1, the curved visor**, on "Fight screen ideas" (artifact `81b2b266-013f-48d2-bf2a-4d932a03e178`, drawn by `hud-ideas.cjs.txt`). The user: "number 1 is great, small change I would make is take the numbers on the enemies and put them in the info box like they are in option 3. I also like the battered visor idea, need to come up with different levels of damage and it needs to make sense when the player upgrades their health too. I do also really like the idea of changing the HUD by the world youre in but I'm leaning more to keeping it uniform across the whole game".
+
+- **Layout:** health bent along the left edge and shots along the right, faces in turn order at the top left with health as a ring round each, actions and buttons in a row at the bottom, kill messages in the corner (not on phones). The bars above and below the room, the old turn order and the bars over heads go.
+- **No numbers over heads.** The number stands in the info box, "1. Deirdre the Unforgivable", and on the faces. So that a face can be matched to its body without a number: pointing at a face, or pressing it on a phone, frames that enemy in the room, and pointing at an enemy lights up its face. Whoever is acting is framed as well.
+- **One look in every world:** the same teal and lettering all through. The helmet in the main menu too. What changes with the world there is the ship's light and what is outside.
+- **Damage to the glass goes by the share of full health, never by points,** so it still fits after "Tougher":
+  - more than 75%: clean
+  - A, 75% or less: one small crack
+  - B, 50% or less: a second, the first grows, health turns yellow
+  - C, 33% or less: more, red edges, some steam
+  - D, 15% or less: from every side, deep red, steamed up
+  - The cracks are always the same ones and only grow, so nothing jumps about. A new level comes with a crack at the moment of the hit. Healing closes them again. They never cover the room, the buttons or the numbers.
+  - Not by colour alone. Less motion: no pulsing.
+- **Upgrades:** each level of "Tougher" makes the bar longer up the glass, one slot for each point. "Armour" is a thin white bar outside it that goes first, and the glass does not crack while it takes the hits. "Bigger clip" adds slots on the right.
+- **Everything there is now must still have its place:** the round, room 4 of 6, lives, goals and bonuses, tips, status marks on units (burning, stunned, defending, aiming, unaware), hints in puzzle rooms, boss health, grenades, the message when it is not your turn. Readable on white floors, the room clear, and buttons big enough for a thumb.
+- Test link only, with the old screen behind a testing switch. Check every world, bosses, puzzles, and a phone upright and sideways.
