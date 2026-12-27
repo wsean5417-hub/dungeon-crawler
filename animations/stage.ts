@@ -54,6 +54,7 @@ export class Stage {
     if (this.shown !== entry.id || !this.scene) {
       this.shown = entry.id;
       this.scene = SCENES[entry.id]!();
+      if (this.crowded) this.crowd(this.scene);
       view.load(this.scene.state, this.scene.look);
       this.arm();
       this.yaw = 0;
@@ -72,6 +73,25 @@ export class Stage {
         await view.wait(pause);
       }
     })();
+  }
+
+  /** Only for `probe.mjs`: crates all round both of them, except between them. */
+  crowded = false;
+  private crowd({ state, from, to }: Scene): void {
+    const taken = [...state.players, ...state.enemies, ...state.crates, ...state.barrels];
+    const between = (x: number, y: number) => {
+      const [dx, dy] = [to.x - from.x, to.y - from.y];
+      const long = Math.hypot(dx, dy) || 1;
+      const along = ((x - from.x) * dx + (y - from.y) * dy) / long;
+      return along > 0.1 && along < long + 1.5 && Math.abs((x - from.x) * dy - (y - from.y) * dx) / long < 0.75;
+    };
+    for (const at of [from, to]) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const [x, y] = [Math.round(at.x) + dx, Math.round(at.y) + dy];
+      if (x < 0 || y < 0 || x >= state.w || y >= state.h || taken.some((o) => o.x === x && o.y === y) || between(x, y)) continue;
+      const crate = { x, y, tall: true } as (typeof state.crates)[number];
+      state.crates.push(crate);
+      taken.push(crate);
+    }
   }
 
   /** Only for looking at models: puts these next to each other, all facing right. */
@@ -119,7 +139,7 @@ export class Stage {
         if (held) {
           const place = u.model.matrixWorld.clone().scale(new Vector3(sk.by, sk.by, sk.by)).multiply(rig.holds[side]);
           for (const point of pointsOf(held)) {
-            const p = point.clone().applyMatrix4(place);
+            const p = point.clone().divideScalar(sk.by).applyMatrix4(place);
             add(`${who}: held in the floor`, -p.y - 0.02);
             if (p.y < 1.9) add(`${who}: held in the back wall`, 0.02 - p.z);
             for (const o of others) if (p.y < o.body.position.y + o.height && p.y > o.body.position.y) add(`${who}: held in ${o.kind}`, o.height * 0.1 - Math.hypot(p.x - o.body.position.x, p.z - o.body.position.z));
