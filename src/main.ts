@@ -833,7 +833,7 @@ function showTitle(now: Run) {
 const PHASES: Record<BossKind, string> = {
   queen: 'The Hive Queen is furious',
   commander: 'The Commander draws his sabre',
-  warden: 'The Warden will throw his shield',
+  warden: 'The Warden has had enough',
   twin: 'The last twin wants revenge',
   foreman: 'The Foreman has lost his temper',
 };

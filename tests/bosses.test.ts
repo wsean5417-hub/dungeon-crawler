@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ahead } from '../src/engine/tricks';
 import { threatened } from '../src/engine/ai';
 import { ENEMY, GRID_W } from '../src/engine/balance';
 import { BOSS } from '../src/engine/bosses';
@@ -8,6 +9,7 @@ import { makeTest } from '../src/engine/rooms';
 import { area, rings } from '../src/engine/tricks';
 import type { BossKind, FightState, Vec } from '../src/engine/types';
 import { BOSSES } from '../src/engine/worlds';
+import { along, rollWay } from '../src/render/stunts';
 import { end, fire, foe, hp, of, ok, put, room, shove, shown, slash, stand } from './arena';
 import { tally } from './steady';
 
@@ -165,11 +167,24 @@ describe('the Warden', () => {
     expect(foe(ok(stand(structuredClone(s), 6, 4), slash()).state).hp).toBe(ENEMY.warden.hp - 6);
     expect(foe(ok(ok(s, shove()).state, slash()).state).hp).toBe(ENEMY.warden.hp - 6);
   });
-  it('turns only an eighth at a time, and stamps when somebody is behind him', () => {
+  it('turns only a quarter at a time, and stamps when somebody is behind him', () => {
     const s = end(room([['warden', 3, 4]])).state;
     expect(foe(s).facing).not.toEqual({ x: 1, y: 0 });
     expect(foe(s).trick).toBe('quake');
     expect(shown(s)).toContain('4,4');
+  });
+  it('is always square on to the room', () => {
+    for (const [x, y] of [[6, 3], [2, 3], [5, 6], [8, 1], [9, 7], [1, 1]] as const) {
+      let s = room([['warden', x, y]]);
+      for (let i = 0; i < 8 && s.status === 'fighting'; i++) {
+        const { facing: was } = foe(s);
+        s = end(stand(s, [4, 7, 2, 10][i % 4]!, [4, 6, 1, 3][i % 4]!)).state;
+        const now = foe(s).facing!;
+        expect(Math.abs(now.x) + Math.abs(now.y)).toBe(1);
+        // Never all the way round at once, unless he charges.
+        if (foe(s).trick !== 'lunge') expect(now).not.toEqual({ x: -was!.x || 0, y: -was!.y || 0 });
+      }
+    }
   });
   it('never just stands there', () => {
     for (const [x, y] of [[6, 3], [6, 5], [2, 3], [5, 6], [3, 2], [6, 6]] as const) {
@@ -198,6 +213,23 @@ describe('the Warden', () => {
     const { x, y, hp: before } = foe(s);
     expect(foe(ok(stand(structuredClone(s), Math.max(0, x - 1), y), slash()).state).hp).toBeLessThan(before);
     expect(foe(end(stand(structuredClone(s), 0, 0)).state).exposed).toBeUndefined();
+  });
+  it('turns to whoever he throws at before he throws', () => {
+    let thrown = 0;
+    for (const [x, y] of [[8, 4], [2, 6], [4, 1], [6, 6], [1, 1]] as const) {
+      let s = put(room([['warden', x, y]]), 0, { ...half('warden'), clock: 5 });
+      s.players[0]!.hp = s.players[0]!.maxHp = 500;
+      for (let i = 0; i < 12; i++) {
+        s = end(stand(s, [4, 9, 6, 2][i % 4]!, [4, 1, 6, 5][i % 4]!)).state;
+        if (foe(s).trick !== 'shield') continue;
+        thrown++;
+        expect(ahead(foe(s), foe(s).facing!, s.players[0]!)).toBe(true);
+        // Nor does it leave over his shoulder.
+        const { x: bx, y: by, facing: f, bounces } = foe(s);
+        expect((bounces![0]!.x - bx) * f!.x + (bounces![0]!.y - by) * f!.y).toBeGreaterThan(0);
+      }
+    }
+    expect(thrown).toBeGreaterThan(3);
   });
   it('misses whoever leaves the flight it showed', () => {
     const s = throwing();
@@ -300,3 +332,12 @@ it('every boss can be beaten by someone sensible, and beats someone who stands s
     expect(tally(start, 20, { move: false }).won).toBeLessThan(0.7);
   }
 }, 60_000);
+
+it('the beetle is drawn rolling over every red tile, bounces and all', () => {
+  const tiles = [[7, 6], [6, 7], [5, 6], [4, 5], [5, 6]].map(([x, y]) => ({ x: x!, y: y! }));
+  const way = rollWay({ x: 8, y: 5 }, tiles, { x: 4, y: 5 });
+  expect(way).toEqual([{ x: 8, y: 5 }, ...tiles.slice(0, 4)]);
+  way.forEach((t, i) => expect(Math.hypot(along(way, i / 4).x - t.x, along(way, i / 4).y - t.y)).toBeLessThan(1e-4));
+  // It could not move at all.
+  expect(along(rollWay({ x: 8, y: 5 }, tiles, { x: 8, y: 5 }), 0.5)).toMatchObject({ x: 8, y: 5 });
+});

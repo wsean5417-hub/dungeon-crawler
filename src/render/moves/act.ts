@@ -29,6 +29,8 @@ interface Options {
   trail?: { side: Side; from: number; to: number; root?: number; color?: [number, number, number] }[];
   /** Called for every frame. */
   each?: (frame: number) => void;
+  /** Where it is on a frame, and the tile it is on its way to, for those who do not go in one straight line. */
+  route?: (frame: number) => Vec & { next: Vec };
   fps?: number;
 }
 /** The same with left and right swapped. */
@@ -106,7 +108,7 @@ export function strike(u: UnitView, s: Stance, fresh = false): void {
   u.pose.rig.set(sk, n);
 }
 
-export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep = false, trail = [], each, fps = FPS }: Options = {}): Promise<void> {
+export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep = false, trail = [], each, route, fps = FPS }: Options = {}): Promise<void> {
   const sk = skeletonOf(u.model.geometry);
   const { rig } = u.pose;
   if (!sk || !rig) {
@@ -136,7 +138,7 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
   const left = was && puts.get(u);
   const at = was && left && left.distanceToSquared(u.body.position) < 1e-6 ? was : u.body.position.clone();
   homes.set(u, at);
-  const { x: dx, z: dz } = facing(u);
+  let { x: dx, z: dz } = facing(u);
   const put = () => {
     const [go, up, aside] = gone(n);
     u.body.position.set(at.x + dx * go - dz * aside, at.y + up, at.z + dz * go + dx * aside);
@@ -180,6 +182,13 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
         ribbons[i]!.done();
       });
       sample(f);
+      if (route) {
+        const { x, y, next } = route(f);
+        u.body.position.set(x + 0.5, 0, y + 0.5);
+        at.copy(u.body.position);
+        faceTo(u, next);
+        ({ x: dx, z: dz } = facing(u));
+      }
       put();
       rig.set(sk, n);
       held.set(u, n);

@@ -885,7 +885,10 @@ void main() {
     u.model.rotation.x = over ? Math.PI : 0;
     u.model.position.y = over ? u.height * 0.8 : 0;
     if (e.angry && isBoss(e.kind) && !u.raging) this.rage(u);
-    if (e.facing) u.body.rotation.y = -Math.atan2(e.facing.y, e.facing.x);
+    // While the Warden aims his shield he looks along its flight.
+    const aim = e.trick === 'shield' ? e.bounces?.[0] : undefined;
+    if (aim) u.body.rotation.y = -Math.atan2(aim.y - e.y, aim.x - e.x);
+    else if (e.facing) u.body.rotation.y = -Math.atan2(e.facing.y, e.facing.x);
     this.invalidate();
   }
 

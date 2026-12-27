@@ -572,8 +572,8 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
     const b = points[i + 1]!;
     if (i !== segment) {
       segment = i;
-      // Crabs go sideways, still looking where they looked before.
-      if (u.kind !== 'crab') face(u, b.x + 0.5, b.y + 0.5);
+      // Crabs go sideways, still looking where they looked before. The Warden keeps his shield where it is.
+      if (u.kind !== 'crab' && u.kind !== 'warden') face(u, b.x + 0.5, b.y + 0.5);
     }
     view.place(u, a.x + (b.x - a.x) * (at - i), a.y + (b.y - a.y) * (at - i));
     // Up and over low crates. Ghosts go through them.
@@ -585,11 +585,11 @@ async function walk(view: View, u: UnitView | undefined, path: Vec[], pace = 110
   view.place(u, end.x, end.y);
 }
 
-/** Crabs and knights turn to whoever they hit, and then back to where they were facing. */
+/** Crabs, knights and the Warden turn to whoever they hit, and then back to where they were facing. */
 async function attack(...a: Parameters<typeof blow>): Promise<void> {
   const [view, id, , hit] = a;
   const [u, at] = [view.units.get(id), view.units.get(hit.target)?.body.position];
-  if ((u?.kind !== 'crab' && u?.kind !== 'knight') || !at) return blow(...a);
+  if (!u || !at || !['crab', 'knight', 'warden'].includes(u.kind)) return blow(...a);
   const { x, z } = u.body.position;
   const home = u.body.rotation.y;
   await scuttle(view, u, -Math.atan2(at.z - z, at.x - x));

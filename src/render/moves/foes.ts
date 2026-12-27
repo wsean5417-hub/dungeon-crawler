@@ -3,6 +3,7 @@ import { BoxGeometry, type BufferGeometry, CircleGeometry, CylinderGeometry, Gro
 import type { Vec } from '../../engine/types';
 import type { Pose4, Side } from '../rig';
 import { act, faceTo, facing, farTo, flash, handOf, type Key, letGo, mirror, mouthOf, neckOf, thrown, tipOf } from './act';
+import { along, rollWay } from '../stunts';
 import { hurledLeft } from './shared';
 import { CURLED } from '../rig';
 import { bodyOf, gash, shoot, wayTo } from './hits';
@@ -464,7 +465,10 @@ export function rolls(frames: number, turns: number, h: number, from: number, ex
 const BALL: Pose4 = { at: [0, 0, 0], tip: 0, turn: 0, roll: 0, head: [0, 0, 0], headTip: 0, headTurn: 0, armR: [0, 0], armL: [0, 0], footR: [0, 0, 0], footL: [0, 0, 0], splay: 0, curl: 1 };
 const bowl: Move = async (a) => {
   const dest = a.path[0]!;
-  const far = farTo(a.u, dest);
+  const start = { x: a.u.body.position.x - 0.5, y: a.u.body.position.z - 0.5 };
+  // Every tile that was red, bounces and all.
+  const way = rollWay(start, a.tiles, dest);
+  const far = (way.length - 1) * Math.SQRT2;
   const long = Math.max(4, Math.round(far * 1.7));
   const wait = 6;
   const keys: Key[] = [
@@ -477,12 +481,18 @@ const bowl: Move = async (a) => {
   const end = wait + long;
   // A whole number of turns, so it can go on from none.
   keys.push({ at: end + 0.01, fall: [0, 0, 0], go: 0, up: 0, ease: 'line' }, { at: end + 1, b: { curl: 1 } }, { at: end + 2, b: { curl: 0.45 } }, { at: end + 3, b: { at: [0.04, -0.06, 0], curl: 0, tip: 0.08, splay: 0.2, headTip: -0.2 }, ease: 'out' }, { at: end + 4, b: { headTurn: 0.3 } }, { at: end + 5, b: { headTurn: -0.3 } }, { at: end + 8, rest: true });
-  const met = wait + Math.max(1, Math.round(long * (a.target ? Math.min(1, Math.max(0.3, (farTo(a.u, { x: a.target.body.position.x - 0.5, y: a.target.body.position.z - 0.5 }) - 0.5) / Math.max(1, far))) : 1)));
+  // On the tile where whoever is hit stands, or at the end.
+  const on1 = a.target ? way.findIndex((t) => Math.hypot(t.x + 0.5 - a.target!.body.position.x, t.y + 0.5 - a.target!.body.position.z) < 0.5) : -1;
+  const met = wait + Math.max(1, Math.round((long * (on1 > 0 ? on1 - 0.4 : way.length - 1)) / Math.max(1, way.length - 1)));
   const on: Record<number, () => void> = {};
   for (let i = wait; i < end; i++) on[i] = () => dustAt(a, 0.12, -0.3);
   const was = on[met];
-  on[met] = () => { was?.(); wounds(a, 1, 0.5); void a.view.shake(0.7); };
-  await goes(a, dest, keys, [wait, end], met, { on });
+  let landing: Promise<unknown> | undefined;
+  on[met] = () => { was?.(); wounds(a, 1, 0.5); void a.view.shake(0.7); landing = a.land(); };
+  await act(a.view, a.u, keys, { keep: true, on, route: (f) => along(way, (f - wait) / long) });
+  a.view.place(a.u, dest.x, dest.y);
+  letGo(a.u);
+  await landing;
 };
 const swoop: Move = (a) => does(a, stretch(a, [
   { at: 3, go: -0.2, up: 0.42, b: { tip: 0.3, tail: [0.3, 0] }, ease: 'out' },

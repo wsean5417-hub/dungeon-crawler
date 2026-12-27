@@ -25,6 +25,19 @@ async function lean(view: View, u: UnitView, to: Vec, by = 0.4): Promise<void> {
   u.body.position.set(x, 0, z);
 }
 
+/** From where it starts over every tile it was seen to aim at, bounces and all, up to where it stops. */
+export function rollWay(from: Vec, tiles: Vec[], to: Vec): Vec[] {
+  const last = tiles.map((t) => t.x === to.x && t.y === to.y).lastIndexOf(true);
+  return [from, ...tiles.slice(0, last + 1)];
+}
+/** Where it is after part `t` of the way, and the tile it is on its way to. */
+export function along(way: Vec[], t: number): Vec & { next: Vec } {
+  const at = Math.min(Math.max(0, t) * (way.length - 1), way.length - 1 - 1e-6);
+  const i = Math.max(0, Math.floor(at));
+  const [a, next] = [way[i]!, way[i + 1] ?? way[i]!];
+  return { x: a.x + (next.x - a.x) * (at - i), y: a.y + (next.y - a.y) * (at - i), next };
+}
+
 /** Turned about its middle, not its feet. A whole turn leaves it standing. */
 function tumble(u: UnitView, a: number): void {
   const lift = u.height * 0.45;
@@ -129,12 +142,13 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
       void view.shake(0.8);
       return;
     case 'roll': {
-      const from = here(u);
-      turnTo(u, middle);
-      const far = Math.hypot(e.to.x - from.x, e.to.y - from.y);
-      if (far > 0.1) {
+      const way = rollWay(here(u), e.tiles, e.to);
+      const far = (way.length - 1) * Math.SQRT2;
+      if (far) {
         await view.tween(90 + far * 70, (t) => {
-          view.place(u, from.x + (e.to.x - from.x) * t, from.y + (e.to.y - from.y) * t);
+          const { x, y, next } = along(way, t);
+          turnTo(u, next);
+          view.place(u, x, y);
           tumble(u, -t * Math.max(1, Math.round(far / 2)) * Math.PI * 2);
         });
       }

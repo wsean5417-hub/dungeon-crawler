@@ -5,7 +5,7 @@ import { best, closeIn, flight, hit, inReach, inSight } from './foes';
 import { blockedTiles, cratesOnly, distance, inCover, inRoom, sees, tileIndex } from './grid';
 import { makeEnemy } from './scenarios';
 import { ricochet } from './ricochet';
-import { ahead, allTiles, area, calmDown, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, prey, reaches, ready, rings, same, spread, stance, standing, towards, type Turn, walkTo, ways } from './tricks';
+import { ahead, allTiles, area, calmDown, cross, face, fling, go, has, hitPlayer, hurtAll, land, landing, prey, reaches, ready, rings, same, spread, stance, standing, towards, type Turn, walkTo, ways } from './tricks';
 import type { BossKind, Enemy, EnemyKind, FightState, GameEvent, Hit, Player, Vec } from './types';
 import { isBoss, WORLDS } from './worlds';
 
@@ -16,7 +16,7 @@ export const BOSS = {
   troops: { solo: 3, more: 2, wait: 3, health: 0.8 },
   queen: { dive: 6, spit: 3, leap: 6, safe: 6 },
   commander: { barrage: 6, fires: 4, sabre: 6, lunge: 7 },
-  warden: { bash: 7, quake: 6, thrown: 7, far: 6, rest: 1 },
+  warden: { bash: 8, quake: 7, thrown: 8, far: 6, rest: 1 },
   twin: { fastball: 7, pincer: 2, rage: 3, rest: 2 },
   foreman: { hammer: 8, shoulder: 5, fuse: 2 },
 } as const;
@@ -252,7 +252,7 @@ function dash(turn: Turn, damage: number): Hit[] {
 
 // ---- The Warden ----
 
-/** A wall with a spear. Turns only an eighth of a circle at a time. Counter: get round him, or shove his shield aside. Halfway, he starts throwing the shield, which bounces off walls and crates and comes back to his arm. While he aims, nothing covers him. */
+/** A wall with a spear. Always square on to the room, never at an angle, so that it is plain where his shield is, and turns only a quarter of a circle at a time. Counter: get round him, or shove his shield aside. Halfway, he starts throwing the shield, which bounces off walls and crates and comes back to his arm. While he aims, nothing covers him. */
 function warden(turn: Turn): void {
   const { state, me } = turn;
   const { damage, move, range } = statsOf('warden');
@@ -280,13 +280,18 @@ function warden(turn: Turn): void {
   }
   if (me.hp <= 0 || !standing(state).length) return;
   const target = prey(turn);
+  const was = me.facing!;
   turnTowards(turn, target);
-  const front = standing(state).find((p) => reaches(state, me, p) && ahead(me, me.facing!, p));
+  // Turning takes his time: that turn he can only walk, or stamp on whoever is behind him.
+  const turned = !same(was, me.facing!);
+  const front = !turned && standing(state).find((p) => reaches(state, me, p) && ahead(me, me.facing!, p));
   if (front) fling(turn, front, towards(me, front), 1, BOSS.warden.bash, 'knock');
   if (!standing(state).length || me.stunned) return;
   const behind = standing(state).some((p) => rings(p, me) === 1 && !ahead(me, me.facing!, p));
   if (behind) return ready(turn, 'quake', area(state, me, 2));
-  if (angry && me.armed && me.clock >= BOSS.warden.rest && rings(me, target) <= range) {
+  if (turned) return void closeIn(turn, target, move);
+  // Only at someone in front of him, so that he always looks where he throws.
+  if (angry && me.armed && me.clock >= BOSS.warden.rest && ahead(me, me.facing!, target) && rings(me, target) <= range) {
     const flight = ricochet(state, me, target);
     if (flight) {
       me.bounces = flight.bounces;
@@ -296,9 +301,10 @@ function warden(turn: Turn): void {
     }
   }
   // Too far to walk: he puts his head down and charges next turn.
-  const run = straight(state, me, towards(me, target), BOSS.warden.far);
+  const along = towards(me, target);
+  const run = along.x && along.y ? [] : straight(state, me, along, BOSS.warden.far);
   if (!angry && rings(me, target) > 2 && has(run, target)) {
-    face(turn, towards(me, target));
+    face(turn, along);
     return ready(turn, 'lunge', run);
   }
   if (!has(thrust(state, me), target) && !closeIn(turn, target, move)) return;
@@ -312,13 +318,12 @@ const thrust = (state: FightState, me: Enemy) => {
 };
 
 function turnTowards(turn: Turn, target: Vec): void {
-  const { state, me } = turn;
-  const now = DIRS8.findIndex((d) => same(d, me.facing!));
-  const want = DIRS8.findIndex((d) => same(d, towards(me, target)));
-  const by = ((want - now + 12) % 8) - 4;
-  // Against a team he has to be quicker.
-  const step = Math.min(Math.abs(by), state.players.length > 1 ? 2 : 1);
-  face(turn, DIRS8[(now + Math.sign(by) * step + 8) % 8]!);
+  const { me } = turn;
+  const { x, y } = me.facing!;
+  if (ahead(me, { x, y }, target)) return;
+  // To the side they are on, also when they are right behind him.
+  const side = Math.sign(x * (target.y - me.y) - y * (target.x - me.x)) || 1;
+  face(turn, { x: -y * side || 0, y: x * side || 0 });
 }
 
 // ---- The Twins ----

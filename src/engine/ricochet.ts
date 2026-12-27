@@ -26,7 +26,10 @@ export function ricochet(state: FightState, me: Enemy, target: Player): Flight |
   const team = standing(state);
   let found: Flight | null = null;
   let most = 0;
-  for (const way of [...team.map((p) => ({ x: p.x - me.x, y: p.y - me.y })), ...WAYS]) {
+  // Never over his shoulder: he throws the way he faces, and the walls do the rest.
+  const { x: fx, y: fy } = me.facing!;
+  const forward = ({ x, y }: Vec) => Math.abs(x * fy - y * fx) <= 2 * (x * fx + y * fy);
+  for (const way of [...team.map((p) => ({ x: p.x - me.x, y: p.y - me.y })), ...WAYS].filter(forward)) {
     for (const flight of flights(me, way, solid)) {
       if (!has(flight.tiles, target)) continue;
       const score = team.filter((p) => has(flight.tiles, p)).length * 100 + clear(flight.bounces) * 5 - flight.tiles.length;

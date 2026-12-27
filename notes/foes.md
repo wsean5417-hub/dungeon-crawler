@@ -42,7 +42,7 @@ All five hunt you from the start, change at half health and never call for help 
 
 - **Hive Queen** (46 health). A furious mother. Stings for 5, spits acid, dives onto 9 red tiles for 6, and lays 4 eggs in all when you are alone (2 more per extra player). *Counter:* a dive that misses leaves her stuck for a turn. Standing on an egg squashes it. *Second half:* no longer gets stuck, dives leave acid, and she stings straight after.
 - **Commander** (30 health). Has others do the work and keeps his uniform clean. Calls 3 helpers in all (2 more per extra player), sends one of them an extra time, calls guns onto a big red area, and shoots for 5. *Counter:* go for him, as he only backs away every other turn. *Second half, or once he is alone:* draws his sabre (6) and lunges along a red line (7).
-- **Warden** (32 health). A wall with a spear. Nothing hurts him from the front, and alone against you he turns only an eighth of a circle a turn. Bashes for 7, thrusts and charges along red tiles for 8, stamps when someone is behind him. *Counter:* get behind him, shove the shield aside, or step out of a thrust, which leaves him open for a turn. *Second half:* throws his shield (7). It bounces off walls and crates, so cover does not help, and it is back on his arm in the same turn. The red tiles show the whole flight a turn ahead, and while he aims nothing covers him.
+- **Warden** (32 health). A wall with a spear. Nothing hurts him from the front. He always stands square on to the room, never at an angle, and turns a quarter of a circle at a time, which costs him that turn's attack. Bashes for 8, thrusts and charges along red tiles for 9, stamps when someone is behind him. *Counter:* get behind him, shove the shield aside, or step out of a thrust, which leaves him open for a turn. *Second half:* throws his shield (8), only at someone in front of him, and never over his shoulder. It bounces off walls and crates, so cover does not help, and it is back on his arm in the same turn. The red tiles show the whole flight a turn ahead, and while he aims nothing covers him.
 - **The Twins** (27 health each). Two enormous eggs in circus coats, one boiling over and one frozen solid. Punch for 3, or 5 with both beside you. If they stand close together, one throws the other at you (9 red tiles, 7). *Counter:* keep them apart, and wear both down evenly. *When one falls:* the other does 3 more, is faster and leaps by himself.
 - **The Foreman** (56 health). Throws two barrels beside you that go off a turn later, shoulders you aside for 5 and swings a hammer over red tiles for 8. *Counter:* set the barrels off early while he is beside them. They hurt him double. *Second half:* one more barrel, and faster.
 
@@ -61,6 +61,8 @@ All five hunt you from the start, change at half health and never call for help 
 Winners had a quarter to a half of their health left. Grenades (30 fights, before the last small changes) helped most against the Twins, 100%, and the Commander, 93%.
 
 **A clumsier player** (the one used for the upgrades, 60 fights, just before the last changes to the Warden and Foreman): Queen 75%, Commander 47%, Warden 63%, Twins 63%, Foreman 85%.
+
+**The Warden since 27 December** (square on, turning costs his attack, one more damage): in `lab/sim.ts` without upgrades a careful player wins 87% (was 83%) and a sloppy one 70% (was 60%).
 
 **Teams** (10 fights each, so very rough): two players won 80 to 100%, four won 90 to 100%, in 11 to 21 rounds.
 
