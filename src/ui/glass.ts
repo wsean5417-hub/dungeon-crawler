@@ -18,7 +18,7 @@ export const zoneOf = (r: { left: number; top: number; right: number; bottom: nu
 
 /** Where something hit the glass, from 0 to 1 both ways, how far it goes, and from which damage on. */
 type Impact = [x: number, y: number, size: number, rays: number, from: Damage];
-const WIDE: Impact[] = [[0.905, 0.19, 0.8, 7, 1], [0.1, 0.23, 1.1, 9, 2], [0.93, 0.8, 1.15, 9, 3], [0.125, 0.885, 1, 8, 3], [0.6, 0, 0.8, 7, 4], [1, 0.42, 1.1, 9, 4], [0, 0.6, 1, 9, 4]];
+const WIDE: Impact[] = [[0.905, 0.19, 0.8, 7, 1], [0.1, 0.23, 1.1, 9, 2], [0.93, 0.8, 1.15, 9, 3], [0.105, 0.955, 1, 8, 3], [0.6, 0, 0.8, 7, 4], [1, 0.42, 1.1, 9, 4], [0, 0.6, 1, 9, 4]];
 const TALL: Impact[] = [[1, 0.2, 0.9, 8, 1], [0, 0.29, 1.15, 9, 2], [1, 0.34, 1.1, 9, 3], [0.02, 0.17, 0.9, 8, 3], [0.62, 0, 0.9, 8, 4], [0, 0.79, 1.1, 8, 4], [1, 0.77, 1, 8, 4]];
 
 const inside = ([x, y]: readonly [number, number], zone: Zone): boolean => {

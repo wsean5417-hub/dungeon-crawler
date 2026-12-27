@@ -133,6 +133,16 @@ for (const shape of SHAPES) {
       await c.frame();
       out.push(...c.floor(kind), ...c.layout(kind));
     }
+    // Every bonus goal, with a crowd in the turn order.
+    const goals = new Set();
+    for (let seed = 1; seed < 40; seed++) {
+      g.visit(5, seed, ['nest', 'guards', 'lair'][seed % 3]);
+      const { goal } = g.state;
+      if (goals.has(goal.kind)) continue;
+      goals.add(goal.kind);
+      await c.frame();
+      out.push(...c.layout(`${goal.kind}, ${g.state.enemies.length} enemies`));
+    }
     return out;
   });
   for (const e of rooms) errors.add(e);

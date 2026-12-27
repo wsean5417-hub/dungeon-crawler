@@ -112,9 +112,12 @@ export class Visor implements Overlay {
     const deep = Math.min(tall, (wide / (w < h ? 0.92 : 1.72)) * 1.06) / 2 + 4;
     const at = y0 + tall / 2;
     const room: Zone = [[middle - low * 0.76, at - deep], [middle + low * 0.76, at - deep], [middle + low, at + deep], [middle - low, at + deep]];
-    const boxes = [this.healthBox, this.shotsBox, ...this.app.querySelectorAll<HTMLElement>('#actions, #menu, #order')].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+    // On a large screen the row of buttons gets shorter and longer in the middle, and the corners stay free.
+    const wideRow = w > h && h > 520;
+    const row: Zone[] = wideRow ? [zoneOf({ left: Math.max(160, w / 2 - 560), right: Math.min(w - 160, w / 2 + 560), top: h - bottom, bottom: h })] : [];
+    const boxes = [this.healthBox, this.shotsBox, ...this.app.querySelectorAll<HTMLElement>(wideRow ? '#menu, #order' : '#actions, #menu, #order')].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
     const from = this.app.getBoundingClientRect();
-    return [room, ...boxes.map((r) => zoneOf({ left: r.left - from.left, right: r.right - from.left, top: r.top - from.top, bottom: r.bottom - from.top }))];
+    return [room, ...row, ...boxes.map((r) => zoneOf({ left: r.left - from.left, right: r.right - from.left, top: r.top - from.top, bottom: r.bottom - from.top }))];
   }
 
   /** Everything as it is now. */
