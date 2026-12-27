@@ -211,7 +211,7 @@ function carryOut(state: FightState, enemy: Enemy, crates: Uint8Array, plan: Pla
         if (enemy.x !== from.x || enemy.y !== from.y) {
           // A shot from the hip does half damage, whether or not there is cover in the way.
           const seen = pushing && targets.find((p) => distance(enemy, p) <= range && sees(state, enemy, p));
-          if (seen) events.push({ type: 'attack', id: enemy.id, style: 'gun', hit: wound(enemy, seen, stats.damage, true, 'shot') });
+          if (seen) events.push({ type: 'attack', id: enemy.id, style: 'gun', hit: wound(enemy, seen, stats.damage, true, 'shot'), hip: true });
           return;
         }
       }

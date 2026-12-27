@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Dungeon Crawler attack animations</title>
+    <meta name="claude:search" content="Attack animations for a dungeon crawler game, played in 3D by the game itself. Each row is one attack, such as a trooper's aimed shot or a sword swing, with a few versions to watch on a loop. There is a close-up and slow motion. The viewer picks a favourite of each, adds notes and copies the picks as text. Dark teal page with orange buttons." />
+  </head>
+  <body>
+    <div id="watch">
+      <div id="stage">
+        <canvas id="view" aria-label="The attack you chose, playing over and over"></canvas>
+        <div id="labels" aria-hidden="true"></div>
+        <p id="title" role="status"></p>
+      </div>
+      <div id="controls">
+        <button id="close" aria-pressed="false">Close-up</button>
+        <button id="slow" aria-pressed="false">Slow motion</button>
+        <button id="copy" class="primary">Copy my picks</button>
+        <span id="count" class="dim" role="status"></span>
+      </div>
+    </div>
+    <div id="list">
+      <header>
+        <h1>Attack animations</h1>
+        <p>These are your picks, changed to fit your notes, next to how each attack looks in the game now. Press one to watch it. Press <b>Pick</b> if it is ready for the game, or add a note about what is still wrong. When you are done, press <b>Copy my picks</b> and paste the text into our chat.</p>
+        <p class="dim">You can stop and come back later. In the close-up you can drag to look from another side.<span class="keys"> Keys: 1 to 4 for the versions, up and down for the next attack, C close-up, S slow motion, P to pick.</span></p>
+        <p id="still" hidden>Your device asks for less motion, and the game then leaves most of these out. Turn that setting off to see them.</p>
+        <nav id="nav" aria-label="Sections"></nav>
+      </header>
+      <main id="groups"></main>
+    </div>
+    <dialog id="picks" aria-labelledby="picks-title">
+      <h2 id="picks-title">Your picks</h2>
+      <p id="picks-status" role="status"></p>
+      <textarea id="picks-text" readonly rows="12" aria-label="Your picks as text"></textarea>
+      <button id="picks-close" class="primary">Close</button>
+    </dialog>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>

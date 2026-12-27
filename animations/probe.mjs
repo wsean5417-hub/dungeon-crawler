@@ -1,0 +1,35 @@
+// Runs through attacks without drawing them, and lists where a weapon goes into its owner, the floor, a wall or a crate, and what is out of reach.
+// Usage: node animations/probe.mjs [attack ...]   Needs a build in animations/dist, and Playwright with Chromium.
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+page.on('pageerror', (e) => console.log(String(e)));
+page.on('console', (m) => m.type() === 'error' && console.log(m.text()));
+await page.goto(new URL('./dist/index.html', import.meta.url).href);
+await page.waitForFunction(() => window.__stage);
+const wanted = process.argv.slice(2);
+for (const { id, versions } of await page.evaluate(() => window.__entries)) {
+  if (wanted.length && !wanted.some((w) => id.startsWith(w))) continue;
+  for (let v = 1; v < versions; v++) {
+    const { found, ms } = await page.evaluate(async ([id, v]) => {
+      const { view } = window.__stage;
+      view.rate = 0;
+      window.__show(id, v);
+      const found = {};
+      let [ms, done] = [0, false];
+      window.__stage.finished = () => (done = true);
+      while (!done && ms < 9000) {
+        view.step(20, true);
+        await 0;
+        await new Promise((r) => setTimeout(r));
+        ms += 20;
+        for (const [what, deep] of Object.entries(window.__stage.faults())) if (!(found[what]?.[0] > deep)) found[what] = [+deep.toFixed(3), ms];
+      }
+      window.__stage.finished = null;
+      return { found, ms };
+    }, [id, v]);
+    console.log(`${id}/${v} ${ms} ms ${Object.entries(found).map(([w, [d, at]]) => `| ${w} ${d} at ${at}`).join(' ')}`);
+  }
+}
+await browser.close();

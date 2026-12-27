@@ -1,0 +1,381 @@
+/** Acts out a list of stances, twelve poses a second, like clay figures that are filmed frame by frame. */
+import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, DynamicDrawUsage, Mesh, AdditiveBlending, ShaderMaterial, Vector3 } from 'three';
+import { NOISE } from '../real';
+import type { Vec } from '../../engine/types';
+import { between, gone, heldShape, type Numbers, restOf, type Side, skeletonOf, stand, type Stance } from '../rig';
+import type { UnitView, View } from '../view';
+
+export const FPS = 12;
+const EASE = {
+  line: (k: number) => k,
+  /** Slow at first, then all at once. */
+  in: (k: number) => k * k,
+  out: (k: number) => k * (2 - k),
+  soft: (k: number) => k * k * (3 - 2 * k),
+};
+/** A stance and the frame it is reached on. Whatever it leaves out stays as in the one before. */
+export interface Key extends Stance {
+  at: number;
+  ease?: keyof typeof EASE;
+  /** Starts from how it was drawn instead of from the last one. */
+  rest?: boolean;
+}
+interface Options {
+  /** What happens on which frame. */
+  on?: Record<number, () => unknown>;
+  /** Leaves the last stance as it is, for whatever comes next. */
+  keep?: boolean;
+  /** The mark a blade leaves in the air between two frames. */
+  trail?: { side: Side; from: number; to: number; root?: number; color?: [number, number, number] }[];
+  /** Called for every frame. */
+  each?: (frame: number) => void;
+  fps?: number;
+}
+/** The same with left and right swapped. */
+export function mirror(k: Key): Key {
+  const over = (p?: [number, number, number]): [number, number, number] | undefined => p && [p[0]!, p[1]!, -p[2]!];
+  const hand = (h: Stance['R']): Stance['R'] => h && { ...h, ...(h.p && { p: over(h.p)! }), ...(h.way && { way: over(h.way)! }), ...(h.edge && { edge: over(h.edge)! }) };
+  const foot = (f: Stance['footR']): Stance['footR'] => f && [f[0], f[1], -f[2], ...(f[3] === undefined ? [] : [f[3]])] as Stance['footR'];
+  const out: Key = { ...k };
+  for (const n of ['turn', 'roll', 'twist', 'side', 'tilt', 'look', 'aside'] as const) if (k[n] !== undefined) out[n] = -k[n]!;
+  if (k.hip) out.hip = over(k.hip)!;
+  if (k.fall) out.fall = [k.fall[0], -k.fall[1]!, -k.fall[2]!];
+  for (const [a, c] of [['R', 'L'], ['L', 'R']] as const) {
+    delete out[a]; delete out[`foot${a}`]; delete out[`elbow${a}`];
+    if (k[c]) out[a] = hand(k[c]);
+    if (k[`foot${c}`]) out[`foot${a}`] = foot(k[`foot${c}`])!;
+    if (k[`elbow${c}`]) out[`elbow${a}`] = over(k[`elbow${c}`])!;
+  }
+  return out;
+}
+/** The last stance of those who are still in one. */
+const held = new WeakMap<UnitView, Numbers>();
+
+export const facing = (u: UnitView) => ({ x: Math.cos(u.body.rotation.y), z: -Math.sin(u.body.rotation.y) });
+export const faceTo = (u: UnitView, t: Vec) => {
+  const [x, z] = [t.x + 0.5 - u.body.position.x, t.y + 0.5 - u.body.position.z];
+  if (Math.hypot(x, z) > 0.05) u.body.rotation.y = -Math.atan2(z, x);
+};
+/** Comes round to it over a few poses instead of all at once. */
+export async function comesRound(view: View, u: UnitView, t: Vec, frames: number): Promise<void> {
+  const from = u.body.rotation.y;
+  faceTo(u, t);
+  const by = Math.atan2(Math.sin(u.body.rotation.y - from), Math.cos(u.body.rotation.y - from));
+  u.body.rotation.y = from;
+  if (Math.abs(by) > 0.05) await view.tween((frames / FPS) * 1000, (k) => (u.body.rotation.y = from + (by * Math.floor(k * frames + 1e-3)) / frames));
+  u.body.rotation.y = from + by;
+}
+export const farTo = (u: UnitView, t: Vec) => Math.hypot(t.x + 0.5 - u.body.position.x, t.y + 0.5 - u.body.position.z);
+
+export function letGo(u: UnitView): void {
+  u.pose.rig?.rest();
+  u.pose.held = false;
+  held.delete(u);
+  homes.delete(u);
+}
+/** Lets go of a stance that led to nothing, and stands where it belongs again. */
+export function standDown(view: View, u: UnitView): void {
+  const home = homes.get(u);
+  if (home && puts.get(u) && puts.get(u)!.distanceToSquared(u.body.position) < 1e-6) view.place(u, home.x - 0.5, home.z - 0.5);
+  turns.set(u, turnOf(u) + 1);
+  letGo(u);
+}
+/** Where they really are, while a stance has them lean or step out of it. */
+const homes = new WeakMap<UnitView, Vector3>();
+/** Where the last pose put them. */
+const puts = new WeakMap<UnitView, Vector3>();
+/** Counts what each of them has been told to do. Only the last thing is done. */
+const turns = new WeakMap<UnitView, number>();
+/** Set by the game: nobody waits for a fighter who only goes back to how they stood. On the page to choose on, all of it is played. */
+export const flow = { overlap: false };
+/** Those who are on their way back, while others act already. */
+const settling = new WeakSet<UnitView>();
+/** Nothing that they were still doing goes on. */
+export function takeOver(u: UnitView): void {
+  turns.set(u, turnOf(u) + 1);
+  settling.delete(u);
+}
+export const turnOf = (u: UnitView): number => turns.get(u) ?? 0;
+
+/** Takes up one stance at once. */
+export function strike(u: UnitView, s: Stance, fresh = false): void {
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk || !u.pose.rig) return;
+  const n = stand(sk, (!fresh && u.pose.held && held.get(u)) || restOf(sk), s);
+  held.set(u, n);
+  u.pose.rig.set(sk, n);
+}
+
+export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep = false, trail = [], each, fps = FPS }: Options = {}): Promise<void> {
+  const sk = skeletonOf(u.model.geometry);
+  const { rig } = u.pose;
+  if (!sk || !rig) {
+    for (const f of Object.values(on)) f();
+    return;
+  }
+  takeOver(u);
+  const turn = turnOf(u);
+  let last = (u.pose.held && held.get(u)) || restOf(sk);
+  const rest = restOf(sk);
+  const line = [{ at: 0, n: last, ease: EASE.soft }];
+  for (const key of keys) {
+    last = stand(sk, key.rest ? rest : last, key);
+    if (key.at <= 0) line[0]!.n = last;
+    else line.push({ at: key.at, n: last, ease: EASE[key.ease ?? 'soft'] });
+  }
+  const end = line.at(-1)!.at;
+  const n: Numbers = new Float64Array(rest);
+  const sample = (f: number) => {
+    const i = line.findIndex((k) => k.at >= f - 1e-6);
+    const b = line[i < 0 ? line.length - 1 : i]!;
+    const a = line[Math.max(0, (i < 0 ? line.length : i) - 1)]!;
+    return b === a || f >= b.at ? n.set(b.n) : between(a.n, b.n, b.ease((f - a.at) / (b.at - a.at)), n);
+  };
+  // Somebody may have moved them since, and then that is where they belong.
+  const was = u.pose.held && homes.get(u);
+  const left = was && puts.get(u);
+  const at = was && left && left.distanceToSquared(u.body.position) < 1e-6 ? was : u.body.position.clone();
+  homes.set(u, at);
+  const { x: dx, z: dz } = facing(u);
+  const put = () => {
+    const [go, up, aside] = gone(n);
+    u.body.position.set(at.x + dx * go - dz * aside, at.y + up, at.z + dz * go + dx * aside);
+    u.shadow.position.set(u.body.position.x, 0.012, u.body.position.z);
+    puts.set(u, u.body.position.clone());
+  };
+  const cues = Object.entries(on).map(([f, run]) => ({ f: +f, run })).sort((a, b) => a.f - b.f);
+  const ribbons = trail.length ? ribbonsOf(view) : [];
+  let shown = -1;
+  u.pose.held = true;
+  // From here on they only go back.
+  const back = flow.overlap && !keep && keys.at(-1)!.rest && line.length > 1 ? line.at(-2)!.at : Infinity;
+  let free = () => {};
+  const enough = new Promise<void>((done) => (free = done));
+  const whole = view.tween((end / fps) * 1000, (t) => {
+    // The room is gone already, and its joints are somebody else's.
+    if (view.units.get(u.id) !== u || turns.get(u) !== turn) return;
+    const f = Math.min(end, Math.floor(t * end + 1e-3));
+    if (f >= back && !settling.has(u)) {
+      settling.add(u);
+      // The next one who swings something needs these.
+      for (const r of ribbons) r.fade(0);
+      free();
+    }
+    // Moved by somebody else in the meantime.
+    if (settling.has(u) && puts.get(u)!.distanceToSquared(u.body.position) > 1e-6) at.copy(u.body.position).setY(at.y);
+    if (f !== shown) {
+      shown = f;
+      if (!settling.has(u)) trail.forEach((tr, i) => {
+        // The blade was somewhere between the poses as well, and the mark shows where.
+        const [a, b] = [Math.max(tr.from, f - 1.6), Math.min(tr.to, f)];
+        ribbons[i]!.begin(tr.color ?? [1, 0.95, 0.86], b > a ? 1 : 0);
+        if (b <= a) return;
+        for (let k = 0; k <= STEPS; k++) {
+          sample(a + ((b - a) * k) / STEPS);
+          put();
+          rig.set(sk, n);
+          u.body.updateMatrixWorld();
+          ribbons[i]!.point(k, rig.tip(sk, tr.side, tr.root ?? 0.45, v1).applyMatrix4(u.body.matrixWorld), rig.tip(sk, tr.side, 1, v2).applyMatrix4(u.body.matrixWorld));
+        }
+        ribbons[i]!.done();
+      });
+      sample(f);
+      put();
+      rig.set(sk, n);
+      held.set(u, n);
+      each?.(f);
+    }
+    // Fades between the poses, so that it is gone a moment after the swing.
+    if (!settling.has(u)) trail.forEach((tr, i) => ribbons[i]!.fade(t * end > tr.to ? 1 - (t * end - tr.to) / 1.6 : 1));
+    while (cues[0] && cues[0].f <= f) cues.shift()!.run();
+  }).then(() => {
+    if (back === Infinity) for (const r of ribbons) r.fade(0);
+    if (view.units.get(u.id) !== u || turns.get(u) !== turn) return;
+    settling.delete(u);
+    if (keep) {
+      held.set(u, new Float64Array(line.at(-1)!.n));
+      return;
+    }
+    u.body.position.copy(at);
+    u.shadow.position.set(at.x, 0.012, at.z);
+    letGo(u);
+  });
+  await Promise.race([whole, enough]);
+}
+const v1 = new Vector3();
+const v2 = new Vector3();
+
+/** Where the end of what somebody holds is in the room. */
+export function tipOf(u: UnitView, side: Side, k = 1): Vector3 {
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk || !u.pose.rig || !u.pose.rig.rigged.value) return new Vector3(0.4, u.height * 0.7, 0).applyMatrix4(world(u));
+  return u.pose.rig.tip(sk, side, k).applyMatrix4(world(u));
+}
+/** Where a hand is, or the grip of what is in it. */
+export function handOf(u: UnitView, side: Side): Vector3 {
+  const rig = u.pose.rig;
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk || !rig?.rigged.value) return tipOf(u, side);
+  return sk.arms[side]?.grip ? new Vector3().setFromMatrixPosition(rig.holds[side]).multiplyScalar(sk.by).applyMatrix4(world(u)) : rig.tip(sk, side, 0).applyMatrix4(world(u));
+}
+/** What leaves a hand: its shape, and how it is tilted at that moment. */
+export function thrown(u: UnitView, side: Side): { shape: BufferGeometry; tilt: number } | undefined {
+  const shape = heldShape(u.model.geometry, side);
+  const rig = u.pose.rig;
+  if (!shape || !rig) return undefined;
+  const { elements: e } = rig.holds[side];
+  return { shape, tilt: Math.atan2(e[1]!, e[0]!) };
+}
+/** Puts something into a hand that is not part of the model, and keeps it there until it is hidden. */
+export function carries(view: View, u: UnitView, side: Side, shape: BufferGeometry, turn = new Matrix4()): { follow: () => void; hide: () => void } {
+  const m = (inHand.get(view) ?? inHand.set(view, new Mesh(shape, view.solid)).get(view))!;
+  if (!m.parent) view.stageProp(m);
+  m.geometry = shape;
+  m.castShadow = true;
+  m.matrixAutoUpdate = false;
+  const sk = skeletonOf(u.model.geometry);
+  return {
+    follow: () => {
+      const { rig } = u.pose;
+      if (!sk || !rig?.rigged.value) return;
+      const p = handOf(u, side);
+      m.matrix.copy(world(u)).multiply(rig.holds[side]).multiply(turn).setPosition(p);
+      m.visible = true;
+    },
+    hide: () => { m.visible = false; },
+  };
+}
+const inHand = new WeakMap<View, Mesh>();
+/** Where it bites or spits. */
+export function mouthOf(u: UnitView): Vector3 {
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk || !u.pose.rig?.rigged.value) return new Vector3(0.4, u.height * 0.7, 0).applyMatrix4(world(u));
+  return u.pose.rig.mouth(sk).applyMatrix4(world(u));
+}
+/** The end of the tail. */
+export function sternOf(u: UnitView): Vector3 {
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk?.beast?.stern || !u.pose.rig?.rigged.value) return new Vector3(-0.5, 0.3, 0).applyMatrix4(world(u));
+  return u.pose.rig.stern(sk).applyMatrix4(world(u));
+}
+/** Where the neck is, however they stand. */
+export function neckOf(u: UnitView): Vector3 {
+  const sk = skeletonOf(u.model.geometry);
+  if (!sk || !u.pose.rig?.rigged.value) return new Vector3(0, u.height * 0.74, 0).applyMatrix4(world(u));
+  return u.pose.rig.collar(sk).applyMatrix4(world(u));
+}
+const world = (u: UnitView) => {
+  u.body.updateMatrixWorld(true);
+  return u.model.matrixWorld;
+};
+
+const STEPS = 14;
+class Ribbon {
+  private readonly at = new Float32Array((STEPS + 1) * 6);
+  private readonly geometry = new BufferGeometry();
+  readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
+  constructor() {
+    const index: number[] = [];
+    for (let i = 0; i < STEPS; i++) index.push(...[0, 1, 2, 2, 1, 3].map((n) => n + i * 2));
+    const k = new Float32Array((STEPS + 1) * 4);
+    for (let i = 0; i <= STEPS; i++) k.set([i / STEPS, 0, i / STEPS, 1], i * 4);
+    this.geometry.setAttribute('position', new BufferAttribute(this.at, 3).setUsage(DynamicDrawUsage));
+    this.geometry.setAttribute('k', new BufferAttribute(k, 2));
+    this.geometry.setIndex(index);
+    this.mesh = new Mesh(this.geometry, new ShaderMaterial({
+      transparent: true, depthWrite: false, side: DoubleSide,
+      uniforms: { much: { value: 0 }, color: { value: new Vector3(1, 1, 1) } },
+      vertexShader: 'attribute vec2 k; varying vec2 at; void main() { at = k; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      // Newest at the blade, and thin towards the hilt.
+      fragmentShader: `uniform vec3 color; uniform float much; varying vec2 at;
+void main() { gl_FragColor = vec4(color, at.x * at.x * smoothstep(0., .75, at.y) * smoothstep(1., .93, at.y) * much * .62); }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 9;
+  }
+  begin(color: [number, number, number], much: number): void {
+    this.mesh.material.uniforms.color!.value.fromArray(color);
+    this.full = much;
+  }
+  private full = 0;
+  point(i: number, root: Vector3, tip: Vector3): void {
+    root.toArray(this.at, i * 6);
+    tip.toArray(this.at, i * 6 + 3);
+  }
+  done(): void {
+    this.geometry.getAttribute('position').needsUpdate = true;
+  }
+  fade(much: number): void {
+    const k = Math.max(0, much) * this.full;
+    this.mesh.material.uniforms.much!.value = k;
+    this.mesh.visible = k > 0;
+  }
+}
+const props = new WeakMap<View, { ribbons: Ribbon[]; flash: Mesh<BufferGeometry, ShaderMaterial> }>();
+/** Made once for each view, and used by everyone in turn. */
+function propsOf(view: View) {
+  let own = props.get(view);
+  if (!own) {
+    own = { ribbons: [new Ribbon(), new Ribbon()], flash: flashMesh() };
+    own.flash.renderOrder = 9;
+    for (const m of [...own.ribbons.map((r) => r.mesh), own.flash]) view.stageProp(m);
+    props.set(view, own);
+  }
+  return own;
+}
+const ribbonsOf = (view: View) => propsOf(view).ribbons;
+
+/** A burst of burning gas, on two sheets that cross: a torn tongue ahead, and a hot ball where it leaves the gun. */
+function flashMesh(): Mesh<BufferGeometry, ShaderMaterial> {
+  const g = new BufferGeometry();
+  const at: number[] = [];
+  const spot: number[] = [];
+  for (const [y, z] of [[1, 0], [0, 1]] as const) {
+    for (const [x, s] of [[-0.25, -1], [1, -1], [1, 1], [-0.25, -1], [1, 1], [-0.25, 1]] as const) {
+      at.push(x * 0.75, s * y * 0.3, s * z * 0.3);
+      spot.push(x, s);
+    }
+  }
+  g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
+  g.setAttribute('spot', new BufferAttribute(new Float32Array(spot), 2));
+  return new Mesh(g, new ShaderMaterial({
+    blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { much: { value: 1 }, seed: { value: 0 }, tint: { value: new Vector3(1, 0.62, 0.24) } },
+    vertexShader: 'attribute vec2 spot; varying vec2 at; void main() { at = spot; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float much, seed; uniform vec3 tint; varying vec2 at;
+${NOISE}
+void main() {
+  float x = at.x;
+  float torn = noise3(vec3(x * 5. - seed, at.y * 3., seed)) * .6 + noise3(vec3(x * 13. - seed * 3., at.y * 8., seed)) * .4;
+  float wide = .75 * smoothstep(-.02, .22, x) * (1. - smoothstep(.25, 1., x)) + .04;
+  float tongue = smoothstep(1., .0, abs(at.y) / (wide * (.35 + torn * 1.2))) * step(0., x) * (1. - smoothstep(.45, 1., x + torn * .35));
+  float ball = exp(-dot(vec2(x * 1.15, at.y * .55), vec2(x * 1.15, at.y * .55)) * 30.);
+  float k = (tongue * 1.1 + ball * 1.6) * much;
+  gl_FragColor = vec4((tint * k + vec3(1., .9, .7) * k * k * .7), 1.);
+}`,
+  }));
+}
+/** The flash at the end of a gun, for a frame and a half. */
+export function flash(view: View, at: Vector3 | (() => Vector3), way: Vector3, size = 1, tint: [number, number, number] = [1, 0.62, 0.24]): void {
+  const { flash: m } = propsOf(view);
+  const where = typeof at === 'function' ? at : () => at;
+  m.position.copy(where());
+  m.quaternion.setFromUnitVectors(v1.set(1, 0, 0), v2.copy(way).normalize());
+  m.rotateX(Math.random() * 6);
+  m.material.uniforms.seed!.value = Math.random() * 50;
+  (m.material.uniforms.tint!.value as Vector3).set(...tint);
+  m.visible = true;
+  void view.tween(85, (t) => {
+    // Goes along with the gun.
+    m.position.copy(where());
+    m.scale.setScalar(size * (t < 0.6 ? 1 : 0.7));
+    m.material.uniforms.much!.value = t < 0.6 ? 1 : 0.4;
+    m.visible = t < 1;
+  });
+}
+
+/** No longer ready to fire, or whatever else it kept standing like. */
+export function endStance(view: View, id: string): void {
+  const u = view.units.get(id);
+  if (view.resume.delete(id) && u?.pose.held) standDown(view, u);
+}

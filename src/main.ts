@@ -20,6 +20,9 @@ import { nextTip } from './ui/tips';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, Tour } from './ui/testing';
 import { lookFor } from './render/looks';
 import type { Look } from './render/theme';
+import { picked } from './render/moves/catalog';
+import { CHOSEN, prepare, trying, tryOut } from './render/moves/chosen';
+import { endStance, flow } from './render/moves/act';
 import { playEvents } from './render/playback';
 import { type Spot, View } from './render/view';
 
@@ -231,6 +234,12 @@ function init() {
     const profile = { ...saved.profile, best: Math.max(1, saved.profile.best) };
     keep({ profile, run: { ...startCampaign(newSeed(), team(profile)), status: 'cleared' }, fight: null });
     play();
+  };
+  button('test-moves').textContent = `New animations: ${trying() ? 'on' : 'off'}`;
+  button('test-moves').onclick = () => {
+    // Every model has to be made again, so the page starts again. The run is kept.
+    if (tryOut(!trying())) location.reload();
+    else button('test-moves').textContent = 'This browser keeps nothing';
   };
   button('test-wipe').onclick = () => {
     if (sure('test-wipe', 'Lose it all?')) return;
@@ -920,6 +929,7 @@ function showCondition(s: FightState, id: string) {
   const e = s.enemies.find((u) => u.id === id);
   if (!e) return;
   const unaware = s.alertedAt === null;
+  if (!e.stunned) view.resume.delete(id);
   view.setStatus(id, unaware ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.angry && (isBoss(e.kind) ? 'Phase 2' : 'Angry'), e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), unaware);
 }
 
@@ -1082,6 +1092,7 @@ function refresh() {
     view.setMood(e.id, state.alertedAt === null ? 'unaware' : e.burning ? 'burning' : 'normal');
   }
   view.setMood(ME, p.burning ? 'burning' : 'normal');
+  if (!p.aiming) endStance(view, ME);
   $('room').textContent = run ? `${(run.level ?? 1) > 1 ? `World ${run.level}, ` : ''}${run.room < ROOMS ? `${(run.level ?? 1) > 1 ? 'room' : 'Room'} ${run.room + 1}${(run.level ?? 1) > 1 ? '' : ` of ${ROOMS}`}` : (run.level ?? 1) > 1 ? 'boss' : 'Boss room'}` : test ? 'Testing' : 'Practice';
   $('lives').hidden = !run;
   if (run) pips('lives', run.lives, LIVES);
@@ -1165,6 +1176,13 @@ if (import.meta.env.MODE === 'e2e') {
       get busy() {
         return busy;
       },
+      /** Who is not standing where the rules say, or is still in the middle of something. */
+      get astray() {
+        return [...state!.players, ...state!.enemies].filter((o) => {
+          const u = view.units.get(o.id);
+          return !u || Math.hypot(u.body.position.x - o.x - 0.5, u.body.position.z - o.y - 0.5) > 0.02;
+        }).map((o) => o.id);
+      },
       get stats() {
         return view.stats;
       },
@@ -1242,7 +1260,11 @@ if (import.meta.env.MODE === 'e2e') {
 
 // Last, so that everything above is ready to use.
 try {
+  const moves = trying() ? picked() : CHOSEN;
+  prepare(moves);
+  flow.overlap = true;
   view = new View($<HTMLCanvasElement>('view'), $('labels'));
+  view.moves = moves;
   tour = new Tour(view, $('view'), (name) => {
     $('tour').hidden = false;
     $('tour-text').textContent = name || 'Drag to turn, scroll or pinch to zoom, press anything for a close look';

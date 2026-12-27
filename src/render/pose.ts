@@ -1,5 +1,6 @@
-import { type MeshStandardMaterial, Vector2 } from 'three';
+import { MeshDepthMaterial, type MeshStandardMaterial, RGBADepthPacking, Vector2 } from 'three';
 import { NOISE, realMaterial } from './real';
+import { CURL_CODE, Rig, RIG_CODE, rig } from './rig';
 
 /**
  * Makes one-piece models breathe, look about and walk, by bending them on the graphics card. Like clay figures
@@ -182,6 +183,16 @@ vec3 bend(vec3 p, vec3 q, float loose) {
   return p;
 }`;
 
+/** Wings hang down from where they grow once there is nobody left to hold them up. */
+const DROOP = (build: Build) => `uniform float limp;
+vec2 hang(vec2 v, vec2 at, float a) { v -= at; return at + vec2(cos(a) * v.x - sin(a) * v.y, sin(a) * v.x + cos(a) * v.y); }
+vec3 droop(vec3 p, float much) {
+  if (much <= 0.) return p;
+  float side = p.z < 0. ? -1. : 1.;
+  ${build === 'queen' ? 'p.yz = hang(p.yz, vec2(1.18, .1 * side), side * much * 1.25);' : build === 'wasp' ? 'p.zy = hang(p.zy, vec2(.05 * side, .92), -side * much * .9);' : ''}
+  return p;
+}`;
+
 export class Pose {
   readonly material: MeshStandardMaterial = realMaterial();
   private readonly beat = { value: 0 };
@@ -189,6 +200,12 @@ export class Pose {
   private readonly stride = { value: 0 };
   /** How far the waist is turned, and from 0 to 1 how flat an axe is held. */
   readonly swing = { value: new Vector2() };
+  /** Where every joint is while something is acted out, or null if nothing ever is. */
+  readonly rig: Rig | null = rig.on ? new Rig() : null;
+  /** Its shadow, bent the same way. */
+  readonly depth: MeshDepthMaterial | null = null;
+  /** Its feet are somebody else's business for now. */
+  held = false;
   /** So that no two breathe together. */
   private readonly own = Math.random() * 60;
   private last: { x: number; z: number } | null = null;
@@ -204,8 +221,37 @@ export class Pose {
         .replace('#include <common>', `#include <common>
 ${bendCode(build)}`)
         .replace('#include <begin_vertex>\n', '#include <begin_vertex>\ntransformed = bend(position, about, surface.w < 0. ? 1. : 0.);\n');
+
       // Light falls on it the way it is turned.
+      if (this.rig) {
+        Object.assign(s.uniforms, { bones: this.rig.bones, rigged: this.rig.rigged, limp: this.rig.limp, curl: this.rig.curl });
+        s.vertexShader = s.vertexShader
+          .replace('#include <common>', `#include <common>\n${RIG_CODE}\n${CURL_CODE}\n${DROOP(build)}`)
+          .replace('glance *= 1. - walk;', 'glance *= (1. - walk) * (1. - rigged);')
+          .replace('transformed = bend(position, about, surface.w < 0. ? 1. : 0.);', `float loosely = surface.w < 0. ? 1. : 0.;
+vec3 drawn = curled(droop(position, loosely * limp));
+transformed = mix(bend(rigTurn(drawn, 1.), about, loosely), rigTurn(drawn, 1.), limp);`)
+          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rigTurn(curledNormal(objectNormal), 0.);');
+        // The dead smoulder away in patches.
+        Object.assign(s.uniforms, { fade: this.rig.fade, ember: this.rig.ember, singed: this.rig.singed });
+        s.fragmentShader = s.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float fade, singed; uniform vec3 ember;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+// Burnt black, with a little of what it was still showing.
+if (singed > 0.) { float soot = singed * (.72 + .28 * smoothstep(.2, .6, noise3(vSpot * 6.))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .015, .013), soot); }`)
+          .replace('#include <emissivemap_fragment>', `float left = 1.;
+if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fade * 1.02 + .02; if (left < 0.) discard; }
+#include <emissivemap_fragment>`)
+          .replace('#include <opaque_fragment>', 'if (fade > 0.) outgoingLight = outgoingLight * (1. - fade * .7) + ember * smoothstep(.055, 0., left);\n#include <opaque_fragment>');
+      }
       if (build === 'crab') s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.xz = turn(objectNormal.xz, vec2(0.), walk * 1.57);');
+    };
+    if (!this.rig) return;
+    const { bones, rigged, curl } = this.rig;
+    this.depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+    this.depth.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { bones, rigged, curl });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG_CODE}\n${CURL_CODE}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = rigTurn(curled(position), 1.);');
     };
   }
 
@@ -215,6 +261,8 @@ ${bendCode(build)}`)
     this.walk.value = 0;
     this.swing.value.set(0, 0);
     this.material.color.set(0xffffff);
+    this.held = false;
+    this.rig?.rest();
   }
 
   /** `x` and `z` are where it stands now. */
@@ -222,7 +270,7 @@ ${bendCode(build)}`)
     const far = this.last ? Math.hypot(x - this.last.x, z - this.last.z) : 0;
     this.last = { x, z };
     // A long jump is an undo or a shove, not a step.
-    const walking = far > 0.001 && far < 0.8;
+    const walking = far > 0.001 && far < 0.8 && !this.held;
     if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : this.build === 'egg' ? 2 : this.build === 'stilts' ? 1.3 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
     this.walk.value += ((walking ? 1 : 0) - this.walk.value) * Math.min(1, dt * 14);
     this.beat.value = Math.floor((now / 1000 + this.own) * POSES_A_SECOND) / POSES_A_SECOND % 3600;

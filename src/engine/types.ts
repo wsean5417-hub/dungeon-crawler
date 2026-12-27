@@ -405,7 +405,8 @@ export type GameEvent =
   | { type: 'move'; id: string; path: Vec[] }
   | { type: 'undo'; id: string; x: number; y: number }
   /** `throw` is anything small sent through the air: acid, a pickaxe, a bottle. */
-  | { type: 'attack'; id: string; style: 'sword' | 'gun' | 'bite' | 'throw'; hit: Hit }
+  /** `hip` is a shot fired on the move. Only for show. */
+  | { type: 'attack'; id: string; style: 'sword' | 'gun' | 'bite' | 'throw'; hit: Hit; hip?: true }
   /** An axe going all the way round. */
   | { type: 'sweep'; id: string; hits: Hit[] }
   /** A shotgun, fired towards `to`. */

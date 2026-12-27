@@ -27,6 +27,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GunKind, MeleeKind, Nature } from '../engine/types';
 import type { Build } from './pose';
+import { bind, type Limb, rig } from './rig';
 
 /** Colour, roughness, metalness, glow, and how bumpy. Less than no bumps marks a part that moves by itself, such as a wing: see `pose.ts`. */
 export type Stuff = [color: string, rough: number, metal: number, glow: number, bump: number];
@@ -66,6 +67,8 @@ export function forge(parts: Part[]): BufferGeometry {
     return geometry;
   });
   const merged = mergeGeometries(made);
+  const skeleton = made.find((g) => g.userData.skeleton)?.userData.skeleton;
+  if (skeleton) merged.userData.skeleton = skeleton;
   for (const g of made) g.dispose();
   return merged;
 }
@@ -152,6 +155,8 @@ const GUN_PARTS: Record<GunKind | 'rifle' | 'carbine', () => Part[]> = {
 const grenadeParts = (): Part[] => [
   [ball(0.085, 0, 0.085, 0, [1, 1.15, 1]), ['#3f4a34', 0.6, 0.3, 0, 0.7]],
   ...[0.05, 0.1, 0.15].map((y): Part => [at(new TorusGeometry(0.083 - Math.abs(y - 0.1) * 0.25, 0.007, 6, 24).rotateX(Math.PI / 2), 0, y, 0), ['#2b3325', 0.6, 0.4, 0, 0.2]]),
+  // Lit, so that one lying on the floor is easy to see.
+  [at(new TorusGeometry(0.087, 0.012, 6, 24).rotateX(Math.PI / 2), 0, 0.1, 0), glow('#ff5a3c', 4)],
   [taper(V(0, 0.17, 0), V(0, 0.225, 0), 0.03, 0.026), STEEL],
   [slab(0.02, 0.12, 0.03, 0.05, 0.16, 0, 0.008), STEEL],
   [at(new TorusGeometry(0.026, 0.005, 6, 16), -0.05, 0.215, 0), STEEL],
@@ -159,6 +164,20 @@ const grenadeParts = (): Part[] => [
 ];
 export const move = (parts: Part[], how: Matrix4): Part[] => parts.map(([g, s]) => {
   (g.userData.about as Vector3 | undefined)?.applyMatrix4(how);
+  (g.userData.grip as Matrix4 | undefined)?.premultiply(how);
+  const bar = g.userData.bar as { at: Vector3; way: Vector3 } | undefined;
+  if (bar) {
+    bar.at.applyMatrix4(how);
+    bar.way.transformDirection(how);
+  }
+  const open = g.userData.open as { at: Vector3; way: Vector3; palm: Vector3 } | undefined;
+  if (open) {
+    open.at.applyMatrix4(how);
+    open.way.transformDirection(how);
+    open.palm.transformDirection(how);
+  }
+  const limb = g.userData.limb as Limb | undefined;
+  if (limb) for (const v of [limb.from, limb.elbow, limb.to]) v.applyMatrix4(how);
   return [g.applyMatrix4(how), s];
 });
 /** Makes parts one solid thing, which goes wherever that point goes when a model bends: see `pose.ts`. */
@@ -167,7 +186,19 @@ export const pin = (parts: Part[], about: Vector3): Part[] => {
   return parts;
 };
 /** Something solid in a hand, which is where `how` puts its middle. */
-export const held = (parts: Part[], how: Matrix4): Part[] => pin(move(parts, how), new Vector3().setFromMatrixPosition(how));
+export const held = (parts: Part[], how: Matrix4): Part[] => {
+  const all = pin(move(parts, how), new Vector3().setFromMatrixPosition(how));
+  for (const [g] of all) g.userData.grip = how.clone();
+  return all;
+};
+/** Notes that these parts are an arm, or the hand at the end of one, and where it bends: see `rig.ts`. */
+export const limbs = (parts: Part[], from: Vector3, elbow: Vector3, to: Vector3, hand = false): Part[] => {
+  for (const [g] of parts) {
+    delete g.userData.grip;
+    g.userData.limb = { from: from.clone(), elbow: elbow.clone(), to: to.clone(), hand } satisfies Limb;
+  }
+  return parts;
+};
 export const posed = (x: number, y: number, z: number, tilt = 0, roll = 0) => new Matrix4().makeRotationZ(tilt).multiply(new Matrix4().makeRotationX(roll)).setPosition(x, y, z);
 
 const HEADS: Partial<Record<Build, { about: Vector3; has: (c: Vector3) => boolean }>> = {
@@ -180,7 +211,7 @@ const box = new Box3();
  * Writes down for each point whom it goes along with. A head and everything on it are one piece, and so is
  * anything pinned. The rest is soft: each point moves by itself. `by` is how much larger the model will be made.
  */
-export function settle(parts: Part[], build: Build, by = 1): Part[] {
+export function settle(parts: Part[], build: Build, by = 1, kind = ''): Part[] {
   const head = HEADS[build];
   const walks = ['person', 'big', 'huge', 'egg', 'brute', 'stilts'].includes(build);
   for (const [g] of parts) {
@@ -213,6 +244,7 @@ export function settle(parts: Part[], build: Build, by = 1): Part[] {
     }
     g.setAttribute('about', new BufferAttribute(to, 3));
   }
+  if (rig.on) bind(parts, build, by, kind);
   return parts;
 }
 
@@ -264,10 +296,10 @@ export function soldier({ suit, plate, trim, light, hands, hunched = 0 }: { suit
 }
 /** An arm from the shoulder, by way of the elbow, to a gloved hand. */
 export const arm = (suit: string, plate: string, from: Vector3, elbow: Vector3, to: Vector3): Part[] => [
-  [limb(from, elbow, 0.052), [suit, 0.9, 0, 0, 0.9]],
-  [limb(elbow, to, 0.042), [suit, 0.9, 0, 0, 0.9]],
-  [limb(elbow.clone().lerp(to, 0.2), elbow.clone().lerp(to, 0.7), 0.055), [plate, 0.48, 0.35, 0, 0.55]],
-  [ball(0.05, to.x, to.y, to.z), RUBBER],
+  ...limbs([[limb(from, elbow, 0.052), [suit, 0.9, 0, 0, 0.9]],
+    [limb(elbow, to, 0.042), [suit, 0.9, 0, 0, 0.9]],
+    [limb(elbow.clone().lerp(to, 0.2), elbow.clone().lerp(to, 0.7), 0.055), [plate, 0.48, 0.35, 0, 0.55]]], from, elbow, to),
+  ...limbs([[ball(0.05, to.x, to.y, to.z), RUBBER]], from, elbow, to, true),
 ];
 
 /** Living things are lumpy: a ball pushed about, with ridges across it. */
@@ -367,17 +399,22 @@ function brute(): Part[] {
   return parts;
 }
 
+/** The player with these in hand: `long` guns are held lower, and an upright blade has its edge ahead. */
+function armed(melee: Part[], gun: Part[], long: boolean, upright: boolean): Part[] {
+  const [suit, plate] = ['#2f2e2c', '#8c4524'];
+  return soldier({ suit, plate, trim: '#a39b8a', light: '#7fe9ff', hands: [
+    ...arm(suit, plate, V(0, 1.12, 0.25), V(0.08, 0.88, 0.33), V(0.32, long ? 0.86 : 0.98, 0.24)),
+    ...arm(suit, plate, V(0, 1.12, -0.25), V(0.04, 0.86, -0.35), V(0.3, 0.88, -0.33)),
+    ...held(gun, posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0)),
+    ...held(melee, posed(0.32, 0.88, -0.33, upright ? 0.9 : 0.35)),
+  ] });
+}
+/** With weapons that are not in the game yet: only for the page in `animations/`. */
+export const realWith = (key: string, melee: (() => Part[]) | null, gun: (() => Part[]) | null) =>
+  kept(`with ${key}`, () => settle(armed((melee ?? MELEE_PARTS.sword)(), (gun ?? GUN_PARTS.handgun)(), !!gun, false), 'person'));
+
 function person(look: 'player' | Nature, melee: MeleeKind, gun: GunKind): Part[] {
-  if (look === 'player') {
-    const [suit, plate] = ['#2f2e2c', '#8c4524'];
-    const long = gun === 'shotgun';
-    return soldier({ suit, plate, trim: '#a39b8a', light: '#7fe9ff', hands: [
-      ...arm(suit, plate, V(0, 1.12, 0.25), V(0.08, 0.88, 0.33), V(0.32, long ? 0.86 : 0.98, 0.24)),
-      ...arm(suit, plate, V(0, 1.12, -0.25), V(0.04, 0.86, -0.35), V(0.3, 0.88, -0.33)),
-      ...held(GUN_PARTS[gun](), posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0)),
-      ...held(MELEE_PARTS[melee](), posed(0.32, 0.88, -0.33, melee === 'axe' ? 0.9 : 0.35)),
-    ] });
-  }
+  if (look === 'player') return armed(MELEE_PARTS[melee](), GUN_PARTS[gun](), gun === 'shotgun', melee === 'axe');
   const sniper = look === 'marksman';
   const [suit, plate] = sniper ? ['#1e2329', '#46525f'] : ['#201e1a', '#3b3934'];
   return soldier({ suit, plate, trim: sniper ? '#8a2f35' : '#c26a22', light: sniper ? '#ff3b46' : '#ff9a2e', hunched: sniper ? 0 : 0.22, hands: sniper
@@ -400,8 +437,8 @@ export const kept = (key: string, make: () => Part[]) => {
   return g;
 };
 export const unitParts = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun'): Part[] =>
-  look === 'charger' ? settle(crawler('#4a5228', '#77704a', '#23260f', '#ff9a1e', false), 'crawler')
-  : look === 'flanker' ? settle(crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true), 'crawler')
+  look === 'charger' ? settle(crawler('#4a5228', '#77704a', '#23260f', '#ff9a1e', false), 'crawler', 1, 'crawler 0')
+  : look === 'flanker' ? settle(crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true), 'crawler', 1, 'crawler 1')
   : look === 'smasher' ? settle(brute(), 'brute')
   : settle(person(look, melee, gun), 'person');
 export const realUnit = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun') =>

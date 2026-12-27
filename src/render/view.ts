@@ -34,11 +34,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
 import { litOf, trace } from '../engine/puzzle';
 import type { Barrel, Crate, Enemy, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
+import type { Moves } from './moves/types';
 import { Outline } from './outline';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId } from '../engine/worlds';
 import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound, realShield } from './foes';
-import { type Prop, realUnit } from './real';
+import { type Prop, realUnit, realWeapon } from './real';
 import { type Exhibit, StageSet } from './set';
 import { HALL, LEFT, type Look, propOf, RIGHT } from './theme';
 
@@ -96,6 +97,8 @@ export interface UnitView {
   pose: Pose;
   /** In tiles. */
   height: number;
+  /** What a player carries. */
+  kit?: { melee: string; gun: string };
 }
 
 /** Two doors at most. The slab, the light round an open one: in the lamps on its posts, and faintly on the floor, and its symbol in paint: on the door, and on the floor behind it. */
@@ -198,7 +201,7 @@ export class View {
   private readonly outlined = new Outline(0x8fe8d6);
   /** Goes round the tile the pointer is on, in no colour that means anything else. */
   private readonly pointer = new Outline(0xffffff, true);
-  private readonly grenades = new InstancedMesh(new SphereGeometry(0.11, 12, 8), new MeshBasicMaterial({ color: 0xff5a3c }), 8);
+  private readonly grenades = new InstancedMesh<BufferGeometry>(new BufferGeometry(), new MeshBasicMaterial(), 8);
   private grenadeList: Vec[] = [];
   private readonly set: StageSet;
   /** Everything that looks different in every world. */
@@ -265,6 +268,8 @@ void main() {
     this.renderer.toneMappingExposure = 1.2;
     this.set = new StageSet(this.scene, this.renderer, this.reducedMotion);
     this.pointer.mesh.renderOrder = 5.6;
+    this.grenades.geometry = realWeapon('grenade').clone().translate(0, -0.1, 0).scale(1.3, 1.3, 1.3);
+    this.grenades.material = this.set.solid;
     this.scene.add(this.grenades, this.outlined.mesh, this.pointer.mesh);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -377,6 +382,13 @@ void main() {
     this.invalidate();
   }
 
+  /** Back to the game's own camera. */
+  refit(): void {
+    this.placeCamera();
+    this.frameUp();
+    this.invalidate();
+  }
+
   private placeCamera(): void {
     const { w, h } = this;
     if (this.orbit) {
@@ -451,7 +463,8 @@ void main() {
 
   invalidate(): void {
     this.stale = true;
-    if (this.frame) return;
+    // Time stands still, and `step` draws when it is asked to.
+    if (this.frame || !this.rate) return;
     clearTimeout(this.resting);
     this.frame = requestAnimationFrame(this.render);
   }
@@ -459,8 +472,9 @@ void main() {
   /** Draws again once it has been calm for long enough. Sleeps until then, because waking up for every frame uses battery. */
   private rested(): void {
     clearTimeout(this.resting);
+    if (!this.rate) return;
     const next = () => (this.frame ||= requestAnimationFrame(this.render));
-    const wait = this.lastFrame + this.calm - performance.now() - 6;
+    const wait = this.lastFrame + this.calm - performance.now() - this.shift - 6;
     if (wait < 20) next();
     else this.resting = window.setTimeout(next, wait);
   }
@@ -503,8 +517,11 @@ void main() {
     return busy;
   }
 
-  private readonly render = (now: number): void => {
+  private readonly render = (real: number): void => {
     this.frame = 0;
+    if (this.rate !== 1) this.shift += (real - this.drawn) * (this.rate - 1);
+    this.drawn = real;
+    const now = real + this.shift;
     // When nobody is doing anything, far fewer frames are plenty.
     if (!this.stale && now - this.lastFrame < this.calm) return this.rested();
     for (const t of this.tweens) {
@@ -544,8 +561,8 @@ void main() {
     if (!this.reducedMotion) for (const { pose, body } of this.units.values()) pose.update(now, Math.min(0.1, (now - this.posed) / 1000), body.position.x, body.position.z);
     this.posed = now;
     // Nobody moves in the showroom, so its shadows are drawn once instead of every time the camera moves.
-    this.renderer.shadowMap.autoUpdate = this.stale && !this.orbit;
-    this.draw();
+    this.renderer.shadowMap.autoUpdate = this.stale && (!this.orbit || this.filming);
+    if (!this.blind) this.draw();
     this.stale = false;
     if (this.tweens.size || alive) {
       // A frame that comes after a rest is not a slow one.
@@ -582,6 +599,46 @@ void main() {
 
   private *movers() {
     for (const { id, body, burning, raging } of this.units.values()) yield { id, x: body.position.x, y: body.position.z, burning, raging };
+  }
+
+  /** Only the page with the animations uses these: less than 1 is slow motion, and shadows that move although the camera is close. */
+  rate = 1;
+  filming = false;
+  /** How far the clock is behind, and when the last frame was, in ms. */
+  private shift = 0;
+  private drawn = 0;
+  /** Lets this much time pass at once and draws what it looks like then. For contact sheets, with `rate` at 0. */
+  step(ms: number, blind = false): void {
+    this.shift += ms;
+    this.blind = blind;
+    cancelAnimationFrame(this.frame);
+    this.stale = true;
+    this.render(performance.now());
+    this.blind = false;
+  }
+  private blind = false;
+
+  /** Stops everything that is going on, halfway. Whatever waits for it waits for ever. */
+  halt(): void {
+    this.tweens.clear();
+    this.leaving = Promise.resolve();
+    this.bolt.visible = this.missile.visible = this.trail.visible = this.boom.visible = false;
+    this.canvas.style.translate = '';
+    this.setGrenades([]);
+    for (const el of this.labels.querySelectorAll('.float')) el.remove();
+    for (const o of this.used) o.visible = false;
+  }
+  /** Done when the last of the dead is gone. The fight does not wait for that. */
+  leaving: Promise<unknown> = Promise.resolve();
+  private readonly used: Object3D[] = [];
+
+  /** What attacks look like, for those that have been chosen to look different. */
+  moves: Moves = {};
+  /** Something an animation needs in the room. It is hidden while nobody uses it. */
+  stageProp(o: Object3D): void {
+    o.visible = false;
+    this.used.push(o);
+    this.scene.add(o);
   }
 
   /** Only the playtest changes this, to get through fights it does nothing in. */
@@ -686,6 +743,7 @@ void main() {
   /** Clears the last fight and sets up a new one. */
   load(state: FightState, look: Look, exhibits: Exhibit[] = []): void {
     for (const id of [...this.units.keys()]) this.remove(id);
+    this.clearFallen();
     if (!exhibits.length) {
       this.orbit = null;
       this.pin([]);
@@ -744,6 +802,7 @@ void main() {
     const model = new Mesh(geometry, material);
     body.add(model);
     model.castShadow = model.receiveShadow = true;
+    if (pose.depth) model.customDepthMaterial = pose.depth;
     const shadow = new Mesh(this.set.shadeGeometry, this.set.shade);
     shadow.scale.setScalar(own ? bulkOf(u.kind) : u.kind === 'brute' ? 1.35 : 1);
     // Everyone starts turned towards the middle, and a little towards the camera.
@@ -765,7 +824,7 @@ void main() {
     label.append(status, row);
     this.labels.append(label);
     this.scene.add(body, shadow);
-    const view: UnitView = { id: u.id, kind: u.kind, body, model, shape: u.kind === 'player' ? '' : `${u.kind} ${variant}`, material, shadow, label, burning: false, raging: false, pose, height };
+    const view: UnitView = { id: u.id, kind: u.kind, body, model, shape: u.kind === 'player' ? '' : `${u.kind} ${variant}`, material, shadow, label, burning: false, raging: false, pose, height, ...(u.kind === 'player' && { kit: { melee: u.melee, gun: u.gun } }) };
     this.units.set(u.id, view);
     this.place(view, u.x, u.y);
     this.setHealth(u.id, u.hp / u.maxHp);
@@ -811,6 +870,7 @@ void main() {
       pose.material.color.copy(color);
       u.model.geometry = e.burrowed ? realMound() : FOE_KINDS.includes(e.kind) ? realFoe(e.kind, lookOf(e)) : realUnit(e.nature);
       Object.assign(u, { pose, material: (u.model.material = pose.material) });
+      if (pose.depth) u.model.customDepthMaterial = pose.depth;
       this.renderer.shadowMap.needsUpdate = true;
     }
     if (u.model.visible === (e.inside === true)) {
@@ -854,6 +914,42 @@ void main() {
     this.known.delete(id);
     this.invalidate();
   }
+
+  /** Those who have gone down lie where they fell until you leave the room. They are only for show. */
+  private readonly fallen: { u: UnitView; since: number }[] = [];
+  /** From now on it is a body. */
+  bury(id: string): void {
+    const u = this.units.get(id);
+    if (!u) return;
+    this.scene.remove(u.shadow);
+    u.label.remove();
+    u.material.emissive.setScalar(0);
+    this.units.delete(id);
+    this.known.delete(id);
+    this.resume.delete(id);
+    this.fallen.push({ u, since: this.effects.now - 1.2 });
+    this.singe();
+    // What lies there may hide it.
+    this.setMedCells(this.cellList);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+  /** Fire and explosions leave their mark on the dead as well. */
+  private singe(): void {
+    for (const { u, since } of this.fallen) {
+      const { x, z } = u.body.position;
+      if (u.pose.rig && this.effects.hot(x - 0.5, z - 0.5, since)) u.pose.rig.singed.value = 1;
+    }
+  }
+  clearFallen(): void {
+    for (const { u } of this.fallen.splice(0)) {
+      this.scene.remove(u.body);
+      u.pose.reset();
+      this.spare.push(u.pose);
+    }
+  }
+  /** Those who are stunned or ready to fire, and how they go back to that after something else. */
+  readonly resume = new Map<string, () => void>();
 
   place(u: UnitView, x: number, y: number): void {
     u.body.position.set(x + 0.5, 0, y + 0.5);
@@ -953,7 +1049,9 @@ void main() {
     for (const { x, y, count = 1 } of cells) for (let i = 0; i < count && n < TILES; i++) {
       const turn = (i / count) * Math.PI * 2 + 0.6;
       const out = count > 1 ? 0.23 : 0;
-      this.medCells.setMatrixAt(n++, matrix.makeRotationY(count > 1 ? turn : 0).setPosition(x + 0.5 + Math.cos(turn) * out, 0, y + 0.5 + Math.sin(turn) * out));
+      // On top of whoever lies there, not under them.
+      const on = this.fallen.some(({ u }) => Math.hypot(u.body.position.x - x - 0.5, u.body.position.z - y - 0.5) < 0.9) ? 0.3 : 0;
+      this.medCells.setMatrixAt(n++, matrix.makeRotationY(count > 1 ? turn : 0).setPosition(x + 0.5 + Math.cos(turn) * out, on, y + 0.5 + Math.sin(turn) * out));
     }
     this.cellList = cells;
     this.medCells.count = n;
@@ -996,6 +1094,7 @@ void main() {
     for (const f of floor) this.spills.set(f.y * GRID_W + f.x, f.kind);
     this.floorList = floor;
     this.effects.setFloor(floor);
+    this.singe();
     this.repaint();
   }
 
@@ -1008,12 +1107,13 @@ void main() {
   }
 
   /** A grenade in flight, and then on the floor. */
-  async toss(from: UnitView, to: Vec): Promise<void> {
+  async toss(from: UnitView, to: Vec, at?: Vector3): Promise<void> {
     const landed = [...this.grenadeList];
-    const { x, z } = from.body.position;
+    const { x, z } = at ?? from.body.position;
+    const up = at?.y ?? 0.7;
     this.setGrenades([...landed, to]);
     await this.tween(420, (t) => {
-      this.grenades.setMatrixAt(landed.length, matrix.makeTranslation(x + (to.x + 0.5 - x) * t, 0.7 + Math.sin(t * Math.PI) * 1.3 - 0.58 * t, z + (to.y + 0.5 - z) * t));
+      this.grenades.setMatrixAt(landed.length, matrix.makeRotationZ(-t * 14).setPosition(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * 1.3 + (0.12 - up) * t, z + (to.y + 0.5 - z) * t));
       this.grenades.instanceMatrix.needsUpdate = true;
     });
     this.setGrenades([...landed, to]);
@@ -1076,6 +1176,7 @@ void main() {
   async bang(x: number, y: number, leaves: FloorKind | null = null): Promise<void> {
     this.setGrenades(this.grenadeList.filter((g) => g.x !== x || g.y !== y));
     this.effects.bang(x, y, leaves);
+    this.singe();
     this.boom.position.set(x + 0.5, 0.35, y + 0.5);
     // Without moving smoke there has to be something else to see.
     this.boom.visible = this.reducedMotion;
@@ -1191,19 +1292,45 @@ void main() {
     this.bolt.visible = false;
   }
 
+  /** A bullet: a short streak of light from the end of the gun. */
+  async bullet(a: Vector3, b: Vector3, { long = 1, thick = 0.5, ms = 40 + a.distanceTo(b) * 11 } = {}): Promise<void> {
+    const { bolt } = this;
+    bolt.lookAt(b.x - a.x + bolt.position.x, b.y - a.y + bolt.position.y, b.z - a.z + bolt.position.z);
+    bolt.rotateY(-Math.PI / 2);
+    const [dx, dz] = [(b.x - a.x) / (a.distanceTo(b) || 1), (b.z - a.z) / (a.distanceTo(b) || 1)];
+    bolt.visible = true;
+    bolt.scale.set(long * 2.5, thick, thick);
+    const from = a.clone().lerp(b, Math.min(0.4, (long * 0.5) / (a.distanceTo(b) || 1)));
+    await this.tween(ms, (t) => {
+      const { x, y, z } = bolt.position.lerpVectors(from, b, t);
+      this.effects.whoosh(x, y, z, dx, dz);
+    });
+    bolt.visible = false;
+    bolt.scale.setScalar(1);
+    bolt.rotation.set(0, 0, 0);
+  }
+
   /** Something thrown in an arc, spinning on its way. */
-  async lob(from: UnitView, to: Vec, what: Missile, high = 1.2): Promise<void> {
-    const { x, z } = from.body.position;
+  get grenadeShape(): BufferGeometry {
+    return this.grenades.geometry;
+  }
+  /** The material of everything that is made of parts. */
+  get solid(): MeshStandardMaterial {
+    return this.set.solid;
+  }
+  /** `own` is what was in the hand, how it was turned when it left, and how high it ends. */
+  async lob(from: UnitView, to: Vec, what: Missile, high = 1.2, at?: Vector3, own?: { shape: BufferGeometry; tilt: number; down?: number }): Promise<void> {
+    const { x, z } = at ?? from.body.position;
     const { missile } = this;
-    missile.geometry = missileShape(what);
-    missile.material = this.plainMissile;
+    missile.geometry = own?.shape ?? missileShape(what);
+    missile.material = own ? this.set.solid : this.plainMissile;
     this.plainMissile.color.set(MISSILES[what]);
     missile.visible = true;
     const far = Math.hypot(to.x + 0.5 - x, to.y + 0.5 - z);
-    const up = from.height * 0.7;
+    const up = at?.y ?? from.height * 0.7;
     await this.tween(220 + far * 45, (t) => {
-      missile.position.set(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * high + (0.2 - up) * t, z + (to.y + 0.5 - z) * t);
-      missile.rotation.set(0, -Math.atan2(to.y + 0.5 - z, to.x + 0.5 - x), -t * far * 2.2);
+      missile.position.set(x + (to.x + 0.5 - x) * t, up + Math.sin(t * Math.PI) * high + ((own?.down ?? 0.2) - up) * t, z + (to.y + 0.5 - z) * t);
+      missile.rotation.set(0, -Math.atan2(to.y + 0.5 - z, to.x + 0.5 - x), (own?.tilt ?? 0) - t * far * 2.2);
     });
     missile.visible = false;
   }
@@ -1223,19 +1350,24 @@ void main() {
   }
 
   /** The shield spins flat through the room, off everything in `bounces`, and curves home. `pass` hears where it is all the way. */
-  async ricochet(from: Vec, bounces: Vec[], pass: (at: Vector3) => void): Promise<void> {
+  async ricochet(from: Vec, bounces: Vec[], pass: (at: Vector3) => void, hands?: { out: Vector3; back: () => Vector3; size: number }): Promise<void> {
     const { missile } = this;
     missile.geometry = missileShape('shield');
     missile.material = this.set.solid;
     missile.visible = true;
+    // As large as it was in his hand.
+    missile.scale.setScalar(hands?.size ?? 1);
     const stops = [from, ...bounces, from].map((t) => new Vector3(t.x + 0.5, 0.75, t.y + 0.5));
     // Its rim touches the wall, not its middle.
     for (let i = 1; i < stops.length - 1; i++) {
       const way = stops[i]!.clone().sub(stops[i - 1]!);
       stops[i]!.addScaledVector(way.normalize(), -Math.min(0.4, way.length() / 2));
     }
+    // From one hand, and into the other.
+    if (hands) stops[0]!.copy(hands.out);
     let spin = 0;
     for (let i = 1; i < stops.length; i++) {
+      if (hands && i === stops.length - 1) stops[i]!.copy(hands.back());
       const [a, b] = [stops[i - 1]!, stops[i]!];
       const long = a.distanceTo(b);
       const back = i === stops.length - 1;
@@ -1256,6 +1388,7 @@ void main() {
       void this.shake(0.5);
     }
     missile.visible = false;
+    missile.scale.setScalar(1);
   }
 
   /** Jumps from where it stands to a tile. */
@@ -1420,7 +1553,9 @@ void main() {
     for (const e of enemies) {
       const foot = this.toScreen(e.x, e.y, 0);
       const head = this.toScreen(e.x, e.y, ('kind' in e ? (this.units.get(e.id)?.height ?? 1) : BARREL_HEIGHT) * 0.75);
-      const half = Math.max(...[[0.3, 0], [0, 0.3]].map(([dx, dy]) => Math.abs(this.toScreen(e.x + dx!, e.y + dy!, 0).x - foot.x)));
+      // A boss would hide most of the tile behind it, which is often the best place to go.
+      const wide = 'kind' in e && isBoss(e.kind) ? 0.17 : 0.3;
+      const half = Math.max(...[[wide, 0], [0, wide]].map(([dx, dy]) => Math.abs(this.toScreen(e.x + dx!, e.y + dy!, 0).x - foot.x)));
       const onBody = Math.abs(px - foot.x) < half && py > head.y && py < foot.y;
       if (!onBody && (e.x !== tile?.x || e.y !== tile.y)) continue;
       const gap = Math.hypot(px - foot.x, py - (head.y + foot.y) / 2);

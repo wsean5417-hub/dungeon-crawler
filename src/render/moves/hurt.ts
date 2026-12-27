@@ -1,0 +1,295 @@
+/** Being hit, dazed, and going down, for every shape of body. */
+import type { Pose4, Stance } from '../rig';
+import { act, facing, FPS, type Key, turnOf } from './act';
+import { bodyOf, gash, wayTo } from './hits';
+import type { Act, Move } from './types';
+
+/** Which way the blow pushes somebody, as they see it: forwards, and to the right. */
+function pushed({ u, to }: Act): [ahead: number, right: number] {
+  const { x, z } = wayTo(u, to);
+  if (!x && !z) return [-1, 0];
+  const f = facing(u);
+  return [-(x * f.x + z * f.z), -(z * f.x - x * f.z)];
+}
+/** Lights up for a moment, as whatever is hit always has, and bleeds. */
+function wince(a: Act, much = 0.5): void {
+  const { view, u, to } = a;
+  void view.tween(170, (t) => u.material.emissive.setScalar((1 - t) * 0.55));
+  const { x, z } = wayTo(u, to);
+  gash(view, u, bodyOf(u, to, 0.6), { x: -x, y: 0.2, z: -z }, much);
+}
+/** Nothing about it moves by itself any more: no breath, no wings, no rotors. */
+export function goesLimp({ view, u }: Act, ms = 350): void {
+  void view.tween(ms, (t) => { if (u.pose.rig) u.pose.rig.limp.value = t; });
+}
+/**
+ * Stunned, and stays like that until something else happens or the game says that it is over: see `resume` in `view.ts`.
+ * `into` leads up to it, and `round` goes on and on from the last of those.
+ */
+const dazed = (into: Key[], round: Key[], out: Key[], on?: (a: Act) => void): Move => async (a) => {
+  const { view, u } = a;
+  const again = async (first: Key[]) => {
+    await act(view, u, first, { keep: true, ...(on && first === into && { on: { 2: () => on(a) } }) });
+    const mine = turnOf(u);
+    // The rest of the fight does not wait for this.
+    void (async () => {
+      let turn = mine;
+      while (view.resume.get(u.id) === start && turnOf(u) === turn && view.units.get(u.id) === u) {
+        turn++;
+        await act(view, u, round, { keep: true });
+      }
+      if (turnOf(u) === turn && u.pose.held && view.units.get(u.id) === u) await act(view, u, out);
+    })();
+  };
+  const start = () => void again([{ ...into.at(-1)!, at: 2 }]);
+  view.resume.set(u.id, start);
+  await again(into);
+};
+const thud = ({ view, u }: Act, much = 0.6, shake = 0.4) => {
+  view.effects.dust(u.body.position.x - 0.5, u.body.position.z - 0.5, much * 0.45);
+  if (shake) void view.shake(shake);
+};
+
+// People, and everyone built like them.
+
+const stagger: Move = async (a) => {
+  const [f, r] = pushed(a);
+  wince(a, 0.8);
+  const go = (k: number): Key => ({ at: 0, go: f * k, aside: r * k });
+  await act(a.view, a.u, [
+    { ...go(0.05), hip: [f * 0.1, -0.05, r * 0.1], lean: f * 0.42, side: r * 0.35, twist: -0.25, nod: 0.35, footR: [f * 0.1, 0.1, r * 0.1] },
+    // One foot catches it.
+    { ...go(0.2), at: 2, hip: [f * 0.06, -0.14, r * 0.06], lean: f * 0.2 + 0.15, side: r * 0.15, twist: 0.1, footR: [f * 0.38, 0, r * 0.38], footL: [f * 0.08, 0, r * 0.08, 0.3], ease: 'line' },
+    { ...go(0.22), at: 3, hip: [f * 0.04, -0.18, r * 0.04], lean: 0.26, side: 0, nod: 0.2 },
+    { ...go(0.12), at: 5, hip: [0, -0.08, 0], lean: 0.1, nod: 0, footR: [f * 0.14, 0.03, r * 0.14], footL: [f * 0.04, 0, r * 0.04] },
+    { at: 7, rest: true },
+  ], { on: { 2: () => thud(a, 0.18, 0) } });
+};
+
+const forearms: Move = async (a) => {
+  const [f] = pushed(a);
+  const s: Stance = { hip: [-0.03, -0.17, 0], turn: 0.1, lean: 0.24, nod: 0.3, footL: [0.12, 0, -0.03], footR: [-0.16, 0, 0.05], R: { p: [0.27, 1.12, 0.07], way: [0.15, 0.7, -0.7], free: true }, L: { p: [0.33, 1.06, -0.08], way: [0.1, 0.75, 0.65], free: true }, elbowR: [0.2, -0.8, 0.6], elbowL: [0.2, -0.8, -0.6] };
+  const at = bodyOf(a.u, a.to, 0.72);
+  a.view.effects.spray('spark', 10, at.x + facing(a.u).x * 0.3, at.y, at.z + facing(a.u).z * 0.3, 0, 1, 0, 2, 0.3);
+  await act(a.view, a.u, [{ at: 0, ...s }, { at: 1, ...s, go: f * 0.08, hip: [-0.07, -0.2, 0], lean: 0.14 }, { at: 3, ...s, go: f * 0.06 }, { at: 6, rest: true }]);
+};
+const KNEELS: Stance = { hip: [-0.06, -0.33, 0.02], lean: 0.34, twist: 0.15, nod: 0.5, footL: [0.18, 0, 0], footR: [-0.3, 0.02, 0.05, 1.1], R: { p: [0.2, 0.52, 0.24], way: [0.7, -0.6, 0.2], free: true }, L: { p: [0.3, 0.72, -0.2], way: [0.55, -0.75, -0.1], free: true } };
+const oneKnee = dazed(
+  [{ at: 2, ...KNEELS, ease: 'in' }, { at: 4, ...KNEELS, side: 0.08, tilt: 0.2 }],
+  [
+    { at: 5, side: -0.05, tilt: -0.18, lean: 0.38, nod: 0.55, ease: 'soft' },
+    // Now and then he tries to shake it off.
+    { at: 8, look: 0.3, nod: 0.35, tilt: 0 }, { at: 10, look: -0.3 }, { at: 12, look: 0.18 }, { at: 14, look: 0, nod: 0.55 },
+    { at: 19, side: 0.08, tilt: 0.2, lean: 0.34, nod: 0.5, ease: 'soft' },
+  ],
+  [{ at: 2, ...KNEELS, look: 0, nod: 0.1, lean: 0.2 }, { at: 6, rest: true }],
+  (a) => thud(a, 0.2, 0),
+);
+const LIMP: Stance = { nod: 0.5, tilt: 0.3, R: { way: [0.5, -0.8, 0.3] }, L: { way: [0.5, -0.8, -0.3] } };
+/** To his knees, and over on his side. */
+const kneesFirst: Move = async (a) => {
+  const [f, r] = pushed(a);
+  wince(a, 1.2);
+  goesLimp(a, 600);
+  const over = r > 0.3 || (Math.abs(r) <= 0.3 && Math.random() < 0.5) ? 1 : -1;
+  /** What the hands held ends up flat, along the legs. */
+  const dropped: Stance = { both: 0, R: { p: [0.26, 0.66, 0.1 * over + 0.06], way: [0.97, -0.2, 0.05], free: true }, L: { p: [0.3, 0.74, 0.1 * over - 0.06], way: [0.97, -0.2, -0.05], free: true } };
+  const down: Stance = { R: { way: [0.93, -0.3, 0.2] }, L: { way: [0.93, -0.3, -0.2] }, hip: [-0.05, -0.39, 0], lean: 0.18, footL: [-0.3, 0.02, 0, 1.2], footR: [-0.27, 0.02, 0, 1.2] };
+  await act(a.view, a.u, [
+    { at: 0, hip: [f * 0.05, -0.04, 0], lean: f * 0.35, twist: 0.25, nod: 0.3 },
+    { at: 1, hip: [f * 0.05, -0.1, 0], lean: f * 0.25 },
+    { at: 3, ...LIMP, ...down, ease: 'in' },
+    { at: 5, ...LIMP, ...down, lean: 0.32, side: 0.12 * over, nod: 0.65 },
+    { at: 6, ...LIMP, ...down, ...dropped, lean: 0.36, side: 0.2 * over, fall: [0.15, 0.55 * over, 0], up: 0.03 },
+    { at: 7, ...LIMP, ...down, ...dropped, lean: 0.34, side: 0.05 * over, fall: [0.2, 1.42 * over, 0], up: 0.16, aside: -0.22 * over, ease: 'in' },
+    { at: 8, fall: [0.2, 1.36 * over, 0] },
+    { at: 9, fall: [0.2, 1.44 * over, 0] },
+    { at: 11 },
+  ], { keep: true, on: { 3: () => thud(a, 0.3, 0.2), 7: () => thud(a, 0.7, 0.5) } });
+};
+/** Knocked clean off the feet, and comes down flat with everything flung out. */
+const offFeet: Move = async (a) => {
+  const [f, r] = pushed(a);
+  wince(a, 1.6);
+  goesLimp(a);
+  const flat = 1.5;
+  const lie = (k: number): [number, number, number] => [f * flat * k, r * flat * k, 0];
+  // Straight out from the shoulders and hips, as they are drawn before he tips over. Whatever they held lies along the floor.
+  const star = (k: number): Stance => ({
+    both: 0,
+    R: { p: [-0.03 * f, 1.05 + 0.1 * k, 0.25 + 0.44 * k], way: [0.1, 0.75, 0.6], edge: [1, 0, 0], free: true }, L: { p: [-0.03 * f, 1.05 + 0.14 * k, -0.25 - 0.43 * k], way: [0.1, 0.8, -0.55], edge: [1, 0, 0], free: true },
+    elbowR: [0, -1, 0], elbowL: [0, -1, 0], footR: [0, 0.05 * k, 0.2 * k, 0.3 * k], footL: [0, 0.05 * k, -0.2 * k, 0.3 * k],
+  });
+  await act(a.view, a.u, [
+    { at: 0, hip: [f * 0.08, -0.02, r * 0.08], lean: f * 0.4, side: r * 0.4, nod: 0.4 },
+    { at: 2, ...star(0.6), go: f * 0.12, aside: r * 0.12, up: 0.3, hip: [0, 0, 0], lean: 0, side: 0, twist: 0, nod: 0.3, fall: lie(0.5), ease: 'out' },
+    { at: 4, ...star(1), go: f * 0.1, aside: r * 0.1, up: 0.17, fall: lie(1), nod: -0.1, ease: 'in' },
+    // All of him bounces once, arms and legs last.
+    { at: 5, ...star(0.92), up: 0.25, fall: lie(0.97) },
+    { at: 6, ...star(1), up: 0.16, fall: lie(1), tilt: 0.25, ease: 'in' },
+    { at: 7, up: 0.18 }, { at: 8, up: 0.16 },
+    { at: 10 },
+  ], { keep: true, on: { 4: () => thud(a, 0.9, 0.7), 6: () => thud(a, 0.3, 0) } });
+};
+const spill = ({ view, u }: Act) => {
+  const p = u.body.position;
+  view.effects.spray('chip', 10, p.x, u.height * 0.65, p.z, 0, 1, 0, 1.6, 0.8);
+};
+/** The strings are cut where he stands: the helmet drops first, and then every plate goes its own way. */
+const heap: Move = async (a) => {
+  wince(a, 1);
+  goesLimp(a);
+  await act(a.view, a.u, [
+    { at: 0, hip: [0, -0.01, 0], lean: 0.03 },
+    { at: 2, ...LIMP, nod: 0.35, hip: [0, -0.03, 0] },
+    { at: 3 },
+    { at: 15, apart: 12 / FPS, ease: 'line' },
+    { at: 16 },
+  ], { keep: true, on: { 3: () => spill(a), 7: () => thud(a, 0.4, 0.3), 9: () => { thud(a, 0.3, 0.2); spill(a); }, 11: () => thud(a, 0.2, 0.1) } });
+};
+
+// The broad ones.
+
+const hardlyNoticed: Move = async (a) => {
+  const [f, r] = pushed(a);
+  wince(a);
+  await act(a.view, a.u, [
+    { at: 0, hip: [f * 0.02, -0.03, 0], twist: 0.16 * (r > 0 ? 1 : -1), side: r * 0.08, nod: 0.1 },
+    { at: 1, twist: 0.2 * (r > 0 ? 1 : -1), nod: 0.2 },
+    // Looks round at whoever dared.
+    { at: 3, twist: -0.1, nod: -0.1, lean: 0.12, hip: [0.02, -0.04, 0], look: -0.15 },
+    { at: 6, rest: true },
+  ]);
+};
+/** Like a tree: nothing, then all of it. */
+const tree: Move = async (a) => {
+  const [f, r] = pushed(a);
+  wince(a, 1.4);
+  goesLimp(a, 700);
+  // Half as thick as it is, so that is how high the middle of it lies.
+  const broad = a.u.height * 0.17;
+  // Falls the way it was pushed.
+  const way = (k: number): [number, number, number] => [f * k, r * k, 0];
+  await act(a.view, a.u, [
+    { at: 0, hip: [f * 0.05, -0.03, r * 0.05], lean: f * 0.2, nod: -0.2 },
+    { at: 2, hip: [-f * 0.05, -0.05, 0], lean: -f * 0.12, side: 0.08, nod: 0.3 },
+    { at: 4, ...LIMP, hip: [f * 0.04, -0.06, 0], lean: f * 0.08, side: -0.06, fall: way(0.08) },
+    // Over the heels or the toes, which stay on the floor.
+    { at: 6, fall: way(0.35), up: 0.07, ease: 'in' },
+    { at: 8, fall: way(1.42), up: broad, go: -f * 0.2, aside: -r * 0.2, hip: [0, 0, 0], lean: 0, side: 0, footL: [0, 0, 0, 0.5], footR: [0, 0, 0, 0.5], ease: 'in' },
+    { at: 9, fall: way(1.36), up: broad + 0.06 },
+    { at: 10, fall: way(1.42), up: broad },
+    { at: 13 },
+  ], { keep: true, on: { 8: () => { thud(a, 1.4, 1.5); along(a, f, r); } } });
+};
+/** Dust all along where it lies. */
+const along = ({ view, u }: Act, f: number, r: number) => {
+  const way = facing(u);
+  for (const k of [0.5, 1]) view.effects.dust(u.body.position.x - 0.5 + (way.x * f - way.z * r) * k, u.body.position.z - 0.5 + (way.z * f + way.x * r) * k, 0.35);
+};
+// Everything on more legs, or none.
+
+const recoil: Move = async (a) => {
+  const [f, r] = pushed(a);
+  wince(a, 0.7);
+  await act(a.view, a.u, [
+    { at: 0, b: { at: [f * 0.06, -0.05, r * 0.06], tip: f * 0.12, roll: r * 0.2, headTip: -0.3, headTurn: r * 0.3, jaw: 0.35, tail: [0.2, 0], armR: [-0.3, 0.25], armL: [-0.3, 0.25] } },
+    // All the legs at once, backwards.
+    { at: 2, go: f * 0.2, aside: r * 0.2, up: 0.05, b: { at: [0, 0.04, 0], tip: f * 0.2, footR: [f * 0.12, 0.02, 0], footL: [f * 0.12, 0.02, 0] }, ease: 'out' },
+    { at: 3, go: f * 0.22, up: 0, b: { at: [0, -0.09, 0], tip: 0.05, roll: 0, headTip: 0.15, footR: [f * 0.2, 0, r * 0.2], footL: [f * 0.2, 0, r * 0.2] }, ease: 'in' },
+    { at: 5, go: f * 0.1, aside: r * 0.1, b: { at: [0, -0.04, 0], headTurn: 0, footR: [f * 0.1, 0, r * 0.1], footL: [f * 0.1, 0, r * 0.1] } },
+    { at: 7, rest: true },
+  ]);
+};
+const lost = (at: number, k: number, look: number): Key => ({ at, go: 0.02 * k, b: { at: [0.03 * k, -0.08, 0.05 * k], roll: 0.18 * k, tip: 0.07 * k, turn: 0.13 * k, headTip: 0.25, headTurn: look, jaw: 0.25, tail: [0.1, -0.4 * k], armR: [0, -0.35 - 0.15 * k], armL: [0, -0.35 + 0.15 * k] }, ease: 'soft' });
+/** Keeps shaking its head, and its legs do not agree with each other. */
+const wobble = dazed(
+  [{ ...lost(2, 0.9, 0.3), ease: 'out' }],
+  [lost(3, 0.3, -0.4), lost(6, -0.6, 0.4), lost(8, -0.9, -0.4), lost(11, -0.2, 0.4), lost(13, 0.4, -0.35), lost(16, 0.9, 0.3)],
+  [{ at: 4, rest: true }],
+);
+/** Squashed flat, and it bursts. */
+const splat: Move = async (a) => {
+  const { view, u, to } = a;
+  wince(a, 1);
+  goesLimp(a, 700);
+  const flat: Pose4 = { at: [0, -0.2, 0], splay: 0.32, tip: 0.03, headTip: 0.18, jaw: 0.6, armR: [-0.5, -0.1], armL: [-0.5, -0.1], tail: [-0.3, 0.3], footR: [0, 0, 0.12], footL: [0, 0, -0.12] };
+  await act(view, u, [
+    { at: 0, b: { at: [0, 0.04, 0], headTip: -0.4, jaw: 0.5 } },
+    // Straight down on its belly, legs out all round. It stays the size it was.
+    { at: 2, b: flat, ease: 'in' },
+    { at: 3, b: { ...flat, at: [0, -0.16, 0], headTip: 0 } },
+    { at: 4, b: flat },
+    // The legs go on twitching for a bit.
+    { at: 6, b: { ...flat, splay: 0.42, footR: [0.05, 0.02, 0.16] } },
+    { at: 7, b: { ...flat, splay: 0.3 } },
+    { at: 9, b: { ...flat, splay: 0.36 } },
+    { at: 11, b: flat },
+  ], { keep: true, on: { 2: () => {
+    const p = bodyOf(u, to, 0.4);
+    gash(view, u, p, { x: 0, y: 0.8, z: 0 }, 1.6);
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) gash(view, u, p, { x, y: 0.1, z }, 0.7);
+    thud(a, 0.4, 0.45);
+  } } });
+};
+
+// Those who fly.
+
+const trail = ({ view, u }: Act, much = 1) => {
+  const p = u.body.position;
+  const up = Math.max(0.15, u.height * 0.7 + p.y);
+  view.effects.puff(p.x, up, p.z, 0.3, 0.9, 0.5);
+  if (u.kind === 'drone') view.effects.spray('spark', 7 * much, p.x, up, p.z, 0, 0.8, 0, 2, 0.5);
+};
+const likeAStone: Move = async (a) => {
+  const { view, u } = a;
+  const drone = u.kind === 'drone';
+  const drop = drone ? 0.56 : 0.44;
+  wince(a, 1.3);
+  goesLimp(a, 260);
+  await act(view, u, [
+    { at: 0, up: 0.1, b: { headTip: -0.4, at: [0, 0, 0] } },
+    { at: 1, up: 0.12, fall: [0.15, 0.15, 0] },
+    { at: 3, up: -drop, fall: [0.35, 0.16, 0], b: { tail: [-0.5, 0], headTip: 0.4, ...(drone && { apart: 2 / FPS }) }, ease: 'in' },
+    { at: 4, up: -drop + 0.14, fall: [0.1, 0.25, 0.3], b: { ...(drone && { apart: 3 / FPS }) }, ease: 'out' },
+    { at: 6, up: -drop, fall: [0.05, 0.2, 0.4], b: { ...(drone && { apart: 5 / FPS }) }, ease: 'in' },
+    { at: 7, b: { tail: [-0.2, 0.2] } },
+    { at: 8, b: { tail: [-0.5, 0] } },
+    { at: 14, b: { ...(drone && { apart: 13 / FPS }) }, ease: 'line' },
+  ], { keep: true, on: { 1: () => trail(a), 3: () => { thud(a, 0.8, 0.5); trail(a, 3); }, 6: () => trail(a) } });
+};
+
+// A ghost has nothing to fall down.
+
+/** Down through the floor, slowly, in one piece. The floor hides whatever is below it. */
+const sinks: Move = async (a) => {
+  const { view, u } = a;
+  const p = u.body.position;
+  const mist = () => view.effects.puff(p.x, 0.08, p.z, 0.4, 0.7, 0);
+  void view.tween(1500, (t) => u.shadow.scale.setScalar(Math.max(0.001, 1 - t)));
+  await act(view, u, [
+    { at: 0, b: { headTip: -0.35, tip: -0.1, armR: [0, 0.5], armL: [0, 0.5] } },
+    { at: 3, up: 0.05, b: { headTip: 0.2, tip: 0.05, armR: [0.1, 0.2], armL: [0.1, 0.2] }, ease: 'soft' },
+    { at: 12, up: -0.75, b: { headTip: -0.2, armR: [0, 0.7], armL: [0, 0.6] }, ease: 'in' },
+    // The hands go last.
+    { at: 22, up: -2.1, b: { headTip: -0.5, armR: [0.05, 1.4], armL: [0.05, 1.2] }, ease: 'line' },
+  ], { keep: true, on: { 4: mist, 9: mist, 14: mist, 19: mist } });
+  view.remove(u.id);
+};
+
+// A plant.
+
+const withers: Move = async (a) => {
+  wince(a, 1);
+  goesLimp(a, 900);
+  await act(a.view, a.u, [
+    { at: 0, b: { tip: -0.2, headTip: -0.4, jaw: 0.4 } },
+    { at: 2, b: { tip: 0.05, headTip: 0.1, jaw: 0.6, turn: 0.2 } },
+    // The stem folds, and the head hangs from it. Nothing shrinks and nothing gets wider.
+    { at: 6, b: { tip: 0.5, headTip: 0.6, jaw: 0.35, turn: 0.3 }, ease: 'in' },
+    { at: 9, b: { tip: 0.95, headTip: 0.55, jaw: 0.5 }, ease: 'in' },
+    { at: 10, b: { tip: 0.9, jaw: 0.2 } },
+    { at: 14, b: { tip: 0.97, jaw: 0.35 }, ease: 'soft' },
+  ], { keep: true, on: { 9: () => thud(a, 0.5, 0.3) } });
+};
+export const hurt = { stagger, forearms, oneKnee, kneesFirst, offFeet, heap, hardlyNoticed, tree, recoil, wobble, splat, likeAStone, sinks, withers };

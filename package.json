@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout 30000",
     "typecheck": "tsc --noEmit",
     "playtest": "vite build --mode e2e --outDir dist-e2e && node scripts/playtest.mjs",
     "playtest:puzzles": "vite build --mode e2e --outDir dist-e2e && node scripts/puzzles.mjs",

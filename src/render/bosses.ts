@@ -267,7 +267,7 @@ function warden(armed: boolean): Part[] {
     ];
     return [...legs, ...arms];
   }));
-  if (armed) parts.push(...pin(move(tombShield(), new Matrix4().makeTranslation(0.5, 0.64, 0.48).multiply(new Matrix4().makeRotationY(0.2)).multiply(new Matrix4().makeTranslation(-0.44, -0.665, -0.14))), V(0.3, 0.45, 0.6)));
+  if (armed) parts.push(...held(move(tombShield(), new Matrix4().makeTranslation(0.2, 0.22, -0.01).multiply(new Matrix4().makeRotationY(0.2)).multiply(new Matrix4().makeTranslation(-0.44, -0.665, -0.14))), new Matrix4().setPosition(0.3, 0.42, 0.49)));
   return parts;
 }
 
@@ -423,19 +423,21 @@ function foreman(): Part[] {
   // Tongs and a rag at the belt.
   parts.push(...pin([1, -1].map((k): Part => [tube([V(0.12 + k * 0.012, 0.86, -0.25), V(0.13 - k * 0.012, 0.68, -0.275), V(0.13 - k * 0.028, 0.5, -0.28), V(0.13 + k * 0.004, 0.42, -0.28)], 0.0115, 0.0115, 6), iron]), V(0.12, 0.7, -0.06)), [sheet((u, v) => V(0.14 - u * 0.08, 0.76 - v * 0.2 - 0.02 * Math.sin(u * 5), 0.245 + 0.015 * Math.sin(u * 12 + v * 4)), 4, 4, 0.012), ['#a83a22', 0.9, 0, 0, 1.2]]);
   // Bare forearms like other people's legs. One hand has the hammer.
-  const [elbow, wrist] = [V(0.02, 0.86, -0.43), V(0.27, 0.95, -0.38)];
+  const [elbow, wrist] = [V(-0.16, 0.86, -0.42), V(-0.14, 0.62, -0.46)];
   const rolled = (e: Vector3, w: Vector3, s: number) => sleeve(V(-0.02, 1.08, 0.285 * s), e, w, shirt, { size: 1.72, bare: 0.5, skin: hide });
-  const grip = V(0.35, 0.98, -0.39);
-  parts.push(...rolled(elbow, wrist, -1), ...fist(grip, V(0.3, 1, 0), elbow, hide, 1.5),
-    ...held([[taper(V(-0.24, 0, 0), V(0.5, 0, 0), 0.024, 0.027, 10), ['#6b4a2c', 0.6, 0, 0, 1]], [taper(V(0.42, 0, 0), V(0.6, 0, 0), 0.042, 0.042, 8), iron], [slab(0.19, 0.27, 0.19, 0.51, 0, 0, 0.03), iron],
-      ...both((s): Part[] => [[loft([[0.51, 0.12 * s, 0, 0.09], [0.51, 0.165 * s, 0, 0.115], [0.51, 0.2 * s, 0, 0.115]], { sides: 8, fine: 1, ends: 'flat' }), STEEL]]), [slab(0.196, 0.035, 0.196, 0.51, 0.04, 0, 0.01), GOLD]], posed(grip.x, grip.y, grip.z, 1.28)));
+  // The head of it is as big as he is wide, too heavy to carry, so he drags it along behind him.
+  const grip = V(-0.13, 0.555, -0.47);
+  const drags = new Matrix4().makeRotationZ(Math.PI + 0.4).setPosition(grip);
+  parts.push(...rolled(elbow, wrist, -1), ...fist(grip, V(-1, -0.42, 0), elbow, hide, 1.5),
+    ...held([[taper(V(-0.2, 0, 0), V(0.6, 0, 0), 0.026, 0.031, 10), ['#6b4a2c', 0.6, 0, 0, 1]], [taper(V(0.44, 0, 0), V(0.66, 0, 0), 0.052, 0.056, 8), iron], [slab(0.3, 0.4, 0.3, 0.63, 0, 0, 0.045), iron],
+      ...both((s): Part[] => [[loft([[0.63, 0.19 * s, 0, 0.145], [0.63, 0.24 * s, 0, 0.185], [0.63, 0.3 * s, 0, 0.185]], { sides: 8, fine: 1, ends: 'flat' }), STEEL], [slab(0.312, 0.03, 0.312, 0.63, 0.12 * s, 0, 0.01), GOLD]]), ...range(4).map((i): Part => [ball(0.02, 0.63 + (i % 2 ? 0.1 : -0.1), i > 1 ? 0.05 : -0.05, 0.15, [1, 1, 0.6], 7), GOLD])], drags));
   // The other has a barrel on its shoulder, ready to throw.
   const [up, palm] = [V(0.12, 0.98, 0.5), V(0.13, 1.2, 0.49)];
   parts.push(...rolled(up, palm, 1), ...hand(V(0.12, 1.22, 0.49), V(-0.45, 1, 0.05), V(0, 0.2, -1), hide, { size: 1.5, curl: 0.4 }));
   const [bx, by, bz] = [-0.13, 1.33, 0.36];
   const staves = loft([[bx - 0.25, by, bz, 0.115], [bx - 0.12, by, bz, 0.145], [bx + 0.0, by, bz, 0.152], [bx + 0.12, by, bz, 0.145], [bx + 0.25, by, bz, 0.115]], { sides: 28, fine: 2, ends: 'flat', shape: (a) => 1 - 0.03 * (Math.abs(Math.sin(a * 7)) < 0.25 ? 1 : 0) });
-  parts.push(...pin([[paint(staves, '#a8331c', ['#4a160c', (p) => (Math.sin(Math.atan2(p.y - by, p.z - bz) * 14) > 0.75 ? 0.8 : 0)]), ['#fff', 0.6, 0.05, 0, 1]], ...[-0.2, -0.07, 0.07, 0.2].map((x): Part => [loft([[bx + x - 0.014, by, bz, 0.133 + (0.2 - Math.abs(x)) * 0.17], [bx + x + 0.014, by, bz, 0.133 + (0.2 - Math.abs(x)) * 0.17]], { sides: 22, fine: 1, ends: 'flat' }), iron]),
-    [taper(V(bx + 0.245, by + 0.05, bz), V(bx + 0.275, by + 0.05, bz), 0.028, 0.024, 9), ['#8a6a44', 0.8, 0, 0, 1]], [tube([V(bx + 0.27, by + 0.05, bz), V(bx + 0.33, by + 0.07, bz + 0.01), V(bx + 0.34, by + 0.12, bz)], 0.009, 0.007, 5), ['#cfc4a8', 0.9, 0, 0, 1]], [ball(0.022, bx + 0.342, by + 0.135, bz, [1, 1.3, 1], 8), glow('#ffb02e', 4)]], V(0.12, 1.22, 0.49)));
+  parts.push(...held(move([[paint(staves, '#a8331c', ['#4a160c', (p) => (Math.sin(Math.atan2(p.y - by, p.z - bz) * 14) > 0.75 ? 0.8 : 0)]), ['#fff', 0.6, 0.05, 0, 1]], ...[-0.2, -0.07, 0.07, 0.2].map((x): Part => [loft([[bx + x - 0.014, by, bz, 0.133 + (0.2 - Math.abs(x)) * 0.17], [bx + x + 0.014, by, bz, 0.133 + (0.2 - Math.abs(x)) * 0.17]], { sides: 22, fine: 1, ends: 'flat' }), iron]),
+    [taper(V(bx + 0.245, by + 0.05, bz), V(bx + 0.275, by + 0.05, bz), 0.028, 0.024, 9), ['#8a6a44', 0.8, 0, 0, 1]], [tube([V(bx + 0.27, by + 0.05, bz), V(bx + 0.33, by + 0.07, bz + 0.01), V(bx + 0.34, by + 0.12, bz)], 0.009, 0.007, 5), ['#cfc4a8', 0.9, 0, 0, 1]], [ball(0.022, bx + 0.342, by + 0.135, bz, [1, 1.3, 1], 8), glow('#ffb02e', 4)]], new Matrix4().makeTranslation(-0.12, -1.22, -0.49)), new Matrix4().setPosition(0.12, 1.22, 0.49)));
   // Work under the nails: soot, burns, and a mended elbow.
   parts.push(...range(5).map((i): Part => { const p = elbow.clone().lerp(wrist, 0.35 + i * 0.12).add(V(0, 0.077 - i * 0.004, (i % 2 ? 0.01 : -0.012))); return [ball(0.013, p.x, p.y, p.z, [1.6, 0.35, 1], 7), ['#4a1c12', 0.6, 0, 0, 0.6]]; }));
   return parts;

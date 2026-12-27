@@ -2,7 +2,7 @@
 import { Matrix4, type Vector3 } from 'three';
 import { both, loft, loose, lump, paint, range, type Ring, sheet, slab, tube } from './clay';
 import type { Foe } from './foes';
-import { ball, blade, glow, GUNMETAL, held, type Part, plain, posed, RUBBER, STEEL, type Stuff, taper, V } from './real';
+import { ball, blade, glow, GUNMETAL, held, limbs, type Part, plain, posed, RUBBER, STEEL, type Stuff, taper, V } from './real';
 
 const BRASS: Stuff = ['#b0803a', 0.35, 0.95, 0, 0.4];
 const COPPER: Stuff = ['#a5532c', 0.38, 0.9, 0, 0.5];
@@ -84,6 +84,12 @@ function cinder(bomb: boolean): Part[] {
   return parts;
 }
 
+/** Rubber, fixed to the body at one end and to an arm at the other. */
+function hose(line: Vector3[]): Part {
+  const g = tube(line, 0.024, 0.022, 8, 8);
+  g.userData.hose = { from: line[0]!.clone(), to: line.at(-1)!.clone() };
+  return [g, RUBBER];
+}
 /** A walking boiler with a hose, and a pilot light it is fond of. */
 function stoker(coat: Stuff, trim: Stuff, shovel: boolean): Part[] {
   const parts: Part[] = [
@@ -118,20 +124,22 @@ function stoker(coat: Stuff, trim: Stuff, shovel: boolean): Part[] {
       [ball(0.09, 0, 1.08, 0.255 * s, [1, 0.95, 0.9], 14), trim], ...rivets(0, 1.05, 0.255 * s, 0.088, 8),
     ];
   }));
-  const arm = (s: number, elbow: Vector3, wrist: Vector3): Part[] => [[taper(V(0, 1.07, 0.26 * s), elbow, 0.045, 0.04, 11), IRON], [ball(0.053, elbow.x, elbow.y, elbow.z, [1, 1, 1], 11), BRASS], [loft([[elbow.x, elbow.y, elbow.z, 0.042], [(elbow.x + wrist.x) / 2, (elbow.y + wrist.y) / 2, (elbow.z + wrist.z) / 2, 0.064], [wrist.x, wrist.y, wrist.z, 0.05]], { sides: 12 }), coat]];
+  const arm = (s: number, elbow: Vector3, wrist: Vector3): Part[] => limbs([[taper(V(0, 1.07, 0.26 * s), elbow, 0.045, 0.04, 11), IRON], [ball(0.053, elbow.x, elbow.y, elbow.z, [1, 1, 1], 11), BRASS], [loft([[elbow.x, elbow.y, elbow.z, 0.042], [(elbow.x + wrist.x) / 2, (elbow.y + wrist.y) / 2, (elbow.z + wrist.z) / 2, 0.064], [wrist.x, wrist.y, wrist.z, 0.05]], { sides: 12 }), coat]], V(0, 1.07, 0.26 * s), elbow, wrist);
+  /** Whatever is at the end of an arm. */
+  const end = (s: number, elbow: Vector3, wrist: Vector3, parts: Part[]) => limbs(parts, V(0, 1.07, 0.26 * s), elbow, wrist, true);
   // The flame thrower: its forearm is the barrel.
-  parts.push(...arm(-1, V(0.06, 0.83, -0.33), V(0.24, 0.87, -0.29)),
+  parts.push(...arm(-1, V(0.06, 0.83, -0.33), V(0.24, 0.87, -0.29)), ...end(-1, V(0.06, 0.83, -0.33), V(0.24, 0.87, -0.29), [
     [taper(V(0.2, 0.865, -0.3), V(0.5, 0.915, -0.24), 0.036, 0.036, 12), GUNMETAL], [loft([[0.46, 0.908, -0.248, 0.04], [0.56, 0.925, -0.228, 0.062], [0.62, 0.935, -0.216, 0.066]], { sides: 16, fine: 2, hollow: 0.014 }), BRASS], [ball(0.045, 0.56, 0.925, -0.228, [0.5, 1, 1], 12), FIRE],
     ...range(3).map((i): Part => [taper(V(0.3 + i * 0.05, 0.882 + i * 0.008, -0.28 + i * 0.01), V(0.32 + i * 0.05, 0.885 + i * 0.008, -0.276 + i * 0.01), 0.05, 0.05, 12), IRON]),
-    [tube([V(0.44, 0.96, -0.25), V(0.58, 1.01, -0.225), V(0.63, 0.99, -0.215)], 0.009, 0.007, 6), STEEL], [loft([[0.63, 0.985, -0.215, 0.014], [0.66, 1.02, -0.21, 0.02], [0.655, 1.075, -0.21, 0.002]], { sides: 7 }), glow('#7fc8ff', 3)],
-    [tube([V(-0.27, 0.78, -0.17), V(-0.2, 0.62, -0.33), V(0.05, 0.66, -0.42), V(0.2, 0.78, -0.37), V(0.3, 0.85, -0.3)], 0.024, 0.022, 8, 5), RUBBER]);
+    [tube([V(0.44, 0.96, -0.25), V(0.58, 1.01, -0.225), V(0.63, 0.99, -0.215)], 0.009, 0.007, 6), STEEL], [loft([[0.63, 0.985, -0.215, 0.014], [0.66, 1.02, -0.21, 0.02], [0.655, 1.075, -0.21, 0.002]], { sides: 7 }), glow('#7fc8ff', 3)]]),
+    hose([V(-0.27, 0.78, -0.17), V(-0.2, 0.62, -0.33), V(0.05, 0.66, -0.42), V(0.2, 0.78, -0.37), V(0.3, 0.85, -0.3)]));
   if (shovel) {
     parts.push(...arm(1, V(0.02, 0.83, 0.34), V(0.22, 0.88, 0.32)), [ball(0.05, 0.25, 0.89, 0.315, [1, 1, 1], 10), IRON],
       ...held([[taper(V(-0.36, 0, 0), V(0.42, 0, 0), 0.017, 0.017, 8), ['#4a3524', 0.7, 0, 0, 1]], [tube([V(-0.36, 0, -0.05), V(-0.4, 0, 0), V(-0.36, 0, 0.05)], 0.014, 0.014, 6), IRON], [taper(V(0.36, 0, 0), V(0.46, 0, 0), 0.026, 0.022, 9), IRON],
         [sheet((u, v) => V(0.44 + u * 0.27, -0.035 * (1 - ((v - 0.5) * 2) ** 2) - 0.02, (v - 0.5) * 0.22 * Math.min(1, (1.25 - u * 0.75))), 6, 6, 0.012), STEEL], ...range(5).map((i): Part => [ball(0.026 + (i % 3) * 0.006, 0.53 + (i % 3) * 0.055, 0.0 + (i % 2) * 0.02, (i - 2) * 0.03, [1, 0.8, 1], 7), i % 2 ? EMBER : ['#1a1412', 0.9, 0, 0, 2]])] as Part[], posed(0.25, 0.89, 0.315, 0.62)));
   } else {
-    parts.push(...arm(1, V(0.02, 0.82, 0.34), V(0.24, 0.86, 0.27)), ...[1, -1].map((k): Part => [loft([[0.25, 0.86 + k * 0.02, 0.27, 0.026], [0.32, 0.87 + k * 0.075, 0.25, 0.024], [0.4, 0.88 + k * 0.06, 0.235, 0.02], [0.43, 0.88 + k * 0.012, 0.23, 0.006]], { sides: 8 }), STEEL]), [taper(V(0.22, 0.86, 0.275), V(0.27, 0.865, 0.265), 0.055, 0.055, 12), trim],
-      [ball(0.055, 0.4, 0.88, 0.235, [1.1, 0.9, 1], 9), ['#1a1412', 0.9, 0, 0, 2.4]], [ball(0.05, 0.414, 0.9, 0.241, [1, 0.9, 1], 9), EMBER]);
+    parts.push(...arm(1, V(0.02, 0.82, 0.34), V(0.24, 0.86, 0.27)), ...end(1, V(0.02, 0.82, 0.34), V(0.24, 0.86, 0.27), [...[1, -1].map((k): Part => [loft([[0.25, 0.86 + k * 0.02, 0.27, 0.026], [0.32, 0.87 + k * 0.075, 0.25, 0.024], [0.4, 0.88 + k * 0.06, 0.235, 0.02], [0.43, 0.88 + k * 0.012, 0.23, 0.006]], { sides: 8 }), STEEL]), [taper(V(0.22, 0.86, 0.275), V(0.27, 0.865, 0.265), 0.055, 0.055, 12), trim],
+      [ball(0.055, 0.4, 0.88, 0.235, [1.1, 0.9, 1], 9), ['#1a1412', 0.9, 0, 0, 2.4]], [ball(0.05, 0.414, 0.9, 0.241, [1, 0.9, 1], 9), EMBER]]));
   }
   return parts;
 }
