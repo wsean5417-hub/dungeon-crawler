@@ -3,7 +3,7 @@ import { isBoss, isHeavy } from '../engine/worlds';
 import type { GameEvent, Goal, Hit, Pickup, Stance, Vec } from '../engine/types';
 import { standDown, thrown } from './moves/act';
 import type { Act, Move } from './moves/types';
-import { enrage, lean, strike, THROWN, tumble } from './stunts';
+import { caught, enrage, strike, THROWN, tumble } from './stunts';
 import type { UnitView, View } from './view';
 
 const STANCES: Partial<Record<Stance, string>> = {
@@ -264,7 +264,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
       case 'fling': {
         const u = view.units.get(e.target);
         if (!u) break;
-        const from = { x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 };
+        let from = { x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 };
+        let high = 0;
         const by = view.units.get(e.id);
         // One twin throws the other, which goes end over end.
         const egg = by && e.how === 'throw' && u.kind === 'twin';
@@ -272,7 +273,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
           // Whoever threw them may have shown that already.
           if (Math.hypot(from.x - e.to.x, from.y - e.to.y) > 0.05 && Math.hypot(u.body.position.x - 0.5 - e.to.x, u.body.position.z - 0.5 - e.to.y) > 0.05) await view.tween(egg ? 440 : 260, (t) => {
             view.place(u, from.x + (e.to.x - from.x) * t, from.y + (e.to.y - from.y) * t);
-            u.body.position.y = Math.sin(t * Math.PI) * (egg ? 1.4 : e.how === 'throw' ? 0.8 : 0.2);
+            u.body.position.y = high * (1 - t) + Math.sin(t * Math.PI) * (egg ? 0.9 : e.how === 'throw' ? 0.8 : 0.2);
             if (egg) tumble(u, -t * Math.PI * 2);
           });
           view.place(u, e.to.x, e.to.y);
@@ -282,9 +283,9 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         if (by && hurl) await perform(hurl, { view, u: by, target: u, to: from, path: [e.to], hits: e.hits }, fly);
         else {
           if (egg) {
-            face(u, e.to.x + 0.5, e.to.y + 0.5);
-            face(by, e.to.x + 0.5, e.to.y + 0.5);
-            await lean(view, by, e.to, 0.35);
+            await caught(view, by, u, e.to);
+            from = { x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 };
+            high = u.body.position.y;
           }
           await fly();
         }

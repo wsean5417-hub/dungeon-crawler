@@ -12,7 +12,7 @@ const here = (u: UnitView): Vec => ({ x: u.body.position.x - 0.5, y: u.body.posi
 const middleOf = (tiles: Vec[]): Vec => ({ x: tiles.reduce((s, t) => s + t.x, 0) / tiles.length, y: tiles.reduce((s, t) => s + t.y, 0) / tiles.length });
 
 /** Leans into a blow and back. */
-export async function lean(view: View, u: UnitView, to: Vec, by = 0.4): Promise<void> {
+async function lean(view: View, u: UnitView, to: Vec, by = 0.4): Promise<void> {
   const { x, z } = u.body.position;
   const [dx, dz] = [to.x + 0.5 - x, to.y + 0.5 - z];
   const far = Math.hypot(dx, dz) || 1;
@@ -43,6 +43,27 @@ export function tumble(u: UnitView, a: number): void {
   const lift = u.height * 0.45;
   u.model.rotation.z = a;
   u.model.position.set(Math.sin(a) * lift, lift - Math.cos(a) * lift, 0);
+}
+
+/** One twin hops up over the other's head and is held there, however far apart they stood: without it, a throw looks like a jump. */
+export async function caught(view: View, by: UnitView, egg: UnitView, to: Vec): Promise<void> {
+  const [from, at] = [here(egg), here(by)];
+  const top = by.height * 0.9;
+  turnTo(egg, at);
+  turnTo(by, from);
+  await view.tween(380, (t) => {
+    view.place(egg, from.x + (at.x - from.x) * t, from.y + (at.y - from.y) * t);
+    egg.body.position.y = top * t + Math.sin(t * Math.PI) * 0.8;
+  });
+  turnTo(by, to);
+  turnTo(egg, to);
+  // Gives under the weight, then heaves.
+  await view.tween(420, (t) => {
+    const k = Math.sin(t * Math.PI) * 0.22;
+    by.body.scale.set(1 + k * 0.5, 1 - k, 1 + k * 0.5);
+    egg.body.position.y = top * (1 - k);
+  });
+  by.body.scale.setScalar(1);
 }
 
 /** A boss reaches its second phase: it buckles, then goes off like a bomb. */

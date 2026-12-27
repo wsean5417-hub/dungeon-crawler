@@ -314,6 +314,19 @@ const partner = {
     if (!target) return;
     faceTo(u, a.to);
     const dest = path[0]!;
+    // Out of reach, the other one comes hopping: thrown from where it stood, it would look like a jump.
+    const away = { x: target.body.position.x - u.body.position.x, z: target.body.position.z - u.body.position.z };
+    const gap = Math.hypot(away.x, away.z);
+    if (gap > 1.05) {
+      const [was, near] = [target.body.position.clone(), 0.95 / gap];
+      faceTo(u, { x: was.x - 0.5, y: was.z - 0.5 });
+      faceTo(target, { x: u.body.position.x - 0.5, y: u.body.position.z - 0.5 });
+      await view.tween(340, (t) => {
+        view.place(target, was.x - 0.5 + (u.body.position.x + away.x * near - was.x) * t, was.z - 0.5 + (u.body.position.z + away.z * near - was.z) * t);
+        target.body.position.y = Math.sin(t * Math.PI) * 0.6;
+      });
+      view.effects.dust(target.body.position.x - 0.5, target.body.position.z - 0.5, 0.3);
+    }
     const start = { x: target.body.position.x, z: target.body.position.z };
     // Picks the other one up.
     await act(view, u, [{ at: 3, tall: 0.86, b: { tip: 0.2, armR: [0.4, -0.3], armL: [0.4, -0.3] }, ease: 'out' }, { at: 4 }, { at: 6, tall: 1.04, b: { tip: -0.2, armR: [0.4, 0.7], armL: [0.4, 0.7] }, ease: 'out' }], { keep: true, each: (f) => { if (f > 4) target.body.position.y = 0.35 * (f - 4); } });
