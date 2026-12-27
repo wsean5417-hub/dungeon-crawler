@@ -2,13 +2,13 @@
 import { type BufferGeometry, Color } from 'three';
 import type { GunKind, MeleeKind } from '../../engine/types';
 import type { Build } from '../pose';
-import { newer, unitParts } from '../real';
+import { armsOf, newer } from '../real';
 import { body } from './chosen';
 import { build, type Piece, RUST } from './kit';
 import { knucklesOf, suit } from './suit';
 import { WEAPONS } from './weapons';
 import { grain, V } from './mesh';
-import type { Skeleton } from '../rig';
+import { bind, rig, type Skeleton } from '../rig';
 
 /** `close` is for a picture that the player fills: about three times as many points. */
 export type Detail = 'room' | 'close';
@@ -22,7 +22,9 @@ const kept = (key: string, make: () => BufferGeometry) => {
 
 /** The joints are taken from the old model, so that both do exactly the same with every animation. */
 function jointsOf(melee: MeleeKind, gun: GunKind): Skeleton | undefined {
-  const parts = unitParts('player', melee, gun);
+  if (!rig.on) return undefined;
+  const parts = armsOf(melee, gun);
+  bind(parts, 'person', 1);
   const old = parts.find(([g]) => g.userData.skeleton)?.[0].userData.skeleton as Skeleton | undefined;
   for (const [g] of parts) g.dispose();
   const arm = old?.arms.L;

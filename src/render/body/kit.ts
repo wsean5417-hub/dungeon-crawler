@@ -96,7 +96,7 @@ export function build(parts: Piece[]): BufferGeometry {
       s.at(i, v);
       const open = look.glow ? 1 : clamp(sky[k]![i]! * 1.12);
       // Corners are darker by themselves. The rest of the dirt is the shader's.
-      const shade = 0.42 + 0.58 * open;
+      const shade = 0.58 + 0.42 * open;
       color.set([paint.r * shade, paint.g * shade, paint.b * shade], at * 3);
       surface.set([look.rough, look.metal, look.glow ?? 0, look.bump ?? 0], at * 4);
       detail.set([look.kind * 16, Math.round(clamp(s.e[i]!) * 255), Math.round((1 - open) * 255), 0], at * 4);

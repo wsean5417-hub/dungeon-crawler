@@ -331,12 +331,18 @@ function trunkParts(fine: number, field: Field): Piece[] {
     const path = Array.from({ length: k(9) + 3 }, (_, i) => {
       const a = mix(0.42, 2.72, i / (k(9) + 2));
       const d = V(Math.cos(a), Math.sin(a), 0);
-      const p = touch(c.clone().addScaledVector(d, 0.25), d.clone().negate(), 0.006 + 0.02 * smooth(0.95, 0.55, a));
+      const p = touch(c.clone().addScaledVector(d, 0.25), d.clone().negate(), 0.0085 + 0.0175 * smooth(0.95, 0.55, a));
       return { p, out: d };
     });
     add(strap(path, 0.036, 0.0095), STRAP, onChest);
     const [a, b] = [path[Math.round(path.length * 0.22)]!, path[Math.round(path.length * 0.22) + 1]!];
     parts.push(...buckle(a.p.clone().addScaledVector(a.out, 0.009), a.out, a.p.clone().sub(b.p), 0.026, 0.043, onChest));
+    // Below them, a plate from the collar to where the arm begins.
+    // Towards the middle of the chest, so that it always meets the body.
+    add(plating((u, v) => {
+      const d = V(Math.cos(1.57 - u * 0.72), Math.sin(1.57 - u * 0.72), 0);
+      return touch(V(-0.01, 1.05, s * mix(0.09, 0.163, (v + 1) / 2)).addScaledVector(d, 0.25), d.clone().negate(), 0.001);
+    }, { nu: k(8), nv: k(5), thick: 0.0085, bevel: 0.006, round: 0.4, out: UP }), RUST, onChest);
     // Where the sleeve is joined to the body.
     const joint = V(0, 1.09, 0.176 * s);
     add(hoop(joint, V(0.12, -0.32, s), 0.071, 0.0085, k(20), 6, { hint: UP }), RUBBER, onChest);
@@ -376,7 +382,7 @@ function trunkParts(fine: number, field: Field): Piece[] {
   const P: Bound = onChest;
   const X = -0.186;
   add(brick(0.13, 0.27, 0.235, X, 0.995, 0, 0.022, fine > 1.3 ? 2 : 1), GUN, P);
-  add(brick(0.1, 0.045, 0.19, X + 0.004, 1.142, 0, 0.014), DARK, P);
+  add(brick(0.112, 0.05, 0.2, X + 0.002, 1.144, 0, 0.016), RUST, P);
   add(brick(0.108, 0.05, 0.2, X + 0.006, 0.852, 0, 0.014), DARK, P);
   // Its frame, which takes the knocks.
   for (const s of [1, -1]) {
@@ -396,7 +402,7 @@ function trunkParts(fine: number, field: Field): Piece[] {
   add(brick(0.05, 0.2, 0.036, X - 0.075, 0.985, 0, 0.007), RUST, P);
   for (const i of [0, 1, 2, 3, 4]) add(brick(0.01, 0.0075, 0.026, X - 0.1, 0.915 + i * 0.02, 0, 0.002, 0), DARK, P);
   add(brick(0.012, 0.016, 0.022, X - 0.1, 1.052, 0, 0.003, 0), lit('#ff7a3a', 2.2), P);
-  add(brick(0.12, 0.012, 0.16, X - 0.002, 1.168, 0, 0.005, 0), STEEL, P);
+  add(brick(0.05, 0.01, 0.1, X + 0.004, 1.17, 0, 0.004, 0), DARK, P);
   for (const s of [1, -1]) add(brick(0.075, 0.13, 0.012, X + 0.012, 0.99, 0.12 * s, 0.004), RUST, P);
   return parts;
 }
@@ -660,6 +666,15 @@ function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind,
   return parts;
 }
 
+/** Whatever does not depend on what is in their hands is made once. */
+const bodies = new Map<number, Piece[]>();
+const body = (fine: number, field: Field): Piece[] => {
+  const known = bodies.get(fine);
+  if (known) return known;
+  const made = [...trunkParts(fine, field), ...helmet(fine), ...SIDES.flatMap((s) => legParts(s, fine))];
+  bodies.set(fine, made);
+  return made;
+};
 const posed = (x: number, y: number, z: number, tilt: number) => new Matrix4().makeRotationZ(tilt).setPosition(x, y, z);
 /** All of the player, with these in hand. `fine` is how many points it gets: 1 for a room, 1.7 for close by. */
 export function suit(melee: MeleeKind, gun: GunKind, fine = 1): Piece[] {
@@ -705,9 +720,7 @@ export function suit(melee: MeleeKind, gun: GunKind, fine = 1): Piece[] {
   };
   const parts = [
     piece(cloth, CLOTH, bone),
-    ...trunkParts(fine, all),
-    ...helmet(fine),
-    ...SIDES.flatMap((s) => legParts(s, fine)),
+    ...body(fine, all),
     ...armParts('R', arms.R, grips.R, gun, fine),
     ...armParts('L', arms.L, grips.L, melee, fine),
   ];

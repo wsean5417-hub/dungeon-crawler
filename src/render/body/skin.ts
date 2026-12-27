@@ -33,6 +33,8 @@ if (vSurface.z == 0.) {
       float line = max(smoothstep(.87, .97, a), smoothstep(.88, .97, b)) * smoothstep(.5, .68, noise3(vSpot * 17. + 4.));
       bare = max(bare, line * .75 * near);
     }
+    // From afar, chips would only be noise.
+    bare *= mix(.3, 1., near);
     // The coat below shows round every chip.
     diffuseColor.rgb *= 1. - .5 * smoothstep(-.07, -.005, much) * (1. - bare);
     // Sun and dust take the colour out here and there.
@@ -54,7 +56,7 @@ if (vSurface.z == 0.) {
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + vec3(.012, .011, .01), edge * smoothstep(.35, .7, speck) + .25 * smoothstep(.5, .75, dirt));
     high = noise3(vSpot * 190.) * .0009 * near + abs(noise3(vSpot * 34.) - .5) * .004;
   } else if (kind == ${KIND.metal}.) {
-    bare = smoothstep(.55, .95, edge * .8 + speck * .5);
+    bare = smoothstep(.55, .95, edge * .8 + speck * .5) * mix(.25, 1., near);
     diffuseColor.rgb = mix(diffuseColor.rgb, max(diffuseColor.rgb * 1.6, vec3(.3, .305, .31)), bare * .65);
     float drawn = noise3(vec3(flatly.x * 16., flatly.y * 520., 1.));
     diffuseColor.rgb *= mix(1., .9 + .2 * drawn, nearer);
@@ -69,7 +71,7 @@ if (vSurface.z == 0.) {
     diffuseColor.rgb = mix(vec3(.075, .09, .115), vec3(.012), smoothstep(.72, 1., edge));
   }
   // Dirt gathers in corners, and stays there.
-  if (kind != ${KIND.glass}.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .024, .018), smoothstep(.18, .85, crease) * (.45 + .4 * speck));
+  if (kind != ${KIND.glass}.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .024, .018), smoothstep(.2, .9, crease) * (.4 + .4 * speck) * mix(.6, 1., near));
 }
 #include <roughnessmap_fragment>`)
     .replace('#include <normal_fragment_begin>', `
