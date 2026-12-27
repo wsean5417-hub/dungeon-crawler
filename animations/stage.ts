@@ -1,11 +1,24 @@
 /** Plays one attack over and over, with the game's own renderer. */
+import { type BufferGeometry, Vector3 } from 'three';
 import { ENTRIES, type Entry, pick } from '../src/render/moves/catalog';
-import { faults, rig, skeletonOf } from '../src/render/rig';
+import { faults, heldShape, jointsOf, rig, skeletonOf } from '../src/render/rig';
 import { playEvents } from '../src/render/playback';
 import { View } from '../src/render/view';
 import type { Enemy } from '../src/engine/types';
 import { isBlade, madeUp } from './armoury';
 import { lineUp, type Scene, SCENES } from './scenes';
+
+/** Some points all over what a hand holds, along its own sides. */
+const samples = new WeakMap<BufferGeometry, Vector3[]>();
+function pointsOf(g: BufferGeometry): Vector3[] {
+  const known = samples.get(g);
+  if (known) return known;
+  const at = g.getAttribute('position');
+  const step = Math.max(1, Math.floor(at.count / 60));
+  const out = Array.from({ length: Math.floor(at.count / step) }, (_, i) => new Vector3().fromBufferAttribute(at, i * step));
+  samples.set(g, out);
+  return out;
+}
 
 // Before any model is made.
 rig.on = true;
@@ -86,9 +99,34 @@ export class Stage {
       add(`${who}: weapon in own chest`, f.chest - 0.05);
       add(`${who}: out of reach`, f.strain - 0.02);
       u.body.updateMatrixWorld(true);
+      for (const [side, j] of Object.entries(jointsOf(rig, sk))) {
+        // As parts of a tile, so that everything can be told by one measure: 10 degrees too far are 0.1.
+        add(`${who}: wrist ${side} bent`, (j.bend - 75) / 100);
+        add(`${who}: wrist ${side} rolled`, (j.roll - 95) / 100);
+        add(`${who}: elbow ${side} above the shoulder`, (j.high - 0.14) * (sk.neck.y / 1.4));
+        add(`${who}: elbow ${side} in the chest`, j.inside - 0.03);
+      }
+      const others = [...view.units.values()].filter((o) => o !== u && o.kind !== 'player' || (o !== u && u.kind !== 'player'));
+      for (const o of others) {
+        const [thick, theirs] = [u.height * 0.11, o.height * 0.11];
+        const apart = Math.hypot(u.body.position.x - o.body.position.x, u.body.position.z - o.body.position.z);
+        if (Math.abs(u.body.position.y - o.body.position.y) < 0.5) add(`${who}: body in ${o.kind}`, thick + theirs - apart);
+      }
       for (const side of ['R', 'L'] as const) {
         const hand = sk.arms[side];
         if (!hand) continue;
+        const held = hand.grip && heldShape(u.model.geometry, side);
+        if (held) {
+          const place = u.model.matrixWorld.clone().scale(new Vector3(sk.by, sk.by, sk.by)).multiply(rig.holds[side]);
+          for (const point of pointsOf(held)) {
+            const p = point.clone().applyMatrix4(place);
+            add(`${who}: held in the floor`, -p.y - 0.02);
+            if (p.y < 1.9) add(`${who}: held in the back wall`, 0.02 - p.z);
+            for (const o of others) if (p.y < o.body.position.y + o.height && p.y > o.body.position.y) add(`${who}: held in ${o.kind}`, o.height * 0.1 - Math.hypot(p.x - o.body.position.x, p.z - o.body.position.z));
+            for (const c of scene?.state.crates ?? []) if (p.y < (c.tall ? 1.32 : 0.62)) add(`${who}: held in a crate`, 0.42 - Math.max(Math.abs(p.x - c.x - 0.5), Math.abs(p.z - c.y - 0.5)));
+            for (const c of scene?.state.barrels ?? []) if (p.y < 0.8) add(`${who}: held in a barrel`, 0.3 - Math.hypot(p.x - c.x - 0.5, p.z - c.y - 0.5));
+          }
+        }
         for (const k of hand.grip ? [0.5, 0.75, 1] : [0]) {
           const p = rig.tip(sk, side, k).applyMatrix4(u.model.matrixWorld);
           add(`${who}: ${hand.grip ? 'weapon' : 'hand'} in the floor`, -p.y);

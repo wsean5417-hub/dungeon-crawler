@@ -3,12 +3,13 @@
  * renderer as the rooms, which are not drawn meanwhile.
  */
 import {
-  AdditiveBlending, type BufferGeometry, Color, DirectionalLight, DoubleSide, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry,
+  AdditiveBlending, type BufferGeometry, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry,
   PointLight, Scene, Sprite, SpriteMaterial, type Texture, Vector3,
 } from 'three';
 import type { WorldId } from '../engine/worlds';
 import { forge, realMaterial, realWeapon, spot } from '../render/real';
-import { floorGeometry, floorMaterial, THEMES } from '../render/theme';
+import { groundOf } from '../render/ground';
+import { THEMES } from '../render/theme';
 import { type Kit, puzzleFor } from './acts';
 import { Armoury, type Piece } from './arms';
 import { Mate } from './mate';
@@ -128,17 +129,28 @@ export class Ship {
     this.me.arrive();
   }
 
+  /** One floor for the whole ship, in as many pieces as there are decks. */
   private layFloors(): void {
-    const { floors } = THEMES.station;
-    const kinds = new Map<number, [number, number, number, boolean][]>();
-    for (const [x, z, w, d, kind, y] of FLOORS) for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) (kinds.get(kind) ?? kinds.set(kind, []).get(kind)!).push([x + a + 0.5, y + 0.005, z + b + 0.5, (a * 7 + b * 13 + a * b) % 2 > 0]);
-    for (const [kind, tiles] of kinds) {
-      const floor = floors[kind % floors.length]!;
-      const m = new InstancedMesh(floorGeometry(floor), floorMaterial(floor, kind), tiles.length);
-      tiles.forEach(([x, y, z, turn], i) => m.setMatrixAt(i, new Matrix4().makeRotationY(floor.fixed || !turn ? 0 : Math.PI).setPosition(x, y, z)));
-      m.receiveShadow = true;
-      this.scene.add(m);
+    const { floors, ground } = THEMES.station;
+    const [x0, z0] = [Math.min(...FLOORS.map((f) => f[0])), Math.min(...FLOORS.map((f) => f[1]))];
+    const w = Math.ceil(Math.max(...FLOORS.map((f) => f[0] + f[2])) - x0);
+    const h = Math.ceil(Math.max(...FLOORS.map((f) => f[1] + f[3])) - z0);
+    const [main, ...others] = [...new Set(FLOORS.map((f) => f[4]))].sort((a, b) => a - b);
+    const inside = (kind: number) => (x: number, y: number) => Math.max(...FLOORS.filter((f) => f[4] === kind).map(([a, b, wide, deep]) => Math.min(x + x0 - a, a + wide - x - x0, y + z0 - b + 1, b + deep + 1 - y - z0)));
+    const coats = [{ floor: floors[main!]! }, ...others.map((kind) => ({ floor: floors[kind]!, at: inside(kind) }))];
+    const mesh = groundOf(floors, ground, coats, { w, h, doors: [], entry: null }, 11, false, true);
+    // Only where there is a deck, and as high as that is.
+    const [at, up, index]: [number[], number[], number[]] = [[], [], []];
+    for (const [x, z, wide, deep, , y] of FLOORS) {
+      const n = at.length / 3;
+      for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]] as const) { at.push(x - x0 + a * wide, y + 0.005, z - z0 + b * deep); up.push(0, 1, 0); }
+      index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
     }
+    mesh.geometry.deleteAttribute('uv');
+    mesh.geometry.setAttribute('position', new Float32BufferAttribute(at, 3)).setAttribute('normal', new Float32BufferAttribute(up, 3)).setIndex(index);
+    mesh.geometry.computeBoundingSphere();
+    mesh.position.set(x0, 0, z0);
+    this.scene.add(mesh);
   }
   private glaze(): void {
     const glass = new MeshBasicMaterial({ color: 0x4f9fd8, transparent: true, opacity: 0.12, side: DoubleSide, depthWrite: false });
