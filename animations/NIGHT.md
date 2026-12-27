@@ -217,7 +217,7 @@ The user, 27 December: "Can we also implement a stats page of some form on the m
 The user, 27 December: "And in multiplayer can we give people accolades like "the box pusher" "the killer" "the bait"".
 
 - Not tonight, as there is nobody to compare with yet. But count tonight whatever they need: how often each player was the one an enemy went for, teammates hurt, picked up or saved, turns ended without doing anything, med cells taken while others needed them more.
-- Shown on the win screen and when a run is over: every player stands there with their own title and the number behind it.
+- Shown on the win screen and when a run is over: every player stands there with their own title and, always right next to it, how many times they did it, in plain words: "The Box Pusher: 41 boxes pushed". The user, 27 December: "Make sure it lists the number for that next to it so they know just how many times they did it". The same on the stats page.
 - Everyone gets exactly one, and nobody the same one. Each goes to whoever stands out most from the others, not just to the highest number, so that one good player does not take them all.
 - Ideas: The Killer (most kills), The Bait (attacked most), The Box Pusher, The Wall (most damage stopped by defending), The Ghost (most unaware enemies killed), The Bomber (explosions), The Liability (hurt teammates most), The Medic, The Hoarder (med cells), The Sightseer (most tiles walked), The Philosopher (most turns ended with actions left), The Bowler (shoves into things), Floor Inspector (went down most).
 - Teasing, never mean. How often you got each one goes on the stats page.
