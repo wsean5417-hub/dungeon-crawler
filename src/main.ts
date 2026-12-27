@@ -103,8 +103,8 @@ function init() {
     const { tile, enemy } = view.pick(e.clientX, e.clientY, [...targets(state), ...pieces(state)]);
     const at = enemy ?? tile;
     const door = atDoor(e, !at);
-    const next = door ? spotIndex(door) : at && (enemy || canReach(at)) ? tileIndex(at.x, at.y) : -1;
-    canvas.style.cursor = next >= 0 ? 'pointer' : '';
+    const next = door ? spotIndex(door) : at && (enemy || canReach(at) || isHere(at)) ? tileIndex(at.x, at.y) : -1;
+    canvas.style.cursor = next >= 0 && !(at && isHere(at)) ? 'pointer' : '';
     if (next === hover && cursor < 0) return;
     hover = next;
     cursor = -1;
@@ -569,6 +569,9 @@ const canReach = (t: Vec) => {
   return steps > 0 && steps !== UNREACHED;
 };
 
+/** The tile the player stands on. It cannot be walked to, but it shows what is in range from there like any other. */
+const isHere = (t: Vec) => !!state && t.x === me(state).x && t.y === me(state).y;
+
 /** The tile or target under the pointer to aim at, or null for the player's own tile or outside the room. */
 function aimSpot(e: PointerEvent): Vec | null {
   if (!state) return null;
@@ -1014,7 +1017,7 @@ function paint(s = state) {
   view.setEyes(eyes);
   const spot = spotAt(lit);
   const open = ground(s);
-  const from = target ? me(s) : aiming ? null : lit >= 0 && s.enemies.length && canReach(at(lit)) ? at(lit) : null;
+  const from = target ? me(s) : aiming ? null : lit >= 0 && s.enemies.length && (canReach(at(lit)) || isHere(at(lit))) ? at(lit) : null;
   const piece = busy ? undefined : pieces(s).find((c) => tileIndex(c.x, c.y) === lit);
   const stuck = piece && cannotUse(s, piece);
   // Where a crate would go.
