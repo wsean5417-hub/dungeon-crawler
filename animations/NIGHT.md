@@ -2,15 +2,15 @@
 
 Kept up to date while the work goes on. Started 27 December, 21:45 UTC. Main game untouched.
 
-- [ ] Player's model: a helper, branch `body` (`/home/user/dungeon-body`).
-- [ ] Floors and lamp rooms: a helper, branch `floors` (`/home/user/dungeon-floors`).
-- [ ] Missing sounds: a helper, branch `sounds` (`/home/user/dungeon-sounds`). Still to be wired into `next` afterwards.
+- [x] Player's model: merged. "Player model: New / Old" in the testing area.
+- [x] Floors and lamp rooms: merged, and the ship stands on the new floors too. About a tenth to a quarter slower to draw without a graphics card; slow machines get a simpler version. To be tried on a real phone.
+- [x] Missing sounds: 155 more, in the testing area with whoever makes them (`src/ui/cues.ts`). Nobody has listened to them yet. Still missing: music for the other worlds, weapons that are not in the game.
 - [x] Stats: the counting (`src/engine/stats.ts`).
 - [x] Win screen, two doors, endless, boss rush.
 - [x] Stats page.
 - [x] Main menu aboard the ship (`src/ship/`, `src/ui/aboard.ts`). The old start screen is behind a testing switch.
 - [ ] Fight screen: a helper, branch `hud` (`/home/user/dungeon-hud`).
-- [ ] Animation check, once the new body is in.
+- [x] Animation check: see "Found" further down.
 - [x] Purple tiles: bright where it can hit this turn, faint where it has to get ready first (`strikesNow`, `lab/purple.ts`). Before, somebody on a purple tile was hit that turn about 28% of the time. Now 70 to 80% on bright ones from 3 tiles away and more, and never on faint ones. Also closed two holes: a tired knight and a beetle beside you could hit tiles that were not purple.
 - [x] The Twins being kept running: tried letting them punch after a run once they have been led about for 2 or 3 turns. No difference (34 to 36% of fights, for a player who looks two turns ahead and knows what they will do), so nothing was changed. Not worth more time.
 - [ ] Animations page (after the animation check).
@@ -75,7 +75,23 @@ Fix the cause once where many share it: wrist limits and elbow direction in `rig
 
 ## Found
 
-(To be filled in.)
+Checked with `probe.mjs` (all 78 picks, drawn from the joints 50 times a second; `CROWD=1` puts crates all round both fighters). 33 of them had something: the full list before is what `git show` of the commit "The animation checker sees wrists" finds.
+
+**One cause for most of it.** A hand was put where a pose said, and turned as it said, and nobody asked the arm. Now, in `rig.ts` (`ease`, `relieve`, `twist`): the elbow goes where that hand needs it, the hand slides round a handle, the forearm takes half of a roll, and only what is left is for the wrist. If that is still too much, the weapon gives way.
+
+| | Before | Now |
+|---|---|---|
+| Foreman's smash, keg, push | wrist up to 90 degrees too far, hammer 0.4 tiles into the floor | natural, hammer rests on the floor; keg: 45 too far for a moment as it lets go |
+| Warden's shield charge | wrist too far, shield 0.13 into you | wrist fine, stops shorter |
+| Warden's shield throw | flew through the middle of you, wrist 85 too far | cuts past your side; wrist 50 rolled for two frames |
+| Axe, dagger, sword | up to 80 too far | fine; sword 18 for a moment |
+| Pirate's knives, captain's sword, sentinel, dynamite | 60 to 100 too far | fine, or under 15; the captain's left hand rolls 46 as it passes |
+| Bat, pickaxe, bottle | 30 to 80 | fine; the bat's elbow brushes the chest |
+| Anything held beside crates, barrels, walls | up to 0.42 tiles inside | turned away from them (`Rig.near`); a boss in a space of one tile still touches |
+
+Left as they are, on purpose: elbows above the shoulder in overhead blows (brute, yeti, Warden's quake); a weapon in the one it hits, at the moment it hits.
+
+Still there: standing still, a long weapon (your sword, a rifle) reaches into an enemy right in front of you, and the Foreman's hammer into a crate behind him. Nothing moves the arms while somebody only stands. Worth doing together with a stance for "enemy right in front".
 
 ---
 
