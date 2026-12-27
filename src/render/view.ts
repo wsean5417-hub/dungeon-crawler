@@ -53,7 +53,7 @@ const THREAT = new Color(0xb478f0);
 /** Tiles that give you away now, and those that might after the enemies' next step. */
 const EYE = { now: new Color(0xf3efe2), soon: new Color(0x6f9a9b) };
 
-const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0), acid: new Color(0xa6d93a) };
+const BARREL: Record<FloorKind, Color> = { fire: new Color(0xf0562e), ice: new Color(0xd5f4ff), water: new Color(0x3f8df0), acid: new Color(0xa6d93a), sand: new Color(0xd8a860) };
 const BARREL_HEIGHT = 0.8;
 /** Tints a whole model: greyed out while it has not noticed anyone, orange while it burns. */
 const MOOD = { normal: 0xffffff, unaware: 0x77779c, burning: 0xff9a5c };

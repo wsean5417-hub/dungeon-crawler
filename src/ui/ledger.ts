@@ -12,6 +12,7 @@ export const KIND_NAMES: Record<EnemyKind, [string, string]> = {
   beetle: ['Beetle', 'Beetles'], wasp: ['Wasp', 'Wasps'], snapper: ['Snapper', 'Snappers'],
   cinder: ['Cinder', 'Cinders'], stoker: ['Stoker', 'Stokers'], hammerer: ['Hammerer', 'Hammerers'],
   thug: ['Thug', 'Thugs'], drone: ['Drone', 'Drones'], bouncer: ['Bouncer', 'Bouncers'],
+  scarabs: ['Swarm of scarabs', 'Swarms of scarabs'], mummy: ['Mummy', 'Mummies'], statue: ['Statue', 'Statues'],
   queen: ['Hive Queen', 'Hive Queens'], commander: ['Commander', 'Commanders'], warden: ['Warden', 'Wardens'], twin: ['Twin', 'Twins'], foreman: ['Foreman', 'Foremen'],
 };
 const TOOL_NAMES: Record<(typeof TOOLS)[number], string> = { sword: 'Sword', dagger: 'Dagger', axe: 'Battle axe', handgun: 'Handgun', shotgun: 'Shotgun', grenade: 'Grenades and dynamite', barrel: 'Barrels', shove: 'Shoves', hazard: 'Hazards', other: 'Other enemies' };

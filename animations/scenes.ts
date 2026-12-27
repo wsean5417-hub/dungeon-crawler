@@ -24,7 +24,7 @@ interface Setting {
   foes: Foe[];
   crates?: Crate[];
 }
-const LOOKS: Record<WorldId, [number, number, number]> = { station: [0, 0, 0], pirate: [0, 0, 0], mine: [0, 0, 0], castle: [0, 0, 0], jungle: [0, 0, 0], volcano: [0, 0, 0], neon: [0, 0, 0] };
+const LOOKS: Record<WorldId, [number, number, number]> = { station: [0, 0, 0], pirate: [0, 0, 0], mine: [0, 0, 0], castle: [0, 0, 0], jungle: [0, 0, 0], volcano: [0, 0, 0], neon: [0, 0, 0], tomb: [0, 0, 0] };
 const CRATES: Crate[] = [{ x: 1, y: 1 }, { x: 8, y: 6 }, { x: 8, y: 1, tall: true }, { x: 2, y: 6 }];
 
 function room({ world = 'station', me = { x: 3, y: 4 }, melee = 'sword', gun = 'handgun', foes, crates = [] }: Setting): Pick<Scene, 'look' | 'state'> {

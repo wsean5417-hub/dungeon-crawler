@@ -190,6 +190,21 @@ const STYLES: Record<WorldId, Style> = {
       p.over('#ffe3f3', 0.8, { hollow: true });
     },
   },
+  /** Cut into the stone in a painted field. Most of the red has gone, and some of the blue in the cut. */
+  tomb: {
+    roughness: 0.9,
+    draw: (p) => {
+      p.over('rgba(150,58,30,.55)', 6.4, { blur: 7 });
+      p.over('rgba(236,206,150,.9)', 3.7, { x: 0.3, y: 0.36 });
+      p.over('rgba(168,126,66,.95)', 3.7);
+      p.over('#1c1109', 3, { x: -0.06, y: -0.06 });
+      p.over('#23607c', 2, { x: 0.18, y: 0.2 });
+      p.only('inside');
+      p.specks(420, 8, () => (p.luck() < 0.6 ? `rgba(166,126,74,${0.4 + p.luck() * 0.5})` : `rgba(30,18,10,${p.luck() * 0.6})`));
+      p.only('away');
+      p.specks(150, 5, () => 'rgba(0,0,0,.85)');
+    },
+  },
 };
 
 const made = new Map<string, Mark>();

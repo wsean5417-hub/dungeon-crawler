@@ -34,6 +34,7 @@ import { dice } from '../engine/random';
 import type { FloorKind, FloorTile, Vec } from '../engine/types';
 import { Air } from './air';
 import { cloudTexture, flameGeometry, flameMaterial, stepsFor } from './flame';
+import { Quicksand } from './quicksand';
 import { NOISE, spot } from './real';
 
 const TILES = GRID_W * GRID_H;
@@ -52,7 +53,7 @@ const corner = new Vector3();
 const shade = new Color();
 const some = (much: number) => (Math.random() * 2 - 1) * much;
 
-type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost' | 'acid' | 'dirt' | 'shell' | 'yolk' | 'brass' | 'gore' | 'ichor';
+type SpeckKind = 'spark' | 'ash' | 'drop' | 'chip' | 'frost' | 'acid' | 'dirt' | 'shell' | 'yolk' | 'brass' | 'gore' | 'ichor' | 'sand' | 'dust';
 /** Colour, how solid, size in tiles, seconds it lasts, how hard it falls, and how much the air carries it. */
 const SPECK: Record<SpeckKind, { color: [number, number, number]; solid: number; size: number; life: number; falls: number; drifts: number }> = {
   spark: { color: [2.6, 0.62, 0.06], solid: 0, size: 0.045, life: 1.5, falls: -0.5, drifts: 0.9 },
@@ -66,6 +67,8 @@ const SPECK: Record<SpeckKind, { color: [number, number, number]; solid: number;
   brass: { color: [0.95, 0.62, 0.2], solid: 1, size: 0.035, life: 1.6, falls: 7, drifts: 0 },
   gore: { color: [0.2, 0.008, 0.006], solid: 1, size: 0.05, life: 1.3, falls: 7, drifts: 0 },
   ichor: { color: [0.2, 0.26, 0.03], solid: 1, size: 0.055, life: 1.4, falls: 7, drifts: 0 },
+  sand: { color: [0.42, 0.28, 0.13], solid: 0.95, size: 0.04, life: 0.9, falls: 6, drifts: 0 },
+  dust: { color: [0.34, 0.27, 0.18], solid: 0.7, size: 0.045, life: 1.6, falls: 1.2, drifts: 0.6 },
   frost: { color: [1.1, 1.5, 1.8], solid: 0.1, size: 0.035, life: 2.4, falls: 0.1, drifts: 0.8 },
 };
 
@@ -92,6 +95,7 @@ export class Effects {
   private readonly blasted: InstancedMesh;
   private readonly blasts = new Map<number, { x: number; y: number; at: number }>();
   private readonly edge = { value: new Vector2() };
+  private readonly sands = new Quicksand(this.edge);
   private readonly glow: InstancedMesh;
   private readonly fires: InstancedMesh;
   private readonly blaze = new PointLight(0xff7a2a, 0, 5, 1.6);
@@ -161,11 +165,11 @@ export class Effects {
     };
 
     // What lies flat on the floor is drawn in this order, then flames, then smoke, whichever way the camera looks.
-    [this.blasted, this.scorch, this.pools, this.glow].forEach((m, i) => (m.renderOrder = 2 + i * 0.1));
+    [this.sands.mesh, this.blasted, this.scorch, this.pools, this.glow].forEach((m, i) => (m.renderOrder = 2 + i * 0.1));
     this.fires.renderOrder = 10;
     this.smoke.renderOrder = 11;
     this.specks.renderOrder = 12;
-    this.group.add(this.pools, this.blasted, this.scorch, this.glow, this.fires, this.blaze, this.smoke, this.specks);
+    this.group.add(this.sands.mesh, this.pools, this.blasted, this.scorch, this.glow, this.fires, this.blaze, this.smoke, this.specks);
   }
 
   /** What is on the floor and stays there. */
@@ -222,10 +226,11 @@ export class Effects {
     this.fresh = false;
     for (const [i, b] of this.burnt) if (b.out === Infinity && this.kinds.get(i) !== 'fire') b.out = this.time.value;
 
+    this.sands.set(floor);
     const { pools } = this;
     pools.count = 0;
     for (const { x, y, kind } of floor) {
-      if (kind === 'fire') continue;
+      if (kind === 'fire' || kind === 'sand') continue;
       this.icy.setX(pools.count, kind === 'ice' ? 1 : 0);
       pools.setMatrixAt(pools.count, matrix.makeTranslation(x + 0.5, 0.009, y + 0.5));
       pools.setColorAt(pools.count++, POOL[kind]);
@@ -406,7 +411,7 @@ export class Effects {
   }
 
   /** Bits thrown one way, in a cone: blood, sparks off armour, an empty cartridge. In places, not tiles. */
-  spray(kind: 'gore' | 'ichor' | 'spark' | 'brass' | 'dirt' | 'acid' | 'chip' | 'ash', count: number, x: number, up: number, z: number, dx: number, dy: number, dz: number, spread = 0.5, life = 1): void {
+  spray(kind: 'gore' | 'ichor' | 'spark' | 'brass' | 'dirt' | 'acid' | 'chip' | 'ash' | 'sand' | 'dust', count: number, x: number, up: number, z: number, dx: number, dy: number, dz: number, spread = 0.5, life = 1): void {
     if (this.still) return;
     for (let i = 0; i < count; i++) {
       const fast = 0.4 + Math.random() * 0.8;
@@ -417,6 +422,14 @@ export class Effects {
   /** A puff of smoke or dust just there. */
   puff(x: number, up: number, z: number, wide: number, smoke: number, warmth = 0): void {
     if (!this.still) this.air.puff(x, up, z, wide, { smoke, warmth });
+  }
+
+  /** The sand has hold of somebody: it turns faster, and flies up round their legs. In places. */
+  swallow(x: number, z: number): void {
+    if (this.still) return;
+    this.sands.churn();
+    this.throwUp('sand', 26, x, 0.05, z, 1.5, 1.9);
+    for (let i = 0; i < 3; i++) this.air.puff(x + some(0.3), 0.1, z + some(0.3), 0.35, { smoke: 0.16 });
   }
 
   /** Metal hits something hard and bounces off. */
@@ -439,6 +452,7 @@ export class Effects {
     const dt = gap > 0.25 || gap < 0 ? 1 / 60 : gap;
     this.last = now;
     this.time.value += dt;
+    this.sands.tick(dt);
     this.raging = [];
     for (const m of movers) {
       this.passBy(m, dt);
@@ -509,6 +523,9 @@ export class Effects {
         if (Math.random() < 0.05) this.ripple(x + 0.5 + some(0.4), y + 0.5 + some(0.4), 0.5);
         if (Math.random() < 0.06) this.speck('acid', x + 0.5 + some(0.4), 0.03, y + 0.5 + some(0.4), some(0.2), 0.9 + Math.random() * 0.6, some(0.2));
         if (Math.random() < 0.2) air.puff(x + 0.5 + some(0.3), 0.12, y + 0.5 + some(0.3), 0.3, { mist: 0.05, warmth: 0.05 });
+      } else if (kind === 'sand') {
+        // Grains jump on their way in.
+        if (Math.random() < 0.035) this.speck('sand', x + 0.5 + some(0.45), 0.03, y + 0.5 + some(0.45), some(0.25), 0.5 + Math.random() * 0.5, some(0.25), 0.6);
       } else if (kind === 'water' && Math.random() < 0.012) this.ripple(x + 0.5 + some(0.4), y + 0.5 + some(0.4), 0.45);
     }
   }
@@ -543,6 +560,8 @@ export class Effects {
       for (let i = 0; i < 4; i++) this.speck('chip', x + some(0.2), 0.04, y + some(0.2), ux * 0.9 + some(0.9), 0.8 + Math.random() * 1.2, uy * 0.9 + some(0.9));
       for (let i = 0; i < 4; i++) this.speck('frost', x + some(0.3), 0.15 + Math.random() * 0.3, y + some(0.3), ux * 0.4 + some(0.4), 0.3 + some(0.3), uy * 0.4 + some(0.4));
       air.puff(x, 0.15, y, 0.45, { mist: 0.17, warmth: -0.05 });
+    } else if (kind === 'sand') {
+      for (let i = 0; i < 7; i++) this.speck('sand', x + some(0.2), 0.05, y + some(0.2), -ux * 0.7 + some(0.8), 0.9 + Math.random() * 1.1, -uy * 0.7 + some(0.8));
     } else if (kind === 'fire') {
       for (let i = 0; i < 8; i++) this.speck('spark', x + some(0.25), 0.2, y + some(0.25), ux + some(0.9), 1.3 + Math.random() * 1.4, uy + some(0.9));
     } else if (this.burnt.has(Math.floor(y) * GRID_W + Math.floor(x)) || [...this.blasts.values()].some((b) => Math.abs(x - b.x - 0.5) < 1.5 && Math.abs(y - b.y - 0.5) < 1.5)) {

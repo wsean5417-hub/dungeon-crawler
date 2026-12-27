@@ -38,6 +38,7 @@ const ELSEWHERE: Record<Exclude<WorldId, 'station'>, Record<Exclude<RoomKind, 'b
   jungle: { plain: 'Overgrown court', quiet: 'Sleeping garden', medbay: 'Herb garden', store: 'Offering room', nest: 'Beetle nest', guards: 'Wasp nest', lair: 'Snapper pit', crates: 'Stone works', mirrors: 'Sun temple', ice: 'Slippery ruins', circuit: 'Stepping stones', lamps: 'Firefly shrine' },
   volcano: { plain: 'Furnace room', quiet: 'Cooling room', medbay: 'Burns ward', store: 'Fuel store', nest: 'Ember pit', guards: "Stokers' room", lair: 'Anvil hall', crates: 'Foundry', mirrors: 'Glassworks', ice: 'Glass lake', circuit: 'Ember path', lamps: 'Beacon hall' },
   neon: { plain: 'Dance floor', quiet: 'Chill-out room', medbay: 'First aid post', store: 'Bar cellar', nest: 'Back alley', guards: 'Drone bay', lair: 'VIP lounge', crates: 'Loading dock', mirrors: 'Light show', ice: 'Ice bar', circuit: 'Light-up floor', lamps: 'Sign workshop' },
+  tomb: { plain: 'Hall of pillars', quiet: 'Moonlit court', medbay: "Embalmer's room", store: 'Jar cellar', nest: 'Scarab nest', guards: 'Burial chamber', lair: 'Statue hall', crates: 'Unfinished tomb', mirrors: 'Shafts of light', ice: 'Polished hall', circuit: 'Path of the sun', lamps: 'Hall of braziers' },
 };
 export const roomName = (world: WorldId, kind: RoomKind) => (world === 'station' || kind === 'boss' ? ROOM_NAMES[kind] : ELSEWHERE[world][kind]);
 

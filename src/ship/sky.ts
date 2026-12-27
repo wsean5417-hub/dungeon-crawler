@@ -14,6 +14,8 @@ interface Orb {
   air: string;
   much: [cloud: number, cracks: number, lights: number, waves: number];
   glow: string;
+  /** How much of it is covered in long dunes. */
+  dunes?: number;
   /** The light of it aboard: from outside, and the lamps. */
   sun: string;
   lamp: string;
@@ -26,6 +28,8 @@ export const ORBS: Record<WorldId, Orb> = {
   jungle: { low: '#06180a', high: '#2f6a22', cloud: '#e0f0dc', air: '#8fe8a0', much: [0.6, 0, 0, 0.3], glow: '#c8ff7a', sun: '#e2ffd6', lamp: '#ffdca0' },
   volcano: { low: '#0c0706', high: '#3a221a', cloud: '#5a4038', air: '#ff7a3a', much: [0.45, 1, 0, 0], glow: '#ff5a14', sun: '#ffd0a8', lamp: '#ff9a50' },
   neon: { low: '#07060f', high: '#1c1530', cloud: '#6a4a90', air: '#e05aff', much: [0.3, 0, 1, 0], glow: '#ff5ad0', sun: '#d9c4ff', lamp: '#ff9ad8' },
+  // Long ridges of sand from pole to pole.
+  tomb: { low: '#4a2c14', high: '#c08a4c', cloud: '#e6cda0', air: '#ffcf8a', much: [0.14, 0, 0, 0], glow: '#ffb860', sun: '#ffe9c4', lamp: '#ffc07a', dunes: 1 },
 };
 
 export class Sky {
@@ -54,15 +58,23 @@ void main() {
 }` }));
     stars.renderOrder = -3;
     this.orb = new Mesh(new SphereGeometry(1, 96, 64), new ShaderMaterial({
-      uniforms: { time: this.time, low: { value: new Color() }, high: { value: new Color() }, cloud: { value: new Color() }, air: { value: new Color() }, glow: { value: new Color() }, much: { value: [0, 0, 0, 0] } },
+      uniforms: { time: this.time, low: { value: new Color() }, high: { value: new Color() }, cloud: { value: new Color() }, air: { value: new Color() }, glow: { value: new Color() }, much: { value: [0, 0, 0, 0] }, dunes: { value: 0 } },
       vertexShader: 'varying vec3 at, out_, see; void main() { at = position; out_ = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); see = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform float time; uniform vec3 low, high, cloud, air, glow; uniform vec4 much; varying vec3 at, out_, see; ${NOISE}
+      fragmentShader: `uniform float time, dunes; uniform vec3 low, high, cloud, air, glow; uniform vec4 much; varying vec3 at, out_, see; ${NOISE}
 float rough(vec3 p) { return noise3(p) * .5 + noise3(p * 2.1 + 5.) * .25 + noise3(p * 4.3 + 11.) * .13 + noise3(p * 8.7 + 2.) * .08 + noise3(p * 17. + 7.) * .04; }
 void main() {
   vec3 n = normalize(out_);
   float day = smoothstep(-.25, .75, dot(n, normalize(vec3(-.35, .75, .55))));
   float land = rough(at * 7.);
   vec3 c = mix(low, high, smoothstep(.32, .68, land));
+  if (dunes > 0.) {
+    vec3 q = at + (vec3(noise3(at * 4.), noise3(at * 4. + 5.), noise3(at * 4. + 9.)) - .5) * .5;
+    float crest = fract(q.y * 15. + noise3(at * 6. + 2.) * 2.4);
+    float ridge = crest < .78 ? crest / .78 : (1. - crest) / .22;
+    float fine = .5 + .5 * sin((q.y + q.x * .35) * 190. + noise3(at * 24.) * 7.);
+    float bare = smoothstep(.62, .5, land);
+    c *= mix(1., .45 + .8 * ridge + .16 * fine, bare * dunes);
+  }
   c += much.w * high * .5 * smoothstep(.72, .9, noise3(at * 90. + vec3(time * .3, 0., time * .2)));
   c *= .16 + .95 * day;
   float vein = abs(noise3(at * 13. + 3.) - .5) + abs(noise3(at * 31. + 1.) - .5) * .45;

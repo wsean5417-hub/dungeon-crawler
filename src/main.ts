@@ -1099,6 +1099,7 @@ const BARRELS = {
   ice: 'ice, which is slow to cross',
   water: 'water, which puts out fire',
   acid: 'acid, which damages anyone who steps in it',
+  sand: 'quicksand, which is slow to cross and pulls everyone in it towards its middle',
 };
 /** Nothing burns once the room is clear. */
 const spills = (b: Barrel) => b.leaves !== 'fire' || state?.status !== 'exploring';
