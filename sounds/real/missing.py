@@ -238,7 +238,7 @@ brk = 'v:BrakeDrum1_Hammer_v2_rr1_Mid.wav'
 sound('bosses', 'warden-entrance', 'sting',  # "Three tolls, deeper and beefier"
   Three_deep_tolls=lambda: mix(*toll(0, -2), *toll(.85, -1), *toll(1.7, 0, -2, 2.6), verb=.3, size=1.8, hp=25),
   Iron_bell_and_drum=lambda: mix(*[l for i, t in enumerate((0, .9, 1.8)) for l in (T(brk, at=t, semi=-12), T('v:gong_f.wav', 0, 2.0, at=t, semi=-7, g=-8, fo=1.0), T('v:bdrum_ff_rr1.wav', at=t, g=-3))], verb=.35, size=1.8, hp=25, end=5.0, fo=1.5),
-  Locked_gate_tolls=lambda: mix(T('w:X_21', .67, .86, semi=-16, g=-5), *slam(.05, -3), *toll(.5, -1, -3), *toll(1.4, -1, -3), *toll(2.3, 0, -5, 2.6), verb=.3, size=1.8, hp=25))
+  Locked_gate_tolls=lambda: mix(T('w:X_21', .67, .86, semi=-16, g=-5), *slam(.05, -3), *toll(.5, -1, -3), *toll(1.4, -1, -3), *toll(2.3, 0, -5, 2.6), verb=.3, size=1.8, hp=25, end=5.5, fo=1.5))
 sound('bosses', 'warden-attack', 'big',
   Shield_bash=lambda: mix(T(WHOOSH[1], 0, .35, semi=-8, g=-6), *slam(.16), T(M + 'FGHTImpt_PunchHardest_OS_01', .05, .4, at=.16, g=-2, semi=-4), T(EFFORT[1], semi=-8, g=-8), verb=.2, hp=28),
   Wall_of_iron=lambda: mix(T(TROLL('Effort'), 0, .5, g=-8, semi=-3), T('f:metal-boom-209772', .04, .9, at=.14, semi=-3), H('g:hardware-metal-slam-01', at=.14, semi=-5, g=-3), low(85, 30, .6, at=.14), verb=.25, hp=28),
