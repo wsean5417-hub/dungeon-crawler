@@ -2,10 +2,10 @@ import { expect, it } from 'vitest';
 import { CLUMSY, STYLES, wins } from './player';
 
 /**
- * Over hundreds of games the best styles win about 90%. These 60 are luckier than most, so the limit
+ * Over hundreds of games the best styles win about 95%, and the first 60 are luckier than most, so the limit
  * only catches a fight that has become a near certainty.
  */
-const GAMES = 60;
+const GAMES = 120;
 
 /** Checks every second style, so that two files can share the work and run side by side. */
 export const notASureWin = (half: 0 | 1) =>

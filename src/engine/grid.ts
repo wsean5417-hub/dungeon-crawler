@@ -219,5 +219,8 @@ export function inCover(crates: Uint8Array, shooter: Vec, target: Vec): boolean 
   // At point-blank range nothing fits between the two.
   if (Math.abs(dx) + Math.abs(dy) < 2) return false;
   if (dx !== 0 && Math.abs(dx) >= Math.abs(dy) && crateAt(target.x + Math.sign(dx), target.y)) return true;
-  return dy !== 0 && Math.abs(dy) >= Math.abs(dx) && crateAt(target.x, target.y + Math.sign(dy));
+  if (dy !== 0 && Math.abs(dy) >= Math.abs(dx) && crateAt(target.x, target.y + Math.sign(dy))) return true;
+  // One at the corner, as long as the shot goes over the middle of it and does not just clip it.
+  const past = Math.abs(Math.abs(dx) - Math.abs(dy)) / Math.hypot(dx, dy);
+  return dx !== 0 && dy !== 0 && past < 0.4 && crateAt(target.x + Math.sign(dx), target.y + Math.sign(dy));
 }

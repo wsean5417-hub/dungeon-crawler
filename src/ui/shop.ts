@@ -129,9 +129,9 @@ export class Shop {
     const { name, about, max } = UPGRADES[id];
     const has = p.upgrades[id] ?? 0;
     const why = cannotBuy(p, id);
-    const b = this.button(`buy-${id}`, why === 'Not enough XP' ? 'Buy' : (why ?? 'Buy'), () => this.set(buy(this.profile, id), `buy-${id}`));
+    const b = this.button(`buy-${id}`, why && why !== 'Not enough XP' ? why : `${upgradePrice(p.upgrades)} XP`, () => this.set(buy(this.profile, id), `buy-${id}`));
     b.disabled = why !== null;
-    b.setAttribute('aria-label', `${name}: ${why ?? `buy for ${upgradePrice(p.upgrades)} XP`}`);
+    b.setAttribute('aria-label', `${name}: ${why === 'Not enough XP' ? `${upgradePrice(p.upgrades)} XP, not enough` : (why ?? `buy for ${upgradePrice(p.upgrades)} XP`)}`);
     return this.row(name, about, b, [has, max]);
   }
 }

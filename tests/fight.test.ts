@@ -969,6 +969,16 @@ describe('cover', () => {
     expect(inCover(crates, { x: 2, y: 1 }, { x: 5, y: 0 })).toBe(true);
   });
 
+  it('counts a crate at the corner for both sides, if the shot goes over it', () => {
+    const s = arena([3, 3], [['trooper', 1, 1]], [[2, 2]]);
+    expect(previewAttack(s, s.players[0]!, s.enemies[0]!, 'gun')).toMatchObject({ damage: 2, cover: true });
+    const crates = cratesOnly(s);
+    const from = (x: number, y: number) => inCover(crates, { x, y }, { x: 3, y: 3 });
+    expect([from(1, 1), from(0, 0), from(0, 1)]).toEqual([true, true, true]);
+    // Past the side of it, from behind, and right beside.
+    expect([from(3, 0), from(0, 3), from(0, 2), from(5, 5), from(2, 3)]).toEqual([false, false, false, false, false]);
+  });
+
   it('stacks with defending', () => {
     const s = arena([1, 0], [['trooper', 7, 0]], [[2, 0]]);
     const hp = (a: FightState) => ok(a, { type: 'end' }).state.players[0]!.hp;
