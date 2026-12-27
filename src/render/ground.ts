@@ -445,12 +445,12 @@ function joints(share: number, w: number, h: number, roll: Roll): { sides: Uint8
   return { sides, plate };
 }
 
-/** Makes the floor of a room. `all` lays one of each kind side by side, to look at. */
-export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: Plan, seed: number, all = false): Mesh<PlaneGeometry, MeshStandardMaterial> {
+/** Makes the floor of a room. `all` lays one of each kind side by side, to look at. `own` is for a floor that stays while rooms come and go. */
+export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: Plan, seed: number, all = false, own = false): Mesh<PlaneGeometry, MeshStandardMaterial> {
   const { w, h } = plan;
   const roll = dice(mix(seed, 55));
-  const material = materials.length < 2 ? new GroundMaterial() : materials.shift()!;
-  materials.push(material);
+  const material = own || materials.length < 2 ? new GroundMaterial() : materials.shift()!;
+  if (!own) materials.push(material);
 
   // Which pictures there have to be.
   const layers: { floor: Floor; version: number }[] = [];
@@ -485,7 +485,8 @@ export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: P
   }
 
   // What every tile looks like, for each of the floors.
-  const cells = new Float32Array(GRID_W * GRID_H * MOST * 4);
+  const row = Math.max(GRID_W, w);
+  const cells = new Float32Array(row * GRID_H * MOST * 4);
   const tint = new Color();
   const fill1 = (n: number, floorAt: (x: number, y: number) => Floor) => {
     const share = floorAt(0, 0).plates ?? 0;
@@ -497,7 +498,7 @@ export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: P
       const state = STATES[roll(STATES.length)]!;
       const layer = first.get(floor)! + (seamless(floor) || many < 2 ? 0 : state < many ? state : CLEAN);
       const turn = floor.fixed || seamless(floor) ? 0 : roll(8);
-      const at = ((n * GRID_H + y) * GRID_W + x) * 4;
+      const at = ((n * GRID_H + y) * row + x) * 4;
       tint.setScalar(seamless(floor) ? 1 : tones[plate[y * w + x]!]!);
       if (floor.tint) tint.set(floor.tint(x, y));
       tint.toArray(cells, at);
@@ -510,7 +511,7 @@ export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: P
   const shown = (x: number, y: number) => floors[(Math.floor((y * rows) / h) * columns + Math.floor(x / 2)) % floors.length]!;
   if (all) fill1(0, shown);
   else coats.forEach(({ floor }, i) => fill1(i, () => floor));
-  const cellMap = new DataTexture(cells, GRID_W, GRID_H * MOST, RGBAFormat, FloatType);
+  const cellMap = new DataTexture(cells, row, GRID_H * MOST, RGBAFormat, FloatType);
   cellMap.magFilter = cellMap.minFilter = NearestFilter;
   cellMap.needsUpdate = true;
 
