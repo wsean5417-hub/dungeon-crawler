@@ -102,7 +102,7 @@ The user on 27 December, about the pictures on "Main menu ideas" (artifact `2776
   - **Armoury:** what the shop does now, by the racks: weapons and upgrades, bought and picked. What you hold changes on you.
   - **Friends, Settings:** as above. Settings has what there is now: sound, animations, less motion, the testing switches.
 - **Lettering as in 5:** a wide film title, and the choices in one row along the bottom with a line under the one that is on. **Look as in 12:** projected on the visor, glowing a little, bent slightly at the sides, the edge of the helmet round the picture, small readouts (health, weapon, XP, best world).
-- **Style as in 13:** lettering, colours, the light in the ship and what is outside the window follow the world your run is in, or the last one reached. All seven. Always easy to read.
+- **Style as in 13, but only the ship:** its light and what is outside the window follow the world your run is in, or the last one reached. All seven. The lettering and colours on the visor stay the same everywhere, since the user later leaned to one look for the whole game (see the fight screen). Always easy to read.
 - **Phones:** upright the choices stack, big enough to press. No less than 30 frames a second on the phone settings, or a simpler set. Less motion: no walking about, straight to the place.
 - **Also:** keyboard and screen readers work as now. A saved run, the first start with no XP, and testing buttons all still have their place. Only free fonts that may go into a game sold on Steam, packed with the game.
 - Goes on the test link only, with the old start screen behind a testing switch until the user has chosen. Check on a computer, phone upright and sideways, in all seven styles.
