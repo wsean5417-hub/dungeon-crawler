@@ -1272,6 +1272,8 @@ export interface Joints {
 export const jointsOf = (r: Rig, sk: Skeleton): Partial<Record<Side, Joints>> => (r.rigged.value && !sk.beast ? r.joints(sk) : {});
 
 export const skeletonOf = (g: BufferGeometry): Skeleton | null => (g.userData.skeleton as Skeleton | undefined) ?? null;
+/** Where the middle of a fist is. */
+export const fistOf = (n: Numbers, side: 'R' | 'L'): [number, number, number] => [n[AT[side]]!, n[AT[side] + 1]!, n[AT[side] + 2]!];
 /** What each hand held is 0: there, 1: gone, 2: on the chest. */
 export const emptied = (n: Numbers): [R: number, L: number] => [n[AT.empty]!, n[AT.empty + 1]!];
 /** How far forwards, up and aside all of it has gone. */

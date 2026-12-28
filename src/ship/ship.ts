@@ -10,7 +10,7 @@ import type { WorldId } from '../engine/worlds';
 import { forge, realMaterial, realWeapon, spot } from '../render/real';
 import { groundOf } from '../render/ground';
 import { THEMES } from '../render/theme';
-import { type Kit, puzzleFor } from './acts';
+import { type Kit, puzzledBy } from './acts';
 import { Armoury, type Piece } from './arms';
 import { Mate } from './mate';
 import { DECKS, type Errand, floorAt, type PlaceId } from './plan';
@@ -253,10 +253,11 @@ export class Ship {
   /** An arm brings it. If it is new, nobody has shown you which way up it goes. */
   async bring(what: Piece, kit: Kit, owned: ReadonlySet<Piece>, fresh: boolean): Promise<void> {
     if (this.still || this.me.walking || this.shot !== 'armoury') return this.equip(kit, owned);
-    await this.armoury.bring(what, (ms) => this.wait(ms), () => {
+    await this.armoury.bring(what, (ms) => this.wait(ms), (side) => this.me.lend(side), () => {
       this.me.carry(kit);
       this.armoury.stock(kit, owned);
-      if (fresh) this.me.play(puzzleFor(what === 'grenade' ? 'grenades' : what));
+      // The arms have already made enough of a grenade.
+      if (fresh && what !== 'grenade') this.me.play(puzzledBy(what));
     });
   }
   /** What lies in front of you on the bench. `fitted` is for a new upgrade. */
@@ -272,7 +273,7 @@ export class Ship {
       desk.thing.geometry.computeBoundingBox();
       const { min, max } = desk.thing.geometry.boundingBox!;
       desk.thing.userData.middle = weapon ? -(min.x + max.x) / 2 : 0;
-      desk.thing.userData.size = weapon ? Math.min(1, 0.56 / (max.x - min.x)) : 1;
+      desk.thing.userData.size = weapon ? Math.min(1, 0.92 / (max.x - min.x)) : 1;
     }
     if (fitted) desk.lit = 1;
   }
@@ -394,7 +395,7 @@ export class Ship {
     // Every now and then one hand runs along it. Nothing leaves the bench.
     const k = this.still || busy ? 0 : Math.max(0, Math.sin(t * 0.55)) ** 4;
     desk.thing.scale.setScalar(size);
-    desk.thing.position.set(middle * size, 0.03 + drop * 0.25, 0.02);
+    desk.thing.position.set(middle * size, 0.03 + drop * 0.25, size * (desk.thing.geometry.boundingBox!.max.x - desk.thing.geometry.boundingBox!.min.x) > 0.7 ? 0.09 : 0.02);
     desk.thing.rotation.z = 0;
     const [right, left] = desk.hands as [Mesh, Mesh];
     right.position.set(0.24 - busy * 0.08 - k * 0.09, 0.035 + Math.abs(Math.sin(t * 22)) * 0.02 * busy, 0.14);

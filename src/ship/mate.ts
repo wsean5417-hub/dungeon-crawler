@@ -1,11 +1,12 @@
 /** Somebody aboard. Goes where they are told, and finds something to do when nobody tells them anything. */
-import { type BufferGeometry, Matrix4, Mesh, Object3D, type Material } from 'three';
+import { type BufferGeometry, Matrix4, Mesh, Object3D, Quaternion, type Material, Vector3 } from 'three';
 import { PLAYER_BUILD } from '../render/body';
 import { Pose } from '../render/pose';
 import { realUnit, realWeapon } from '../render/real';
-import { between, emptied, gone, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
-import { type Act, ARMED, ARMS_OUT, BACK_L, BACK_R, type Beat, BUSY, draw, EASY, HOLSTER, idles, type Kit, SEATS, SHOWS, watch } from './acts';
-import { type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, type Spot, stairsAt, wayTo } from './plan';
+import { between, emptied, fistOf, gone, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
+import { type Act, ARMED, ARMS_OUT, BACK_L, BACK_R, type Beat, BUSY, carried, draw, DROPPED, EASY, FLIP, type Hands, HOLSTER, idles, type Kit, layDown, leansAt, leant, longOnes, pickUp, pull, putBack, SEATS, SHOWS, watch } from './acts';
+import { grenadesOnBelt, holster } from './set';
+import { type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, type Spot, curved, stairsAt, wayTo } from './plan';
 
 /** Tiles a second, just strolling. */
 const STROLL = 1.25;
@@ -20,6 +21,10 @@ interface Foot {
   goal?: Print;
   up: boolean;
 }
+/** Weapons on the back or hip, in the hands, or leaning against a seat. */
+type Load = 'slung' | 'held' | 'laid';
+/** On the way from one of these to another. The hands change over at `flip`. */
+interface Move { beats: Beat[]; since: number; flip: number; from: Load; to: Load }
 export class Mate {
   readonly body = new Object3D();
   readonly shadow: Mesh;
@@ -29,6 +34,16 @@ export class Mate {
   /** What each hand holds, for while it is put away, and where that is as seen from the thigh or the chest. */
   private readonly worn: Record<'R' | 'L', { mesh: Mesh; bone: number; at: Matrix4 }>;
   private wornOn: BufferGeometry | null = null;
+  /** Where they lean while somebody sits, as seen from the body. */
+  private readonly laid = { R: new Matrix4(), L: new Matrix4(), gripR: new Matrix4(), gripL: new Matrix4(), on: '' };
+  private readonly holster: Mesh;
+  private readonly pouch: Mesh;
+  private load: Load = 'slung';
+  /** Which hands are full while the load is held or on its way. */
+  private full: Hands = [false, false];
+  private move: Move | null = null;
+  /** A hand whose weapon is with one of the robot arms. */
+  private readonly lent = { R: false, L: false };
   /** How much of the way these steps are those of a staircase, from 0 to 1. */
   private steep = 0;
   /** Seconds since the last picture. */
@@ -79,12 +94,14 @@ export class Mate {
     this.grenade.visible = false;
     const put = () => { const mesh = new Mesh(realWeapon('handgun'), undefined); mesh.matrixAutoUpdate = mesh.visible = false; return { mesh, bone: 1, at: new Matrix4() }; };
     this.worn = { R: put(), L: put() };
-    this.body.add(this.model, this.grenade, this.worn.R.mesh, this.worn.L.mesh);
+    [this.holster, this.pouch] = [new Mesh(holster(), undefined), new Mesh(grenadesOnBelt(), undefined)];
+    this.holster.matrixAutoUpdate = this.pouch.matrixAutoUpdate = false;
+    this.body.add(this.model, this.grenade, this.worn.R.mesh, this.worn.L.mesh, this.holster, this.pouch);
     this.put();
   }
   /** Its look, for what a hand holds. */
   set solid(m: Material) {
-    this.grenade.material = this.worn.R.mesh.material = this.worn.L.mesh.material = m;
+    this.grenade.material = this.holster.material = this.pouch.material = this.worn.R.mesh.material = this.worn.L.mesh.material = m;
   }
   get walking(): boolean {
     return this.path.length > 0;
@@ -93,7 +110,12 @@ export class Mate {
     return this.kit;
   }
 
+  /** One of the arms takes what is in that hand. It is full again as soon as something else is given. */
+  lend(side: 'R' | 'L'): void {
+    if (this.hold === ARMS_OUT) this.lent[side] = true;
+  }
   carry(kit: Kit): void {
+    this.lent.R = this.lent.L = false;
     if (kit.melee !== this.kit.melee || kit.gun !== this.kit.gun) {
       this.model.geometry = realUnit('player', kit.melee, kit.gun);
       // Its joints may be elsewhere.
@@ -110,9 +132,21 @@ export class Mate {
     this.place = placeFor(errand, taken, this.dice, this.place);
     // Off with one foot, and small steps at first.
     if (!this.path.length) [this.stride, this.long] = [0, 0.5];
-    this.path = wayTo(this, this.place);
+    this.path = curved(this, this.yaw, wayTo(this, this.place), placeOf(this.place).yaw);
+    this.pace = 0.35;
+    this.ahead = null;
     const long = lengthOf(this, this.path);
     this.speed = quick ? Math.max(2.4, long / 2) : STROLL;
+    // Whatever is in the hands goes back first, also in the middle of something.
+    if (this.move) {
+      this.load = this.move.since < this.move.flip ? this.move.from : this.move.to;
+      this.move = null;
+    } else if (this.load === 'slung' && this.shown) {
+      const [r, l] = emptied(this.shown);
+      this.full = [r === 0, l === 0];
+      if (r === 0 || l === 0) this.load = 'held';
+    }
+    this.lent.R = this.lent.L = false;
     this.begin(null);
     this.hold = null;
     this.waits = 0;
@@ -131,9 +165,14 @@ export class Mate {
     this.chair = null;
     this.settle();
     this.sat = this.chair ? 1 : 0;
+    this.move = null;
+    this.full = this.wants ?? [false, false];
+    this.load = !this.wants ? 'slung' : this.chair ? 'laid' : 'held';
   }
   private settle(): void {
-    this.begin(null);
+    this.begin(this.ahead?.act ?? null);
+    if (this.ahead) this.since = this.ahead.since;
+    this.ahead = null;
     if (this.errand === 'door' && !this.still) this.next = draw(this.kit);
     this.hold = this.errand === 'armoury' && this.place === 'weapons' ? ARMS_OUT : this.errand === 'door' ? ARMED : null;
     const { seat } = placeOf(this.place);
@@ -141,6 +180,81 @@ export class Mate {
     this.chair = seat && pose ? { x: seat.x - this.x, z: seat.z - this.z, pose } : null;
     for (const done of this.there.splice(0)) done();
   }
+  /** What they need in their hands where they are going: to show it, or because they cannot sit with it on the back. */
+  private get wants(): Hands | null {
+    if (this.errand === 'armoury' && this.place === 'weapons') return [true, true];
+    const long = longOnes(this.kit);
+    return this.errand === 'waiting' && leansAt(this.place) && (long[0] || long[1]) ? long : null;
+  }
+  private start(beats: Beat[], to: Load, flip = FLIP): void {
+    this.move = { beats, since: 0, flip, from: this.load, to };
+  }
+  /** Weapons from the back into the hands, down beside the seat, and all the way back. True while they are at it and have to stay as they are. */
+  private shift(dt: number): boolean {
+    const { kit, wants, move } = this;
+    if (move) {
+      move.since += dt;
+      if (move.since <= move.beats.at(-1)![0]) return !this.walking || this.sat > 0;
+      this.load = move.to;
+      this.move = null;
+    }
+    const seated = !!this.chair && this.sat === 1;
+    if (this.walking) {
+      if (seated && this.load === 'laid') this.start(pickUp(this.place0, kit, this.full), 'held', FLIP + 0.1);
+      else if (!this.chair && this.load === 'held') this.start(putBack(kit, this.full), 'slung');
+    }
+    if (!this.walking && !this.chair && !wants && this.load === 'held' && !this.move) this.start(putBack(kit, this.full), 'slung');
+    if (this.load === 'slung' && !this.move && wants && this.sat === 0 && (!this.walking || !this.chair) && lengthOf(this, this.path) < this.speed * 0.95) {
+      this.full = wants;
+      this.start(pull(kit, wants, this.errand === 'armoury' ? ARMS_OUT : carried(wants)), 'held');
+    }
+    if (!this.walking && seated && this.load === 'held') {
+      this.place0 = this.place;
+      this.start(layDown(this.place, kit, this.full), 'laid', FLIP + 0.1);
+    }
+    return !!this.move && (!this.walking || this.sat > 0);
+  }
+  /** Where a dagger is that stands on a finger, falls off it, or lies there. False while it is in the hand or on the back. */
+  private juggle({ balance }: Act, out: Matrix4): boolean {
+    const t = this.since;
+    const { from, to, falls } = balance!;
+    if (t < from || t > (falls ? DROPPED.picked : to)) return false;
+    const wobble = Math.min(1, (t - from) * 1.5) * (falls ? 1 + Math.max(0, t - to + 1) * 1.6 : 1);
+    const lean = (at: number): [number, number] => [(Math.sin(at * 2.6) * 0.09 + Math.sin(at * 5.3) * 0.05) * wobble, (Math.cos(at * 2.1) * 0.08 + Math.sin(at * 4.4 + 1) * 0.05) * wobble];
+    if (t <= to) {
+      const [a, b] = lean(t);
+      SPOT.set(...fistOf(this.shown!, 'R')).y += 0.045;
+      this.stood.copy(SPOT);
+      SPIN.setFromAxisAngle(AXIS.set(b, 0, -a).normalize(), Math.hypot(a, b)).multiply(UPWARDS);
+      // The end of the handle is where it stands.
+      SPOT.add(AXIS.set(0.11, 0, 0).applyQuaternion(SPIN));
+      this.stands.copy(SPIN);
+    } else {
+      const fall = t - to;
+      // Down on to the toe, a hop off it, and flat on the floor.
+      const [toe, end] = [0.42, 0.75];
+      if (fall < toe) {
+        const k = fall / toe;
+        SPOT.copy(this.stood).lerp(AXIS.set(0.2, 0.2, -0.12), k).setY(this.stood.y + 0.1 + (0.2 - this.stood.y - 0.1) * k * k);
+      } else {
+        const k = Math.min(1, (fall - toe) / (end - toe));
+        SPOT.set(0.2 + 0.22 * k, 0.2 + (0.05 - 0.2) * k + Math.sin(k * Math.PI) * 0.1, -0.12 - 0.18 * k);
+      }
+      const k = Math.min(1, fall / end);
+      FLAT.setFromAxisAngle(AXIS.set(0, 1, 0), 2.2).multiply(LYING);
+      SPIN.copy(this.stands).slerp(FLAT, k);
+    }
+    out.compose(SPOT, SPIN, AXIS.set(1, 1, 1));
+    return true;
+  }
+  private readonly stood = new Vector3();
+  private readonly stands = new Quaternion();
+  /** Up to speed in a moment, not at once. */
+  private pace = 1;
+  /** What they are going to do there. They know before they arrive, and the hands start a little early. */
+  private ahead: { act: Act; since: number } | null = null;
+  /** The seat they lean at, which is not where somebody is off to who has only just been told. */
+  private place0: PlaceId = 'sofa';
   /** Something particular, now or once they are there. */
   play(act: Act): void {
     this.next = act;
@@ -162,21 +276,32 @@ export class Mate {
 
   /** `others` are the ones not to walk into. */
   tick(dt: number, others: Mate[]): void {
+    const near = this.act?.wide ?? 0;
+    this.crowd = others.map((o) => Math.hypot(o.x - this.x, o.z - this.z));
+    // Somebody comes too close: down with it, at once.
+    if (near && this.crowd.some((d) => d < near)) {
+      const [, l] = this.shown ? emptied(this.shown) : [1, 1];
+      this.begin(null);
+      if (l === 0) [this.load, this.full] = ['held', [false, true]];
+    }
     this.dt = dt;
     this.clock += dt;
     this.since += dt;
     // Nobody jumps out of bed.
     this.blend = Math.min(1, this.blend + dt * (this.low ? 1.4 : 4));
     if (this.blend === 1) this.low = false;
+    const busy = !this.low && this.shift(dt);
     if (this.path.length) {
       // First on their feet, then off.
-      if (this.chair && !this.low) this.sat = Math.max(0, this.sat - dt * (this.speed > 1.8 ? 2.4 : 1.5));
+      if (this.chair && !this.low && !busy) this.sat = Math.max(0, this.sat - dt * (this.speed > 1.8 ? 2.4 : 1.5));
       if (!this.sat) this.chair = null;
       if (!this.chair) this.walk(dt, others);
     } else {
       const { yaw } = placeOf(this.place);
       if (yaw !== null) this.turn(yaw, dt * 6);
-      if (this.chair && this.sat < 1) {
+      if (busy) {
+        // One thing at a time.
+      } else if (this.chair && this.sat < 1) {
         if (yaw === null || Math.cos(yaw - this.yaw) > 0.97) this.sat = Math.min(1, this.sat + dt * 1.5);
       } else this.pass(dt);
     }
@@ -214,6 +339,14 @@ export class Mate {
     if (!blocked) this.held = Math.max(0, this.held - dt);
     // Turns round first and then goes, rather than backwards into what is behind.
     go *= Math.max(0.1, Math.min(1, Math.cos(-heading - this.yaw) * 1.3 + 0.1));
+    // Off gently, and slower on the last bit.
+    this.pace = Math.min(1, this.pace + dt * 2.5);
+    const left = lengthOf(this, this.path);
+    go *= this.pace * Math.min(1, 0.5 + left * 1.3);
+    if (this.errand === 'waiting' && !this.still && !this.next) {
+      if (!this.ahead && left < this.speed * 0.8 && !placeOf(this.place).seat && this.place !== 'weapons' && this.load === 'slung' && !this.move) this.ahead = { act: this.idea(), since: 0 };
+      else if (this.ahead) this.ahead.since += dt;
+    }
     while (go > 0 && this.path.length) {
       const p = this.path[0]!;
       const d = Math.hypot(p.x - this.x, p.z - this.z);
@@ -226,7 +359,7 @@ export class Mate {
       go -= d;
       if (k >= 1) this.path.shift();
     }
-    this.turn(-heading, dt * 10);
+    this.turn(-heading, dt * 7);
     if (!this.path.length) {
       for (const f of this.feet) Object.assign(f, { at: null, up: false });
       this.settle();
@@ -268,13 +401,18 @@ export class Mate {
     if ((this.hold && this.hold !== ARMS_OUT) || this.still) return;
     this.waits -= dt;
     if (this.waits > 0) return;
+    this.begin(this.idea());
+    this.wandered++;
+  }
+  private crowd: number[] = [];
+  private idea(): Act {
     const busy = this.hold ? SHOWS : this.errand !== 'waiting' ? BUSY[this.place] : undefined;
     const all = busy ?? idles(this.errand === 'waiting' ? this.place : null, this.kit);
     // Never the same twice running.
-    const fresh = all.filter((a) => a.beats !== this.last?.beats);
-    const from = fresh.length ? fresh : all;
-    this.begin(from[Math.floor(this.dice() * from.length)]!);
-    this.wandered++;
+    const fresh = all.filter((a) => a.beats !== this.last?.beats && !this.crowd.some((d) => d < (a.wide ?? 0)));
+    const from = fresh.length ? fresh : all.filter((a) => !a.wide);
+    const one = from[Math.floor(this.dice() * from.length)] ?? idles('hall', this.kit)[0]!;
+    return one.slips && this.dice() < 0.22 ? one.slips : one;
   }
   /** How many things they have done since they got there. After a few they go somewhere else: see `ship.ts`. */
   wandered = 0;
@@ -289,6 +427,7 @@ export class Mate {
     this.shadow.scale.setScalar(stairsAt(this.x, this.z) ? 0.55 : 1);
   }
 
+  private eyes = 0;
   /** Feet stay where they are put down, and on the stairs each goes on a step of its own. */
   private gait(): Stance {
     const { long } = this;
@@ -349,7 +488,11 @@ export class Mate {
     const swing = (R[0] / long) * (this.speed > 1.8 ? 0.95 : 0.7);
     const bent = quick ? 0.13 : 0;
     const arm = (k: number, s: number): Stance['R'] => ({ p: [0.09 - k * 0.5, 0.68 + bent + Math.abs(k) * 0.12, 0.3 * s], way: [0.45 - k, -0.9 + bent * 4, 0], edge: [0.9, 0.45 - k, 0] });
-    return { ...EASY, footR: R, footL: L, turn: (L[0] - R[0]) * 0.2, twist: (R[0] - L[0]) * 0.3, lean: quick ? 0.13 : 0.04, hip: [0, -0.02 - Math.abs(R[0]) * 0.12, 0], R: arm(swing, 1), L: arm(-swing, -1) };
+    // Looks where they are about to go, before the rest of them turns there.
+    const eyes = along(0.9);
+    const off = Math.atan2(this.z - eyes.z, eyes.x - this.x) - this.yaw;
+    this.eyes += (Math.max(-0.7, Math.min(0.7, -Math.atan2(Math.sin(off), Math.cos(off)))) - this.eyes) * (1 - Math.exp(-this.dt * 7));
+    return { ...EASY, look: this.eyes, footR: R, footL: L, turn: (L[0] - R[0]) * 0.2, twist: (R[0] - L[0]) * 0.3, lean: quick ? 0.13 : 0.04, hip: [0, -0.02 - Math.abs(R[0]) * 0.12, 0], R: arm(swing, 1), L: arm(-swing, -1) };
   }
 
   /** On to the seat or off it, one foot after the other, and round the front of what is in the way. */
@@ -379,11 +522,25 @@ export class Mate {
     const { rig } = this.pose;
     if (!sk || !rig) return;
     const rest = restOf(sk);
-    const pose = (s: Stance) => stand(sk, rest, s === ARMED ? s : { ...EASY, ...elbows(s), ...s });
+    const { lent, move } = this;
+    const full = (s: Stance): Stance => (lent.R || lent.L ? { ...s, empty: [lent.R ? 1 : s.empty?.[0] ?? 1, lent.L ? 1 : s.empty?.[1] ?? 1] } : s);
+    const pose = (s: Stance) => stand(sk, rest, s === ARMED ? s : { ...EASY, ...elbows(s), ...full(s) });
+    // Whatever the legs do, with the arms at something else.
+    const dress = (s: Stance): Numbers => {
+      const has = (load: Load): Stance => (load === 'held' ? { ...s, ...carried(this.full) } : s);
+      return move ? sample(move.beats, move.since, (b) => pose({ ...s, ...b }), pose(has(move.from))) : pose(has(this.load));
+    };
     let n: Numbers;
     const rests = this.hold ?? this.chair?.pose ?? (this.errand === 'waiting' ? SEATS[this.place] : null) ?? EASY;
-    if (this.chair && (this.path.length || this.sat < 1)) n = this.settling(this.chair, pose);
-    else if (this.path.length) n = pose(this.gait());
+    if (move && this.chair && this.sat === 1) n = sample(move.beats, move.since, pose, pose(move.from === 'held' ? { ...rests, ...carried(this.full) } : rests));
+    else if (this.chair && (this.path.length || this.sat < 1)) n = this.settling(this.chair, dress);
+    else if (this.path.length && this.ahead) {
+      const legs = this.gait();
+      const { act, since } = this.ahead;
+      // Only what does not get in the way of the legs.
+      n = sample(act.beats, since, (b) => pose({ ...legs, ...upper(b) }), pose(legs));
+    } else if (this.path.length) n = dress(this.gait());
+    else if (move) n = dress(EASY);
     else if (this.act) n = sample(this.act.beats, this.since, pose, pose(this.act.fresh ? EASY : rests));
     else n = pose(rests);
     if (this.from && this.blend < 1) n = between(this.from, n, soft(this.blend), new Float64Array(n));
@@ -403,8 +560,31 @@ export class Mate {
         it.mesh.geometry = realWeapon(s === 'R' ? this.kit.gun : this.kit.melee);
         it.bone = s === 'R' && hip ? THIGH : CHEST;
         it.at.copy(boneOf(rig.bones.value, it.bone)).invert().multiply(rig.holds[s]);
+        // Snug in the holster.
+        if (it.bone === THIGH) it.at.elements[14]! -= 0.025;
       }
       Object.assign(rig.loose, loose);
+    }
+    const long = longOnes(this.kit);
+    const down = this.load === 'laid' || (!!move && (move.from === 'laid' || move.to === 'laid'));
+    if (down) {
+      const spot = this.walking ? this.place0 : (this.place0 = this.place);
+      const on = `${spot} ${this.kit.melee} ${this.kit.gun}`;
+      if (this.laid.on !== on) {
+        const loose = { ...rig.loose };
+        Object.assign(rig.loose, { R: 0, L: 0 });
+        const lies = leant(spot, this.kit, long);
+        rig.set(sk, pose({ ...lies, empty: [0, 0] }));
+        for (const s of ['R', 'L'] as const) {
+          this.laid[`grip${s}`].copy(rig.holds[s]);
+          const { p, way, edge } = lies[s] ?? {};
+          if (!p || !way || !edge) continue;
+          const [x, y] = [new Vector3(...way).normalize(), new Vector3(...edge).normalize()];
+          this.laid[s].makeBasis(x, y, x.clone().cross(y)).setPosition(...p);
+        }
+        Object.assign(rig.loose, loose);
+        this.laid.on = on;
+      }
     }
     rig.set(sk, n);
     this.model.position.set(...gone(n));
@@ -416,9 +596,22 @@ export class Mate {
     if (this.grenade.visible) this.grenade.matrix.copy(rig.holds.R).multiply(PALM).multiply(SIZE.makeScale(big, big, big)).premultiply(OFF.makeTranslation(...gone(n)));
     for (const [s, gone1] of [['R', r], ['L', l]] as const) {
       const { mesh, bone, at } = this.worn[s];
-      mesh.visible = gone1 === 1;
-      if (mesh.visible) mesh.matrix.copy(boneOf(rig.bones.value, bone)).multiply(at).premultiply(OFF.makeTranslation(...gone(n)));
+      mesh.visible = gone1 === 1 && !lent[s];
+      if (!mesh.visible) continue;
+      if (s === 'L' && !this.walking && this.act?.balance && this.juggle(this.act, mesh.matrix)) continue;
+      if (down && long[s === 'R' ? 0 : 1]) {
+        // It settles as they let go, and tilts into the hand as they take it.
+        const k = move ? soft(Math.max(0, Math.min(1, (move.to === 'laid' ? move.since - move.flip : move.flip - move.since) / 0.25))) : 1;
+        const [a, b] = [this.laid[`grip${s}`].elements, this.laid[s].elements];
+        for (let i = 0; i < 16; i++) mesh.matrix.elements[i] = a[i]! + (b[i]! - a[i]!) * k;
+      }
+      // Pulled up a little on the mattress, or it would be stuck in there.
+      else mesh.matrix.copy(boneOf(rig.bones.value, bone)).multiply(OFF.makeTranslation(0, bone === CHEST && this.chair && SEATS.bunk === this.chair.pose ? 0.28 * soft(this.sat) : 0, 0)).multiply(at).premultiply(OFF.makeTranslation(...gone(n)));
     }
+    this.holster.visible = this.kit.gun === 'handgun';
+    this.holster.matrix.copy(boneOf(rig.bones.value, THIGH)).premultiply(OFF.makeTranslation(...gone(n)));
+    this.pouch.visible = this.kit.grenades;
+    this.pouch.matrix.copy(boneOf(rig.bones.value, 0)).premultiply(OFF.makeTranslation(...gone(n)));
   }
 
   dispose(): void {
@@ -429,6 +622,11 @@ export class Mate {
   }
 }
 const SOUTH_WEST = -2.2;
+const [AXIS, SPOT, SPIN, FLAT] = [new Vector3(), new Vector3(), new Quaternion(), new Quaternion()];
+/** Flat on its side. */
+const LYING = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+const UPWARDS = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
+const upper = ({ R, L, elbowR, elbowL, empty, nod, look, tilt }: Stance): Stance => ({ ...(R && { R }), ...(L && { L }), ...(elbowR && { elbowR }), ...(elbowL && { elbowL }), ...(empty && { empty }), ...(nod && { nod }), ...(look && { look }), ...(tilt && { tilt }) });
 const OFF = new Matrix4();
 const [CHEST, THIGH] = [1, 9];
 const SIZE = new Matrix4();

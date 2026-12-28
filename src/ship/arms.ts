@@ -168,13 +168,22 @@ export class Armoury {
   }
 
   /** Brings it to the hand it goes in. `swap` is called as it arrives, and what was there goes back to the wall. */
-  async bring(what: Piece, wait: (ms: number) => Promise<unknown>, swap: () => void): Promise<void> {
+  async bring(what: Piece, wait: (ms: number) => Promise<unknown>, takes: (side: 'R' | 'L') => void, swap: () => void): Promise<void> {
+    if (what === 'grenade') return this.hang(wait, swap);
     const mine = ++this.busy;
-    const old = what === 'grenade' ? null : SLOTS[what][0]![1] > 0.8 ? this.kit.melee : this.kit.gun;
+    const old = SLOTS[what][0]![1] > 0.8 ? this.kit.melee : this.kit.gun;
     // The gun is in the right hand.
-    const side = what === 'handgun' || what === 'shotgun' || what === 'grenade' ? -1 : 1;
+    const side = what === 'handgun' || what === 'shotgun' ? -1 : 1;
     const arm = this.arms[side < 0 ? 0 : 1];
+    // One takes the old one away, the other gives the new one.
+    const taker = this.arms[side < 0 ? 1 : 0];
     const late = () => mine !== this.busy;
+    const swaps = old !== what;
+    if (swaps) {
+      taker.take(null);
+      taker.open = 1;
+      taker.goal.copy(this.hand(side));
+    }
     if (!arm.holds.visible || arm.holds.geometry !== realWeapon(what)) {
       arm.take(null);
       arm.goal.copy(this.slot(what));
@@ -183,15 +192,70 @@ export class Armoury {
       arm.take(what);
       this.stock(this.kit, this.owned);
     }
+    // Holds it ready, out of the way of the other.
+    arm.goal.copy(this.hand(side)).add(new Vector3(side * 0.42, 0.22, 0.05));
+    await wait(420);
+    if (late()) return swap();
+    if (swaps) {
+      taker.open = 0.1;
+      await wait(160);
+      if (late()) return swap();
+      takes(side < 0 ? 'R' : 'L');
+      taker.take(old);
+      // Up and over the head with it.
+      taker.goal.set(placeOf('weapons').x + taker.side * 0.5, DECKS.armoury + 1.72, WALL.z + 0.95);
+      await wait(300);
+      if (late()) return swap();
+      taker.goal.copy(this.slot(old));
+    }
     arm.goal.copy(this.hand(side));
-    await wait(430);
+    await wait(380);
     swap();
     if (late()) return;
-    arm.take(old && old !== what ? old : null);
-    if (old && old !== what) arm.goal.copy(this.slot(old));
-    await wait(420);
-    if (late()) return;
     arm.take(null);
+    arm.open = 1;
+    await wait(140);
+    if (late()) return;
+    arm.goal.copy(arm.home);
+    await wait(320);
+    if (late()) return;
+    taker.take(null);
+    this.arms.forEach((a) => (a.open = 0.3));
+    this.busy = 0;
+    this.offer(true);
+  }
+  /** Grenades: each arm fetches one, hangs it on that side of the belt, and gives it a pat. */
+  private async hang(wait: (ms: number) => Promise<unknown>, swap: () => void): Promise<void> {
+    const mine = ++this.busy;
+    const late = () => mine !== this.busy;
+    const { x, z } = placeOf('weapons');
+    const hip = (a: RobotArm, out = 0, up = 0) => a.goal.set(x + a.side * (0.27 + out), DECKS.armoury + 0.86 + up, z - 0.1);
+    for (const a of this.arms) {
+      a.take(null);
+      a.open = 1;
+      a.goal.copy(this.slot('grenade')).add(new Vector3(a.side * 0.12, 0, 0));
+    }
+    await wait(480);
+    if (late()) return swap();
+    for (const a of this.arms) {
+      a.take('grenade');
+      a.open = 0.4;
+      hip(a, 0.3, 0.2);
+    }
+    this.stock(this.kit, this.owned);
+    await wait(380);
+    if (late()) return swap();
+    for (const a of this.arms) hip(a);
+    await wait(380);
+    for (const a of this.arms) a.take(null);
+    swap();
+    for (const out of [0.12, 0.02, 0.12, 0.02]) {
+      if (late()) return;
+      for (const a of this.arms) hip(a, out);
+      await wait(130);
+    }
+    if (late()) return;
+    for (const a of this.arms) a.open = 0.3;
     this.busy = 0;
     this.offer(true);
   }

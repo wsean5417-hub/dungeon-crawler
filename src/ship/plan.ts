@@ -141,6 +141,7 @@ export const PLACES = {
   couch: at(-6.85, -0.6, null, 'tail', 'sofa', 'aisle3'),
   crate: seat(at(1.45, 1.32, NORTH, 'hall'), 1.45, 1.7, 0.64),
   window: at(4.75, 1.66, SOUTH, 'aft'),
+  spar: at(-0.6, 0.7, -1.2, 'floor', 'hall'),
   admire: at(-1.35, -0.55, 2.1, 'floor'),
   outside: at(-4.7, 0.95, -0.35, 'middle', 'top'),
   bunk: seat(at(-7.75, 1.4, NORTH, 'tail', 'middle'), -7.75, 1.84, 0.42),
@@ -153,26 +154,71 @@ for (const [a, { to }] of Object.entries(PLACES) as [PlaceId, Place][]) for (con
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 export const allWays = (): [PlaceId, PlaceId][] => [...ways].flatMap(([a, to]) => [...to].filter((b) => a < b).map((b): [PlaceId, PlaceId] => [a, b]));
 
+/** How much room there is somewhere: less than nothing is too little. */
+export function room(x: number, z: number): number {
+  let near = Infinity;
+  for (const [mx, mz, w, d] of Object.values(FURNITURE)) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(x - mx) - w), Math.max(0, Math.abs(z - mz) - d)) - 0.36);
+  for (const [x1, z1, x2, z2] of FENCES) {
+    const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / ((x2 - x1) ** 2 + (z2 - z1) ** 2)));
+    near = Math.min(near, Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t) - 0.42);
+  }
+  return near;
+}
 /** Whether somebody can go straight from one to the other without brushing against anything. Stairs are for walking up the middle of. */
 export function direct(a: Spot, b: Spot): boolean {
   const long = far(a, b);
   const y = level(a.x, a.z);
-  const room = (x: number, z: number) => {
-    let near = Infinity;
-    for (const [mx, mz, w, d] of Object.values(FURNITURE)) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(x - mx) - w), Math.max(0, Math.abs(z - mz) - d)) - 0.36);
-    for (const [x1, z1, x2, z2] of FENCES) {
-      const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / ((x2 - x1) ** 2 + (z2 - z1) ** 2)));
-      near = Math.min(near, Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t) - 0.42);
-    }
-    return near;
-  };
   // Closer than that only to what they are standing next to anyway, and never closer still.
   const [first, last] = [Math.min(0, room(a.x, a.z)), Math.min(0, room(b.x, b.z))];
   for (let at = 0; at <= long; at += 0.06) {
-    const [x, z] = [a.x + ((b.x - a.x) * at) / long, a.z + ((b.z - a.z) * at) / long];
+    const [x, z] = [a.x + ((b.x - a.x) * at) / (long || 1), a.z + ((b.z - a.z) * at) / (long || 1)];
     if (stairsAt(x, z) || level(x, z) !== y || room(x, z) < Math.min(at < 0.3 ? first : 0, long - at < 0.3 ? last : 0) - 1e-6) return false;
   }
   return true;
+}
+/**
+ * The same way without its corners: off in the direction they are looking, round every bend, and in facing the way they
+ * are going to stand. Wherever there is no room for that it stays as it was.
+ */
+export function curved(from: Spot, yaw: number, way: Spot[], end: number | null): Spot[] {
+  const all = [{ x: from.x, z: from.z }, ...way.map(({ x, z }) => ({ x, z }))];
+  const ahead = (p: Spot, angle: number, much: number): Spot => ({ x: p.x + Math.cos(angle) * much, z: p.z - Math.sin(angle) * much });
+  const angle = (a: Spot, b: Spot) => Math.atan2(a.z - b.z, b.x - a.x);
+  const flat = (a: Spot, b: Spot) => !stairsAt(a.x, a.z) && !stairsAt(b.x, b.z);
+  if (all.length > 1 && end !== null) {
+    const [b, a] = [all.at(-1)!, all.at(-2)!];
+    const much = Math.min(0.55, far(a, b) * 0.4);
+    const p = ahead(b, end, -much);
+    if (much > 0.12 && Math.cos(angle(a, b) - end) > -0.2 && Math.cos(angle(a, b) - end) < 0.98 && flat(a, b) && direct(a, p) && direct(p, b)) all.splice(-1, 0, p);
+  }
+  if (all.length > 1) {
+    const [a, b] = [all[0]!, all[1]!];
+    const much = Math.min(0.5, far(a, b) * 0.35);
+    const p = ahead(a, yaw, much);
+    if (much > 0.12 && Math.cos(angle(a, b) - yaw) > -0.2 && Math.cos(angle(a, b) - yaw) < 0.98 && flat(a, b) && direct(a, p) && direct(p, b)) all.splice(1, 0, p);
+  }
+  const out: Spot[] = [];
+  for (let i = 1; i < all.length - 1; i++) {
+    const [a, b, c] = [all[i - 1]!, all[i]!, all[i + 1]!];
+    const [u, v] = [far(a, b), far(b, c)];
+    let bend: Spot[] = [b];
+    for (let r = Math.min(0.9, u * 0.5, v * 0.5); r > 0.06; r *= 0.7) {
+      const p = { x: b.x + ((a.x - b.x) * r) / u, z: b.z + ((a.z - b.z) * r) / u };
+      const q = { x: b.x + ((c.x - b.x) * r) / v, z: b.z + ((c.z - b.z) * r) / v };
+      const round = Array.from({ length: 9 }, (_, k): Spot => {
+        const t = k / 8;
+        return { x: p.x * (1 - t) ** 2 + 2 * b.x * t * (1 - t) + q.x * t * t, z: p.z * (1 - t) ** 2 + 2 * b.z * t * (1 - t) + q.z * t * t };
+      });
+      // No closer to anything than the corner itself was.
+      const least = Math.min(0, room(b.x, b.z)) - 1e-6;
+      if (round.every((s) => !stairsAt(s.x, s.z) && level(s.x, s.z) === level(b.x, b.z) && room(s.x, s.z) >= least)) {
+        bend = round;
+        break;
+      }
+    }
+    out.push(...bend);
+  }
+  return [...out, all.at(-1)!];
 }
 const level = (x: number, _z: number): number => (x < -3.75 ? DECKS.lounge : x >= 3.82 ? DECKS.cockpit : DECKS.armoury);
 /** Everything with a railing on it. */
@@ -229,7 +275,7 @@ const FOR: Record<Exclude<Errand, 'waiting'>, PlaceId[]> = {
   door: ['door', 'door2', 'door3', 'door4'],
   gone: ['airlock'],
 };
-export const IDLE: PlaceId[] = ['sofa', 'crate', 'window', 'rail', 'admire', 'outside', 'floor', 'hall', 'bar', 'bunk', 'middle', 'weapons', 'bench'];
+export const IDLE: PlaceId[] = ['sofa', 'crate', 'window', 'rail', 'spar', 'admire', 'outside', 'floor', 'hall', 'bar', 'bunk', 'middle', 'weapons', 'bench'];
 /** Where to go for that: the first place nobody else has. */
 export function placeFor(errand: Errand, taken: ReadonlySet<PlaceId>, dice: () => number, not?: PlaceId): PlaceId {
   if (errand !== 'waiting') return FOR[errand].find((p) => !taken.has(p)) ?? FOR[errand][0]!;

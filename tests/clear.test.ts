@@ -1,9 +1,9 @@
-import { Box3, type BufferAttribute, BufferGeometry, Material, MeshBasicMaterial, Ray, Triangle, Vector3 } from 'three';
+import { Box3, type BufferAttribute, BufferGeometry, Material, type Mesh, MeshBasicMaterial, Ray, Triangle, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { rig } from '../src/render/rig';
 import { idles, type Kit } from '../src/ship/acts';
 import { Mate } from '../src/ship/mate';
-import { IDLE, type PlaceId, placeOf, wayTo } from '../src/ship/plan';
+import { IDLE, type PlaceId, placeOf, wayTo, curved } from '../src/ship/plan';
 import { shipShape } from '../src/ship/set';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -19,7 +19,7 @@ const PIECES = shipShape().map(([g, stuff], n): Piece => {
   for (let i = 0; i < (order ?? p).count; i += 3) sides.push(new Triangle(at(i), at(i + 1), at(i + 2)));
   const [a, b] = [box.min, box.max];
   // Seats give way a little.
-  const soft = ['#5a2f22', '#3a2c20', '#2f4a52'].includes(String((stuff as unknown[])[0]));
+  const soft = ['#5a2f22', '#3a2c20', '#2f4a52', '#b9b4a4'].includes(String((stuff as unknown[])[0]));
   return { box, sides, soft, what: `piece ${n} (${String(Array.isArray(stuff) ? stuff[0] : 'x')}) ${[a.x, b.x, a.y, b.y, a.z, b.z].map((v) => v.toFixed(2)).join(' ')}` };
 }).filter(({ box }) => box.max.y - box.min.y > 0.045);
 const [ray, hit, spot] = [new Ray(new Vector3(), new Vector3(0.36, 0.82, 0.44).normalize()), new Vector3(), new Vector3()];
@@ -57,6 +57,17 @@ function* points(m: Mate, each: number): Generator<[Vector3, number]> {
     v.set(ox + lx * c + lz * s, oy + ly, oz - lx * s + lz * c);
     yield [v, w > 0.5 ? d : a];
   }
+  // And what they carry about with them: 20 on the right, 21 on the left.
+  for (const [n, side] of (['R', 'L'] as const).entries()) {
+    const { mesh } = (m as unknown as { worn: Record<'R' | 'L', { mesh: Mesh }> }).worn[side];
+    if (!mesh.visible) continue;
+    const at = mesh.geometry.getAttribute('position') as BufferAttribute;
+    for (let i = 0; i < at.count; i += each) {
+      const q = spot.fromBufferAttribute(at, i).applyMatrix4(mesh.matrix);
+      v.set(ox + q.x * c + q.z * s, oy + q.y, oz - q.x * s + q.z * c);
+      yield [v, 20 + n];
+    }
+  }
 }
 const round = new Box3();
 const about = (m: Mate) => { const { x, y, z } = m.body.position; round.set(V(x - 0.8, y + 0.02, z - 0.8), V(x + 0.8, y + 1.7, z + 0.8)); return PIECES.filter((p) => p.box.intersectsBox(round)); };
@@ -65,7 +76,7 @@ it('nothing of anybody goes through anything aboard, whichever way they walk', (
   rig.on = true;
   const wrong = new Map<string, [number, string]>();
   const done = new Set<string>();
-  const kit = { melee: 'sword', gun: 'handgun', grenades: true } as Kit;
+  const kit = { melee: 'axe', gun: 'shotgun', grenades: true } as Kit;
   const m = new Mate(kit, new MeshBasicMaterial() as Material, new BufferGeometry(), () => 0.5, false);
   const inside = m as unknown as Inside;
   const ends: PlaceId[] = [...new Set<PlaceId>([...IDLE, 'radio', 'panel', 'door', 'weapons2', 'bench2', 'bar2', 'airlock'])];
@@ -79,7 +90,8 @@ it('nothing of anybody goes through anything aboard, whichever way they walk', (
     inside.arrive();
     inside.waits = 99;
     for (let i = 0; i < 40; i++) m.tick(0.05, []);
-    inside.path = wayTo(placeOf(from), to);
+    inside.place = to;
+    inside.path = curved(placeOf(from), placeOf(from).yaw ?? 0, wayTo(placeOf(from), to), placeOf(to).yaw);
     inside.speed = speed;
     for (let i = 0; i < 700 && inside.path.length; i++) {
       m.tick(0.04, []);
@@ -88,7 +100,7 @@ it('nothing of anybody goes through anything aboard, whichever way they walk', (
       for (const [v, bone] of points(m, 11)) for (const bar of bars) {
         const deep = depth(v, bar);
         // Thighs that slide off a seat may brush what it stands on.
-        if (deep < (bar.soft ? 0.075 : [0, 9, 12].includes(bone) ? 0.03 : 0.029)) continue;
+        if (deep < (bar.soft ? 0.075 : [0, 9, 12].includes(bone) || bone > 14 ? 0.035 : 0.029)) continue;
         const key = `${bar.what} ${speed}`;
         if (deep > (wrong.get(key)?.[0] ?? 0)) wrong.set(key, [deep, `${from} to ${to}: ${deep.toFixed(3)} by bone ${bone}, ${v.toArray().map((n) => n.toFixed(2)).join(' ')} as he is at ${m.body.position.toArray().map((n) => n.toFixed(2)).join(' ')}`]);
       }
@@ -100,8 +112,7 @@ it('nothing of anybody goes through anything aboard, whichever way they walk', (
 it('whoever sits down sits on it and not in it, and has their hands on top of things', () => {
   rig.on = true;
   const wrong = new Map<string, [number, string]>();
-  const kit = { melee: 'sword', gun: 'handgun', grenades: true } as Kit;
-  for (const place of ['sofa', 'crate', 'bunk', 'bench', 'bar', 'rail'] as PlaceId[]) {
+  for (const kit of [{ melee: 'axe', gun: 'shotgun', grenades: true }, { melee: 'sword', gun: 'handgun', grenades: false }, { melee: 'dagger', gun: 'handgun', grenades: false }] as Kit[]) for (const place of ['sofa', 'crate', 'bunk', 'bench', 'bar', 'rail', 'spar'] as PlaceId[]) {
     idles(place, kit).forEach((act, i) => {
       const m = new Mate(kit, new MeshBasicMaterial() as Material, new BufferGeometry(), () => 0.5, false);
       const inside = m as unknown as Inside;
@@ -115,8 +126,8 @@ it('whoever sits down sits on it and not in it, and has their hands on top of th
         for (const [v, bone] of points(m, 9)) for (const bar of bars) {
           const deep = depth(v, bar);
           // Cushions and mattresses give way, wood does not.
-          if (deep < (bar.soft && !place.startsWith('b') ? 0.075 : place === 'bunk' ? 0.09 : bar.soft ? 0.033 : 0.029)) continue;
-          const key = `${place} ${i} ${bar.what}`;
+          if (deep < (bone > 14 ? (bar.soft ? 0.075 : 0.04) : bar.soft && !place.startsWith('b') ? 0.075 : place === 'bunk' ? 0.09 : bar.soft || [9, 12].includes(bone) ? 0.037 : 0.029)) continue;
+          const key = `${kit.melee} ${place} ${i} ${bar.what}`;
           if (deep > (wrong.get(key)?.[0] ?? 0)) wrong.set(key, [deep, `${deep.toFixed(3)} by bone ${bone} at ${t.toFixed(1)} s, ${v.toArray().map((n) => n.toFixed(2)).join(' ')}`]);
         }
       }

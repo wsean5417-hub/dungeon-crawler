@@ -1,6 +1,7 @@
 /** What the ship is made of: every piece of it as parts, which `ship.ts` makes into a few large shapes. Sizes are in tiles. */
 import { type BufferGeometry, CylinderGeometry, ExtrudeGeometry, Matrix4, Shape, TorusGeometry, Vector2 } from 'three';
-import { at, ball, EDGE, glow, GUNMETAL, LEATHER, limb, move, type Part, plain, PROPS, RUBBER, slab, STEEL, type Stuff, taper, V } from '../render/real';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { at, ball, EDGE, forge, glow, GUNMETAL, LEATHER, limb, move, type Part, plain, PROPS, realWeapon, RUBBER, slab, STEEL, type Stuff, taper, V } from '../render/real';
 import { THEMES } from '../render/theme';
 import { DECKS, RAILS, type Stairs, STAIRS } from './plan';
 
@@ -360,3 +361,12 @@ export const KIT_PARTS: Record<'plate' | 'boot' | 'injector' | 'book', () => Par
   injector: () => [[slab(0.34, 0.05, 0.2, 0, 0.025, 0, 0.02), ['#d9dcd6', 0.45, 0.1, 0, 0.4]], ...[-0.09, 0, 0.09].flatMap((x): Part[] => [[taper(V(x, 0.075, -0.06), V(x, 0.075, 0.05), 0.022, 0.022, 14), ['#4fd07a', 0.15, 0.1, 0.35, 0]], [taper(V(x, 0.075, 0.05), V(x, 0.075, 0.085), 0.014, 0.003, 8), STEEL]])],
   book: () => [[slab(0.3, 0.03, 0.22, 0, 0.02, 0, 0.01), LEATHER], [slab(0.28, 0.02, 0.2, 0, 0.04, 0, 0.004), ['#d8d2c0', 0.85, 0, 0, 0.2]], ...[0, 1, 2, 3].map((i): Part => [plain(0.1, 0.002, 0.006, i % 2 ? 0.07 : -0.07, 0.051, -0.05 + Math.floor(i / 2) * 0.05), DARK])],
 };
+/** Around the barrel of a handgun, with a strap about the thigh and one up to the belt. On the right leg, as it hangs. */
+export const holster = (): BufferGeometry => (sheath ??= forge([
+  [slab(0.135, 0.19, 0.075, 0.11, 0.465, 0.243, 0.02), LEATHER], [slab(0.15, 0.025, 0.085, 0.11, 0.548, 0.243, 0.008), DARK],
+  [taper(V(0.032, 0.44, 0.115), V(0.032, 0.465, 0.115), 0.097, 0.097, 18), LEATHER], [slab(0.045, 0.2, 0.02, 0.075, 0.63, 0.205, 0.006), LEATHER], [slab(0.05, 0.03, 0.025, 0.075, 0.6, 0.212, 0.005), STEEL],
+]));
+/** One on either side of the belt, towards the back. */
+export const grenadesOnBelt = (): BufferGeometry => (hung ??= mergeGeometries([1, -1].map((s) => realWeapon('grenade').clone().scale(0.72, 0.72, 0.72).translate(-0.1, 0.62, 0.225 * s)))!);
+let sheath: BufferGeometry | undefined;
+let hung: BufferGeometry | undefined;
