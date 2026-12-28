@@ -38,8 +38,8 @@ it('nobody aboard breaks a wrist or loses a hand', () => {
         inside.waits = 99;
         watch(m, `${kit.melee}: ${place}, at rest`, 0.5);
         inside.play(act);
-        // And for a moment after it, which is when things are put away.
-        watch(m, `${kit.melee}: ${known ? `${name} held wrong` : name}`, act.beats.at(-1)![0] + 1);
+        // And for a while after it, since things are drawn before it and put away afterwards.
+        watch(m, `${kit.melee}: ${known ? `${name} held wrong` : name}`, act.beats.at(-1)![0] + 5);
       }
     }
   }

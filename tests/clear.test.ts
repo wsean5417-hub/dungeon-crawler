@@ -57,10 +57,10 @@ function* points(m: Mate, each: number): Generator<[Vector3, number]> {
     v.set(ox + lx * c + lz * s, oy + ly, oz - lx * s + lz * c);
     yield [v, w > 0.5 ? d : a];
   }
-  // And what they carry about with them: 20 on the right, 21 on the left.
-  for (const [n, side] of (['R', 'L'] as const).entries()) {
-    const { mesh } = (m as unknown as { worn: Record<'R' | 'L', { mesh: Mesh }> }).worn[side];
-    if (!mesh.visible) continue;
+  // And what they carry about with them, apart from what hangs at the rack: 20 on the right, 21 on the left, then the holders, then the grenades.
+  const { racked } = m as unknown as { racked: Record<'R' | 'L', boolean> };
+  for (const [n, [mesh, side]] of ([[m.gear.items.R, 'R'], [m.gear.items.L, 'L'], [m.gear.holders.R, 'R'], [m.gear.holders.L, 'L'], [m.gear.bombs.R, ''], [m.gear.bombs.L, '']] as [Mesh, 'R' | 'L' | ''][]).entries()) {
+    if (!mesh.visible || (side ? racked[side] || (m.gear.belt === 'off' && n > 1) : m.gear.belt === 'off')) continue;
     const at = mesh.geometry.getAttribute('position') as BufferAttribute;
     for (let i = 0; i < at.count; i += each) {
       const q = spot.fromBufferAttribute(at, i).applyMatrix4(mesh.matrix);
@@ -79,7 +79,7 @@ it('nothing of anybody goes through anything aboard, whichever way they walk', (
   const kit = { melee: 'axe', gun: 'shotgun', grenades: true } as Kit;
   const m = new Mate(kit, new MeshBasicMaterial() as Material, new BufferGeometry(), () => 0.5, false);
   const inside = m as unknown as Inside;
-  const ends: PlaceId[] = [...new Set<PlaceId>([...IDLE, 'radio', 'panel', 'door', 'weapons2', 'bench2', 'bar2', 'airlock'])];
+  const ends: PlaceId[] = [...new Set<PlaceId>([...IDLE, 'radio', 'panel', 'door', 'weapons2', 'bench2', 'bar2', 'airlock', 'rack'])];
   for (const from of ends) for (const to of ends) for (const speed of [1.25, 2.6]) {
     // Every corner is seen once: what matters is the two stretches that meet there.
     const way = [placeOf(from), ...wayTo(placeOf(from), to)].map(({ x, z }) => `${x},${z}`);
@@ -93,7 +93,10 @@ it('nothing of anybody goes through anything aboard, whichever way they walk', (
     inside.place = to;
     inside.path = curved(placeOf(from), placeOf(from).yaw ?? 0, wayTo(placeOf(from), to), placeOf(to).yaw);
     inside.speed = speed;
-    for (let i = 0; i < 700 && inside.path.length; i++) {
+    m.gear.pace = speed > 2 ? 1.5 : 1;
+    // Nobody goes there but to take things off, and then to bed.
+    if (to === 'rack') Object.assign(inside, { stop: 'strip', place: 'bunk' });
+    for (let i = 0; i < 900 && m.walking; i++) {
       m.tick(0.04, []);
       const bars = i % 2 ? [] : about(m);
       if (!bars.length) continue;

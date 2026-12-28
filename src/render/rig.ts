@@ -617,6 +617,30 @@ export function between(a: Numbers, b: Numbers, k: number, out: Numbers): Number
   return out;
 }
 
+/** The same with a `k` for each arm. Everything else goes with whichever of them is further. */
+export function blend(a: Numbers, b: Numbers, kR: number, kL: number): Numbers {
+  const out = between(a, b, Math.max(kR, kL), new Float64Array(a));
+  const arms = [between(a, b, kR, new Float64Array(a)), between(a, b, kL, new Float64Array(a))];
+  for (const [n, s] of (['R', 'L'] as const).entries()) for (const [i, wide] of [[AT[s], 7], [AT[s === 'R' ? 'elbowR' : 'elbowL'], 4]] as const) out.set(arms[n]!.subarray(i, i + wide), i);
+  return out;
+}
+/** Leads a hand, `k` of the way, to where `to` has what it holds, with its elbow towards `elbow`. Both as seen from the body, not from the chest. */
+export function lead(n: Numbers, s: Side, to: Matrix4, elbow: Vector3, k: number): void {
+  const [i, e] = [AT[s], AT[s === 'R' ? 'elbowR' : 'elbowL']];
+  for (const [c, v] of [to.elements[12]!, to.elements[13]!, to.elements[14]!].entries()) n[i + c]! += (v - n[i + c]!) * k;
+  q1.fromArray(n, i + 3).slerp(q2.setFromRotationMatrix(to), k).toArray(n, i + 3);
+  const was = spare[0]!.fromArray(n, e);
+  if (was.lengthSq() > 1e-6) was.normalize();
+  was.lerp(elbow, k).toArray(n, e);
+  n[e + 3] = Math.max(n[e + 3]!, k);
+}
+/** Adds this to how the trunk and the head are, and takes the hands along. */
+export function sway(sk: Skeleton, n: Numbers, by: Partial<Record<'twist' | 'lean' | 'side' | 'nod' | 'look' | 'tilt' | 'low', number>>): Numbers {
+  const s: Stance = { hip: [n[AT.hip]!, n[AT.hip + 1]! - (by.low ?? 0), n[AT.hip + 2]!] };
+  for (const key of ['twist', 'lean', 'side', 'nod', 'look', 'tilt'] as const) s[key] = n[AT[key]]! + (by[key] ?? 0);
+  return stand(sk, n, s);
+}
+
 const basis = new Matrix4();
 /** The turn that takes one pair of directions to another. */
 function frame(out: Matrix4, along: Vector3, normal: Vector3): Matrix4 {
@@ -859,9 +883,15 @@ export class Rig {
   near: Side3[] = [];
   /** The most that a hand or foot could not reach, for finding stances that are impossible. */
   strain = 0;
+  /** How much lower the hips are than they were told to be, so that both feet reach the floor. */
+  sunk = 0;
   /** The middle of the head, and of the chest. */
   readonly head = V(0, 0, 0);
   readonly heart = V(0, 0, 0);
+  /** Where a bone has taken things to, before the body topples. */
+  bone(i: number): Matrix4 {
+    return this.all[i]!;
+  }
   get chestTurn(): Matrix4 {
     return this.all[CHEST]!;
   }
@@ -907,6 +937,7 @@ export class Rig {
       const high = Math.sqrt(Math.max(0, long * long - flat * flat));
       sink = Math.max(sink, starts[s].y - ends[s].y - high);
     }
+    this.sunk = sink;
     if (sink > 0) {
       n[AT.hip + 1] = n[AT.hip + 1]! - sink;
       for (const s of ['R', 'L'] as const) {
