@@ -68,7 +68,7 @@ export class Quicksand {
   }
 
   private material(): MeshStandardMaterial {
-    const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0, transparent: true, depthWrite: false });
+    const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
     m.onBeforeCompile = (s) => {
       s.uniforms['spin'] = this.spin;
       s.uniforms['edge'] = this.edge;
@@ -80,10 +80,10 @@ varying float vWhich; varying vec2 vIn, vOn; uniform float spin; uniform vec2 ed
 ${NOISE}
 // How much of it is here: all of its tiles together, without lines between them.
 float cover(vec2 p) {
-  vec2 q = p + (vec2(noise3(vec3(vOn * 1.3, 3.)), noise3(vec3(vOn * 1.3, 8.))) - .5) * .5 + (vec2(noise3(vec3(vOn * 3.7, 5.)), noise3(vec3(vOn * 3.7, 1.))) - .5) * .22;
+  vec2 q = p + (vec2(noise3(vec3(vOn * 1.3, 3.)), noise3(vec3(vOn * 1.3, 8.))) - .5) * .62 + (vec2(noise3(vec3(vOn * 3.7, 5.)), noise3(vec3(vOn * 3.7, 1.))) - .5) * .22;
   float sum = 0.;
   for (int i = 0; i < 9; i++) {
-    if (mod(floor(vWhich / exp2(float(i))), 2.) < .5) continue;
+    if (mod(floor((vWhich + .5) / exp2(float(i))), 2.) < .5) continue;
     vec2 d = abs(q - vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.));
     vec2 k = smoothstep(vec2(.74), vec2(.26), d);
     sum += k.x * k.y;

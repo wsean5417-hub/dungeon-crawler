@@ -21,7 +21,7 @@ export class Bandage {
       // Stained here and there, and darker along one edge.
       for (let i = 0; i < n; i++) {
         const dirt = 0.72 + 0.28 * Math.sin((i >> 1) * 1.7 + k) * Math.sin((i >> 1) * 0.6 + k * 2) - (i % 2) * 0.16;
-        tint.set([0.47 * dirt, 0.35 * dirt, 0.2 * dirt], i * 3);
+        tint.set([0.72 * dirt, 0.6 * dirt, 0.42 * dirt], i * 3);
       }
       g.setAttribute('color', new BufferAttribute(tint, 3));
       const index: number[] = [];
@@ -51,7 +51,7 @@ export class Bandage {
         const roll = 0.9 * Math.sin(k * (5 + n * 2) + t * 0.5 + n * 2) * (0.4 + slack * 3);
         const off = wave * (n ? 1 : -1) * (0.035 + slack * 0.35 * Math.sin(k * 8 - t * 0.8 + n));
         const [x, y, z] = [a.x + way.x * k + side.x * off, a.y + way.y * k - wave * slack * (1 + n * 0.5) + (n - 0.5) * 0.05, a.z + way.z * k + side.z * off];
-        const half = 0.034 * (0.8 + 0.2 * Math.sin(k * 21 + n));
+        const half = 0.05 * (0.8 + 0.2 * Math.sin(k * 21 + n));
         for (const [j, s] of [-1, 1].entries()) p.setXYZ(i * 2 + j, x + side.x * Math.sin(roll) * half * s, y + Math.cos(roll) * half * s, z + side.z * Math.sin(roll) * half * s);
       }
       p.needsUpdate = true;
@@ -67,7 +67,7 @@ export class Bandage {
       const k = (i / ROUND) * holds;
       const r = 0.215 + 0.012 * Math.sin(i * 1.3) - 0.03 * k;
       const at = from + k * Math.PI * 5;
-      for (const [j, s] of [-1, 1].entries()) p.setXYZ(i * 2 + j, b.x + Math.cos(at) * r, b.y + 0.05 - k * 0.3 + 0.02 * Math.sin(at + 1) + s * 0.034, b.z + Math.sin(at) * r);
+      for (const [j, s] of [-1, 1].entries()) p.setXYZ(i * 2 + j, b.x + Math.cos(at) * r, b.y + 0.05 - k * 0.3 + 0.02 * Math.sin(at + 1) + s * 0.045, b.z + Math.sin(at) * r);
     }
     p.needsUpdate = true;
     g.computeVertexNormals();

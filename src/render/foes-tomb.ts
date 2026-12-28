@@ -11,7 +11,7 @@ const luck = (seed: number) => { const roll = dice(seed); return () => roll(4096
 const CLOTH: Stuff = ['#fff', 0.92, 0, 0, 1.2];
 /** Linen as it was, linen between the windings, and what three thousand years leave on it. */
 interface Linen { pale: string; seam: string; stain: string }
-const OLD: Linen = { pale: '#bdb6a6', seam: '#2a1f18', stain: '#6f5c44' };
+const OLD: Linen = { pale: '#b9ab8d', seam: '#2a1f18', stain: '#6f5c44' };
 const DYED: Linen = { pale: '#a78c66', seam: '#22140f', stain: '#66301f' };
 const HIDE = '#4a3324';
 
@@ -20,7 +20,7 @@ const blotch = (p: Vector3) => Math.max(0, Math.sin(p.x * 23 + p.y * 9) * Math.s
  * A limb with bandages wound round it, `turns` times. Every turn lies over the one before, a little askew and a little
  * cleaner or dirtier, and it is dark in between.
  */
-function wound(rings: Ring[], turns: number, linen: Linen, { sides = 11, askew = 0.35, k = 0, thick = 0.17 }: { sides?: number; askew?: number; k?: number; thick?: number } = {}): Part[] {
+function wound(rings: Ring[], turns: number, linen: Linen, { sides = 9, askew = 0.35, k = 0, thick = 0.17 }: { sides?: number; askew?: number; k?: number; thick?: number } = {}): Part[] {
   const { pale, seam, stain } = linen;
   const full = rings.map(([x, y, z, a, b]) => [x, y, z, a, b ?? a] as const);
   const path = full.slice(1).reduce<number[]>((n, q, i) => [...n, n[i]! + Math.hypot(q[0] - full[i]![0], q[1] - full[i]![1], q[2] - full[i]![2])], [0]);
@@ -67,14 +67,14 @@ const tail = (from: Vector3, to: Vector3, wide: number, linen: Linen, k = 0, fac
 function wrapped(linen: Linen, light: string, open: number, k: number): Part[] {
   const parts = skull('#54402c', light, { open, dark: '#0b0705' });
   const [cx, cy] = [HEAD.x - 0.004, HEAD.y];
-  const band = (y0: number, y1: number, tilt: number, out: number, wide = 1, from = 0, to = 1, n = 26): Part => {
+  const band = (y0: number, y1: number, tilt: number, out: number, wide = 1, from = 0, to = 1, n = 20): Part => {
     const g = sheet((u, v) => {
       const a = (from + (to - from) * u) * Math.PI * 2;
       const y = y0 + (y1 - y0) * v + tilt * Math.cos(a) + 0.006 * Math.sin(a * 3 + k);
       const t = Math.min(0.985, Math.abs(y) / (y > 0 ? 0.166 : 0.24));
       const r = Math.sqrt(1 - t * t) + 0.01;
       return V(cx + Math.cos(a) * (0.13 * r + out + 0.005 * v), cy + y, Math.sin(a) * (0.111 * r * wide + out + 0.005 * v));
-    }, n, 3, 0.012);
+    }, n, 2, 0.012);
     return [paint(g, linen.pale, [linen.stain, (p) => 0.8 * blotch(p)], [linen.seam, (p) => { const a = Math.atan2(p.z, p.x - cx); const y = p.y - cy - tilt * Math.cos(a); return 0.8 * Math.max(0, 1 - (y - y0) / (y1 - y0) * 2.6); }]), CLOTH];
   };
   const own: Part[] = [
@@ -92,15 +92,15 @@ function arm(from: Vector3, elbow: Vector3, wrist: Vector3, linen: Linen, k: num
   const mid = from.clone().lerp(elbow, 0.45);
   const rings: Ring[] = [[from.x, from.y - 0.004, from.z, 0.057], [mid.x, mid.y, mid.z, 0.054], [elbow.x, elbow.y, elbow.z, 0.041], ...[0.35, 0.75, 1].map((t, i): Ring => { const p = elbow.clone().lerp(wrist, t); return [p.x, p.y, p.z, [0.045, 0.034, 0.029][i]!]; })];
   const cap = paint(ball(0.064, from.x, from.y, from.z, [1, 1, 1], 12), linen.pale, [linen.stain, (p) => 0.25 + 0.7 * blotch(p)], [linen.seam, (p) => 0.6 * Math.max(0, Math.sin(p.y * 170 + p.x * 40) - 0.55)]);
-  return limbs([...wound(rings, 11, linen, { sides: 9, k, thick: 0.22 }), [cap, CLOTH]], from, elbow, wrist);
+  return limbs([...wound(rings, 11, linen, { sides: 8, k, thick: 0.22 }), [cap, CLOTH]], from, elbow, wrist);
 }
 /** Legs, hips and body, all of it dry and narrow. */
 function body(linen: Linen, hollow: boolean): Part[] {
   const parts: Part[] = both((s): Part[] => [
-    ...wound([[-0.005, 0.72, 0.07 * s, 0.075, 0.08], [0.012, 0.6, 0.095 * s, 0.073, 0.077], [0.042, 0.42, 0.108 * s, 0.05, 0.056], [0.012, 0.28, 0.116 * s, 0.052, 0.058], [-0.01, 0.08, 0.122 * s, 0.036, 0.04]], 12, linen, { sides: 11, k: s * 2 }),
-    ...wound([[-0.055, 0.045, 0.124 * s, 0.036, 0.034], [0.01, 0.052, 0.127 * s, 0.043, 0.045], [0.085, 0.034, 0.138 * s, 0.047, 0.03], [0.142, 0.026, 0.145 * s, 0.032, 0.02]], 5, linen, { sides: 10, k: s }),
+    ...wound([[-0.005, 0.72, 0.07 * s, 0.075, 0.08], [0.012, 0.6, 0.095 * s, 0.073, 0.077], [0.042, 0.42, 0.108 * s, 0.05, 0.056], [0.012, 0.28, 0.116 * s, 0.052, 0.058], [-0.01, 0.08, 0.122 * s, 0.036, 0.04]], 12, linen, { sides: 9, k: s * 2 }),
+    ...wound([[-0.055, 0.045, 0.124 * s, 0.036, 0.034], [0.01, 0.052, 0.127 * s, 0.043, 0.045], [0.085, 0.034, 0.138 * s, 0.047, 0.03], [0.142, 0.026, 0.145 * s, 0.032, 0.02]], 5, linen, { sides: 7, k: s }),
   ]);
-  parts.push(...wound([[-0.006, 0.64, 0, 0.11, 0.078], [0, 0.72, 0, 0.125, 0.088], [0.004, 0.82, 0, 0.108, 0.076], [0.002, 0.95, 0, 0.138, 0.092], [-0.01, 1.06, 0, 0.17, 0.096], [-0.016, 1.12, 0, 0.13, 0.075], [-0.008, 1.165, 0, 0.055, 0.052]], 11, linen, { sides: 17, k: 1, thick: 0.1 }), ...NECK(linen));
+  parts.push(...wound([[-0.006, 0.64, 0, 0.11, 0.078], [0, 0.72, 0, 0.125, 0.088], [0.004, 0.82, 0, 0.108, 0.076], [0.002, 0.95, 0, 0.138, 0.092], [-0.01, 1.06, 0, 0.17, 0.096], [-0.016, 1.12, 0, 0.13, 0.075], [-0.008, 1.165, 0, 0.055, 0.052]], 11, linen, { sides: 14, k: 1, thick: 0.1 }), ...NECK(linen));
   const skin = skinAt(0.84, 0.92);
   const over = (line: [number, number][], wide: number, out = 0.012): Part => { const [g] = strap(skin, line, wide, CLOTH, out); return [paint(g, linen.pale, [linen.stain, (p) => 0.3 + 0.8 * blotch(p)]), CLOTH]; };
   parts.push(over([[1.12, -0.9], [1.0, -0.2], [0.86, 0.7], [0.76, 1.9], [0.8, 3.2]], 0.052), over([[1.12, 0.95], [1.03, 0.35], [0.9, -0.5], [0.8, -1.6], [0.86, -2.9]], 0.05, 0.017), over([[1.13, 2.2], [1.0, 2.9], [0.88, 3.7], [0.76, 4.6]], 0.052));
@@ -145,7 +145,7 @@ function binder(): Part[] {
   parts.push(...pin(range(3).map((i): Part => tail(V(-0.09, 1.38 - i * 0.03, (i - 1) * 0.05), V(-0.2 - i * 0.02, 0.98 + i * 0.07, (i - 1) * 0.11), 0.042, linen, i * 2.3, V(-1, 0, 0))), HEAD));
   // Beads in rows, with bits missing.
   const skin = skinAt(0.84, 0.92);
-  for (const r of range(4)) parts.push([paint(sheet((u, v) => { const a = (u - 0.5) * 3.5; const y = 1.135 - (r + v) * 0.026 - 0.03 * Math.cos(a) * (r + v) * 0.35; return skin(y, a, 0.018 + r * 0.004); }, 22, 1, 0.012), ['#b5893a', '#23687f', '#9c3b28', '#b5893a'][r]!, ['#1a120c', (p) => (Math.sin(Math.atan2(p.z, p.x) * (22 + r * 5)) > 0.75 ? 0.8 : 0)], ['#6d5233', (p) => 0.7 * blotch(p)]), ['#fff', 0.45, r % 3 ? 0.1 : 0.7, 0, 0.8]]);
+  for (const r of range(4)) parts.push([paint(sheet((u, v) => { const a = (u - 0.5) * 3.5; const y = 1.135 - (r + v) * 0.026 - 0.03 * Math.cos(a) * (r + v) * 0.35; return skin(y, a, 0.018 + r * 0.004); }, 16, 1, 0.012), ['#b5893a', '#23687f', '#9c3b28', '#b5893a'][r]!, ['#1a120c', (p) => (Math.sin(Math.atan2(p.z, p.x) * (22 + r * 5)) > 0.75 ? 0.8 : 0)], ['#6d5233', (p) => 0.7 * blotch(p)]), ['#fff', 0.45, r % 3 ? 0.1 : 0.7, 0, 0.8]]);
   parts.push([ball(0.03, 0.125, 0.985, 0, [0.4, 1.2, 1.5], 10), ['#1c6f73', 0.25, 0.1, 0, 0.4]], ...girdle(0.735, 0.13, 0.095, GOLD, null, 0.028));
   return parts;
 }
@@ -188,12 +188,12 @@ function remains(linen: Linen, light: string, k: number): Part[] {
 }
 
 /** How many there are when nobody has trodden on any yet. */
-const SWARM = 52;
+const SWARM = 46;
 /** One of them, along x. Few points: there are many, and they are small. */
 function scarab(size: number, tint: number): Part[] {
   const shell = ['#1f4a4c', '#17333f', '#3d3a1c', '#2a1f3a'][tint % 4]!;
   const s = size;
-  const back = lump([0.062 * s, 0.04 * s, 0.045 * s], [], { around: 8, up: 5, before: (p) => { if (p.y < 0) p.y *= 0.35; } });
+  const back = lump([0.062 * s, 0.04 * s, 0.045 * s], [], { around: 7, up: 5, before: (p) => { if (p.y < 0) p.y *= 0.35; } });
   back.translate(-0.008 * s, 0.026 * s, 0);
   return [
     [paint(back, shell, ['#0a0d10', (p) => Math.max(0, 1 - Math.abs(p.z) / (0.007 * s)) + (p.y < 0.024 * s ? 1 : 0)], ['#7ba06a', (p) => 0.35 * step(0.045 * s, 0.066 * s, p.y)]), ['#fff', 0.22, 0.55, 0, 0.25]],
@@ -231,7 +231,7 @@ function colossus(heavy: boolean, light: string | null): Part[] {
     [loft([[0.004, 0.13, 0.13 * s, 0.07 * w, 0.072], [0.005, 0.175, 0.13 * s, 0.076 * w, 0.078]], { sides: 18, fine: 1, ends: 'flat' }), WORN_GOLD],
   ]));
   // A pleated kilt with a stiff apron.
-  parts.push(stone(loft([[0, 0.76, 0, 0.158 * w, 0.122], [0, 0.66, 0, 0.19 * w, 0.15], [0.01, 0.47, 0, 0.225 * w, 0.18]], { sides: 44, fine: 4, hollow: 0.03, shape: (a, t) => 1 + 0.022 * Math.sin(a * 22) * (0.4 + t) })),
+  parts.push(stone(loft([[0, 0.76, 0, 0.158 * w, 0.122], [0, 0.66, 0, 0.19 * w, 0.15], [0.01, 0.47, 0, 0.225 * w, 0.18]], { sides: 36, fine: 3, hollow: 0.03, shape: (a, t) => 1 + 0.022 * Math.sin(a * 22) * (0.4 + t) })),
     [paint(sheet((u, v) => V(0.158 + v * 0.052, 0.735 - v * 0.33, (u - 0.5) * (0.1 + v * 0.13)), 8, 12, 0.03), '#2f5a70', ['#a3823f', (p) => (Math.sin(p.y * 92) > 0.25 ? 1 : 0)], ['#75675c', (p) => 0.4 + 1.2 * blotch(p)]), ['#fff', 0.7, 0.15, 0, 1.3]],
     ...girdle(0.755, 0.163 * w, 0.13, WORN_GOLD, WORN_GOLD, 0.05));
   // A chest like a wall.
@@ -239,7 +239,7 @@ function colossus(heavy: boolean, light: string | null): Part[] {
   parts.push(stone(loft([[-0.004, 0.72, 0, 0.142 * w, 0.112], [0.002, 0.84, 0, 0.14 * w, 0.112], [0.008, 0.98, 0, 0.185 * chest, 0.135 * w], [-0.006, 1.09, 0, 0.215 * chest, 0.135 * w], [-0.012, 1.155, 0, 0.16 * chest, 0.1], [0, 1.2, 0, 0.075, 0.07]], { sides: 30, fine: 4, shape: (a, t) => 1 + 0.03 * Math.cos(2 * a) - 0.035 * Math.exp(-(((a - 1.57) / 0.12) ** 2)) * step(0.1, 0.5, t) + 0.05 * Math.exp(-(((Math.abs(a - 1.57) - 0.5) / 0.3) ** 2)) * Math.exp(-(((t - 0.62) / 0.13) ** 2)) })),
     stone(loft([[-0.01, 1.14, 0, 0.085, 0.082], [0.01, 1.26, 0, 0.075, 0.074]], { sides: 14, fine: 2 })));
   // The broad collar everyone of importance is shown in.
-  for (const r of range(3)) parts.push([paint(loft([[0.002, 1.172 - r * 0.036, 0, (0.118 + r * 0.047) * (heavy ? 1.1 : 1), 0.104 + r * 0.021], [0.004, 1.142 - r * 0.037, 0, (0.152 + r * 0.045) * (heavy ? 1.1 : 1), 0.12 + r * 0.022]], { sides: 40, fine: 1, ends: 'flat' }), ['#96753a', '#2f5a70', '#96753a'][r]!, ['#75675c', (p) => 0.2 + 1.4 * blotch(p)], ['#2b2725', (p) => (Math.sin(Math.atan2(p.z, p.x) * 34) > 0.7 ? 0.7 : 0)]), ['#fff', 0.62, r === 1 ? 0.05 : 0.5, 0, 1]]);
+  for (const r of range(3)) parts.push([paint(loft([[0.002, 1.172 - r * 0.036, 0, (0.118 + r * 0.047) * (heavy ? 1.1 : 1), 0.104 + r * 0.021], [0.004, 1.142 - r * 0.037, 0, (0.152 + r * 0.045) * (heavy ? 1.1 : 1), 0.12 + r * 0.022]], { sides: 26, fine: 1, ends: 'flat' }), ['#96753a', '#2f5a70', '#96753a'][r]!, ['#75675c', (p) => 0.2 + 1.4 * blotch(p)], ['#2b2725', (p) => (Math.sin(Math.atan2(p.z, p.x) * 34) > 0.7 ? 0.7 : 0)]), ['#fff', 0.62, r === 1 ? 0.05 : 0.5, 0, 1]]);
   parts.push(crack([V(0.128 * w, 0.99, 0.05), V(0.138 * w, 0.94, 0.02), V(0.128 * w, 0.9, 0.055), V(0.115, 0.83, 0.03)], light), crack([V(-0.12 * w, 1.05, -0.08), V(-0.128 * w, 0.97, -0.03), V(-0.115, 0.89, -0.06)], light));
 
   const [thick, big] = heavy ? [1.38, 2.15] : [1.06, 1.32];
@@ -277,7 +277,7 @@ function king(light: string | null): Part[] {
     const low = v < 0.42 ? 0 : (v - 0.42) / 0.58;
     const front = Math.abs(u - 0.5) * 2;
     return V(0.02 + Math.cos(a) * top * (0.148 + low * 0.01) + low * 0.055 * front ** 4, HEAD.y + 0.172 - (1 - Math.cos(Math.min(1, v / 0.42) * 1.52)) * 0.13 - low * (0.19 + 0.13 * front ** 5), Math.sin(a) * top * (0.14 + 0.075 * Math.sin(low * 2.2)));
-  }, 34, 24, 0.024), '#8a7050', ['#2f5a70', (p) => (Math.sin(p.y * 118 + Math.abs(p.z) * 34) > 0.15 ? 0.9 : 0)], ['#75675c', (p) => 0.25 + 1.3 * blotch(p)], ['#2b2725', (p) => 0.6 * near(-0.06, 1.42, -0.12, 0.08)(p)]);
+  }, 24, 20, 0.024), '#8a7050', ['#2f5a70', (p) => (Math.sin(p.y * 118 + Math.abs(p.z) * 34) > 0.15 ? 0.9 : 0)], ['#75675c', (p) => 0.25 + 1.3 * blotch(p)], ['#2b2725', (p) => 0.6 * near(-0.06, 1.42, -0.12, 0.08)(p)]);
   return [face, ...eyes(light, HEAD.x + 0.107, HEAD.y + 0.012, 0.042, 0.0195), [cloth, ['#fff', 0.68, 0.12, 0, 1.2]],
     [tube(range(9).map((i) => { const a = (i / 8 - 0.5) * 2.5; return V(0.022 + Math.cos(a) * 0.146, HEAD.y + 0.082, Math.sin(a) * 0.137); }), 0.0145, 0.0145, 7, 1), WORN_GOLD],
     // A cobra on the brow, and the beard that is tied on.
