@@ -340,33 +340,44 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
 /** A small piece, such as a rivet or a cuff, that touches nothing it would move along with, goes along with what it does touch. */
 function cling(parts: [BufferGeometry, unknown][]): void {
   const all = parts.map(([g]) => {
-    const p = g.getAttribute('position') as BufferAttribute;
     const bone = g.getAttribute('bone') as BufferAttribute;
-    const at = box.setFromBufferAttribute(p).clone();
-    return { p, bone, at, long: at.getSize(V(0, 0, 0)).length(), stays: !!(g.userData.limb || g.userData.hose || g.userData.grip) };
+    const at = box.setFromBufferAttribute(g.getAttribute('position') as BufferAttribute).clone();
+    return { p: g.getAttribute('position').array, count: bone.count, bone: bone.array, at, long: at.getSize(V(0, 0, 0)).length(), stays: !!(g.userData.limb || g.userData.hose || g.userData.grip) };
   });
-  const bonesOf = (b: BufferAttribute, i: number) => (b.getZ(i) < 0.01 ? [b.getX(i)] : b.getZ(i) > 0.99 ? [b.getY(i)] : [b.getX(i), b.getY(i)]);
-  const [v, near] = [V(0, 0, 0), box.clone()];
+  const near = box.clone();
+  const mine = new Uint8Array(64);
   for (const one of all) {
     if (one.stays || one.long > 0.55) continue;
-    const mine = new Set<number>();
-    for (let i = 0; i < one.p.count; i++) for (const b of bonesOf(one.bone, i)) mine.add(b);
-    const step = Math.max(1, Math.floor(one.p.count / 24));
+    mine.fill(0);
+    // Which bones move a point: the first, the second, or both.
+    for (let i = 0; i < one.count * 3; i += 3) {
+      const much = one.bone[i + 2]!;
+      if (much <= 0.99) mine[one.bone[i]!] = 1;
+      if (much >= 0.01) mine[one.bone[i + 1]!] = 1;
+    }
+    const step = Math.max(1, Math.floor(one.count / 24)) * 3;
     let [own, other, to] = [0.12, 0.05, null as [number, number, number] | null];
     near.copy(one.at).expandByScalar(0.12);
+    const { min, max } = near;
     for (const d of all) {
       if (d === one || !near.intersectsBox(d.at)) continue;
-      for (let j = 0; j < d.p.count; j++) {
-        if (!near.containsPoint(v.fromBufferAttribute(d.p, j))) continue;
-        const shared = bonesOf(d.bone, j).some((b) => mine.has(b));
-        for (let i = 0; i < one.p.count; i += step) {
-          const f = Math.hypot(v.x - one.p.getX(i), v.y - one.p.getY(i), v.z - one.p.getZ(i));
-          if (shared) own = Math.min(own, f);
-          else if (f < other) [other, to] = [f, [d.bone.getX(j), d.bone.getY(j), d.bone.getZ(j)]];
+      const { p, bone } = d;
+      for (let j = 0; j < d.count * 3; j += 3) {
+        const [x, y, z] = [p[j]!, p[j + 1]!, p[j + 2]!];
+        if (x < min.x || x > max.x || y < min.y || y > max.y || z < min.z || z > max.z) continue;
+        const much = bone[j + 2]!;
+        const shared = (much <= 0.99 && mine[bone[j]!] === 1) || (much >= 0.01 && mine[bone[j + 1]!] === 1);
+        let least = Infinity;
+        for (let i = 0; i < one.count * 3; i += step) {
+          const [a, b, c] = [x - one.p[i]!, y - one.p[i + 1]!, z - one.p[i + 2]!];
+          least = Math.min(least, a * a + b * b + c * c);
         }
+        const f = Math.sqrt(least);
+        if (shared) own = Math.min(own, f);
+        else if (f < other) [other, to] = [f, [bone[j]!, bone[j + 1]!, much]];
       }
     }
-    if (to && own > 0.045 && own > other * 1.6) for (let i = 0; i < one.p.count; i++) one.bone.setXYZ(i, ...to);
+    if (to && own > 0.045 && own > other * 1.6) for (let i = 0; i < one.count * 3; i += 3) [one.bone[i], one.bone[i + 1], one.bone[i + 2]] = to;
   }
 }
 

@@ -145,6 +145,8 @@ export class Effects {
     this.scorch = many(flat(), this.markMaterial(scorchMark()));
     this.blasted = many(new PlaneGeometry(BLAST, BLAST).rotateX(-Math.PI / 2), this.markMaterial(blastMark()));
     this.glow = many(new PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: spot('rgba(255,90,20,.28)'), blending: AdditiveBlending, transparent: true, depthWrite: false }));
+    // Both come in colours: said now, so that nothing has to be made again once there are some.
+    for (const m of [this.pools, this.glow]) m.setColorAt(0, new Color(1, 1, 1));
     this.fires = many(flameGeometry(), flameMaterial(this.time, this.steps, this.cloud));
     this.blaze.position.y = 0.7;
 

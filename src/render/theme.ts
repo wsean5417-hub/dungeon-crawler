@@ -4,7 +4,8 @@ import type { Floor, Ground } from './ground';
 import { BufferAttribute, type BufferGeometry, Color, Matrix4, Vector3 } from 'three';
 import type { WorldId } from '../engine/worlds';
 import type { Outside } from './outside';
-import { forge, glow, GUNMETAL, kept, move, type Part, plain, type Prop, PROPS, slab, type Stuff } from './real';
+import { atOnce, type Steps } from './steps';
+import { forging, glow, GUNMETAL, kept, move, type Part, plain, type Prop, PROPS, slab, type Stuff } from './real';
 import { flattened, halved } from './wreck';
 import { castle } from './worlds/castle';
 import { jungle } from './worlds/jungle';
@@ -156,8 +157,9 @@ function toneOf(walls: Wall[], kind: number): Color {
 
 /** Shifts the colours of a section, which is `own` from afar, towards the `main` wall of the room, and towards its neighbours at either end, so that there is no edge between them. */
 function blend(section: Part[], from: number, to: number, own: Color, left: Color, right: Color, main: Color): void {
-  const [color, goal, shift] = [new Color(), new Color(), new Color()];
+  const [color, goal, shift, plain] = [new Color(), new Color(), new Color(), new Color()];
   for (const [g, [hex, , , shine]] of section) {
+    plain.set(hex);
     if (shine || g.hasAttribute('color')) continue;
     const at = g.getAttribute('position');
     const colors = new Float32Array(at.count * 3);
@@ -168,7 +170,7 @@ function blend(section: Part[], from: number, to: number, own: Color, left: Colo
       goal.copy(own).lerp(main, 0.55);
       if (left !== own) goal.lerp(shift.copy(left).lerp(main, 0.5), a);
       if (right !== own) goal.lerp(shift.copy(right).lerp(main, 0.5), b);
-      color.set(hex);
+      color.copy(plain);
       // By how much rather than to what, so that light and dark parts stay so.
       for (const c of ['r', 'g', 'b'] as const) color[c] *= Math.max(0.3, Math.min(3, goal[c] / Math.max(own[c], 0.004)));
       color.toArray(colors, i * 3);
@@ -196,17 +198,20 @@ function sideWall(wall: Wall, lip: Stuff, right: boolean, w: number, from: numbe
 }
 
 /** Everything solid round the room, and whatever `more` there is. `doors` are the middles of the gaps in the right wall, and `entry` of the one in the left wall, if there is one. */
-export function realRoom(w: number, h: number, doors: number[], look: Look, entry: number | null, more: Part[] = []): BufferGeometry {
+export const realRoom = (w: number, h: number, doors: number[], look: Look, entry: number | null, more: Part[] = []): BufferGeometry => atOnce(roomSteps(w, h, doors, look, entry, more));
+export function* roomSteps(w: number, h: number, doors: number[], look: Look, entry: number | null, more: Part[] = []): Steps<BufferGeometry> {
   const { walls, lip, posts, lamp = hood } = THEMES[look.world];
   const parts: Part[] = [[plain(w + 0.9, 0.5, h + 0.9, w / 2, -0.3, h / 2), ['#0d1112', 0.9, 0.3, 0, 0.5]]];
   const count = sectionsOf(w);
   const lights = lampsOf(look, count);
   const { kinds, main } = look.wall === 'all' ? { kinds: Array.from({ length: count }, (_, i) => i % walls.length), main: 0 } : layOut(walls, look.wall, count);
   for (let i = 0; i < sectionsOf(w); i++) {
+    yield;
     const x = i * SECTION;
     const wide = Math.min(SECTION, w - x);
     // Half a section squeezes to fit, rather than sticking out.
     const section = move(walls[kinds[i]!]!.parts(0, SECTION), new Matrix4().makeTranslation(x, 0, 0).multiply(new Matrix4().makeScale(wide / SECTION, 1, 1)));
+    yield;
     if (look.wall !== 'all') blend(section, x, x + wide, toneOf(walls, kinds[i]!), toneOf(walls, kinds[i - 1] ?? kinds[i]!), toneOf(walls, kinds[i + 1] ?? kinds[i]!), toneOf(walls, main));
     parts.push(...section);
     // A pillar where one kind ends against another, so that pipes and planks run into something.
@@ -219,16 +224,18 @@ export function realRoom(w: number, h: number, doors: number[], look: Look, entr
   for (let i = 0; i < edges.length; i += 2) parts.push([slab(0.32, 0.34, edges[i + 1]! - edges[i]!, w + 0.22, 0.05, (edges[i]! + edges[i + 1]!) / 2, 0.05), lip]);
   const sides = [-0.38, ...(entry === null ? [] : [entry - 1, entry + 1]), h + 0.43];
   for (let i = 0; i < sides.length; i += 2) parts.push([slab(0.32, 0.34, sides[i + 1]! - sides[i]!, -0.2, 0.05, (sides[i]! + sides[i + 1]!) / 2, 0.05), lip]);
+  yield;
   // Whatever there is only one of stays on the back wall.
   const beside = walls[main]!.once ? usual(walls) : walls[main]!;
   doors.forEach((d, i) => parts.push(...sideWall(beside, lip, true, w, i ? doors[i - 1]! + 1.2 : 0, d - 1.15)));
   if (entry !== null) parts.push(...sideWall(beside, lip, false, w, 0, entry - 1.15));
   if (entry !== null) for (const s of [-1.1, 1.1]) parts.push([slab(0.32, 1.35, 0.24, -0.2, 0.66, entry + s, 0.04), posts], [plain(0.02, 0.4, 0.05, -0.035, 0.85, entry + s), glow('#ff9a2e', 3)]);
   for (const d of doors) for (const s of [-1.1, 1.1]) parts.push([slab(0.36, 1.35, 0.24, w + 0.24, 0.66, d + s, 0.04), posts], [plain(0.02, 0.4, 0.05, w + 0.055, 0.85, d + s), glow('#ff9a2e', 3)]);
+  yield;
   // Doors sink into a slot between two metal lips.
   for (const [x, z] of [...doors.map((d) => [w + 0.25, d]), ...(entry === null ? [] : [[-0.22, entry]])] as [number, number][]) {
     parts.push([plain(0.26, 0.02, 1.98, x, -0.045, z), ['#020303', 1, 0, 0, 0]]);
     for (const s of [-1, 1]) parts.push([slab(0.09, 0.07, 1.98, x + s * 0.17, -0.012, z, 0.015), posts]);
   }
-  return forge([...parts, ...more]);
+  return yield* forging([...parts, ...more]);
 }

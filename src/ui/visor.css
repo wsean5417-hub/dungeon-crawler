@@ -240,6 +240,9 @@
     background: repeating-linear-gradient(to right, transparent 0 calc(var(--step) - 1.4px), rgb(var(--dark)) calc(var(--step) - 1.4px) var(--step));
   }
   & .gauges .hp.spent {
+    opacity: 0;
+  }
+  & .gauges .hp.breaks {
     animation: shatter 0.7s ease-in forwards;
   }
 
@@ -1040,7 +1043,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     & .pulse > div,
-    & .gauges .hp.spent {
+    & .gauges .hp.breaks {
       animation: none;
     }
     & .gauges .hp.spent {

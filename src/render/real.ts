@@ -7,7 +7,7 @@ import {
   Box3,
   BoxGeometry,
   BufferAttribute,
-  type BufferGeometry,
+  BufferGeometry,
   CanvasTexture,
   CapsuleGeometry,
   Color,
@@ -24,10 +24,11 @@ import {
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeAttributes } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GunKind, MeleeKind, Nature } from '../engine/types';
 import type { Build } from './pose';
 import { bind, type Limb, rig } from './rig';
+import { atOnce, type Steps } from './steps';
 
 /** Colour, roughness, metalness, glow, and how bumpy. Less than no bumps marks a part that moves by itself, such as a wing: see `pose.ts`. */
 export type Stuff = [color: string, rough: number, metal: number, glow: number, bump: number];
@@ -45,9 +46,12 @@ export const BONE: Stuff = ['#a3916a', 0.55, 0, 0, 1];
 export const glow = (color: string, much = 3): Stuff => [color, 0.4, 0, 0.5 + much * 0.28, 0];
 
 /** Joins parts into one model, with what each is made of stored in its points, so that it costs one draw call. */
-export function forge(parts: Part[]): BufferGeometry {
+export const forge = (parts: Part[]): BufferGeometry => atOnce(forging(parts));
+export function* forging(parts: Part[]): Steps<BufferGeometry> {
   const color = new Color();
-  const made = parts.map(([geometry, [hex, rough, metal, shine, bump]]) => {
+  const made: BufferGeometry[] = [];
+  for (const [i, [geometry, [hex, rough, metal, shine, bump]]] of parts.entries()) {
+    if (i % 24 === 23) yield;
     const n = geometry.getAttribute('position').count;
     if (!geometry.index) geometry.setIndex([...Array(n).keys()]);
     color.set(hex);
@@ -64,9 +68,23 @@ export function forge(parts: Part[]): BufferGeometry {
     geometry.deleteAttribute('uv');
     geometry.morphAttributes = {};
     geometry.clearGroups();
-    return geometry;
-  });
-  const merged = mergeGeometries(made);
+    made.push(geometry);
+  }
+  const merged = new BufferGeometry();
+  for (const name of Object.keys(made[0]!.attributes)) {
+    yield;
+    // Where one of them lacks something the others have, this says so.
+    merged.setAttribute(name, mergeAttributes(made.map((g) => g.getAttribute(name) as BufferAttribute))!);
+  }
+  yield;
+  const index = new Uint32Array(made.reduce((n, g) => n + g.index!.count, 0));
+  let [from, points] = [0, 0];
+  for (const g of made) {
+    const own = g.index!.array;
+    for (let i = 0; i < own.length; i++) index[from++] = own[i]! + points;
+    points += g.getAttribute('position').count;
+  }
+  merged.setIndex(new BufferAttribute(points > 65535 ? index : new Uint16Array(index), 1));
   const skeleton = made.find((g) => g.userData.skeleton)?.userData.skeleton;
   if (skeleton) merged.userData.skeleton = skeleton;
   for (const g of made) g.dispose();
@@ -435,11 +453,16 @@ function person(look: 'player' | Nature, melee: MeleeKind, gun: GunKind): Part[]
 }
 
 const cache = new Map<string, BufferGeometry>();
-export const kept = (key: string, make: () => Part[]) => {
-  let g = cache.get(key);
-  if (!g) cache.set(key, (g = forge(make())));
+export const kept = (key: string, make: () => Part[]) => cache.get(key) ?? atOnce(keeping(key, make));
+export function* keeping(key: string, make: () => Part[]): Steps<BufferGeometry> {
+  const old = cache.get(key);
+  if (old) return old;
+  const parts = make();
+  yield;
+  const g = yield* forging(parts);
+  cache.set(key, g);
   return g;
-};
+}
 export const unitParts = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun'): Part[] =>
   look === 'charger' ? settle(crawler('#4a5228', '#77704a', '#23260f', '#ff9a1e', false), 'crawler', 1, 'crawler 0')
   : look === 'flanker' ? settle(crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true), 'crawler', 1, 'crawler 1')
@@ -449,6 +472,7 @@ export const unitParts = (look: 'player' | Nature, melee: MeleeKind = 'sword', g
 export const newer: { unit?: (melee: MeleeKind, gun: GunKind) => BufferGeometry; weapon?: (kind: MeleeKind | GunKind | 'grenade') => BufferGeometry } = {};
 export const realUnit = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun') =>
   look === 'player' && newer.unit ? newer.unit(melee, gun) : kept(look === 'player' ? `player ${melee} ${gun}` : look, () => unitParts(look, melee, gun));
+export const unitSteps = (look: Nature) => keeping(look, () => unitParts(look));
 
 /** A weapon by itself, for looking at. */
 export const realWeapon = (kind: MeleeKind | GunKind | 'grenade') =>

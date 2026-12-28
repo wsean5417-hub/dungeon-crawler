@@ -4,7 +4,8 @@ import { NATURES } from '../engine/scenarios';
 import type { Enemy } from '../engine/types';
 import { bosses, tombShield } from './bosses';
 import { type Build, TALLER } from './pose';
-import { forge, move, type Part, settle } from './real';
+import { forge, forging, move, type Part, settle } from './real';
+import { atOnce, type Steps } from './steps';
 import { castle } from './foes-castle';
 import { jungle } from './foes-jungle';
 import { mine, mound } from './foes-mine';
@@ -35,19 +36,25 @@ const cache = new Map<string, BufferGeometry>();
 /** Where a burrower is under the floor. */
 export const realMound = () => cache.get('mound') ?? cache.set('mound', forge(mound())).get('mound')!;
 /** What it is made of, before it is joined. */
-export function partsOf(kind: string, variant = 0): Part[] {
+export const partsOf = (kind: string, variant = 0): Part[] => sized(FOES[kind]!.looks[variant]!(), kind, variant);
+function sized(raw: Part[], kind: string, variant: number): Part[] {
   const by = scaleOf(kind, variant);
-  return move(settle(FOES[kind]!.looks[variant]!(), buildOf(kind, variant), by, kind), new Matrix4().makeScale(by, by, by));
+  return move(settle(raw, buildOf(kind, variant), by, kind), new Matrix4().makeScale(by, by, by));
 }
 export const scaleOf = (kind: string, variant = 0): number => FOES[kind]!.size ?? TALLER[buildOf(kind, variant)] ?? 1;
-export function realFoe(kind: string, variant = 0): BufferGeometry {
+export const realFoe = (kind: string, variant = 0): BufferGeometry => atOnce(foeSteps(kind, variant));
+export function* foeSteps(kind: string, variant = 0): Steps<BufferGeometry> {
   const { looks } = FOES[kind]!;
   const n = variant % looks.length;
   const key = `${kind} ${n}`;
-  let g = cache.get(key);
-  if (!g) {
-      cache.set(key, (g = forge(partsOf(kind, n))));
-  }
+  const old = cache.get(key);
+  if (old) return old;
+  const raw = looks[n]!();
+  yield;
+  const parts = sized(raw, kind, n);
+  yield;
+  const g = yield* forging(parts);
+  cache.set(key, g);
   return g;
 }
 /** The Warden's shield by itself, lying flat. */

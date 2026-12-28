@@ -362,6 +362,9 @@ kbd {
 }
 /* The first bar shatters when it runs out. */
 .unit .hp.spent {
+  opacity: 0;
+}
+.unit .hp.breaks {
   animation: shatter 0.7s ease-in forwards;
 }
 .unit.raging .hp.boss i {

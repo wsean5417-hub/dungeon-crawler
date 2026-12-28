@@ -2,9 +2,10 @@
  * The floor of a room: one main kind, with others laid into it where they make sense, all drawn in one go. Every tile
  * picks one of a few versions of its floor. Stains, cracks and changes of colour take no notice of the tiles.
  */
-import { Color, DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RedFormat, RepeatWrapping, RGBAFormat, RGFormat, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform } from 'three';
+import { Color, DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RedFormat, RepeatWrapping, RGBAFormat, RGFormat, SRGBColorSpace, type Texture, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform } from 'three';
 import { GRID_H, GRID_W } from '../engine/balance';
 import { dice, mix } from '../engine/random';
+import { atOnce, type Steps } from './steps';
 import { age, BROKEN, CLEAN, fill, type Pen, type Roll, SIZE, STAINED, type Stuffing, WORN } from './pens';
 
 /** Where something is laid into the main floor: in front of the doors, from door to door, along the back wall, in the middle, in a corner, over one side of the room, here and there, or in one row right across. */
@@ -461,11 +462,29 @@ function joints(share: number, w: number, h: number, roll: Roll): { sides: Uint8
 
 /** Makes the floor of a room. `all` lays one of each kind side by side, to look at. `own` is for a floor that stays while rooms come and go. */
 export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: Plan, seed: number, all = false, own = false): Mesh<PlaneGeometry, MeshStandardMaterial> {
-  const { w, h } = plan;
-  const roll = dice(mix(seed, 55));
+  return spread(atOnce(groundSteps(floors, ground, coats, plan, seed, all)), own);
+}
+/** Everything about a floor that takes long, before it is on one. */
+export interface Drawn {
+  w: number;
+  h: number;
+  values: Record<string, unknown>;
+  textures: Texture[];
+}
+export function spread({ w, h, values, textures }: Drawn, own = false): Mesh<PlaneGeometry, MeshStandardMaterial> {
   const material = own || materials.length < 2 ? new GroundMaterial() : materials.shift()!;
   if (lean && material.defines?.LEAN === undefined) thin(material);
   if (!own) materials.push(material);
+  for (const [name, value] of Object.entries(values)) (material.own[name] ??= { value: null }).value = value;
+  const geometry = new PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(w / 2, 0, h / 2);
+  geometry.addEventListener('dispose', () => textures.forEach((t) => t.dispose()));
+  const mesh = new Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+export function* groundSteps(floors: Floor[], ground: Ground, coats: Coat[], plan: Plan, seed: number, all = false): Steps<Drawn> {
+  const { w, h } = plan;
+  const roll = dice(mix(seed, 55));
 
   // Which pictures there have to be.
   const layers: { floor: Floor; version: number }[] = [];
@@ -483,10 +502,12 @@ export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: P
   const paint = new Uint8Array(layers.length * SIZE * SIZE * 4);
   const shape = new Uint8Array(layers.length * SIZE * SIZE * 2);
   const glows = new Map<Floor, Color>();
-  layers.forEach(({ floor, version }, i) => {
+  for (const [i, { floor, version }] of layers.entries()) {
+    yield;
     const glow = picture(floor, version, floors.indexOf(floor), paint.subarray(i * SIZE * SIZE * 4, (i + 1) * SIZE * SIZE * 4), shape.subarray(i * SIZE * SIZE * 2, (i + 1) * SIZE * SIZE * 2));
     glows.set(floor, glow);
-  });
+  }
+  yield;
   const pictures = [new DataArrayTexture(paint, SIZE, SIZE, layers.length), new DataArrayTexture(shape, SIZE, SIZE, layers.length)] as const;
   pictures[0].colorSpace = SRGBColorSpace;
   pictures[1].format = RGFormat;
@@ -530,6 +551,7 @@ export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: P
   cellMap.magFilter = cellMap.minFilter = NearestFilter;
   cellMap.needsUpdate = true;
 
+  yield;
   const marks = marksOf(coats, plan, roll, seed === 0);
   const colour = ([color, rough]: readonly [string, number, number?]) => { const c = new Color(color); return new Vector4(c.r, c.g, c.b, rough); };
   const main = coats[0]!.floor;
@@ -551,11 +573,5 @@ export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: P
     trimmed: colour(ground.trim),
     trimMetal: ground.trim[2],
   };
-  for (const [name, value] of Object.entries(values)) (material.own[name] ??= { value: null }).value = value;
-
-  const geometry = new PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(w / 2, 0, h / 2);
-  geometry.addEventListener('dispose', () => [...pictures, cellMap, marks].forEach((t) => t.dispose()));
-  const mesh = new Mesh(geometry, material);
-  mesh.receiveShadow = true;
-  return mesh;
+  return { w, h, values, textures: [...pictures, cellMap, marks] };
 }

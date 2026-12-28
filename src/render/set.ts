@@ -31,8 +31,9 @@ import { Effects } from './effects';
 import { Backdrop } from './outside';
 import { Beams } from './beams';
 import { clearTop, haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
-import { groundOf, lay, type Plan, leaner } from './ground';
-import { HALL, lampsOf, LEFT, type Look, moodOf, propOf, realHall, realRoom, RIGHT, SECTION, sectionsOf, THEMES } from './theme';
+import { type Drawn, groundSteps, lay, type Plan, leaner, spread } from './ground';
+import { atOnce, type Steps } from './steps';
+import { HALL, lampsOf, LEFT, type Look, moodOf, propOf, realHall, RIGHT, roomSteps, SECTION, sectionsOf, THEMES } from './theme';
 import { furnish, type Job, middleOf, shining, WHEELS, wheelOf } from './works';
 
 const TILES = GRID_W * GRID_H;
@@ -45,6 +46,8 @@ export interface Exhibit extends Vec {
   what: Prop | MeleeKind | GunKind | 'grenade';
 }
 const isWeapon = (what: Exhibit['what']): what is MeleeKind | GunKind | 'grenade' => ['sword', 'dagger', 'axe', 'handgun', 'shotgun', 'grenade'].includes(what);
+
+const roomKey = (look: Look, { w, h, doors, entry }: Plan, job: Job | null) => JSON.stringify([look.world, look.wall, look.light, w, h, doors, entry, job]);
 
 const WHITE = new Color(1, 1, 1);
 interface Bearing {
@@ -141,24 +144,60 @@ export class StageSet {
     this.groundKey = key;
     this.ground?.geometry.dispose();
     if (this.ground) this.group.remove(this.ground);
+    const drawn = this.laid.get(key) ?? atOnce(this.draw(look, plan));
+    this.laid.delete(key);
+    this.group.add((this.ground = spread(drawn)));
+  }
+  private draw(look: Look, plan: Plan): Steps<Drawn> {
     const { floors, ground } = THEMES[look.world];
     const all = look.floor === 'all';
     const coats = all ? [{ floor: floors[0]! }] : lay(floors, look.floor as number, look.seed, plan, look.also);
-    this.group.add((this.ground = groundOf(floors, ground, coats, plan, look.seed ?? 0, all)));
+    return groundSteps(floors, ground, coats, plan, look.seed ?? 0, all);
+  }
+
+  /** Floors and walls of rooms that nobody has entered yet. */
+  private readonly laid = new Map<string, Drawn>();
+  private readonly built = new Map<string, BufferGeometry>();
+  /** Builds a room without showing it, bit by bit. */
+  *foresee(renderer: WebGLRenderer, look: Look, w: number, h: number, doors: number[], entry: number, job: Job | null): Steps {
+    const plan = { w, h, doors, entry };
+    const ground = JSON.stringify([look, plan]);
+    if (!this.laid.has(ground)) {
+      const drawn = yield* this.draw(look, plan);
+      this.laid.set(ground, drawn);
+      for (const t of drawn.textures) {
+        yield;
+        renderer.initTexture(t);
+      }
+    }
+    yield;
+    const key = roomKey(look, plan, job);
+    if (!this.built.has(key)) this.built.set(key, yield* this.build(look, plan, job));
+  }
+  private build(look: Look, { w, h, doors, entry }: Plan, job: Job | null): Steps<BufferGeometry> {
+    const { lip, posts } = THEMES[look.world];
+    return roomSteps(w, h, doors, look, entry, job ? furnish(look.world, job, { w, h, doors, entry }, lip, posts, look.seed ?? 0) : []);
+  }
+  /** Lets go of rooms that were built and are not going to be entered. */
+  forget(): void {
+    for (const { textures } of this.laid.values()) for (const t of textures) t.dispose();
+    for (const g of this.built.values()) g.dispose();
+    this.laid.clear();
+    this.built.clear();
   }
 
   /** `standing` is where crates and barrels are, for the dark patch under each. */
   show(look: Look, w: number, h: number, doors: number[], entry: number | null, standing: (Vec & { height: number })[], exhibits: Exhibit[], job: Job | null = null): void {
     if (look.world !== this.world) this.backdrop.show(THEMES[(this.world = look.world)].outside);
     this.pave(look, { w, h, doors, entry });
-    const key = JSON.stringify([look.world, look.wall, look.light, w, h, doors, entry, job]);
+    const plan = { w, h, doors, entry };
+    const key = roomKey(look, plan, job);
     if (key !== this.key) {
       this.key = key;
       this.room?.geometry.dispose();
       if (this.room) this.group.remove(this.room);
-      const { lip, posts } = THEMES[look.world];
-      const plan = { w, h, doors, entry };
-      this.room = new Mesh(realRoom(w, h, doors, look, entry, job ? furnish(look.world, job, plan, lip, posts, look.seed ?? 0) : []), this.solid);
+      this.room = new Mesh(this.built.get(key) ?? atOnce(this.build(look, plan, job)), this.solid);
+      this.built.delete(key);
       const glows = job && shining(look.world, job, plan);
       if (glows) {
         this.glows.geometry = glows;

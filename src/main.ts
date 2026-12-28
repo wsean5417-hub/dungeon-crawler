@@ -498,6 +498,15 @@ async function getReady() {
   ahead = all;
   await view.prepare();
 }
+/** The room behind each door, built while this one is still being played. */
+function foresee() {
+  const [now, here] = [run, state];
+  if (!now || !here) return;
+  view.foresee(here.exits.map((e) => () => {
+    const next = nextRoom(now, { ...here, status: 'left', players: here.players.map((p) => ({ ...p, leaving: e.id })) });
+    return next.status === 'playing' ? { state: enterRoom(next), look: roomLook(next) } : null;
+  }));
+}
 const roomLook = (now: Run) => lookFor(now.world ?? 'station', now.seed, now.room, now.path[now.room]!);
 
 /** Goes on with the run where it was, on to the next world, or starts afresh. */
@@ -729,6 +738,7 @@ async function begin(fight: FightState, through?: number, loaded = false) {
     }
   }
   refresh();
+  foresee();
 }
 
 type Target = Enemy | Barrel;
@@ -1546,6 +1556,11 @@ if (import.meta.env.MODE === 'e2e') {
       tour: () => tour,
       /** As if the room had been entered just now. */
       arrive: () => (enteredAt = performance.now()),
+      /** Out through this door, whatever is still going on in here. */
+      leave: (door = 0) => {
+        run = nextRoom(run!, { ...state!, status: 'left', players: state!.players.map((p) => ({ ...p, leaving: state!.exits[door]!.id })) });
+        return begin(enterRoom(run), door);
+      },
       /** From this room into another just like it. */
       travel: () => begin(structuredClone(state!), 0),
       /** Shows made-up events. */

@@ -335,6 +335,7 @@ export class Visor implements Overlay {
 
   private tell(): void {
     const e = this.state?.enemies.find((u) => u.id === this.pointed);
+    const seen = !this.info.hidden;
     this.info.hidden = !e;
     if (!e) return;
     const share = this.left.get(e.id) ?? 1;
@@ -343,7 +344,7 @@ export class Visor implements Overlay {
       this.info.dataset.who = whoIs(e);
       this.info.replaceChildren(make('b', '', `${e.number}. ${e.name}`), healthBars(e), make('span', 'much'));
     }
-    fillBars(this.info, share);
+    fillBars(this.info, share, seen);
     set(this.info.lastElementChild as HTMLElement, `${hp} of ${e.maxHp} health${unaware(this.state!, e) ? ', unaware' : ''}`);
   }
 

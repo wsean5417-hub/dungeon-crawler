@@ -305,15 +305,17 @@ export function idles(place: PlaceId | null, kit: Kit): Act[] {
   if (place === 'admire') return [act(hips), ...looks({ nod: -0.05 }).map(act)];
   return [...looks().map(act), act(weight), act(hips), act(stretch), act(checkGun(kit.gun)), act(checkBlade), ...(kit.melee === 'dagger' ? practice(kit) : []), ...puzzles(kit)];
 }
+/** The blade points out to the side, so that whoever looks at him sees the flat of it. */
+const FACES: P3 = [-0.05, 0.3, 0.95];
 /** On the platform, for the arms to reach. */
 export const ARMS_OUT: Stance = {
-  R: hand([0.27, 0.98, 0.4], [0.35, 0.62, 0.7], [-0.6, 0.7, -0.3]), L: hand([0.27, 0.93, -0.4], [0.12, 0.95, -0.3], [0.9, -0.1, 0.4]), elbowR: [-0.8, -0.8, 0.4], elbowL: [-0.8, -0.8, -0.4],
+  R: hand([0.27, 0.98, 0.4], [0.35, 0.62, 0.7], [-0.6, 0.7, -0.3]), L: hand([0.27, 0.93, -0.4], [0.12, 0.95, -0.3], FACES), elbowR: [-0.8, -0.8, 0.4], elbowL: [-0.8, -0.8, -0.4],
   footR: [-0.04, 0, 0.05], footL: [0.06, 0, -0.05], hip: [0, -0.015, 0.02], empty: [0, 0], nod: 0.05,
 };
 /** And has a look at one and then the other, weighing them. */
 export const SHOWS: Act[] = [act([
   [1, { ...ARMS_OUT, look: 0.55, nod: 0.18, twist: 0.08 }], [1.6, { ...ARMS_OUT, look: 0.55, nod: 0.2, twist: 0.08, R: hand([0.29, 1.02, 0.39], [0.4, 0.55, 0.7], [-0.55, 0.75, -0.3]) }], [2.4, { ...ARMS_OUT, look: 0.5, nod: 0.18, twist: 0.08 }],
-  [3.4, { ...ARMS_OUT, look: -0.55, nod: 0.18, twist: -0.08 }], [4, { ...ARMS_OUT, look: -0.55, nod: 0.2, twist: -0.08, L: hand([0.29, 0.98, -0.39], [0.16, 0.95, -0.25], [0.9, -0.1, 0.4]) }], [4.8, { ...ARMS_OUT, look: -0.5, nod: 0.18, twist: -0.08 }], [5.8, ARMS_OUT], [8, ARMS_OUT],
+  [3.4, { ...ARMS_OUT, look: -0.55, nod: 0.18, twist: -0.08 }], [4, { ...ARMS_OUT, look: -0.55, nod: 0.2, twist: -0.08, L: hand([0.29, 0.98, -0.39], [0.16, 0.95, -0.25], FACES) }], [4.8, { ...ARMS_OUT, look: -0.5, nod: 0.18, twist: -0.08 }], [5.8, ARMS_OUT], [8, ARMS_OUT],
 ])];
 /** With everything in hand again. */
 export const ARMED: Stance = { empty: [0, 0] };

@@ -41,9 +41,10 @@ import { faceOf } from './faces';
 import { Outline } from './outline';
 import { PLAYER_BUILD } from './body';
 import { type Build, Pose } from './pose';
-import { isBoss, type WorldId } from '../engine/worlds';
-import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound, realShield } from './foes';
-import { type Prop, realUnit, realWeapon, sizeAbove } from './real';
+import { isBoss, type WorldId, WORLDS } from '../engine/worlds';
+import { buildOf, bulkOf, FOE_KINDS, foeSteps, lookOf, looksOf, realFoe, realMound, realShield } from './foes';
+import type { Steps } from './steps';
+import { type Prop, realUnit, realWeapon, sizeAbove, unitSteps } from './real';
 import { type Exhibit, StageSet } from './set';
 import { HALL, LEFT, type Look, propOf, RIGHT } from './theme';
 import { complete, jobOf } from './works';
@@ -173,14 +174,23 @@ export function healthBars(u: Player | Enemy): HTMLElement {
   both.append(first, second);
   return both;
 }
-/** Shows how much is left in bars made by `healthBars`, from 0 to 1. */
-export function fillBars(bars: Element, fraction: number): void {
+/** Shows how much is left in bars made by `healthBars`, from 0 to 1. `seen` is false if they were not on screen until now, so that nothing breaks that broke long ago. */
+export function fillBars(bars: Element, fraction: number, seen = true): void {
   for (const bar of bars.querySelectorAll<HTMLElement>('.hp')) {
     // Each bar has its own share of the health, from `from` up to `to`.
     const [from, to] = [Number(bar.dataset['from'] ?? 0), Number(bar.dataset['to'] ?? 1)];
     const left = Math.max(0, Math.min(1, (fraction - from) / (to - from)));
     (bar.firstElementChild as HTMLElement).style.transform = `scaleX(${left})`;
-    if (from) bar.classList.toggle('spent', left === 0);
+    if (from) {
+      // Only as it runs out, and not again whenever it is shown.
+      if (left || !seen) bar.classList.remove('breaks');
+      else if (Number(bar.dataset.left ?? 0) > 0) {
+        bar.classList.add('breaks');
+        setTimeout(() => bar.classList.remove('breaks'), 700);
+      }
+      bar.classList.toggle('spent', left === 0);
+      bar.dataset.left = String(left);
+    }
   }
 }
 
@@ -378,6 +388,9 @@ void main() {
       this.doors.push(door);
     }
 
+    // These come in colours. Said now, or what draws them would have to be made again in the middle of a game.
+    for (const m of [this.barrels, this.plates, this.lamps, this.beam, this.eyes]) m.setColorAt(0, new Color(1, 1, 1));
+    this.hiddenEyes.instanceColor = this.eyes.instanceColor;
     this.props = [
       ...([[this.crates, 'crate'], [this.broken, 'broken'], [this.wrecks, 'wreck'], [this.tall, 'tall'], [this.barrels, 'barrel'], [this.medCells, 'medCell'], [this.loose, 'loose'], [this.mirrors, 'mirror'], [this.plates, 'plate'], [this.lamps, 'lamp']] as const).map(([mesh, prop]) => ({ mesh, prop })),
       ...this.doors.map((d) => ({ mesh: d.slab, prop: 'door' as const })),
@@ -905,6 +918,70 @@ void main() {
     this.shape = '';
     this.sizes.unobserve(this.canvas.parentElement!);
     this.sizes.observe(this.canvas.parentElement!);
+  }
+
+  /**
+   * Builds the rooms that can come next while this one is still being played, so that nobody has to wait at the door. Each of
+   * `rooms` is worked out when its turn comes. A little is done at a time, and nothing while something moves, unless that
+   * goes on for long.
+   */
+  foresee(rooms: (() => { state: FightState; look: Look } | null)[]): void {
+    clearTimeout(this.foreseeing);
+    this.set.forget();
+    const steps = this.building(rooms);
+    let since = performance.now();
+    const go = (): void => {
+      const now = performance.now();
+      if (!this.tweens.size || now - since > 2500) {
+        since = now;
+        do {
+          let done: boolean | undefined = true;
+          // It will be built at the door, then.
+          try { ({ done } = steps.next()); } catch (e) { console.warn(e); }
+          if (done) return;
+        } while (performance.now() - now < 4);
+      }
+      this.foreseeing = window.setTimeout(go, 40);
+    };
+    this.foreseeing = window.setTimeout(go, 700);
+  }
+  private foreseeing = 0;
+  private *building(rooms: (() => { state: FightState; look: Look } | null)[]): Steps {
+    const later: [string, number][] = [];
+    // Whatever is in every room but not shown in this one, such as what lights up in a puzzle.
+    void this.prepare();
+    for (const room of rooms) {
+      yield;
+      const next = room();
+      if (!next) continue;
+      const { state, look } = next;
+      yield;
+      for (const e of state.enemies) {
+        if (!FOE_KINDS.includes(e.kind)) yield* unitSteps(e.nature);
+        else yield* this.meet(e.kind, lookOf(e));
+        // Some look different later on, and bosses call others.
+        if (['warden', 'armour', 'mummy', 'statue'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
+        if (isBoss(e.kind)) for (const kind of WORLDS[look.world].kinds) if (FOE_KINDS.includes(kind)) for (let i = 0; i < looksOf(kind); i++) later.push([kind, i]);
+      }
+      yield* this.set.foresee(this.renderer, look, state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1), state.entry, jobOf(state.puzzle, state.puzzle?.start.crates ?? [], state.floor));
+    }
+    for (const [kind, variant] of later) yield* this.meet(kind, variant);
+  }
+  /** Gets somebody ready who is not here yet: the model, what draws it, and the picture beside its name. */
+  private *meet(kind: string, variant: number): Steps {
+    const geometry = yield* foeSteps(kind, variant);
+    yield;
+    const build = buildOf(kind, variant);
+    if (!this.spare.some((p) => p.build === build) && ![...this.units.values()].some((u) => u.pose.build === build)) {
+      const pose = new Pose(build);
+      const model = new Mesh(geometry, pose.material);
+      model.castShadow = model.receiveShadow = true;
+      this.spare.push(pose);
+      // Goes on by itself, beside the game.
+      void this.renderer.compileAsync(model, this.camera, this.scene).catch(() => {});
+      yield;
+    }
+    if (this.over) faceOf(this.renderer, `${kind} ${variant}`, kind, geometry, this.scene.environment);
   }
 
   /** Poses of those who have left. */
