@@ -10,6 +10,7 @@ import type { Moves } from '../render/moves/types';
 import { playEvents } from '../render/playback';
 import type { Look } from '../render/theme';
 import type { View } from '../render/view';
+import { Score, soundsOf, THEMES, voiced, WORLD_SOUNDS } from './cues';
 import { cue, fetchSounds, hush, type Playing, soundBar, soundCredits, soundRows } from './sounds';
 
 /** What was pressed in the showroom. */
@@ -154,67 +155,6 @@ const MORE: Record<string, string[]> = {
 };
 const ROOMS = ['door', 'cleared', 'your-turn', 'enemy-turn', 'press', 'invalid', 'undo', 'end-ask', 'run-start', 'life-lost', 'run-over', 'run-won'];
 const MUSIC = ['music-menu', 'music-calm', 'music-sneak', 'music-fight', 'music-boss'];
-const VOICED = new Set(['player', 'crawler', 'trooper', 'brute']);
-const ARMOURED = new Set(['trooper', 'knight', 'armour', 'warden', 'drone', 'statue']);
-
-/** Which sounds go with a scene, and when. */
-class Score {
-  constructor(private readonly scene: Scene) {}
-
-  private kind(id: string): string {
-    return this.scene.state.enemies.find((e) => e.id === id)?.kind ?? (this.scene.state.players.some((p) => p.id === id) ? 'player' : 'barrel');
-  }
-  private walk(id: string): string[] {
-    const kind = this.kind(id);
-    return kind === 'player' ? ['step'] : VOICED.has(kind) ? [`${kind}-step`] : [];
-  }
-  /** As it begins. */
-  begins(e: GameEvent): string[] {
-    switch (e.type) {
-      case 'move': return this.walk(e.id);
-      case 'attack': return e.style === 'sword' && this.kind(e.id) === 'player' && !this.scene.weapon ? ['sword-swing'] : [];
-      case 'sweep': return ['sword-swing'];
-      case 'windup': return this.kind(e.id) === 'brute' ? ['brute-windup'] : [];
-      case 'charge': return this.kind(e.id) === 'brute' ? ['brute-charge'] : [];
-      case 'aim': return this.scene.weapon ? [] : ['aim'];
-      case 'shove': return this.kind(e.id) === 'player' ? ['shove', ...(e.solid ? ['shove-wall'] : [])] : [];
-      case 'stunned': return ['stunned'];
-      case 'burning': return [e.on ? 'catch-fire' : 'fire-out'];
-      case 'burn': return ['burn'];
-      case 'blast': return ['barrel-hit', `blast-${this.scene.state.barrels.find((b) => b.x === e.x && b.y === e.y)?.leaves ?? 'fire'}`];
-      case 'heal': return ['heal'];
-      default: return [];
-    }
-  }
-  /** A gun goes off. */
-  shot(): string[] {
-    const gun = this.scene.events.some((e) => (e.type === 'attack' && e.style === 'gun' && (this.kind(e.id) === 'trooper' || this.kind(e.id) === 'player')) || e.type === 'burst' && e.style === 'gun' || e.type === 'snap');
-    return gun && !this.scene.weapon ? ['gun-shot'] : [];
-  }
-  /** Somebody, or a barrel, is hit. */
-  lands(h: Hit): string[] {
-    const e = this.scene.events.find((o) => ('hit' in o && o.hit === h) || ('hits' in o && o.hits.includes(h)));
-    const kind = this.kind(h.target);
-    const by: string[] = [];
-    if (e?.type === 'sweep' || (e?.type === 'attack' && e.style === 'sword')) {
-      if (!this.scene.weapon) by.push(ARMOURED.has(kind) ? 'sword-hit-trooper' : 'sword-hit');
-    } else if (e?.type === 'attack' && e.style === 'bite' && this.kind(e.id) === 'crawler') by.push('bite');
-    else if (e?.type === 'smash' && this.kind(e.id) === 'brute') by.push('brute-smash');
-    if (h.cover) by.push('gun-cover');
-    if (kind === 'barrel') return [...by.filter((s) => !s.startsWith('sword')), 'barrel-hit'];
-    if (e?.type === 'burn') return by;
-    if (kind === 'player') return [...by, h.hp <= 0 ? 'down' : h.defended || !h.damage ? 'block' : 'hurt'];
-    return VOICED.has(kind) ? [...by, `${kind}-${h.hp <= 0 ? 'death' : 'hurt'}`] : by;
-  }
-  /** All of them, in the order they come. */
-  all(): string[] {
-    return [...new Set(this.scene.events.flatMap((e) => [
-      ...this.begins(e), ...(((e.type === 'attack' || e.type === 'burst') && e.style === 'gun') || e.type === 'snap' ? this.shot() : []),
-      ...('hit' in e ? this.lands(e.hit) : 'hits' in e ? e.hits.flatMap((h) => this.lands(h)) : []),
-    ]))];
-  }
-}
-
 export class Theatre {
   private turn = 0;
   private scene: Scene | null = null;
@@ -240,8 +180,11 @@ export class Theatre {
     this.stop();
     this.bills = castOf(star);
     const more = MORE[star.what === 'player' ? 'player' : star.what === 'enemy' ? star.kind : star.thing];
-    if (more) this.bills.push({ title: this.bills.length ? 'More sounds' : 'Sounds', note: 'Press one to hear it and pick it.', acts: [], sounds: more });
-    this.voiced = star.what !== 'enemy' || VOICED.has(star.kind);
+    // Whatever none of the animations play.
+    const played = new Set(this.bills.flatMap((b) => b.acts.flatMap((act) => new Score(act.scene()).all())));
+    const rest = [...(more ?? []), ...soundsOf(star.what === 'enemy' ? star.kind : star.what === 'player' ? [star.melee, star.gun, 'frag', 'acid'] : [])].filter((id) => !played.has(id));
+    if (rest.length) this.bills.push({ title: this.bills.length ? 'More sounds' : 'Sounds', note: 'Press one to hear it and pick it.', acts: [], sounds: rest });
+    this.voiced = star.what !== 'enemy' || voiced(star.kind);
     this.look = look;
     if (!this.bills.length) return false;
     this.draw(panel, name, back);
@@ -253,7 +196,7 @@ export class Theatre {
   openSounds(panel: HTMLElement, back: () => void): void {
     this.stop();
     this.voiced = true;
-    this.bills = [{ title: 'Rooms and menus', note: 'Press one to hear it and pick it.', acts: [], sounds: ROOMS }, { title: 'Music', note: 'Press again to stop.', acts: [], sounds: MUSIC }];
+    this.bills = [{ title: 'Rooms and menus', note: 'Press one to hear it and pick it.', acts: [], sounds: ROOMS }, { title: 'Music', note: 'Press again to stop.', acts: [], sounds: [...MUSIC, ...THEMES] }, { title: 'Each world', note: 'What your steps, the doors and the room itself sound like. Press a room again to stop it.', acts: [], sounds: WORLD_SOUNDS }];
     this.draw(panel, 'Room and music sounds', back);
     panel.append(soundCredits());
     panel.scrollTop = 0;
@@ -294,7 +237,7 @@ export class Theatre {
     });
     chips.append(button('act-back', 'Back to the showroom', back), ...(every.length ? [all, ...versions] : []));
     const note = !every.length ? '' : this.view.reducedMotion ? 'Your device asks for less motion, so only the old ones play.' : 'Press one to play it over and over. New and Old switches between your pick and how it was before.';
-    const quiet = this.voiced ? '' : 'It has no sounds of its own yet. Only you, crawlers, troopers and brutes do.';
+    const quiet = this.voiced ? '' : 'It has no sounds of its own yet.';
     panel.replaceChildren(el('h2', name), chips, soundBar(), ...[note, quiet].filter(Boolean).map((t) => el('p', t)), ...this.bills.map(({ title, note: says, acts, sounds = [] }) => {
       const group = el('fieldset', '', 'acts');
       group.append(el('legend', title), ...(says ? [el('p', says)] : []), ...acts.flatMap((act) => {

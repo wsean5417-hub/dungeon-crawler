@@ -29,10 +29,14 @@ interface Arm extends Limb {
   tip: number;
   tail: number;
   top: number;
+  /** The corners of it, along its own sides: of its far half and of its near half, as one end may be much thicker. */
+  corners?: Vector3[];
   /** The far end of an arm that ends in something else than a hand, such as a nozzle. */
   far?: Vector3;
   /** A closed hand with nothing in it: where its middle is, and which way a bar through it would run. */
   bar?: { at: Vector3; way: Vector3 };
+  /** Which way the knuckles of a hand point that may slide round what it holds, because that is round. */
+  knuckles?: Vector3;
   /** An open hand: where its fingers point, and what its palm faces. */
   open?: { way: Vector3; palm: Vector3 };
 }
@@ -234,8 +238,15 @@ export function bind(parts: [BufferGeometry, unknown][], build: string, by: numb
       arm.grip ??= how.clone();
       const back = how.clone().invert();
       const v = V(0, 0, 0);
+      const points = Array.from({ length: p.count }, (_, i) => V(0, 0, 0).fromBufferAttribute(p, i).applyMatrix4(back));
+      const mid = points.reduce((sum, o) => sum + o.x, 0) / Math.max(1, points.length);
+      for (const half of [points.filter((o) => o.x >= mid), points.filter((o) => o.x < mid)]) {
+        if (!half.length) continue;
+        const { min, max } = new Box3().setFromPoints(half);
+        for (let k = 0; k < 8; k++) (arm.corners ??= []).push(V(k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z));
+      }
       for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i).applyMatrix4(back);
+        v.copy(points[i]!);
         if (v.x > arm.tip) arm.top = v.y;
         arm.tip = Math.max(arm.tip, v.x);
         arm.tail = Math.min(arm.tail, v.x);
@@ -637,6 +648,130 @@ function reach(upper: Matrix4, lower: Matrix4, a0: Vector3, b0: Vector3, c0: Vec
   return Math.max(0, far - most);
 }
 
+const DEG = Math.PI / 180;
+/** Where the joint of a limb ends up: see `reach`. */
+function jointAt(a: Vector3, end: Vector3, l1: number, l2: number, pole: Vector3): Vector3 {
+  const way = V(0, 0, 0).subVectors(end, a);
+  const far = way.length() || 1e-6;
+  const d = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(far, (l1 + l2) * 0.999));
+  way.divideScalar(far);
+  const out = V(0, 0, 0).copy(pole).addScaledVector(way, -pole.dot(way));
+  if (out.lengthSq() < 1e-8) out.set(-way.y, way.x, 0.01);
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  return way.multiplyScalar(x).addScaledVector(out.normalize(), Math.sqrt(Math.max(0, l1 * l1 - x * x))).add(a);
+}
+/** The way a forearm comes into this hand when its wrist is straight, on the hand. */
+const straightOf = (arm: Arm) => (arm.knuckles ? V(0, 0, 0).copy(arm.knuckles) : V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize());
+/** Whether a hand can turn about what it holds: a handle, but not a gun, whose top is above the hand. */
+const isRound = (arm: Arm) => !!arm.grip && arm.top < 0.03;
+/**
+ * Makes an arm go where a real one would for a hand that is held like this. First the elbow moves, then the hand slides
+ * round the handle, and only what is left over is for the wrist. Changes `hand`, `end` and `pole`.
+ * `handle` is a line that the hand is round, if it may slide.
+ */
+function ease(arm: Arm, hand: Matrix4, start: Vector3, end: Vector3, pole: Vector3, handle: { at: Vector3; along: Vector3 } | null): void {
+  const [l1, l2] = [arm.from.distanceTo(arm.elbow), arm.elbow.distanceTo(arm.to)];
+  const want = straightOf(arm).transformDirection(hand);
+  const fore = V(0, 0, 0).subVectors(end, jointAt(start, end, l1, l2, pole)).normalize();
+  const off = Math.acos(Math.max(-1, Math.min(1, want.dot(fore)))) / DEG;
+  if (handle) {
+    const { at, along } = handle;
+    // Only as far as it is needed, unless this hand always does.
+    const [have, to] = [want.clone().addScaledVector(along, -want.dot(along)), fore.clone().addScaledVector(along, -fore.dot(along))];
+    const sure = smooth(0.1, 0.45, Math.min(have.length(), to.length())) * (arm.knuckles ? 1 : smooth(30, 70, off));
+    const turn = Math.atan2(V(0, 0, 0).crossVectors(have, to).dot(along), have.dot(to)) * sure;
+    // Halfway round there is no telling which way is shorter, so there it stays.
+    const by = Math.sign(turn) * Math.min(Math.abs(turn), 1.5) * (1 - smooth(2.4, 3.05, Math.abs(turn)));
+    const m = new Matrix4().makeRotationAxis(along, by);
+    const v = at.clone().applyMatrix4(m);
+    m.setPosition(at.x - v.x, at.y - v.y, at.z - v.z);
+    hand.premultiply(m);
+    end.applyMatrix4(m);
+    want.transformDirection(m);
+  }
+  const way = V(0, 0, 0).subVectors(end, start).normalize();
+  const best = want.clone().addScaledVector(way, -want.dot(way)).negate();
+  const now = pole.clone().addScaledVector(way, -pole.dot(way)).normalize();
+  const left = Math.acos(Math.max(-1, Math.min(1, want.dot(V(0, 0, 0).subVectors(end, jointAt(start, end, l1, l2, pole)).normalize())))) / DEG;
+  const much = smooth(30, 80, left) * smooth(0.1, 0.5, best.length());
+  if (much > 0) {
+    // Round the line from the shoulder to the hand, and no more than a quarter of the way about.
+    best.normalize();
+    const turn = Math.atan2(V(0, 0, 0).crossVectors(now, best).dot(way), now.dot(best));
+    pole.copy(now).applyAxisAngle(way, Math.sign(turn) * Math.min(Math.abs(turn), 1.3) * much * (1 - smooth(2.6, 3.1, Math.abs(turn))));
+  }
+}
+/** What is left over is more than a wrist can do: then the hand gives way, and what it holds with it. */
+function relieve(arm: Arm, hand: Matrix4, lower: Matrix4): void {
+  const want = straightOf(arm).transformDirection(hand);
+  const fore = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize().transformDirection(lower);
+  const off = Math.acos(Math.max(-1, Math.min(1, want.dot(fore)))) / DEG;
+  const most = arm.knuckles ? 80 : 68;
+  if (off <= most) return;
+  const axis = V(0, 0, 0).crossVectors(want, fore);
+  if (axis.lengthSq() < 1e-6) return;
+  const m = new Matrix4().makeRotationAxis(axis.normalize(), (off - most) * 0.8 * DEG);
+  const at = V(0, 0, 0).copy(arm.to).applyMatrix4(hand);
+  const v = at.clone().applyMatrix4(m);
+  hand.premultiply(m.setPosition(at.x - v.x, at.y - v.y, at.z - v.z));
+}
+/** One side of something solid close by, as the body sees it: `way` points out of it, and it is `far` along that. `much` is 1 once it counts in full. */
+export interface Side3 { way: Vector3; far: number; across: Vector3; middle: number; half: number; top: number; much: number }
+/**
+ * Keeps what a hand holds, `item`, out of the floor and of whatever stands close by: it turns away about the hand, or goes
+ * along with it if it points straight there. Once the arm is where it is, and `hand` given, it can only turn.
+ */
+function rest(arm: Arm, item: Matrix4, floor: number, near: Side3[], hand: Matrix4 | null = null): void {
+  const v = V(0, 0, 0);
+  // Where there is no room at all, a corner in a crate looks better than a broken wrist.
+  let turns = hand ? 0.35 : 0.7;
+  for (let i = 0; i < 4; i++) {
+    const held = m1.multiplyMatrices(item, arm.grip!);
+    const worst = V(0, 0, 0);
+    let [deep, way] = [0, UP];
+    for (const c of arm.corners ?? []) {
+      v.copy(c).applyMatrix4(held);
+      if (floor - v.y > deep) { deep = floor - v.y; way = UP; worst.copy(v); }
+      for (const s of near) {
+        const into = s.far - v.dot(s.way);
+        if (into <= deep || into > 1.1) continue;
+        // Less at its edges, or it would jump out of the way as it comes round a corner.
+        const much = into * s.much * smooth(0, 0.12, s.half - Math.abs(v.dot(s.across) - s.middle)) * smooth(0, 0.12, s.top - v.y);
+        if (much > deep) { deep = much; way = s.way; worst.copy(v); }
+      }
+    }
+    if (deep <= 0.001) return;
+    const about = hand ? V(0, 0, 0).copy(arm.to).applyMatrix4(hand) : V(0, 0, 0).setFromMatrixPosition(held);
+    const flat = worst.sub(about).addScaledVector(way, -worst.dot(way));
+    const far = flat.length();
+    const share = smooth(0.08, 0.3, far);
+    const m = m2.identity();
+    const by = Math.min(way === UP ? 0.9 : turns, share > 0 ? (deep * share) / far : 0);
+    if (way !== UP) turns -= by;
+    if (by > 0) m.makeRotationAxis(V(0, 0, 0).crossVectors(flat, way).normalize(), by);
+    const to = about.clone().applyMatrix4(m);
+    m.setPosition(about.sub(to).addScaledVector(way, hand ? 0 : deep * (1 - share)));
+    item.premultiply(m);
+    hand?.premultiply(m);
+  }
+}
+/** How far a hand is rolled round its forearm. */
+function rollOf(arm: Arm, lower: Matrix4, hand: Matrix4): number {
+  const axis = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize();
+  const by = new Quaternion().setFromRotationMatrix(lower).invert().multiply(new Quaternion().setFromRotationMatrix(hand));
+  const roll = 2 * Math.atan2(V(by.x, by.y, by.z).dot(axis), by.w);
+  return Math.atan2(Math.sin(roll), Math.cos(roll));
+}
+/** Half of a roll happens in the forearm, all the way from the elbow. */
+function twist(arm: Arm, lower: Matrix4, hand: Matrix4): void {
+  const roll = rollOf(arm, lower, hand);
+  const share = Math.sign(roll) * Math.min(Math.abs(roll) * 0.45, 0.75) * (1 - smooth(2.7, 3.1, Math.abs(roll)));
+  const axis = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize();
+  const m = new Matrix4().makeRotationAxis(axis, share);
+  const v = V(0, 0, 0).copy(arm.elbow).applyMatrix4(m);
+  lower.multiply(m.setPosition(arm.elbow.x - v.x, arm.elbow.y - v.y, arm.elbow.z - v.z));
+}
+
 /** The bones of one body, ready for the graphics card. */
 export class Rig {
   readonly bones = { value: new Float32Array(BONES * 12) };
@@ -652,6 +787,8 @@ export class Rig {
   readonly curl = { value: 0 };
   /** Where what is held ended up: takes a point of it, along its own sides, to the model. */
   readonly holds: Record<Side, Matrix4> = { R: new Matrix4(), L: new Matrix4() };
+  /** What is solid close by. Whoever moves this body keeps it up to date. */
+  near: Side3[] = [];
   /** The most that a hand or foot could not reach, for finding stances that are impossible. */
   strain = 0;
   /** The middle of the head, and of the chest. */
@@ -661,9 +798,12 @@ export class Rig {
     return this.all[CHEST]!;
   }
   private readonly all = Array.from({ length: BONES }, () => new Matrix4());
+  /** Where the first hand would be if it had not slid round what it holds. */
+  private readonly led = new Matrix4();
   private readonly now: Numbers = new Float64Array(N);
 
   rest(): void {
+    this.near = [];
     this.rigged.value = 0;
     this.fade.value = 0;
     this.singed.value = 0;
@@ -720,6 +860,8 @@ export class Rig {
     }
     const which = [(sk.arms.L?.grip && !sk.arms.R?.grip ? 'L' : 'R') as Side];
     which.push(which[0] === 'R' ? 'L' : 'R');
+    const floor = -n[AT.up]! / sk.by - 0.02;
+    const stands = !n[AT.fall] && !n[AT.fall + 1] && !n[AT.apart];
     for (const s of which) {
       const arm = sk.arms[s];
       const other = sk.arms[which[0]!];
@@ -731,6 +873,7 @@ export class Rig {
       if (arm.grip) {
         // Takes the hand along with what it holds.
         hand.makeRotationFromQuaternion(q1.fromArray(n, AT[s] + 3)).setPosition(n[AT[s]]!, n[AT[s] + 1]!, n[AT[s] + 2]!).multiply(back.invert());
+        if (stands) rest(arm, hand, floor, this.near);
         end.copy(arm.to).applyMatrix4(hand);
       } else end.fromArray(n, AT[s]);
       const shared = s === which[1] ? n[AT.both]! : 0;
@@ -741,7 +884,7 @@ export class Rig {
         // The wrist is a little behind the hand.
         joins.addScaledVector(spare[0]!.subVectors(joins, start).normalize(), -behind);
         end.lerp(joins, shared);
-      } else if (shared > 0) end.lerp(V(0, 0, 0).copy(arm.to).applyMatrix4(all[ARM[which[0]!] + 2]!), shared);
+      } else if (shared > 0) end.lerp(V(0, 0, 0).copy(arm.to).applyMatrix4(this.led), shared);
       const pole = V(0, 0, 0);
       const k = AT[s === 'R' ? 'elbowR' : 'elbowL'];
       // As it was drawn, as far as nothing else is said.
@@ -749,15 +892,34 @@ export class Rig {
       pole.subVectors(arm.elbow, arm.from);
       pole.addScaledVector(line, -pole.dot(line)).normalize().transformDirection(chest);
       if (n[k + 3]! > 0) pole.lerp(spare[0]!.set(n[k]!, n[k + 1]!, n[k + 2]!).normalize(), n[k + 3]!);
+      const item = all[ITEM[s]]!;
+      const helps = !joins && shared > 0.5 && !!other?.grip && !arm.grip;
+      if (arm.grip) {
+        item.copy(hand);
+        const handle = isRound(arm) ? { at: V(0, 0, 0).setFromMatrixPosition(arm.grip).applyMatrix4(hand), along: V(1, 0, 0).transformDirection(arm.grip).transformDirection(hand) } : null;
+        ease(arm, hand, start, end, pole, handle);
+      } else if (helps) {
+        hand.copy(this.led);
+        const held = this.holds[which[0]!];
+        const [at, along] = [V(0, 0, 0).setFromMatrixPosition(held), V(1, 0, 0).transformDirection(held)];
+        ease(arm, hand, start, end, pole, { at, along });
+      }
       const short = reach(upper, lower, arm.from, arm.elbow, arm.to, start, end, pole);
       this.strain = Math.max(this.strain, short);
       if (arm.grip) {
+        const was = hand.clone();
+        relieve(arm, hand, lower);
+        // What it holds comes along.
+        item.premultiply(was.invert().premultiply(hand));
         // Out of reach: it comes along with the hand rather than floating off.
         const got = spare[0]!.copy(arm.to).applyMatrix4(lower);
         hand.elements[12]! += got.x - end.x;
         hand.elements[13]! += got.y - end.y;
         hand.elements[14]! += got.z - end.z;
-        this.holds[s].multiplyMatrices(hand, arm.grip);
+        for (const [k, v] of [got.x - end.x, got.y - end.y, got.z - end.z].entries()) item.elements[12 + k]! += v;
+        if (stands) rest(arm, item, floor, this.near, hand);
+        this.holds[s].multiplyMatrices(item, arm.grip);
+        if (s === which[0]) this.led.copy(item);
       } else if (joins && shared > 0.5 && arm.bar) {
         // Its fingers go round what it takes hold of.
         const along = spare[11]!.setFromMatrixColumn(this.holds[which[0]!], 0);
@@ -769,10 +931,10 @@ export class Rig {
         const at = V(0, 0, 0).copy(arm.to).applyMatrix4(hand);
         const got = V(0, 0, 0).copy(arm.to).applyMatrix4(lower);
         hand.setPosition(got.x - at.x, got.y - at.y, got.z - at.z);
-      } else if (shared > 0.5 && other?.grip) {
+      } else if (helps) {
         // Turned with what it helps to hold.
+        relieve(arm, hand, lower);
         const got = spare[0]!.copy(arm.to).applyMatrix4(lower);
-        hand.copy(all[ARM[which[0]!] + 2]!);
         const at = spare[1]!.copy(arm.to).applyMatrix4(hand);
         hand.elements[12]! += got.x - at.x;
         hand.elements[13]! += got.y - at.y;
@@ -790,7 +952,9 @@ export class Rig {
         hand.setPosition(got.x - at.x, got.y - at.y, got.z - at.z);
       }
       const left = n[AT.empty + (s === 'R' ? 0 : 1)]!;
-      const item = all[ITEM[s]]!.copy(left === 2 ? chest : hand);
+      if (left === 2) item.copy(chest);
+      else if (!arm.grip) item.copy(hand);
+      twist(arm, lower, hand);
       if (left === 1) item.makeScale(0, 0, 0).setPosition(spare[0]!.copy(arm.to).applyMatrix4(hand));
     }
     if (n[AT.apart]! > 0) this.shed(sk, n[AT.apart]!);
@@ -939,25 +1103,19 @@ export class Rig {
 
   joints(sk: Skeleton): Partial<Record<Side, Joints>> {
     const out: Partial<Record<Side, Joints>> = {};
-    const deg = 180 / Math.PI;
     for (const s of ['R', 'L'] as const) {
       const arm = sk.arms[s];
       if (!arm) continue;
-      const [lower, hand] = [1, 2].map((i) => new Quaternion().setFromRotationMatrix(this.all[ARM[s] + i]!));
-      const axis = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize();
-      const by = lower!.clone().invert().multiply(hand!);
-      // Bent first, then rolled about the forearm.
-      const along = axis.clone().multiplyScalar(axis.dot(V(by.x, by.y, by.z)));
-      const twist = new Quaternion(along.x, along.y, along.z, by.w);
-      if (twist.lengthSq() > 1e-9) twist.normalize();
-      const roll = 2 * Math.atan2(V(twist.x, twist.y, twist.z).dot(axis), twist.w);
+      const [lower, hand] = [this.all[ARM[s] + 1]!, this.all[ARM[s] + 2]!];
+      const fore = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize().transformDirection(lower);
       const shoulder = V(0, 0, 0).copy(arm.from).applyMatrix4(this.all[CHEST]!);
       const elbow = V(0, 0, 0).copy(arm.elbow).applyMatrix4(this.all[ARM[s]]!);
       const v = elbow.clone().lerp(shoulder, 0.25).applyMatrix4(this.all[CHEST]!.clone().invert());
       const deep = v.y > sk.waist.y && v.y < sk.neck.y ? (1 - Math.hypot((v.x + 0.02) / 0.13, v.z / (Math.abs(arm.from.z) * 0.72))) * 0.13 : 0;
         out[s] = {
-        bend: Math.acos(Math.max(-1, Math.min(1, axis.dot(axis.clone().applyQuaternion(by))))) * deg,
-        roll: Math.abs(Math.atan2(Math.sin(roll), Math.cos(roll))) * deg,
+        bend: Math.acos(Math.max(-1, Math.min(1, fore.dot(straightOf(arm).transformDirection(hand))))) / DEG,
+        // A handle can be held either way round.
+        roll: ((r) => (isRound(arm) ? Math.min(r, 180 - r) : r))(Math.abs(rollOf(arm, lower, hand)) / DEG),
         high: elbow.y - shoulder.y, inside: deep,
       };
     }

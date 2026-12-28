@@ -15,7 +15,7 @@ const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(new URL('./dist/index.html', import.meta.url).href);
+await page.goto(process.env.PAGE ?? new URL('./dist/index.html', import.meta.url).href);
 await page.waitForFunction(() => window.__stage);
 await page.addStyleTag({ content: `#stage{position:fixed!important;left:0;top:0;width:${w}px;height:${h}px;z-index:9}#list,#controls,#title{visibility:hidden}` });
 const all = await page.evaluate(() => window.__entries);

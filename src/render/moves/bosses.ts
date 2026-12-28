@@ -227,9 +227,9 @@ const ram = {
         const back: [number, number, number, number] = [mid ? 0 : -0.3, mid ? 0.16 : 0.03, 0, mid ? 0.3 : 0.6];
         return { ...BEHIND, at: 3 + i, ease: 'line', up: mid ? 0.03 : 0, hip: [0.04, mid ? -0.08 : -0.14, 0], twist: left ? 0.1 : -0.1, footL: left ? front : back, footR: left ? back : front };
       }),
-      // Straight through you, and the shield goes on ahead.
-      { ...BEHIND, at: end + 1, up: 0, twist: 0, hip: [0.12, -0.14, 0], lean: 0.44, R: SHIELD(0.8, 0.8, 0.18), footL: [0.24, 0, 0], footR: [-0.16, 0, 0, 0.4], ease: 'line' },
-      { at: end + 3 }, { at: end + 5, hip: [-0.06, -0.1, 0], lean: 0.1, R: SHIELD(0.56, 0.6, 0.24), footL: [0.1, 0, 0], footR: [0, 0, 0] }, { at: end + 9, both: 0, rest: true },
+      // The shield goes on ahead, and he stops short enough for it not to go into you.
+      { ...BEHIND, at: end + 1, up: 0, go: -0.26, twist: 0, hip: [0.12, -0.14, 0], lean: 0.44, R: SHIELD(0.8, 0.8, 0.18), footL: [0.24, 0, 0], footR: [-0.16, 0, 0, 0.4], ease: 'line' },
+      { at: end + 3 }, { at: end + 5, go: -0.2, hip: [-0.06, -0.1, 0], lean: 0.1, R: SHIELD(0.56, 0.6, 0.24), footL: [0.1, 0, 0], footR: [0, 0, 0] }, { at: end + 9, go: 0, both: 0, rest: true },
     ], [2, end], end + 1, { on: { [end + 1]: () => { void a.view.shake(1.2); wounds(a, 1.4, 0.4); dustAt(a, 0.3, 0.3); }, ...Object.fromEntries(Array.from({ length: Math.ceil(long / 2) }, (_, i) => [3 + i * 2, () => { dustAt(a, 0.25); void a.view.shake(0.2); }])) } });
   }) as Move,
 };

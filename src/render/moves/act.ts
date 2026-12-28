@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, DynamicDrawUsage, Mesh, AdditiveBlending, ShaderMaterial, Vector3 } from 'three';
 import { NOISE } from '../real';
 import type { Vec } from '../../engine/types';
-import { between, gone, heldShape, type Numbers, restOf, type Side, skeletonOf, stand, type Stance } from '../rig';
+import { between, gone, heldShape, type Numbers, restOf, type Side, type Side3, skeletonOf, stand, type Stance } from '../rig';
 import type { UnitView, View } from '../view';
 
 export const FPS = 12;
@@ -99,6 +99,31 @@ export function takeOver(u: UnitView): void {
 }
 export const turnOf = (u: UnitView): number => turns.get(u) ?? 0;
 
+/** What is solid around somebody, seen from where they stand and turned as they are. Not what is right ahead: that is what they hit. */
+function around(view: View, u: UnitView, by: number, much: number): Side3[] {
+  const { x: px, y: py, z: pz } = u.body.position;
+  const { x: dx, z: dz } = facing(u);
+  const scale = by * u.model.getWorldScale(v1).x;
+  const seen = (x: number, z: number) => new Vector3(x * dx + z * dz, 0, z * dx - x * dz);
+  const out: Side3[] = [];
+  /** `nx` and `nz` say which way it faces in the room, and `at` is where. */
+  const side = (nx: number, nz: number, at: number, middle: number, half: number, top: number) => out.push({
+    way: seen(nx, nz), far: ((at - (nx ? px : pz)) * (nx + nz)) / scale,
+    across: nx ? seen(0, 1) : seen(1, 0), middle: (middle - (nx ? pz : px)) / scale, half: half / scale, top: (top - py) / scale, much,
+  });
+  for (const { x, z, half, top } of view.solids()) {
+    const [ox, oz] = [x - px, z - pz];
+    const far = Math.hypot(ox, oz);
+    if (far > 2.3 || far < 0.6 || (ox * dx + oz * dz) / far > 0.9) continue;
+    if (Math.abs(ox) > Math.abs(oz) - 0.2) side(-Math.sign(ox), 0, x - Math.sign(ox) * half, z, half, top);
+    else side(0, -Math.sign(oz), z - Math.sign(oz) * half, x, half, top);
+  }
+  const [w, h] = view.size;
+  if (pz > 0.2 && pz < 2.3) side(0, 1, 0.03, w / 2, w, 1.9);
+  if (px > 0.2 && px < 2.3) side(1, 0, 0.03, h / 2, h, 1.9);
+  if (px < w - 0.2 && px > w - 2.3) side(-1, 0, w - 0.03, h / 2, h, 1.9);
+  return out;
+}
 /** Takes up one stance at once. */
 export function strike(u: UnitView, s: Stance, fresh = false): void {
   const sk = skeletonOf(u.model.geometry);
@@ -145,6 +170,9 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
     u.shadow.position.set(u.body.position.x, 0.012, u.body.position.z);
     puts.set(u, u.body.position.clone());
   };
+  // Bit by bit from how they stand, and back again, as nothing keeps them clear of things while they only stand there.
+  const clear = u.pose.held && rig.near.length ? 1 : 0;
+  const nearBy = (f: number) => (sk.beast ? [] : around(view, u, sk.by, Math.min(1, clear + f / 3, keep ? 1 : Math.max(0, (end - f) / 4))));
   const cues = Object.entries(on).map(([f, run]) => ({ f: +f, run })).sort((a, b) => a.f - b.f);
   const ribbons = trail.length ? ribbonsOf(view) : [];
   let shown = -1;
@@ -175,6 +203,7 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
         for (let k = 0; k <= STEPS; k++) {
           sample(a + ((b - a) * k) / STEPS);
           put();
+          rig.near = nearBy(f);
           rig.set(sk, n);
           u.body.updateMatrixWorld();
           ribbons[i]!.point(k, rig.tip(sk, tr.side, tr.root ?? 0.45, v1).applyMatrix4(u.body.matrixWorld), rig.tip(sk, tr.side, 1, v2).applyMatrix4(u.body.matrixWorld));
@@ -190,6 +219,7 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
         ({ x: dx, z: dz } = facing(u));
       }
       put();
+      rig.near = nearBy(f);
       rig.set(sk, n);
       held.set(u, n);
       each?.(f);

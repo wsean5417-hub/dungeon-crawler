@@ -5,6 +5,7 @@ import { NATURES, setUp } from '../engine/scenarios';
 import type { BossKind, EnemyKind, FightState, FloorTile, GunKind, MeleeKind } from '../engine/types';
 import { type Levels, suits, UPGRADE_IDS, UPGRADES } from '../engine/upgrades';
 import { ABOUT as ABOUT_FOE, BOSSES, WORLDS, type WorldId } from '../engine/worlds';
+import { type Body, body, wear } from '../render/body/chosen';
 import { looksOf } from '../render/foes';
 import type { Exhibit } from '../render/set';
 import { type Look, THEMES, barrelName } from '../render/theme';
@@ -246,6 +247,20 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
         setup.enemies = usual(world);
         if (!bossesOf(world).some((b) => b.kind === setup.boss)) setup.boss = null;
       }, 'look'),
+    ),
+    group(
+      'Player model',
+      // Models are made once, so the page has to start again. The run is kept.
+      row(...([['new', 'New'], ['old', 'Old']] as [Body, string][]).map(([which, text]) => {
+        const b = button(text, () => {
+          if (which === body()) return;
+          if (wear(which)) location.reload();
+          else b.textContent = 'This browser keeps nothing';
+        });
+        b.id = `body-${which}`;
+        b.setAttribute('aria-pressed', String(which === body()));
+        return b;
+      })),
     ),
     group(
       'Weapons',

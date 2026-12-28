@@ -1,5 +1,6 @@
-import { MeshDepthMaterial, type MeshStandardMaterial, RGBADepthPacking, Vector2 } from 'three';
+import { Color, MeshDepthMaterial, type MeshStandardMaterial, RGBADepthPacking, Vector2 } from 'three';
 import { NOISE, realMaterial } from './real';
+import { worn } from './body/skin';
 import { CURL_CODE, Rig, RIG_CODE, rig } from './rig';
 
 /**
@@ -8,7 +9,8 @@ import { CURL_CODE, Rig, RIG_CODE, rig } from './rig';
  */
 const POSES_A_SECOND = 12;
 
-export type Build = 'person' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg' | 'stilts' | 'stone' | 'heap' | 'swarm';
+/** A `hero` moves like a `person`, but has a surface of its own. */
+export type Build = 'person' | 'hero' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg' | 'stilts' | 'stone' | 'heap' | 'swarm';
 /** How many times larger than a person these are. They move the same way. */
 export const TALLER: Partial<Record<Build, number>> = { big: 1.18, huge: 1.36, stone: 1.24 };
 
@@ -50,6 +52,7 @@ p.z += head * glance * .12;
 p.y += head * sin(beat * 1.3) * .014;`;
 const BENDS: Record<Build, string> = {
   person: PERSON,
+  hero: PERSON,
   big: larger(TALLER.big!),
   huge: larger(TALLER.huge!),
   // Walks like the others, but between two steps nothing about it moves at all.
@@ -236,6 +239,8 @@ export class Pose {
   readonly rig: Rig | null = rig.on ? new Rig() : null;
   /** Its shadow, bent the same way. */
   readonly depth: MeshDepthMaterial | null = null;
+  /** What the paint of a `hero` is multiplied with: see `paintOf` in `body/index.ts`. White is the first player's. */
+  readonly team = { value: new Color(0xffffff) };
   /** Its feet are somebody else's business for now. */
   held = false;
   /** So that no two breathe together. */
@@ -254,6 +259,7 @@ export class Pose {
 ${bendCode(build)}`)
         .replace('#include <begin_vertex>\n', '#include <begin_vertex>\ntransformed = bend(position, about, surface.w < 0. ? 1. : 0.);\n');
 
+      if (build === 'hero') worn(s, this.team);
       // Light falls on it the way it is turned.
       if (this.rig) {
         Object.assign(s.uniforms, { bones: this.rig.bones, rigged: this.rig.rigged, limp: this.rig.limp, curl: this.rig.curl });
@@ -294,6 +300,7 @@ if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fad
     this.rattle = 0;
     this.swing.value.set(0, 0);
     this.material.color.set(0xffffff);
+    this.team.value.set(0xffffff);
     this.held = false;
     this.rig?.rest();
   }

@@ -38,6 +38,7 @@ import { doorsOpen } from '../engine/fight';
 import type { Barrel, Crate, Enemy, EnemyKind, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
 import type { Moves } from './moves/types';
 import { Outline } from './outline';
+import { PLAYER_BUILD } from './body';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId } from '../engine/worlds';
 import { buildOf, bulkOf, FOE_KINDS, lookOf, realFoe, realMound, realShield } from './foes';
@@ -858,7 +859,7 @@ void main() {
     const geometry = own ? realFoe(u.kind, variant) : u.kind === 'player' ? realUnit('player', u.melee, u.gun) : realUnit(u.nature);
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     const height = geometry.boundingBox!.max.y;
-    const pose = this.poseFor(own ? buildOf(u.kind, variant) : old);
+    const pose = this.poseFor(own ? buildOf(u.kind, variant) : u.kind === 'player' ? PLAYER_BUILD : old);
     const { material } = pose;
     const body = new Object3D();
     const model = new Mesh(geometry, material);
@@ -1233,6 +1234,18 @@ void main() {
     return this.crateList.filter((c) => crates.find((b) => b.x === c.x && b.y === c.y)?.tall !== c.tall || !crates.some((b) => b.x === c.x && b.y === c.y));
   }
 
+  /** Everything that something held could go into: its middle, half as wide as it is, and how high. */
+  solids(): { x: number; z: number; half: number; top: number }[] {
+    return [
+      ...this.crateList.filter((c) => !c.loose).map((c) => ({ x: c.x + 0.5, z: c.y + 0.5, half: 0.42, top: c.tall ? 1.32 : 0.62 })),
+      ...this.barrelList.map((b) => ({ x: b.x + 0.5, z: b.y + 0.5, half: 0.3, top: 0.8 })),
+    ];
+  }
+  /** How wide and deep the room is. */
+  get size(): [number, number] {
+    return [this.w, this.h];
+  }
+
   /** Shows the crates as they are now. Whatever is not as it was flies apart. */
   breakCrates({ crates, wrecks }: { crates: Crate[]; wrecks: Vec[] }): void {
     for (const c of this.crateList) {
@@ -1505,6 +1518,23 @@ void main() {
     // From one hand, and into the other.
     if (hands) stops[0]!.copy(hands.out);
     let spin = 0;
+    // It cuts past those in its way, along their side, not through the middle of them.
+    const others = [...this.units.values()].filter((u) => Math.hypot(u.body.position.x - from.x - 0.5, u.body.position.z - from.y - 0.5) > 0.6);
+    const sides = new Map<string, number>();
+    const past = (dx: number, dz: number) => {
+      for (const u of others) {
+        const [vx, vz] = [missile.position.x - u.body.position.x, missile.position.z - u.body.position.z];
+        const along = Math.abs(vx * dx + vz * dz);
+        if (along > 1.1) { if (along > 1.4) sides.delete(u.id); continue; }
+        const beside = vz * dx - vx * dz;
+        if (Math.abs(beside) > 0.55) continue;
+        if (!sides.has(u.id)) sides.set(u.id, beside < -0.02 ? -1 : 1);
+        const side = sides.get(u.id)!;
+        const more = Math.max(0, 0.55 * (0.5 + 0.5 * Math.cos((along / 1.1) * Math.PI)) - beside * side) * side;
+        missile.position.x -= dz * more;
+        missile.position.z += dx * more;
+      }
+    };
     for (let i = 1; i < stops.length; i++) {
       if (hands && i === stops.length - 1) stops[i]!.copy(hands.back());
       const [a, b] = [stops[i - 1]!, stops[i]!];
@@ -1516,6 +1546,7 @@ void main() {
       await this.tween(60 + long * 52, (t) => {
         const bend = back ? Math.sin(t * Math.PI) * Math.min(0.7, long * 0.12) : 0;
         missile.position.lerpVectors(a, b, t).add({ x: sx * bend, y: back ? Math.sin(t * Math.PI) * 0.35 : 0, z: sz * bend });
+        past((b.x - a.x) / (long || 1), (b.z - a.z) / (long || 1));
         spin = before + t * long * 3.2;
         // Tilts into the curve.
         missile.rotation.set(back ? Math.sin(t * Math.PI) * 0.4 : 0, spin, 0);
