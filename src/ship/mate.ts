@@ -199,9 +199,11 @@ export class Mate {
       this.move = null;
     }
     const seated = !!this.chair && this.sat === 1;
+    // Nearly there with just what is needed there: it stays in the hands.
+    const ready = !!wants && wants[0] === this.full[0] && wants[1] === this.full[1] && lengthOf(this, this.path) < this.speed * 1.6;
     if (this.walking) {
       if (seated && this.load === 'laid') this.start(pickUp(this.place0, kit, this.full), 'held', FLIP + 0.1);
-      else if (!this.chair && this.load === 'held') this.start(putBack(kit, this.full), 'slung');
+      else if (!this.chair && this.load === 'held' && !ready) this.start(putBack(kit, this.full), 'slung');
     }
     if (!this.walking && !this.chair && !wants && this.load === 'held' && !this.move) this.start(putBack(kit, this.full), 'slung');
     if (this.load === 'slung' && !this.move && wants && this.sat === 0 && (!this.walking || !this.chair) && lengthOf(this, this.path) < this.speed * 0.95) {
