@@ -1,7 +1,8 @@
 /** Which sounds go with what happens, and when. Used by the testing area, until there is sound in the game itself. */
-import type { GameEvent, Hit, Trick } from '../engine/types';
+import type { GameEvent, Hit, Trick, WorldId } from '../engine/types';
 import { SOUNDS } from './soundlist';
 import type { Scene } from '../../animations/scenes';
+import type { Noise } from '../render/view';
 
 /** Those of the desert tomb have none of their own yet, and borrow the nearest there is. */
 const LIKE: Partial<Record<string, string>> = { twin: 'twins', mummy: 'ghost', scarabs: 'beetle', statue: 'armour' };
@@ -18,7 +19,9 @@ export const THEMES = Object.keys(SOUNDS).filter((id) => id.endsWith('-theme'));
 
 /** What somebody does, where it is not simply called their attack. */
 const STRIKES: Partial<Record<string, string>> = {
-  'queen dive': 'queen-dive', 'commander barrage': 'commander-barrage', 'commander lunge': 'commander-lunge',
+  // Heard as each egg and each shell comes, and not all at once: see `noise`.
+  'queen eggs': '', 'commander barrage': '',
+  'queen dive': 'queen-dive', 'commander lunge': 'commander-lunge',
   'warden thrust': 'warden-thrust', 'warden lunge': 'warden-thrust', 'warden quake': 'warden-quake', 'warden shield': 'warden-throw',
   'twin leap': 'twins-throw', 'foreman smash': 'foreman-hammer', 'cannoneer cannonball': 'cannoneer-land',
   'miner dynamite': 'miner-blast', 'yeti leap': 'yeti-land', 'beetle roll': 'beetle-roll',
@@ -27,7 +30,15 @@ const WINDUPS: Partial<Record<string, string>> = { 'queen eggs': 'queen-call', '
 const FLINGS: Partial<Record<string, string>> = { 'foreman knock': 'foreman-shoulder', 'twin throw': 'twins-throw' };
 const ATTACKS: Partial<Record<string, string>> = { 'pirate gun': 'pirate-shot', 'thug throw': 'thug-bottle', 'queen bite': 'queen-sting', 'commander sword': 'commander-sabre', 'crawler throw': 'spit' };
 /** For the test: all of these have to be there. */
-export const NAMED = [STRIKES, WINDUPS, FLINGS, ATTACKS].flatMap((o) => Object.values(o) as string[]);
+export const NAMED = [STRIKES, WINDUPS, FLINGS, ATTACKS].flatMap((o) => Object.values(o) as string[]).filter(Boolean);
+/** What is heard at a moment of its own. */
+const NOISES: Record<Noise, string> = {
+  egg: 'queen-egg', whistle: 'commander-whistle', shell: 'commander-barrage', ricochet: 'warden-bounce', edge: 'warden-edge', flat: 'warden-flat', grenade: 'frag-bounce', twin: 'twins-land',
+};
+/** What a grenade bounces on. Metal is the usual one. */
+const FLOORS: Record<WorldId, 'metal' | 'stone' | 'wood' | 'earth'> = {
+  station: 'metal', pirate: 'wood', mine: 'stone', castle: 'stone', jungle: 'earth', volcano: 'stone', neon: 'metal', tomb: 'stone',
+};
 /** Those whose attack sounds are named in another way. */
 const FIRST = new Set(['crawler', 'trooper', 'brute']);
 
@@ -91,6 +102,23 @@ export class Score {
     if (!shooter) return [];
     return ['id' in shooter && this.kind(shooter.id) === 'player' && this.gun === 'shotgun' ? 'shotgun-fire' : 'gun-shot'];
   }
+  /** Something lands, bounces or falls. */
+  noise(what: Noise): string[] {
+    const floor = FLOORS[this.scene.look.world];
+    return there(what === 'grenade' && floor !== 'metal' ? `frag-bounce-${floor}` : NOISES[what]);
+  }
+  /** Those that can come, so that they are there in time. */
+  private noises(e: GameEvent): string[] {
+    const kind = 'id' in e ? this.kind(e.id) : '';
+    const of = (...all: Noise[]) => all.flatMap((what) => this.noise(what));
+    if (e.type === 'throw' && kind === 'player') return of('grenade');
+    if (e.type === 'strike' && e.trick === 'eggs') return of('egg');
+    if (e.type === 'strike' && e.trick === 'barrage') return of('whistle', 'shell');
+    if (e.type === 'strike' && e.trick === 'shield') return of('ricochet');
+    if (kind === 'twin' && ((e.type === 'strike' && e.trick === 'leap') || (e.type === 'fling' && e.how === 'throw'))) return of('twin');
+    const hits = 'hit' in e ? [e.hit] : 'hits' in e ? e.hits : [];
+    return hits.some((h) => h.hp <= 0 && this.kind(h.target) === 'warden') ? of('edge', 'flat') : [];
+  }
   /** Somebody, or a barrel, is hit. */
   lands(h: Hit): string[] {
     const e = this.scene.events.find((o) => ('hit' in o && o.hit === h) || ('hits' in o && o.hits.includes(h)));
@@ -114,7 +142,7 @@ export class Score {
   /** All of them, in the order they come. */
   all(): string[] {
     return [...new Set(this.scene.events.flatMap((e) => [
-      ...this.begins(e), ...(((e.type === 'attack' || e.type === 'burst') && e.style === 'gun') || e.type === 'snap' || e.type === 'spray' ? this.shot() : []),
+      ...this.begins(e), ...this.noises(e), ...(((e.type === 'attack' || e.type === 'burst') && e.style === 'gun') || e.type === 'snap' || e.type === 'spray' ? this.shot() : []),
       ...('hit' in e ? this.lands(e.hit) : 'hits' in e ? e.hits.flatMap((h) => this.lands(h)) : []),
     ]))].filter((id) => id in SOUNDS);
   }

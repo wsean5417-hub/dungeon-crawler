@@ -203,6 +203,7 @@ const besideHim = ({ view, u }: Act, f: number, r: number) => {
     view.effects.dust(p.x - 0.5, p.z - 0.5, 0.3 * much);
     view.effects.spray('spark', 6, p.x, 0.08, p.z, 0, 0.8, 0, 1.4, 0.3);
     void view.shake(0.5 * much);
+    view.noise?.(much < 1 ? 'edge' : 'flat');
   });
 };
 /** Dust all along where it lies. */

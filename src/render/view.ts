@@ -88,6 +88,11 @@ const v3 = new Vector3();
 const LONG: Partial<Record<EnemyKind, [back: number, front: number]>> = { queen: [-1, 0.8], foreman: [-1.2, 0.3], burrower: [-0.8, 0.6] };
 type Range = Weapon | 'threat' | 'aim' | 'blast' | null;
 
+/**
+ * What is heard at a moment of its own, apart from anybody being hit: an egg comes out, a shell can be heard falling and then lands,
+ * the Warden's shield meets a wall, or comes down on its edge and then flat when he dies, a grenade reaches the floor, a Twin comes down.
+ */
+export type Noise = 'egg' | 'whistle' | 'shell' | 'ricochet' | 'edge' | 'flat' | 'grenade' | 'twin';
 export interface UnitView {
   id: string;
   kind: Player['kind'] | Enemy['kind'];
@@ -1378,6 +1383,7 @@ void main() {
       this.grenades.instanceMatrix.needsUpdate = true;
     });
     this.setGrenades([...landed, to]);
+    this.noise?.('grenade');
   }
 
   /** Labels fixed to places in the room. */
@@ -1599,9 +1605,11 @@ void main() {
     d.onFloor.material.opacity = this.turned ? lit : 1;
   }
 
-  /** A glowing bolt that flies between two units. One mesh is reused for every shot. */
   /** Called whenever a gun goes off. */
   fired: (() => void) | null = null;
+  /** Called whenever something else is heard at a moment only the animation knows. */
+  noise: ((what: Noise) => void) | null = null;
+  /** A glowing bolt that flies between two units. One mesh is reused for every shot. */
   async shot(from: UnitView, to: Vec): Promise<void> {
     const a = from.body.position.clone().setY(0.6);
     const b = new Vector3(to.x + 0.5, 0.55, to.y + 0.5);
@@ -1729,6 +1737,7 @@ void main() {
       });
       if (back) break;
       this.effects.clang(b.x, b.y, b.z);
+      this.noise?.('ricochet');
       void this.shake(0.5);
     }
     missile.visible = false;
