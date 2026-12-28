@@ -304,6 +304,8 @@ In this order, with helpers wherever a job stands on its own. Test link only.
    - A very faint outline round each, in the style of the outline round the tiles you can move to in a room, a little stronger while the mouse is on it. It must not flicker, cover him, or show while a menu is open, and must work by touch. Buttons and keys stay as they are.
    - Goes well with job 1. Check that a tap on him, on a robot arm in front of the pad, or on the menu does nothing odd.
 
+8. **Boss name on narrow windows.** At about 900 by 540 a long boss name touches "Round 1, your turn" beside it (seen with "Barrelthrower Bert, Banned from Six Forges"). They must never touch, at any width.
+
 **Not tonight: once the user is happy with drawing and putting away (job 5), the same in battles.** The user: "if this is the new model with the weapons on the sides and pulled out whenever we choose, this should be whats done in the battles, weapons on the back or hip or thigh and pulled out when chosen as an attack. put that as a job for once we are happy with the animations for it all".
    - In a fight every weapon hangs in its holder (back, thigh, belt) and comes out when that attack is chosen. Choosing another one puts the first away. So job 5 has to build it so that the fight can use it: in `src/render`, not only aboard the ship.
    - It must never hold up the game: choosing stays instant, and drawing runs alongside it, quicker than aboard. Fire straight after choosing has to work too.

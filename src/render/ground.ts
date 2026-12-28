@@ -131,9 +131,12 @@ export function lay(floors: Floor[], chosen: number, seed: number | undefined, p
   const near = (main.beside ?? []).map((i) => floors[i]!).filter((f) => f !== bold && (!bold || !f.small));
   const coats: Coat[] = [{ floor: main }];
   const [taken, hard]: [Way[], Way[]] = [[], []];
+  // A way straight along a wall would cut the room in two.
+  const from = plan.entry ?? plan.doors[0]!;
+  const along = plan.doors.every((d) => d === from) && (from <= 2 || from >= plan.h - 2);
   const put = (floor: Floor, ways: Way[]) => {
     // Not twice in the same place, nor right across what is there already.
-    const free = ways.filter((way) => !taken.includes(way) && (floor.soft || !CLASH[way]?.some((o) => hard.includes(o))));
+    const free = ways.map((way) => (way === 'path' && !floor.soft && along ? 'door' : way)).filter((way) => !taken.includes(way) && (floor.soft || !CLASH[way]?.some((o) => hard.includes(o))));
     if (!free.length) return;
     const way = one(free);
     taken.push(way);

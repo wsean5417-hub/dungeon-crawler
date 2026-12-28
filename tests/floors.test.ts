@@ -49,6 +49,17 @@ describe('floors', () => {
     expect(bold / all).toBeLessThan(0.7);
   });
 
+  it('never cuts a room in two along its length', () => {
+    for (const world of WORLDS) for (let room = 0; room < 60; room++) for (const y of [1, 2, 6, 7]) {
+      const look = lookFor(world, 300 + room, room % 8, 'plain');
+      for (const { floor, at } of lay(THEMES[world].floors, look.floor as number, look.seed, { w: 12, h: 8, doors: [y], entry: y }).slice(1)) {
+        if (floor.soft || !at) continue;
+        const full = Array.from({ length: 8 }, (_, r) => Array.from({ length: 12 }, (_, x) => at(x + 0.5, r + 0.5) > 0).every(Boolean)).filter(Boolean).length;
+        expect(full, `${world} ${floor.name}`).toBeLessThan(2);
+      }
+    }
+  });
+
   it('lays hard floors along the lines between tiles', () => {
     for (const way of ['door', 'path', 'wall', 'middle', 'spots', 'row'] as Way[]) for (let seed = 0; seed < 20; seed++) {
       const at = area(way, false, PLAN, dice(seed));

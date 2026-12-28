@@ -246,8 +246,8 @@ export const lockRoom = (): Part[] => {
     [at(torus(0.17, 0.022, 'z', 28), 1.25, 1.05, half - 0.05), RUBBER], [at(torus(0.13, 0.022, 'z', 28), 1.25, 1.03, half - 0.08), RUBBER], [slab(0.5, 0.28, 0.03, 1.85, 1.08, half - 0.02, 0.01), GUNMETAL], ...[0, 1, 2].map((i): Part => [plain(0.36 - i * 0.07, 0.025, 0.01, 1.85, 1.16 - i * 0.07, half - 0.04), glow('#7fe9ff', 2)]),
   ];
 };
-/** Dimmer than aboard, or it would be the brightest thing on the screen, with words in front of it. */
-const [LINING, FRAME]: [Stuff, Stuff] = [['#5f696d', 0.6, 0.2, 0, 0.6], ['#444d51', 0.55, 0.3, 0, 0.6]];
+/** White like aboard, but it does not shine by itself, or it would be the brightest thing on the screen. */
+const [LINING, FRAME]: [Stuff, Stuff] = [['#d3d9da', 0.55, 0.05, 0.05, 0.12], ['#a9b2b5', 0.5, 0.15, 0.03, 0.2]];
 /** The same place as a way in or out of a room, along x from 0 to `long`, cut open towards the camera. The ship is at the far end, or at the near one. */
 export const lockHall = (long: number, far: boolean): Part[] => {
   const [back, front, high, mid] = [-1.12, 1.22, 1.5, long / 2];

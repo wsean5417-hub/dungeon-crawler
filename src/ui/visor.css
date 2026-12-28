@@ -134,8 +134,17 @@
   & .bars .armour.on {
     stroke: #fff;
   }
+  /* Dark all round and close behind them, as the airlock is white. */
+  & .gauge::before {
+    content: '';
+    position: absolute;
+    inset: -14px -20px;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgb(var(--dark) / 0.82) 35%, rgb(var(--dark) / 0.5) 65%, transparent);
+  }
   & .gauge {
     position: absolute;
+    isolation: isolate;
     top: 50%;
     display: grid;
     gap: 2px;
@@ -725,6 +734,18 @@
       padding: 2px 8px;
       font-size: 14px;
       line-height: 1.24;
+    }
+    /* The way in runs under all of this, and it may be white. */
+    & .gauges::before {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      z-index: -1;
+      height: calc(var(--safe-b) + 196px);
+      background: linear-gradient(transparent, rgb(var(--dark) / 0.8) 34px);
+    }
+    & .gauge::before {
+      content: none;
     }
     & .gauge {
       top: auto;
