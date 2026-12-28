@@ -268,11 +268,12 @@
   & .news {
     position: absolute;
     right: calc(var(--safe-r) + 26px);
-    bottom: calc(var(--safe-b) + 22px);
+    /* Above the round button that the Claude app puts in this corner. */
+    bottom: calc(var(--safe-b) + 66px);
     display: grid;
     justify-items: end;
     gap: 3px;
-    max-width: 210px;
+    max-width: min(360px, 30vw);
     text-align: right;
     font-size: 13px;
     line-height: 1.25;
