@@ -287,7 +287,7 @@ Now only the sword does this, and only in two versions (armoured or not). Every 
 
 ## PICKS FROM THE TESTING AREA (the user, 28 December)
 
-Word for word. Where these differ from what stands above, these are newer and win. 153 are still to be picked. The three marked (+) came later the same day.
+Word for word. Where these differ from what stands above, these are newer and win. 147 are still to be picked. Those marked (+) came later the same day.
 
 - Footsteps: none of these (note: Needs to be boots on metal)
 - Sword hits flesh: Wet chop
@@ -308,6 +308,12 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - (+) Trooper steps: Storm trooper
 - Trooper hurt: none of these
 - (+) Trooper dies: none of these
+- (+) Brute, unaware: Slow heavy mutter
+- (+) Brute steps: none of these (note: needs to be hefty and hear the weight)
+- (+) Brute wind-up warning: Straining lift
+- (+) Brute smash: Massive metal slam
+- (+) Brute charge: Huge roar
+- (+) Brute hurt: Real deep grunt
 - Stunned enemy loses its turn: Ears ringing
 - Hitting a barrel: none of these
 - Fuel barrel explodes: Fireball
