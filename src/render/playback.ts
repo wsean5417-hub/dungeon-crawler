@@ -176,7 +176,10 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         if (!u) break;
         const blast = chosen(view, u, 'shotgun');
         if (blast) {
-          await perform(blast, { view, u, to: e.to, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits }, () => wound(e.hits, u));
+          await perform(blast, { view, u, to: e.to, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits }, () => {
+            if (!e.hits.length) view.noise?.('stray');
+            return wound(e.hits, u);
+          });
           break;
         }
         face(u, e.to.x + 0.5, e.to.y + 0.5);
@@ -190,6 +193,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
           }),
         ]);
         u.body.position.set(x, 0, z);
+        if (!e.hits.length) view.noise?.('stray');
         await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
         break;
       }
@@ -342,6 +346,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
             if (egg) tumble(u, -t * Math.PI * 2);
           });
           view.place(u, e.to.x, e.to.y);
+          // Whoever threw it with an animation of their own has said so already.
+          if (egg && !hurl) view.noise?.('twin');
           await wound(e.hits, by);
         };
         const hurl = chosen(view, by, e.how);

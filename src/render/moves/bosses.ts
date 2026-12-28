@@ -35,6 +35,7 @@ const layEggs = (how: Laying): Move => async (a) => {
     const from = sternOf(u);
     from.y = Math.max(0.2, from.y);
     view.effects.spray('ichor', 6, from.x, from.y, from.z, 0, 0.8, 0, 1, 0.5);
+    view.noise?.('egg');
     await view.lob(u, t, 'egg', how === 'flick' ? 1.1 : 0.4, from);
     view.effects.splash(t.x, t.y, 'acid');
   };
@@ -131,6 +132,7 @@ const conducts = {
       // It takes a pose and a half to come down.
       falling.push(view.wait(36).then(() => view.fall(t)).then(() => {
         view.effects.shell(t.x, t.y);
+        view.noise?.('shell');
         void view.shake(0.5 + i * 0.12);
         if (i < 5) return;
         view.effects.char(tiles);
@@ -149,7 +151,11 @@ const conducts = {
       ];
     };
     const last = first + 5 * gap;
-    await act(view, u, [{ at: 1, b: RAISED }, ...[0, 1, 2, 3, 4, 5].flatMap(wave), { at: last + 4 }, { at: last + 8, rest: true }], { on: Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [first + i * gap - 2, drop(i)])) });
+    await act(view, u, [{ at: 1, b: RAISED }, ...[0, 1, 2, 3, 4, 5].flatMap(wave), { at: last + 4 }, { at: last + 8, rest: true }], { on: Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((i): [number, () => void][] => [
+      // Heard two poses before it is seen, and its whistle is as long as that.
+      [first + i * gap - 4, () => view.noise?.('whistle')],
+      [first + i * gap - 2, drop(i)],
+    ])) });
     await Promise.all(falling);
     await landing;
   }) as Move,
@@ -306,7 +312,7 @@ const bellyFlop = {
     // Flat on the front, and it is nearly all front.
     { at: 8, tall: 1, go: -0.75, up: 0.42, fall: [1.35, 0, 0], ease: 'in' }, { at: 9, up: 0.52, fall: [1.25, 0, 0] }, { at: 10, up: 0.42, fall: [1.35, 0, 0], ease: 'in' },
     { at: 12 }, { at: 14, go: 0, up: 0.05, fall: [0.3, 0, 0], b: { armR: [0, 0.3], armL: [0, 0.3] } }, { at: 15, up: 0, fall: [-0.1, 0, 0] }, { at: 18, rest: true },
-    ], [2, 8], 8, { on: { 2: () => dustAt(a, 0.3), 8: () => slam(a, 1.5) } })) as Move,
+    ], [2, 8], 8, { on: { 2: () => dustAt(a, 0.3), 8: () => { slam(a, 1.5); a.view.noise?.('twin'); } } })) as Move,
 };
 const partner = {
   'windup fastball': waits([{ at: 3, b: { turn: 0.2, armR: [0.3, 0.3], armL: [0.3, 0.3] } }, { at: 5, b: { turn: 0 } }]),
@@ -362,6 +368,7 @@ const partner = {
         view.place(target, dest.x, dest.y);
         view.effects.dust(dest.x, dest.y, 0.6);
         void view.shake(1.4);
+        view.noise?.('twin');
         await act(view, target, [{ at: 0, fall: [0, 0, 0], tall: 0.78 }, { at: 2, tall: 1.06 }, { at: 4, rest: true }]);
       })();
     } } });

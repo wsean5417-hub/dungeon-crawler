@@ -210,6 +210,8 @@ const besideHim = ({ view, u }: Act, f: number, r: number, side: Side = 'R', fro
     view.effects.dust(p.x - 0.5, p.z - 0.5, 0.3 * much);
     view.effects.spray('spark', 6, p.x, 0.08, p.z, 0, 0.8, 0, 1.4, 0.3);
     void view.shake(0.5 * much);
+    // The Captain's axe and anchor are no shield, and have no sound of their own yet.
+    if (side === 'R' && !front) view.noise?.(much < 1 ? 'edge' : 'flat');
   }, side, front, top);
 };
 /** Dust all along where it lies. */
