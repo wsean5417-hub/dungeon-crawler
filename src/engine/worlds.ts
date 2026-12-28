@@ -54,7 +54,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   bouncer: 'Throws you straight across the room. Mind what is behind you.',
   mummy: 'Falls to pieces, and gets up again two turns later unless you damage the remains. Fire and explosions finish it for good. One kind pulls you in with its bandages. Weak to ice.',
   scarabs: 'A swarm that runs over low crates and bites everyone beside it. The fewer are left, the less damage it deals. Weak to ice.',
-  statue: 'Comes one tile closer for every tile you walk, up to two. Stand still for two turns and it comes anyway. One kind breaks through crates. Weak to ice.',
+  statue: 'Comes one tile closer for every two you walk. Walk less than that for two turns and it comes anyway. One kind breaks through crates. Weak to ice.',
   queen: 'Dives at you, spits from afar, and lays eggs. Stand on an egg to squash it before it hatches.',
   commander: 'Calls in troops and guns, and shouts orders to whoever is left.',
   warden: 'His shield blocks all damage from the front, and turns slowly. Get round him or shove it aside. An attack that hits nobody leaves him open for a turn.',

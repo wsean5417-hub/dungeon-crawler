@@ -728,26 +728,28 @@ describe('scarabs', () => {
 });
 
 describe('statues', () => {
-  it('come one tile closer for every tile you walk, up to two, and by themselves once you stand still for too long', () => {
+  it('come half as far as you walk, rounded down, and by themselves once you hardly move for too long', () => {
     const s = room([['statue', 11, 4, 'marcher']]);
-    expect(foe(end(s).state).x).toBe(11);
-    const one = foe(end(ok(s, { type: 'move', x: 4, y: 5 }).state).state);
-    expect(Math.abs(one.x - 11) + Math.abs(one.y - 4)).toBe(1);
+    const far = (f: typeof s) => Math.abs(foe(f).x - 11) + Math.abs(foe(f).y - 4);
+    expect(far(end(s).state)).toBe(0);
+    for (const steps of [1, 2, 3]) expect(far(end(ok(s, { type: 'move', x: 4, y: 4 + steps }).state).state), `${steps}`).toBe(Math.floor(steps / 2));
     const walked = ok(s, { type: 'move', x: 4, y: 7 }).state;
     expect(walked.players[0]!.walked).toBe(3);
-    const at = foe(end(walked).state);
-    expect(Math.abs(at.x - 11) + Math.abs(at.y - 4)).toBe(2);
     // Taking it back takes the steps back as well.
     expect(ok(walked, { type: 'undo' }).state.players[0]!.walked).toBeUndefined();
     let still = s;
     for (let i = 0; i < 3; i++) still = end(still).state;
-    expect(foe(still).x).toBeLessThan(11);
+    expect(far(still)).toBeGreaterThan(0);
+    // One tile a turn does not keep it away either.
+    let pacing = s;
+    for (let i = 0; i < 3; i++) pacing = end(ok(pacing, { type: 'move', x: 4, y: i % 2 ? 4 : 5 }).state).state;
+    expect(far(pacing)).toBeGreaterThan(0);
   });
   it('break through a crate that is in the way', () => {
     const s = room([['statue', 8, 4, 'breaker']]);
-    s.crates = Array.from({ length: s.h }, (_, y) => ({ x: 6, y }));
+    s.crates = Array.from({ length: s.h }, (_, y) => ({ x: 7, y }));
     const r = end(ok(s, { type: 'move', x: 1, y: 4 }).state);
-    expect(r.state.crates.some((c) => c.x === 6 && c.y === 4)).toBe(false);
+    expect(r.state.crates.some((c) => c.x === 7 && c.y === 4)).toBe(false);
     expect(of(r.events, 'strike')[0]!.broken).toBeDefined();
   });
 });

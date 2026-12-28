@@ -178,7 +178,7 @@ export type Nature =
   /** Mummies: walks up to you, or pulls you in with its bandages. */
   | ('shambler' | 'binder')
   | 'swarm'
-  /** Statues: walks as far as you do, or breaks through crates as well. */
+  /** Statues: walks half as far as you do, or breaks through crates as well. */
   | ('marcher' | 'breaker')
   /** Bosses. The Twins are heads and tails, to tell their clothes apart. */
   | ('mother' | 'officer' | 'guardian' | 'heads' | 'tails' | 'gaffer');
@@ -263,7 +263,7 @@ export interface Player extends Unit {
   hints: number;
   /** Where they stood when their turn began. */
   from: Vec;
-  /** Tiles walked this turn, which is how far a statue will come. */
+  /** Tiles walked this turn, half of which is how far a statue will come. */
   walked?: number;
   /** Stunned: 2 until their next turn starts with an action less, and 1 during it. */
   dazed?: 1 | 2;
