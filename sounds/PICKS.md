@@ -287,7 +287,7 @@ Now only the sword does this, and only in two versions (armoured or not). Every 
 
 ## PICKS FROM THE TESTING AREA (the user, 28 December)
 
-Word for word. Where these differ from what stands above, these are newer and win. 116 are still to be picked. Those marked (+) came later the same day.
+Word for word. Where these differ from what stands above, these are newer and win. 109 are still to be picked. Those marked (+) came later the same day.
 
 - Footsteps: none of these (note: Needs to be boots on metal)
 - Sword hits flesh: Wet chop
@@ -389,6 +389,13 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - (+) Twin hurt: none of these
 - (+) One Twin is left: Calls then screams (note: not sure whhy it echos)
 - (+) The last Twin dies: Tumbles and lands
+- (+) Foreman arrives: none of these (note: none fit my thoughts)
+- (+) Foreman throws a barrel: Grunt and hurl
+- (+) Foreman’s hammer: Anvil slam (note: with a  bigger thud at the end)
+- (+) Foreman shoulders you off: Belly bump
+- (+) Foreman hurt: Winded bulk
+- (+) Foreman at half health: none of these (note: i like the idea of the cartoon steam coming out the ears so steam train sound)
+- (+) Foreman dies: none of these
 
 With the Twins' picks: "But would like to add some more gremlin sounding versions of ones I've picked, like higher pitched"
 - Bouncer attacks: Heave you over
