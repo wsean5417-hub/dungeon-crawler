@@ -1,7 +1,8 @@
 import type { Vector3 } from 'three';
 import { isBoss, isHeavy } from '../engine/worlds';
 import type { GameEvent, Goal, Hit, Pickup, Stance, Vec } from '../engine/types';
-import { standDown, thrown } from './moves/act';
+import { spins } from './disco';
+import { comesRound, nearestTo, standDown, thrown } from './moves/act';
 import type { Act, Move } from './moves/types';
 import { skid } from './moves/skid';
 import { crumbles, dragged, fallApart, lash, risesAgain, scatters, stirs, through, tread } from './restless';
@@ -10,11 +11,21 @@ import type { UnitView, View } from './view';
 
 const STANCES: Partial<Record<Stance, string>> = {
   burrow: 'Digs in', wake: 'Wakes up', sleep: 'Dozes off', angry: 'Angry!', calm: 'Calms down', flip: 'On its back', aside: 'Shield aside', hide: 'Hides', draw: 'Draws a blade', fetched: 'Got it back', reload: 'Reloading',
-  down: 'In pieces', stir: 'Stirs', rise: 'Gets up', crumble: 'Crumbles', stuck: 'Chain caught!',
+  down: 'In pieces', stir: 'Stirs', rise: 'Gets up', crumble: 'Crumbles', stuck: 'Chain caught!', bare: 'Not protected any more',
 };
 const ORDERS = { fire: 'Fire!', advance: 'Advance!', help: 'Fall in!' } as const;
 
 const ease = (t: number) => t * (2 - t);
+
+/** Whatever a boss was busy with, when that is over it has its eyes on whoever is closest. Not the Warden: where he looks is where his shield is. */
+async function looksBack(view: View, id: string): Promise<void> {
+  const u = view.units.get(id);
+  if (!u || u.kind === 'player' || u.kind === 'warden' || !isBoss(u.kind) || view.resume.has(id)) return;
+  const to = nearestTo(view, u);
+  if (!to) return;
+  const by = -Math.atan2(to.y + 0.5 - u.body.position.z, to.x + 0.5 - u.body.position.x) - u.body.rotation.y;
+  if (Math.abs(Math.atan2(Math.sin(by), Math.cos(by))) > 0.3) await comesRound(view, u, to, 3);
+}
 
 /** What can be the first thing an enemy notices. A barrel that is hit goes off next, so that counts. */
 const BLOWS = new Set(['attack', 'sweep', 'burst', 'shove', 'bang', 'blast']);
@@ -115,6 +126,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
       if (e.type !== 'stunned') view.resume.delete(e.id);
       on.turn(e.id);
       // A beat before each enemy, so it is clear who is acting and you can read the board as it changes.
+      if (e.id !== acting) await looksBack(view, acting);
       if (e.id !== acting && isEnemy(view, e.id)) await view.wait(280);
       acting = e.id;
     }
@@ -176,7 +188,10 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         if (!u) break;
         const blast = chosen(view, u, 'shotgun');
         if (blast) {
-          await perform(blast, { view, u, to: e.to, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits }, () => wound(e.hits, u));
+          await perform(blast, { view, u, to: e.to, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits }, () => {
+            if (!e.hits.length) view.noise?.('stray');
+            return wound(e.hits, u);
+          });
           break;
         }
         face(u, e.to.x + 0.5, e.to.y + 0.5);
@@ -190,6 +205,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
           }),
         ]);
         u.body.position.set(x, 0, z);
+        if (!e.hits.length) view.noise?.('stray');
         await wound(e.hits, view.units.get('id' in e && typeof e.id === 'string' ? e.id : ''));
         break;
       }
@@ -342,6 +358,8 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
             if (egg) tumble(u, -t * Math.PI * 2);
           });
           view.place(u, e.to.x, e.to.y);
+          // Whoever threw it with an animation of their own has said so already.
+          if (egg && !hurl) view.noise?.('twin');
           await wound(e.hits, by);
         };
         const hurl = chosen(view, by, e.how);
@@ -597,13 +615,14 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
     if (wake() || woken) await view.wait(500);
     woken = false;
   }
+  await looksBack(view, acting);
 }
 
 /** A mummy goes to pieces, or puts itself together. The first is shown with the blow that did it, so the second time it is not. */
 async function rest(view: View, u: UnitView, now: 'down' | 'stir' | 'rise' | 'crumble'): Promise<void> {
   const lies = u.pose.build === 'heap';
   if (now === 'down' && lies) return;
-  if (now !== 'down') view.floatText(u.id, STANCES[now]!, '#ffd166');
+  if (now !== 'down') view.floatText(u.id, u.kind === 'speaker' ? 'Falls silent' : STANCES[now]!, '#ffd166');
   if (now === 'stir') return stirs(view, u);
   if (now === 'rise') {
     await risesAgain(view, u, () => view.stance(u.id, 'rise'));
@@ -611,6 +630,11 @@ async function rest(view: View, u: UnitView, now: 'down' | 'stir' | 'rise' | 'cr
     return view.setHealth(u.id, 0.5);
   }
   if (now === 'crumble') {
+    const falls = u.kind === 'speaker' && chosen(view, u, 'die');
+    if (falls) {
+      await perform(falls, { view, u, to: placeOf(u) }, async () => {});
+      return view.bury(u.id);
+    }
     await crumbles(view, u);
     return view.remove(u.id);
   }
@@ -794,6 +818,7 @@ async function blow(
     from.body.position.z = z + (dz / length) * k;
   };
   if (far) {
+    if (from.kind === 'headliner') return spins(view, from, to, () => impact(view, hit, maxHp, onHit, from), () => {});
     const missile = style === 'throw' ? THROWN[from.kind] : undefined;
     const at = { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 };
     // It is the one from his hand that flies.

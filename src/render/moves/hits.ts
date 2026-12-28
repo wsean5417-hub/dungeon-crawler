@@ -30,7 +30,7 @@ export async function shoot(view: View, u: UnitView, side: Side, at: Vector3, { 
 }
 
 /** Who has no blood in them, and who has the wrong colour of it. */
-const DRY = new Set(['drone', 'armour', 'knight', 'warden', 'ghost', 'twin', 'cinder', 'statue']);
+const DRY = new Set(['drone', 'armour', 'knight', 'warden', 'ghost', 'twin', 'cinder', 'statue', 'headliner', 'speaker']);
 /** Nothing in them but dust. */
 const DUSTY = new Set(['mummy']);
 const GREEN = new Set(['crawler', 'spitter', 'queen', 'snapper', 'burrower', 'wasp', 'crab', 'beetle', 'scarabs']);

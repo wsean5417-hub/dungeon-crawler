@@ -24,7 +24,9 @@ import { nextTip } from './ui/tips';
 import { newsOf } from './ui/news';
 import { chooseScreen, newScreen, Visor } from './ui/visor';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, starOf, Tour } from './ui/testing';
-import { Theatre } from './ui/theatre';
+import { arrows } from './ui/picking';
+import { soundList, sounding } from './ui/sounds';
+import { type Star, Theatre } from './ui/theatre';
 import { lookFor } from './render/looks';
 import type { Look } from './render/theme';
 import { picked } from './render/moves/catalog';
@@ -319,6 +321,8 @@ function init() {
   button('play-practice').onclick = () => startPractice('hard');
   button('play-testing').onclick = openTesting;
   button('testing-fight').onclick = startTest;
+  for (const t of ['room', 'moves', 'sounds'] as const) button(`tab-${t}`).onclick = () => openTab(t);
+  $('testing-panel').addEventListener('keydown', (e) => arrows(e, $('testing-panel')));
   button('testing-back').onclick = () => {
     closeTesting();
     test = false;
@@ -582,7 +586,7 @@ function aboard(kicker: string, says: string) {
     run: !now ? 'New run' : now.status === 'playing' ? 'Continue' : now.extra ? 'Next round' : 'Next world',
     going: !!now,
     health: hp === null ? 1 : Math.max(0, Math.min(1, hp / most)),
-    shut: now?.status === 'playing' ? 'What you carry is settled until this world is done. You can look, but not buy.' : '',
+    shut: now?.status === 'playing' ? 'You have a run going, so nothing can be equipped or bought. Finish this world first, or go back and press End this run.' : '',
     reads: [
       ...(hp === null ? [] : [['Health', String(hp)] as [string, string]]), ...(now ? [['Lives', String(now.lives)] as [string, string]] : []),
       ['Carrying', kitText({ ...profile, melee, gun })], ...(profile.best ? [['Worlds beaten', `${profile.best} of ${WORLD_IDS.length}`] as [string, string]] : []),
@@ -666,10 +670,44 @@ function openTesting() {
   tour.seeAll();
   button('testing-fight').focus({ preventScroll: true });
 }
-const showChoices = () => fillPanel($('testing-panel'), setup, (what) => {
-  if (what === 'sounds') theatre.openSounds($('testing-panel'), seeEverything);
-  else if (what !== 'fight') furnish();
-});
+const showChoices = () => {
+  setTab('room');
+  fillPanel($('testing-panel'), setup, (what) => what !== 'fight' && furnish());
+};
+type TestTab = 'room' | 'moves' | 'sounds';
+/** The sounds take the whole screen, as nothing plays in the room behind them. */
+function setTab(tab: TestTab) {
+  for (const t of ['room', 'moves', 'sounds'] as const) button(`tab-${t}`).setAttribute('aria-pressed', String(t === tab));
+  $('testing').dataset.tab = tab;
+  $('app').classList.toggle('sounds', tab === 'sounds');
+  view.covered = tab === 'sounds';
+}
+const myself = (): Star => ({ what: 'player', melee: setup.melee, gun: setup.gun });
+/** Everybody is shown where they live, and in the chosen room if that is there. */
+const lookOf = (world: WorldId | null): Look => settle(!world || world === setup.look.world ? setup.look : { world, floor: 'all', wall: 'all', light: 'all' });
+/** What the picture shows, above it. */
+function watching(name: string) {
+  $('tour-text').textContent = name;
+  button('tour-back').hidden = false;
+}
+function openTab(tab: TestTab) {
+  if (tab === 'room') return seeEverything();
+  theatre.stop();
+  setTab(tab);
+  if (tab === 'sounds') {
+    soundList($('testing-panel'), {
+      shows: (id) => theatre.shows(id, myself()),
+      see: (id) => {
+        setTab('moves');
+        watching(theatre.see(id, $('testing-panel'), myself(), lookOf, () => openTab('sounds')));
+      },
+    });
+    return;
+  }
+  furnish();
+  tour.seeAll();
+  theatre.list($('testing-panel'), myself(), lookOf, watching);
+}
 /** From a close look, or something being played, back to the whole showroom. */
 function seeEverything() {
   theatre.stop();
@@ -689,6 +727,7 @@ function furnish() {
 function closeTesting() {
   theatre.stop();
   tour.stop();
+  setTab('room');
   $('app').classList.remove('testing');
   $('testing').hidden = $('tour').hidden = true;
 }
@@ -1100,6 +1139,7 @@ const PHASES: Record<BossKind, string> = {
   twin: 'The last twin wants revenge',
   foreman: 'The Foreman has lost his temper',
   captain: 'The Captain wants all guns firing',
+  headliner: 'The Headliner turns it up',
 };
 
 function showPhase(id: string) {
@@ -1257,7 +1297,7 @@ function showCondition(s: FightState, id: string) {
   if (!e) return;
   const calm = unaware(s, e);
   if (!e.stunned) view.resume.delete(id);
-  view.setStatus(id, calm ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.down && (e.down === 1 ? 'Gets up next turn' : 'In pieces'), e.angry && (isBoss(e.kind) ? 'Phase 2' : e.kind === 'statue' ? 'Awake' : 'Angry'), e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), calm);
+  view.setStatus(id, calm ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.guarded && 'Protected', e.burrowed && 'Underground', e.inside && 'Hiding', e.down && (e.down === 1 ? 'Gets up next turn' : 'In pieces'), e.angry && (isBoss(e.kind) ? 'Phase 2' : e.kind === 'statue' ? 'Awake' : 'Angry'), e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), calm);
 }
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);
@@ -1594,6 +1634,7 @@ if (import.meta.env.MODE === 'e2e') {
         return () => playEvents(view, s.events, s.state.pickups, new Map([...s.state.players, ...s.state.enemies].map((u) => [u.id, u.maxHp])), { hit() {}, turn() {}, mark() {}, bonus() {}, snap() {}, goal() {}, phase() {} });
       },
       tour: () => tour,
+      sounding,
       /** As if the room had been entered just now. */
       arrive: () => (enteredAt = performance.now()),
       /** Out through this door, whatever is still going on in here. */
@@ -1664,7 +1705,8 @@ try {
     $('tour-text').textContent = name || 'Drag to turn, scroll or pinch to zoom, press anything for a close look';
     button('tour-back').hidden = !name;
     if (!name || !state) return;
-    if (!star || !theatre.open($('testing-panel'), name, starOf(star, setup, state, view), settle(setup.look), seeEverything)) showChoices();
+    if (star && theatre.open($('testing-panel'), name, starOf(star, setup, state, view), settle(setup.look), () => openTab('moves'))) setTab('moves');
+    else showChoices();
   });
   // The playtest runs on machines without a graphics card.
   if (import.meta.env.MODE === 'e2e' && 'rough' in window) {

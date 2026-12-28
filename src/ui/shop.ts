@@ -186,7 +186,7 @@ export class Shop {
     const held = item === 'grenades' ? p.grenades : p.melee === item || p.gun === item;
     const id = `buy-${item}`;
     const b = mine
-      ? this.button(id, held ? 'Equipped' : 'Equip', () => this.set(carry(this.profile, item), id))
+      ? this.button(id, held ? 'Equipped' : this.shut ? 'Locked' : 'Equip', () => this.set(carry(this.profile, item), id))
       : this.button(id, `${itemPrice(item as Item)} XP`, () => this.set(buyItem(this.profile, item as Item), id));
     if (mine) b.setAttribute('aria-pressed', String(held));
     // Only grenades can be left behind.

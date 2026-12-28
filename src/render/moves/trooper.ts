@@ -71,7 +71,7 @@ const spray: Move = async ({ view, u, target, to, path, land }) => {
       }
       const flying = shoot(view, u, 'R', at, { size: 0.95, long: 0.7, smoke: 0.45, ms: 60 });
       if (last) shot = flying.then(() => land());
-      else void flying.then(() => { view.effects.spray('spark', 12, at.x, 0.05, at.z, 0, 1.6, 0, 1.2, 0.3); view.effects.puff(at.x, 0.08, at.z, 0.16, 0.5, 0); });
+      else void flying.then(() => { view.noise?.('stray'); view.effects.spray('spark', 12, at.x, 0.05, at.z, 0, 1.6, 0, 1.2, 0.3); view.effects.puff(at.x, 0.08, at.z, 0.16, 0.5, 0); });
     }]),
   });
   faceTo(u, to);

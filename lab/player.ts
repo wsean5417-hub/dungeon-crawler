@@ -45,7 +45,7 @@ const AIMS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 
 const NEXT = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const isHeavy = (e: Enemy) => ENEMY[e.kind].heavy === true;
 /** Those who show a turn ahead where they will hit, and do little otherwise. */
-const SLOW = new Set<EnemyKind>(['brute', 'cannoneer', 'yeti', 'armour', 'beetle', 'stoker', 'hammerer', 'burrower', 'warden', 'foreman', 'captain']);
+const SLOW = new Set<EnemyKind>(['brute', 'cannoneer', 'yeti', 'armour', 'beetle', 'stoker', 'hammerer', 'burrower', 'warden', 'foreman', 'captain', 'headliner', 'speaker']);
 const shows = (e: Enemy) => SLOW.has(e.kind) || (e.kind === 'miner' && e.nature === 'blaster') || (e.kind === 'cinder' && e.nature === 'sparker');
 /** Those who hit from afar without warning. */
 const shoots = (e: Enemy) => ['trooper', 'spitter', 'drone'].includes(e.kind) || (e.kind === 'commander' && !e.angry) || ((e.kind === 'pirate' || e.kind === 'miner') && e.armed === true) || (e.kind === 'thug' && e.nature === 'bottler');
@@ -160,7 +160,7 @@ export function appeal(s: FightState, k: Skill, unseen = new Set<string>()): num
   let left = 0;
   let nearest = Infinity;
   for (const e of s.enemies) {
-    left += Math.max(1, e.hp - e.burning * 2) + 6 - (e.exposed ? 3 : 0);
+    left += Math.max(1, e.hp - e.burning * 2) + 6 - (e.exposed ? 3 : 0) + (e.guarded ? e.hp * 0.6 : 0);
     nearest = Math.min(nearest, distance(e, me));
   }
   for (const g of s.grenades) {

@@ -1,7 +1,8 @@
 /** Being hit, dazed, and going down, for every shape of body. */
 import { Vector3 } from 'three';
-import { heldShape, type Pose4, type Side, type Stance } from '../rig';
-import { act, dropsShield, facing, FPS, type Key, turnOf } from './act';
+import { losesMic } from '../disco';
+import { heldShape, type P3, type Pose4, type Side, skeletonOf, type Stance } from '../rig';
+import { act, comesRound, dropsShield, facing, FPS, type Key, turnOf } from './act';
 import { bodyOf, gash, wayTo } from './hits';
 import type { Act, Move } from './types';
 
@@ -213,6 +214,8 @@ const besideHim = ({ view, u }: Act, f: number, r: number, side: Side = 'R', fro
     view.effects.dust(p.x - 0.5, p.z - 0.5, 0.3 * much);
     view.effects.spray('spark', 6, p.x, 0.08, p.z, 0, 0.8, 0, 1.4, 0.3);
     void view.shake(0.5 * much);
+    // The Captain's axe and anchor are no shield, and have no sound of their own yet.
+    if (side === 'R' && !front) view.noise?.(much < 1 ? 'edge' : 'flat');
   }, side, front, top);
 };
 /** Dust all along where it lies. */
@@ -325,4 +328,79 @@ const withers: Move = async (a) => {
     { at: 14, b: { tip: 0.97, jaw: 0.35 }, ease: 'soft' },
   ], { keep: true, on: { 9: () => thud(a, 0.5, 0.3) } });
 };
-export const hurt = { stagger, forearms, oneKnee, kneesFirst, offFeet, heap, hardlyNoticed, tree, recoil, wobble, splat, likeAStone, sinks, withers };
+/** The plug is out: he winds down, and goes over backwards, decks and all. The microphone was the first to leave. */
+const unplugged: Move = async (a) => {
+  const { view, u } = a;
+  wince(a, 0);
+  // Backwards, so whichever way there is room for that.
+  const [f, r] = whereto(a, [-1, 0]);
+  const w = facing(u);
+  const back = { x: w.x * f - w.z * r, z: w.z * f + w.x * r };
+  if (f > -0.9) await comesRound(view, u, { x: u.body.position.x - 0.5 - back.x, y: u.body.position.z - 0.5 - back.z }, 3);
+  const spark = (much: number) => () => { const p = u.body.position; view.effects.spray('spark', 14 * much, p.x, u.height * 0.6, p.z, 0, 1.5, 0, 2, 0.5); view.effects.puff(p.x, u.height * 0.6, p.z, 0.35, 1, 0.3); };
+  goesLimp(a, 700);
+  let mic: Promise<void> | undefined;
+  const lies = 1.44;
+  await act(view, u, [
+    { at: 0, b: { at: [-0.05, -0.04, 0], tip: -0.1, armR: [-0.2, 0.2], armL: [0, 0.3] } },
+    { at: 2, b: { at: [0.02, -0.06, 0], tip: 0.1, roll: 0.06, armL: [0, -0.5], foreR: [-0.2, -0.3, 0] } },
+    { at: 4, b: { tip: -0.03, roll: -0.05, armL: [0, -0.3] } },
+    { at: 5, b: { bare: 1, foreR: [-0.3, -0.7, 0], armR: [-0.3, -0.3], tip: 0.08, roll: 0 } },
+    { at: 7, b: { at: [0, -0.1, 0], tip: 0.05 } },
+    // Slower and slower, and then the weight of it wins.
+    { at: 9, fall: [-0.2, 0, 0], b: { at: [0, -0.08, 0], tip: -0.06, armL: [0, 0.5], armR: [-0.2, 0.4] }, ease: 'in' },
+    { at: 13, fall: [-lies, 0, 0], up: 0.2, go: 0.45, b: { at: [0, 0, 0], tip: -0.12, armL: [0, 0.15], outL: 0.3, armR: [-0.3, 0.35], outR: 0.35, foreR: [-0.3, 0.2, 1.1], footR: [0, 0, 0.06], footL: [0, 0, -0.06] }, ease: 'in' },
+    { at: 14, fall: [-lies + 0.08, 0, 0], up: 0.25 }, { at: 15, fall: [-lies, 0, 0], up: 0.2 },
+    { at: 18 },
+  ], { keep: true, on: {
+    1: spark(1), 4: spark(1),
+    5: () => {
+      const sk = skeletonOf(u.model.geometry);
+      if (!sk || !u.pose.rig) return;
+      u.body.updateMatrixWorld(true);
+      const { at, way } = u.pose.rig.mic(sk);
+      const d = facing(u);
+      mic = losesMic(view, u, { at: at.applyMatrix4(u.model.matrixWorld), way: way.transformDirection(u.model.matrixWorld) }, { x: at.x + d.x * 0.12, z: at.z + d.z * 0.12 });
+    },
+    13: () => { thud(a, 1.4, 1.6); along(a, -1, 0); spark(2)(); },
+  } });
+  await mic;
+};
+/** The upper box jumps, and settles. */
+const rattles: Move = async (a) => {
+  const [f, r] = pushed(a);
+  void a.view.tween(170, (t) => a.u.material.emissive.setScalar((1 - t) * 0.55));
+  const { x, z } = a.u.body.position;
+  a.view.effects.spray('spark', 10, x, a.u.height * 0.7, z, -f, 0.8, 0, 1.6, 0.4);
+  await act(a.view, a.u, [
+    { at: 0, b: { tip: f * 0.07, roll: r * 0.07, head: [f * 0.05, 0.05, r * 0.05], headTip: 0.05 } },
+    { at: 1, b: { tip: f * 0.09, roll: r * 0.09, head: [f * 0.07, 0.02, r * 0.07], headTurn: 0.08 } },
+    { at: 3, b: { tip: -f * 0.03, roll: 0, head: [f * 0.03, 0, r * 0.03], headTip: 0 } },
+    { at: 5, rest: true },
+  ]);
+};
+/** The upper box goes over the edge, on whichever side there is room for it. If there is none it only comes loose. */
+const dropsBox: Move = async (a) => {
+  const { view, u } = a;
+  goesLimp(a, 300);
+  const { x, z } = u.body.position;
+  const f = [1, -1].find((k) => view.roomFor(x + facing(u).x * 0.6 * k, z + facing(u).z * 0.6 * k, 0.28, u)) ?? 0;
+  const spark = () => { view.effects.spray('spark', 18, x, u.height * 0.6, z, 0, 1.4, 0, 1.8, 0.5); view.effects.puff(x, u.height * 0.6, z, 0.4, 1, 0.3); };
+  void view.tween(170, (t) => u.material.emissive.setScalar((1 - t) * 0.55));
+  await act(view, u, [
+    { at: 0, b: { headTip: 0.1 * f, head: [0, 0.03, 0] } },
+    ...(f > 0 ? [
+      { at: 3, b: { headTip: 0.55, head: [0.04, 0, 0] as P3 }, ease: 'in' as const },
+      { at: 6, b: { headTip: 1.57, head: [0.16, -0.97, 0] as P3 }, ease: 'in' as const },
+      { at: 7, b: { headTip: 1.48, head: [0.16, -0.92, 0] as P3 } }, { at: 8, b: { headTip: 1.57, head: [0.17, -0.98, 0] as P3 } },
+    ] : f ? [
+      { at: 3, b: { headTip: -0.55, head: [-0.14, 0.38, 0] as P3 }, ease: 'in' as const },
+      { at: 6, b: { headTip: -1.57, head: [-0.82, -0.25, 0] as P3 }, ease: 'in' as const },
+      { at: 7, b: { headTip: -1.48, head: [-0.82, -0.2, 0] as P3 } }, { at: 8, b: { headTip: -1.57, head: [-0.83, -0.26, 0] as P3 } },
+    ] : [
+      { at: 3, b: { headTurn: 0.35, headTip: 0.12, head: [0.05, 0, 0.05] as P3 } }, { at: 6, b: { headTurn: 0.5, headTip: 0.1, head: [0.07, -0.02, 0.06] as P3 } },
+    ]),
+    { at: 11 },
+  ], { keep: true, on: { 0: spark, 6: () => { thud(a, 0.7, 0.5); view.effects.spray('chip', 12, x + facing(u).x * 0.5 * f, 0.2, z + facing(u).z * 0.5 * f, 0, 1.4, 0, 1.6, 0.7); }, 8: spark } });
+};
+export const hurt = { unplugged, rattles, dropsBox, stagger, forearms, oneKnee, kneesFirst, offFeet, heap, hardlyNoticed, tree, recoil, wobble, splat, likeAStone, sinks, withers };

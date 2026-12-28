@@ -1,4 +1,4 @@
-import { ENEMY_COUNT, GRID_W, MAX_PLAYERS, NOTICE, SAND, STEALTH } from './balance';
+import { ENEMY_COUNT, GRID_H, GRID_W, MAX_PLAYERS, NOTICE, SAND, STEALTH } from './balance';
 import { cratesOnly, distance, distanceField, ground, inCover, noticed, tileIndex, touching, UNREACHED } from './grid';
 import { boardFor } from './boards';
 import { isPuzzle } from './puzzle';
@@ -7,7 +7,7 @@ import { dice, mix } from './random';
 import { scaleFor } from './scaling';
 import { setUp } from './scenarios';
 import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, FloorTile, Recruit, PuzzleKind, RoomKind, Vec, WorldId } from './types';
-import { BOSSES, isBoss, isHeavy, WORLD_IDS, WORLDS } from './worlds';
+import { BOSSES, isBoss, isHeavy, PARTS, WORLD_IDS, WORLDS } from './worlds';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
 const LINEUPS: EnemyKind[][][] = [
@@ -136,7 +136,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       const band = Math.floor(h / 3);
       // One side is left free, most often the one the door is on.
       const y = grouped && free ? roll(h - FREE) + (low ? 0 : FREE) : grouped ? roll(h) : third === 0 ? roll(band + 1) : third === 1 ? h - 1 - roll(band + 1) : band + roll(h - 2 * band);
-      const x = quiet ? Math.floor(w / 2) - 1 + roll(Math.ceil(w / 2) + 1) : w - 4 + roll(4);
+      const x = quiet ? Math.floor(w / 2) - 1 + roll(Math.ceil(w / 2) + 1) : w - 4 + roll(kinds.some((k) => PARTS[k]) ? 3 : 4);
       if (starts.some((s) => distance(s, { x, y }) < (quiet ? NOTICE + 2 : 7))) continue;
       // They stand about in two groups, with a way past them and out.
       if (grouped && door.some((d) => distance(d, { x, y }) < STEALTH.door)) continue;
@@ -170,9 +170,27 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       if (at) pickups.push(at);
     }
 
+    // What belongs to the boss stands well apart, and never in a gap that somebody needs.
+    const parts: (Vec & { kind: EnemyKind })[] = [];
+    for (const { kind: part, count: many } of kinds.flatMap((k) => PARTS[k] ?? [])) {
+      const walls = () => new Uint8Array(GRID_W * GRID_H).map((_, i) => Number(i % GRID_W >= w || i >= GRID_W * h || [...crates, ...parts].some((c) => tileIndex(c.x, c.y) === i)));
+      for (let tries = 0; parts.length < many(players.length) && tries < 200; tries++) {
+        const t = { x: 2 + roll(w - 3), y: roll(h) };
+        const others = [...parts, ...spots];
+        if (door.some((d) => distance(d, t) < 2) || starts.some((s) => distance(s, t) < 4) || others.some((o) => distance(o, t) < (tries < 100 ? 5 : 3)) || barrels.some((b) => touching(b, t))) continue;
+        const at = place(t.x, t.y);
+        if (!at) continue;
+        parts.push({ ...at, kind: part });
+        const steps = distanceField(starts[0]!, walls());
+        if (walls().some((wall, i) => !wall && steps[i] === UNREACHED)) parts.pop();
+      }
+      if (parts.length < many(players.length)) parts.length = 0;
+    }
+    if (!parts.length && kinds.some((k) => PARTS[k])) continue;
+
     // Quicksand, away from both ends of the room.
     const floor = world === 'tomb' ? dunes(w, h, crates, [...starts, ...spots], door, dice(mix(seed, 313 + attempt))) : [];
-    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, entry, quiet, ...(world && { world }) }, players, seed, scale);
+    const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: [...spots.map((t, i) => ({ ...t, kind: kinds[i]! })), ...parts], doors: exits, entry, quiet, ...(world && { world }) }, players, seed, scale);
     state.floor = floor;
     lay(state, world, seed);
     if (!isFair(state) || (passable && quiet && !canSneak(state, free))) continue;

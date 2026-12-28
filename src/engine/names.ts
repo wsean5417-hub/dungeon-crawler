@@ -96,6 +96,14 @@ const NAMES: Record<EnemyKind, { title: string; names: string[] }> = {
     'Commodore Kelp, Who Went Down with the Ship and Kept It',
     'Captain Halibut the Unsinkable, Sunk Last Tuesday',
   ),
+  headliner: absurd(
+    'DJ Boomquake, Banned from Nine Planets',
+    'MC Thunderpants and His Four Left Hands',
+    'DJ Eviction Notice, Loud Since Tuesday',
+    'Grandmaster Cassette, Rewound but Not Forgotten',
+    'Lord Bassface the Unmutable',
+  ),
+  speaker: { title: 'Speaker stack ', names: ['Boom', 'Thud', 'Doof', 'Wub', 'Oomph'] },
 };
 
 /** `nth` counts enemies through the whole fight, so names do not repeat within it. */

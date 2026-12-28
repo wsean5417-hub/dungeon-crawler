@@ -58,6 +58,7 @@ export function newcomer(kind: EnemyKind, nth: number): Partial<Enemy> {
 /** What is left of a hit from `from` after a shell or shield. */
 export function soften(e: Enemy, from: Vec, damage: number): number {
   if (e.exposed) return damage;
+  if (e.guarded) return Math.ceil(damage / 2);
   if (e.kind === 'crab') return Math.ceil(damage / FOE.shell);
   if (e.kind === 'knight' || (e.kind === 'warden' && e.armed)) return ahead(e, e.facing!, from) ? 0 : damage;
   return damage;
@@ -820,6 +821,7 @@ function breach(state: FightState, me: Enemy, target: Vec, steps: number): { cra
 export const FOES: Partial<Record<EnemyKind, (turn: Turn) => void>> = {
   spitter, crab, pirate, cannoneer, burrower, miner, yeti, ghost, knight, armour, beetle, wasp, snapper, cinder, stoker, hammerer, thug, drone, bouncer, mummy, scarabs, statue,
   ...BOSSES_ACT(),
+  speaker: () => {},
 };
 
 // ---- What the game shows of their reach ----

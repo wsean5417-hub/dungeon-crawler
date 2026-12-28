@@ -4,7 +4,7 @@ import { ROOMS } from '../src/engine/rooms';
 import { bossHere, bossOf, enterRoom, isWon, lastRoom, loseLife, nextRoom, nextWorld, type Run, startCampaign, xpFor } from '../src/engine/run';
 import { newProfile } from '../src/engine/profile';
 import type { BossKind, EnemyKind } from '../src/engine/types';
-import { BOSSES, isBoss, WORLD_IDS, WORLDS } from '../src/engine/worlds';
+import { BOSSES, isBoss, isPart, WORLD_IDS, WORLDS } from '../src/engine/worlds';
 import { parse } from '../src/ui/save';
 
 const me = [{ id: 'me', name: 'You' }];
@@ -63,7 +63,7 @@ describe('boss rush', () => {
         same(run);
         const s = enterRoom(run);
         expect(bossHere(run)).toBe(true);
-        expect(s.enemies.every((e) => e.kind === bossOf(run))).toBe(true);
+        expect(s.enemies.every((e) => e.kind === bossOf(run) || isPart(e.kind))).toBe(true);
         met.push(bossOf(run));
         const { world } = run;
         run = leave(run);

@@ -7,7 +7,7 @@ const SIZE = 112;
 const people = { at: 0.87, show: 0.33 };
 const CLOSE: Record<string, { at: number; show: number }> = {
   player: people, trooper: people, pirate: people, cannoneer: people, miner: people, knight: people, armour: people, stoker: people, hammerer: people, thug: people, bouncer: people,
-  commander: people, warden: people, twin: people, foreman: people, captain: { at: 0.74, show: 0.4 }, mummy: people, statue: people, ghost: { at: 0.8, show: 0.5 }, brute: { at: 0.72, show: 0.78 }, yeti: { at: 0.8, show: 0.55 },
+  commander: people, warden: people, twin: people, foreman: people, captain: { at: 0.74, show: 0.4 }, headliner: { at: 0.5, show: 0.62 }, mummy: people, statue: people, ghost: { at: 0.8, show: 0.5 }, brute: { at: 0.72, show: 0.78 }, yeti: { at: 0.8, show: 0.55 },
 };
 
 const kept = new Map<string, string>();

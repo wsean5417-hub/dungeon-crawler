@@ -10,7 +10,7 @@ import { CURL_CODE, Rig, RIG_CODE, rig } from './rig';
 const POSES_A_SECOND = 12;
 
 /** A `hero` moves like a `person`, but has a surface of its own. */
-export type Build = 'person' | 'hero' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg' | 'stilts' | 'stone' | 'heap' | 'swarm';
+export type Build = 'person' | 'hero' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg' | 'stilts' | 'stone' | 'heap' | 'swarm' | 'boombox' | 'stack';
 /** How many times larger than a person these are. They move the same way. */
 export const TALLER: Partial<Record<Build, number>> = { big: 1.18, huge: 1.36, stone: 1.24 };
 
@@ -165,6 +165,26 @@ p.y += top * (sin(beat * 1.9) * .012 + walk * abs(cos(stride)) * .04);
 p.xz = turn(p.xz, vec2(0.), top * (glance * .3 + walk * sin(stride) * .12));
 float arms = smoothstep(.5, .6, abs(q.z)) * (1. - smoothstep(1.3, 1.5, q.y));
 p.y += arms * sin(beat * 1.9 - 1.) * .025;`,
+  // A box on two hoses. It nods to the music, and so does the foam finger. Each arm is known by a number of its own.
+  boombox: `
+p /= .68;
+q /= .68;
+float up = smoothstep(.45, 1., q.y);
+float foot = (1. - up) * clamp(q.z / .06, -1., 1.);
+p.xy = turn(p.xy, vec2(-.17, 1.02), sin(stride) * foot * .5 * walk);
+p.y += max(0., cos(stride) * foot) * walk * .13;
+float nods = abs(sin(beat * 2.6));
+if (q.z < -2.) p.yz = turn(p.yz, vec2(2.2, -1.17), sin(beat * 2.6) * .09);
+if (q.z > 2.) p.yz = turn(p.yz, vec2(2.24, 1.17), sin(beat * 1.3) * .03);
+p.y -= up * (1. - walk) * nods * .035;
+p.yz = turn(p.yz, vec2(.6, 0.), up * (sin(beat * 1.3) * .02 + walk * sin(stride) * .09));
+p.xy = turn(p.xy, vec2(0., 1.), up * (nods * .018 - walk * .05));
+p.y += up * walk * abs(cos(stride)) * .05;
+p.xz = turn(p.xz, vec2(0.), up * (glance * .16 + walk * sin(stride) * .08));
+p *= .68;`,
+  // Nothing moves but the paper of the cones.
+  stack: `
+if (q.x > 2.) p.x += .02 * max(0., sin(beat * 5.2));`,
   crawler: `
 float legs = smoothstep(.15, .34, abs(q.z)) * (1. - smoothstep(.3, .38, q.x) * (1. - smoothstep(.22, .34, abs(q.z))));
 float when = stride + q.x * 9. + side * 1.57;
@@ -313,7 +333,7 @@ if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fad
     this.last = { x, z, yaw };
     // A long jump is an undo or a shove, not a step.
     const walking = far > 0.001 && far < 0.8 && !this.held;
-    if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : this.build === 'egg' ? 2 : this.build === 'stilts' ? 1.3 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
+    if (walking) this.stride.value = (this.stride.value + far * Math.PI * (this.build === 'crawler' || this.build === 'bug' || this.build === 'crab' ? 3 : this.build === 'egg' ? 2 : this.build === 'stilts' || this.build === 'boombox' ? 1.3 : 1.15 / (TALLER[this.build] ?? 1))) % (Math.PI * 2);
     this.walk.value += ((this.build === 'heap' ? this.rattle : walking ? 1 : 0) - this.walk.value) * Math.min(1, dt * 14);
     this.beat.value = Math.floor((now / 1000 + this.own) * POSES_A_SECOND) / POSES_A_SECOND % 3600;
   }

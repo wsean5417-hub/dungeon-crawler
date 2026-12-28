@@ -75,6 +75,15 @@ export function letGo(u: UnitView): void {
   held.delete(u);
   homes.delete(u);
 }
+/** Whoever of the players is closest, for those who should not look at anything else for long. */
+export function nearestTo(view: View, u: UnitView): Vec | undefined {
+  let [found, least] = [undefined as Vec | undefined, Infinity];
+  for (const p of view.units.values()) {
+    const far = p.body.position.distanceTo(u.body.position);
+    if (p.kind === 'player' && far < least) [found, least] = [{ x: p.body.position.x - 0.5, y: p.body.position.z - 0.5 }, far];
+  }
+  return found;
+}
 /** Lets go of a stance that led to nothing, and stands where it belongs again. */
 export function standDown(view: View, u: UnitView): void {
   const home = homes.get(u);
@@ -131,6 +140,33 @@ export function strike(u: UnitView, s: Stance, fresh = false): void {
   const n = stand(sk, (!fresh && u.pose.held && held.get(u)) || restOf(sk), s);
   held.set(u, n);
   u.pose.rig.set(sk, n);
+}
+
+/** Which way what a hand holds points in the room. */
+export const barrelOf = (u: UnitView, side: Side = 'R'): Vector3 => new Vector3().setFromMatrixColumn(u.pose.rig!.holds[side], 0).transformDirection(world(u));
+/**
+ * The same stance with the gun pointing exactly at `at`, so that a shot leaves along the barrel. The hand stays where it is, and
+ * the other one goes along with the barrel it carries. They have to face it already.
+ */
+export function onTarget(u: UnitView, s: Stance, at: Vector3): Stance {
+  const sk = skeletonOf(u.model.geometry);
+  const { rig } = u.pose;
+  if (!sk || !rig || !s.R?.way) return s;
+  const was = u.pose.held && held.get(u);
+  const { x: dx, z: dz } = facing(u);
+  let [way, left] = [s.R.way, s.L?.p];
+  const with_ = (): Stance => ({ ...s, R: { ...s.R, way }, ...(s.L && { L: { ...s.L, ...(left && { p: left }) } }) });
+  for (let i = 0; i < 4; i++) {
+    rig.near = [];
+    rig.set(sk, stand(sk, restOf(sk), with_()));
+    const off = at.clone().sub(tipOf(u, 'R')).normalize().sub(barrelOf(u));
+    const [ahead, up, right] = [off.x * dx + off.z * dz, off.y, off.z * dx - off.x * dz];
+    way = [way[0] + ahead, way[1] + up, way[2] + right];
+    if (left) left = [left[0], left[1] + up * 0.29, left[2] + right * 0.29];
+  }
+  // As it was, for the one frame before anything else is shown.
+  rig.set(sk, was || restOf(sk));
+  return with_();
 }
 
 export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep = false, trail = [], each, route, fps = FPS }: Options = {}): Promise<void> {

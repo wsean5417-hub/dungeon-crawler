@@ -1,5 +1,6 @@
 /** How the newer enemies' attacks look: what they throw, where they land, and what that stirs up. */
 import type { GameEvent, Hit, Vec } from '../engine/types';
+import { old as beat } from './disco';
 import { old } from './haul';
 import type { Missile, UnitView, View } from './view';
 
@@ -103,6 +104,7 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
   const u = view.units.get(e.id);
   if (!u || !e.tiles.length) return;
   if (e.trick === 'anchor' || e.trick === 'broadside' || e.trick === 'yank') return old(view, u, e, struck);
+  if (e.trick === 'beat') return beat(view, u, e);
   const { effects } = view;
   const middle = e.tiles[0]!;
   const centre = middleOf(e.tiles);
@@ -128,6 +130,7 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
       for (const [i, t] of [...shells.filter((_, i) => i % 2), ...shells.filter((_, i) => !(i % 2))].entries()) {
         await view.fall(t);
         effects.shell(t.x, t.y);
+        view.noise?.('shell');
         void view.shake(0.5 + i * 0.12);
       }
       effects.char(e.tiles);
@@ -161,6 +164,7 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
       turnTo(u, e.to);
       await view.hop(u, e.to, e.trick === 'dive' ? 2.6 : 1.9, 440);
       dust(e.trick === 'leap' ? 0.7 : 0.9);
+      if (u.kind === 'twin') view.noise?.('twin');
       void view.shake(0.8);
       return;
     case 'fastball':
@@ -217,6 +221,8 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
       return;
     }
     case 'eggs':
+      // All at once, so heard once.
+      view.noise?.('egg');
       await Promise.all(e.tiles.slice(0, 3).map((t) => view.lob(u, t, 'egg', 0.8)));
       e.tiles.forEach((t) => effects.splash(t.x, t.y, 'acid'));
       return;

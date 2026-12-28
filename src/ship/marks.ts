@@ -47,7 +47,7 @@ function band(round: XZ[], y: number): BufferGeometry {
   return g;
 }
 
-/** Faint lines round everything that can be pressed, the same as round the tiles you can move to in a room. */
+/** A line round what the mouse is on, if it can be pressed. The rest have none: the user, 28 December. The same as round the tiles you can move to in a room. */
 export class Marks {
   readonly all = new Object3D();
   /** Whether any can be pressed now, which ones cannot, and which one the mouse is on. */
@@ -62,7 +62,7 @@ export class Marks {
     const map: CanvasTexture = lineMap();
     this.lines = (Object.keys(PLACES) as Mark[]).map((id) => {
       const { round, y, tall } = PLACES[id];
-      const mesh = new Mesh(band(round, y + 0.045), new MeshBasicMaterial({ map, color: new Color(0x8fe8d6), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: 2 }));
+      const mesh = new Mesh(band(round, y + 0.045), new MeshBasicMaterial({ map, color: new Color(0xe6fffa), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: 2 }));
       mesh.renderOrder = 5;
       mesh.visible = false;
       this.all.add(mesh);
@@ -86,10 +86,9 @@ export class Marks {
   /** Comes and goes slowly. `still` for people who want no movement. */
   tick(dt: number, still: boolean): void {
     for (const { id, mesh } of this.lines) {
-      const to = !this.on || this.without.has(id) ? 0 : this.over === id ? 1 : 0.5;
+      const to = !this.on || this.without.has(id) || this.over !== id ? 0 : 1;
       const m = mesh.material;
       m.opacity = still ? to : m.opacity + (to - m.opacity) * Math.min(1, dt * (this.on ? 7 : 14));
-      m.color.set(this.over === id ? 0xe6fffa : 0x8fe8d6);
       mesh.visible = m.opacity > 0.01;
     }
   }
