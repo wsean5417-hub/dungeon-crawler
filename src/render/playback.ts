@@ -7,11 +7,12 @@ import type { Act, Move } from './moves/types';
 import { skid } from './moves/skid';
 import { crumbles, dragged, fallApart, lash, risesAgain, scatters, stirs, through, tread } from './restless';
 import { caught, enrage, strike, THROWN, tumble } from './stunts';
+import { comesUp, seedOf } from './roots';
 import type { UnitView, View } from './view';
 
 const STANCES: Partial<Record<Stance, string>> = {
   burrow: 'Digs in', wake: 'Wakes up', sleep: 'Dozes off', angry: 'Angry!', calm: 'Calms down', flip: 'On its back', aside: 'Shield aside', hide: 'Hides', draw: 'Draws a blade', fetched: 'Got it back', reload: 'Reloading',
-  down: 'In pieces', stir: 'Stirs', rise: 'Gets up', crumble: 'Crumbles', stuck: 'Chain caught!', bare: 'Not protected any more',
+  down: 'In pieces', stir: 'Stirs', rise: 'Gets up', crumble: 'Crumbles', stuck: 'Chain caught!', bare: 'Not protected any more', open: 'Her heart is open!', shut: 'Shut again',
 };
 const ORDERS = { fire: 'Fire!', advance: 'Advance!', help: 'Fall in!' } as const;
 
@@ -329,7 +330,11 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         }
         if ((e.now === 'angry' || e.now === 'draw') && u.kind !== 'player' && isBoss(u.kind)) {
           on.phase(e.id);
-          await enrage(view, u);
+          const swells = chosen(view, u, 'angry');
+          if (swells) {
+            view.floatText(u.id, 'Angry!', '#ffd166');
+            await perform(swells, { view, u, to: placeOf(u) }, async () => {});
+          } else await enrage(view, u);
           break;
         }
         if (e.now === 'burrow' || e.now === 'surface' || e.now === 'wake') view.effects.dust(u.body.position.x - 0.5, u.body.position.z - 0.5, 0.7);
@@ -339,7 +344,9 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
           break;
         }
         if (STANCES[e.now]) view.floatText(e.id, STANCES[e.now]!, '#ffd166');
-        await view.wait(STANCES[e.now] ? 300 : 120);
+        const shows = (e.now === 'open' || e.now === 'shut') && chosen(view, u, e.now);
+        if (shows) await perform(shows, { view, u, to: placeOf(u) }, async () => {});
+        else await view.wait(STANCES[e.now] ? 300 : 120);
         break;
       }
       case 'fling': {
@@ -391,14 +398,20 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         view.floatText(e.target, e.on ? 'Marked!' : 'Unmarked', e.on ? '#ff8a8d' : '#9ff3ff');
         await view.wait(200);
         break;
-      case 'summon':
+      case 'summon': {
+        const rising: Promise<void>[] = [];
         for (const enemy of e.enemies) {
           maxHp.set(enemy.id, enemy.maxHp);
           view.arrive(enemy);
-          view.effects.dust(enemy.x, enemy.y, 0.6);
+          const u = view.units.get(enemy.id);
+          if (u?.kind === 'vine') {
+            const up = chosen(view, u, 'grow');
+            rising.push(up ? perform(up, { view, u, to: placeOf(u) }, async () => {}) : comesUp(view, u));
+          } else view.effects.dust(enemy.x, enemy.y, 0.6);
         }
-        await view.wait(400);
+        await Promise.all([view.wait(400), ...rising]);
         break;
+      }
       case 'lob': {
         const u = view.units.get(e.id);
         const heave = chosen(view, u, 'keg');
@@ -622,6 +635,20 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
 async function rest(view: View, u: UnitView, now: 'down' | 'stir' | 'rise' | 'crumble'): Promise<void> {
   const lies = u.pose.build === 'heap';
   if (now === 'down' && lies) return;
+  // While she is there it only goes back to her.
+  if (u.kind === 'vine') {
+    const lives = [...view.units.values()].some((o) => o.kind === 'root');
+    view.floatText(u.id, lives ? 'Sinks back' : 'Withers', '#ffd166');
+    const move = chosen(view, u, lives ? 'sink' : 'die');
+    const gone = (move ? perform(move, { view, u, to: placeOf(u) }, async () => {}) : comesUp(view, u, true)).then(() => {
+      if (view.units.get(u.id) !== u) return;
+      if (lives || !move) view.remove(u.id);
+      else view.bury(u.id);
+    });
+    // All of them go down together with her.
+    view.leaving = Promise.all([view.leaving, gone]);
+    return lives ? gone : view.wait(200);
+  }
   if (now !== 'down') view.floatText(u.id, u.kind === 'speaker' ? 'Falls silent' : STANCES[now]!, '#ffd166');
   if (now === 'stir') return stirs(view, u);
   if (now === 'rise') {
@@ -818,6 +845,10 @@ async function blow(
     from.body.position.z = z + (dz / length) * k;
   };
   if (far) {
+    if (from.kind === 'root') {
+      await Promise.all([view.tween(140, lunge), view.lob(from, { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 }, 'egg', 0.6, undefined, seedOf())]);
+      return impact(view, hit, maxHp, onHit, from);
+    }
     if (from.kind === 'headliner') return spins(view, from, to, () => impact(view, hit, maxHp, onHit, from), () => {});
     const missile = style === 'throw' ? THROWN[from.kind] : undefined;
     const at = { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 };

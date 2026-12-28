@@ -14,3 +14,11 @@ export const BACK = -0.17;
 const back = (v: Vector3) => v.clone().setX(v.x + BACK);
 /** The same as they are in the game. */
 export const PLACES = { hips: back(JOINTS.hips), R: { shoulder: back(JOINTS.R.shoulder), elbow: back(JOINTS.R.elbow), hand: back(JOINTS.R.hand) }, L: { shoulder: back(JOINTS.L.shoulder), elbow: back(JOINTS.L.elbow), hand: back(JOINTS.L.hand) }, disc: back(JOINTS.disc) };
+
+/** The same for Mother Root, in the sizes she is drawn in, and how her bars open: about hinges this far to each side, by this much. */
+export const MOTHER = {
+  size: 0.57, heart: V(0.86, 0.83, 0), neck: V(-0.12, 1.66, 0), bloom: V(0.42, 2.92, 0),
+  armR: V(-0.05, 1.42, 0.24), armL: V(-0.05, 1.42, -0.24), guest: V(0.36, 1.86, -1.04), hinge: 0.36, wide: 1.9,
+};
+/** Where a vine is cut. */
+export const STEM = { cut: V(-0.04, 0.58, 0) };

@@ -10,7 +10,7 @@ import { CURL_CODE, Rig, RIG_CODE, rig } from './rig';
 const POSES_A_SECOND = 12;
 
 /** A `hero` moves like a `person`, but has a surface of its own. */
-export type Build = 'person' | 'hero' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg' | 'stilts' | 'stone' | 'heap' | 'swarm' | 'boombox' | 'stack';
+export type Build = 'person' | 'hero' | 'crawler' | 'brute' | 'big' | 'huge' | 'bug' | 'crab' | 'queen' | 'wasp' | 'drone' | 'ghost' | 'plant' | 'statue' | 'egg' | 'stilts' | 'stone' | 'heap' | 'swarm' | 'boombox' | 'stack' | 'bloom' | 'creeper';
 /** How many times larger than a person these are. They move the same way. */
 export const TALLER: Partial<Record<Build, number>> = { big: 1.18, huge: 1.36, stone: 1.24 };
 
@@ -182,6 +182,24 @@ p.xy = turn(p.xy, vec2(0., 1.), up * (nods * .018 - walk * .05));
 p.y += up * walk * abs(cos(stride)) * .05;
 p.xz = turn(p.xz, vec2(0.), up * (glance * .16 + walk * sin(stride) * .08));
 p *= .68;`,
+  // A bulb that stays where it is, a flower on a long neck, two tendrils, and a heart that beats. Known by numbers of their own as well.
+  bloom: `
+p /= .57;
+q /= .57;
+float beats = max(pow(max(0., sin(beat * 3.)), 6.), .6 * pow(max(0., sin(beat * 3. - .9)), 6.));
+if (q.x > 8.) p = vec3(.86, .83, 0.) + (p - vec3(.86, .83, 0.)) * (1. + .13 * beats);
+float reach = abs(q.z) > 2. ? smoothstep(.3, 1.3, abs(p.z)) : 0.;
+p.y += reach * sin(beat * .9 + sign(p.z)) * .07;
+p.x += reach * sin(beat * .7 + sign(p.z) * 2.) * .06;
+float high = abs(q.z) > 2. ? 0. : q.y > 2.95 && q.y < 3.05 && q.z == 0. ? 1. : smoothstep(1.7, 2.7, q.y);
+p.xy = turn(p.xy, vec2(-.12, 1.7), high * sin(beat * .8) * .035);
+p.yz = turn(p.yz, vec2(1.7, 0.), high * sin(beat * .55) * .05);
+p.xz = turn(p.xz, vec2(-.1, 0.), high * glance * .22);
+p *= .57;`,
+  creeper: `
+float high = smoothstep(.1, 1.4, p.y);
+p.x += high * sin(beat * 1.1 + p.y * 1.6) * .07;
+p.z += high * (sin(beat * .8 + p.y * 1.8) * .07 + glance * .07);`,
   // Nothing moves but the paper of the cones.
   stack: `
 if (q.x > 2.) p.x += .02 * max(0., sin(beat * 5.2));`,
@@ -222,6 +240,11 @@ uniform vec2 swing;
 attribute vec3 about;
 ${NOISE}
 vec2 turn(vec2 p, vec2 about, float a) { p -= about; return about + vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)); }
+// Roots stay where they are in the floor, however the rest turns round.
+vec3 rooted(vec3 p) {
+  ${build === 'bloom' || build === 'creeper' ? 'if (dot(about, about) < 1e-6) p.xz = turn(p.xz, vec2(0.), stride);' : ''}
+  return p;
+}
 #define HEAD_TURNS smoothstep(1.17, 1.29, q.y) * (1. - smoothstep(.2, .3, length(q.xz)))
 // q says whom a point goes along with: itself if it is soft, or the middle or grip of something solid.
 vec3 bend(vec3 p, vec3 q, float loose) {
@@ -265,6 +288,8 @@ export class Pose {
   held = false;
   /** So that no two breathe together. */
   private readonly own = Math.random() * 60;
+  /** Which way it faced when it took root. */
+  private set: number | null = null;
   private last: { x: number; z: number; yaw: number } | null = null;
 
   constructor(readonly build: Build) {
@@ -287,9 +312,9 @@ ${bendCode(build)}`)
           .replace('#include <common>', `#include <common>\n${RIG_CODE}\n${CURL_CODE}\n${DROOP(build)}`)
           .replace('glance *= 1. - walk;', 'glance *= (1. - walk) * (1. - rigged);')
           .replace('transformed = bend(position, about, surface.w < 0. ? 1. : 0.);', `float loosely = surface.w < 0. ? 1. : 0.;
-vec3 drawn = curled(droop(position, loosely * limp));
+vec3 drawn = curled(droop(rooted(position), loosely * limp));
 transformed = mix(bend(rigTurn(drawn, 1.), about, loosely), rigTurn(drawn, 1.), limp);`)
-          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rigTurn(curledNormal(objectNormal), 0.);');
+          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rigTurn(rooted(curledNormal(objectNormal)), 0.);');
         // The dead smoulder away in patches.
         Object.assign(s.uniforms, { fade: this.rig.fade, ember: this.rig.ember, singed: this.rig.singed });
         s.fragmentShader = s.fragmentShader
@@ -315,6 +340,7 @@ if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fad
   /** Ready for someone else. Used again, because throwing the last one away means building its shader again. */
   reset(): void {
     this.last = null;
+    this.set = null;
     this.walk.value = 0;
     this.left.value = 1;
     this.rattle = 0;
@@ -327,6 +353,12 @@ if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fad
 
   /** `x` and `z` are where it stands now, and `yaw` which way it faces. */
   update(now: number, dt: number, x: number, z: number, yaw: number): void {
+    if (this.build === 'bloom' || this.build === 'creeper') {
+      this.beat.value = Math.floor((now / 1000 + this.own) * POSES_A_SECOND) / POSES_A_SECOND % 3600;
+      this.set ??= yaw;
+      this.stride.value = yaw - this.set;
+      return;
+    }
     // A crab's feet have to patter round when it turns on the spot.
     const round = this.last && this.build === 'crab' ? Math.abs(yaw - this.last.yaw) : 0;
     const far = this.last ? Math.hypot(x - this.last.x, z - this.last.z) + (round < 0.6 ? round * 1.3 : 0) : 0;

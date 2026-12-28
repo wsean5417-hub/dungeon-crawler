@@ -33,7 +33,7 @@ export async function shoot(view: View, u: UnitView, side: Side, at: Vector3, { 
 const DRY = new Set(['drone', 'armour', 'knight', 'warden', 'ghost', 'twin', 'cinder', 'statue', 'headliner', 'speaker']);
 /** Nothing in them but dust. */
 const DUSTY = new Set(['mummy']);
-const GREEN = new Set(['crawler', 'spitter', 'queen', 'snapper', 'burrower', 'wasp', 'crab', 'beetle', 'scarabs']);
+const GREEN = new Set(['crawler', 'spitter', 'queen', 'snapper', 'burrower', 'wasp', 'crab', 'beetle', 'scarabs', 'root', 'vine']);
 /** What flies off somebody who is cut or struck, along `way`. Those in armour spark as well. */
 export function gash(view: View, target: UnitView | undefined, at: Vector3, way: { x: number; y?: number; z: number }, much = 1): void {
   if (!target) return;

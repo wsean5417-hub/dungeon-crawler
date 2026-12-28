@@ -123,7 +123,7 @@ export interface Barrel extends Vec {
 }
 
 export type WorldId = 'station' | 'pirate' | 'mine' | 'castle' | 'jungle' | 'volcano' | 'neon' | 'tomb';
-export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman' | 'captain' | 'headliner';
+export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman' | 'captain' | 'headliner' | 'root';
 /** Everyone who fights the players, by world. What each does is in foes.ts and bosses.ts. */
 export type EnemyKind =
   | ('crawler' | 'trooper' | 'brute' | 'spitter')
@@ -135,7 +135,7 @@ export type EnemyKind =
   | ('thug' | 'drone' | 'bouncer')
   | ('mummy' | 'scarabs' | 'statue')
   /** What stands in the room with a boss. */
-  | 'speaker'
+  | ('speaker' | 'vine')
   | BossKind;
 export type UnitKind = 'player' | EnemyKind;
 /** How an enemy thinks. Two enemies of the same kind can behave quite differently. */
@@ -185,7 +185,7 @@ export type Nature =
   /** Statues: walks half as far as you do, or breaks through crates as well. */
   | ('marcher' | 'breaker')
   /** Bosses. The Twins are heads and tails, to tell their clothes apart. */
-  | ('mother' | 'officer' | 'guardian' | 'heads' | 'tails' | 'gaffer' | 'skipper' | 'deejay' | 'stack');
+  | ('mother' | 'officer' | 'guardian' | 'heads' | 'tails' | 'gaffer' | 'skipper' | 'deejay' | 'stack' | 'granny' | 'creeper');
 /** What an enemy with a wind-up is about to do to those tiles. Without one, it is a brute's smash or charge. */
 export type Trick =
   /** Something lands there from afar: a cannonball, dynamite, or the Commander's guns. */
@@ -211,7 +211,9 @@ export type Trick =
   /** The Captain's anchor along a line, his ship's guns along whole rows, both at once, and tearing his chain loose from a crate. */
   | ('anchor' | 'broadside' | 'salvo' | 'yank')
   /** The dance floor lights up in a pattern. */
-  | 'beat';
+  | 'beat'
+  /** Where Mother Root's vines are about to come up, and what she and they do: all round themselves, or along a line. */
+  | ('sprout' | 'lash' | 'slam');
 /** Which hand: the weapon for up close, or the one that shoots. What it is depends on the player. */
 export type Weapon = 'sword' | 'gun';
 export type MeleeKind = 'sword' | 'dagger' | 'axe';
@@ -336,8 +338,11 @@ export interface Enemy extends Unit {
   dropped?: Vec;
   /** Where the shield it is about to throw will bounce. */
   bounces?: Vec[];
-  /** Something protects it, so it takes only half damage from attacks: the Headliner's speakers. */
+  /** Something protects it, so it takes only half damage from attacks: the Headliner's speakers, or the cage round Mother Root's heart. */
   guarded?: boolean;
+  /** How many vines were cut since her heart was last open, and for how many of her turns it still is. */
+  cut?: number;
+  open?: number;
   /** Which stripes of the Headliner's pattern stay dark. */
   dark?: number;
   /** The way the Captain's anchor is about to go, and the rows his ship is about to fire along. */
@@ -445,7 +450,7 @@ export interface Hit {
 }
 
 /** How an enemy just changed. `aside` is a shield knocked away, `flip` a crab on its back, and `ready` either of them back to normal. */
-export type Stance = 'turn' | 'burrow' | 'surface' | 'wake' | 'sleep' | 'angry' | 'calm' | 'flip' | 'aside' | 'ready' | 'hide' | 'appear' | 'draw' | 'dropped' | 'fetched' | 'dizzy' | 'reload' | 'down' | 'stir' | 'rise' | 'crumble' | 'stuck' | 'bare';
+export type Stance = 'turn' | 'burrow' | 'surface' | 'wake' | 'sleep' | 'angry' | 'calm' | 'flip' | 'aside' | 'ready' | 'hide' | 'appear' | 'draw' | 'dropped' | 'fetched' | 'dizzy' | 'reload' | 'down' | 'stir' | 'rise' | 'crumble' | 'stuck' | 'bare' | 'open' | 'shut';
 
 /** What happened, in order. The renderer plays these back; it never works out rules itself. */
 export type GameEvent =
@@ -478,7 +483,8 @@ export type GameEvent =
   | { type: 'burning'; target: string; on: boolean }
   /** Damage from burning. */
   /** Health lost without anyone attacking. */
-  | { type: 'burn'; hit: Hit }
+  /** `torn` is not fire, but one of Mother Root's vines that was cut. */
+  | { type: 'burn'; hit: Hit; torn?: true }
   | { type: 'reload'; id: string }
   | { type: 'defend'; id: string }
   | { type: 'aim'; id: string; dir: Vec }

@@ -626,7 +626,7 @@ describe('weaknesses', () => {
   const blast = (r: ReturnType<typeof beside>) => of(r.events, 'blast')[0]!.hits[0]!;
   it('fire does more to the jungle, water to the volcano and ice to the tomb, and to nobody else', () => {
     for (const kind of Object.keys(ENEMY) as EnemyKind[]) {
-      const [jungle, volcano, tomb] = (['jungle', 'volcano', 'tomb'] as const).map((w) => WORLDS[w].kinds.includes(kind));
+      const [jungle, volcano, tomb] = (['jungle', 'volcano', 'tomb'] as const).map((w) => WORLDS[w].kinds.includes(kind) || (w === 'jungle' && (kind === 'root' || kind === 'vine')));
       expect(ENEMY[kind].weak, kind).toBe(jungle ? 'fire' : volcano ? 'water' : tomb ? 'ice' : undefined);
       if (ABOUT[kind].includes('Weak to')) expect(ABOUT[kind]).toContain(`Weak to ${ENEMY[kind].weak}.`);
       else expect(jungle || volcano || tomb).toBe(false);

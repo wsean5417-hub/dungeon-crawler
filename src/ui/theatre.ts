@@ -153,6 +153,7 @@ const OWN: Record<string, [name: string, about: string, ...now: Stance[]][]> = {
   commander: [['Reloads', 'The machine is out of shells.', 'reload'], ['Draws his sabre', 'In his second half.', 'draw']],
   headliner: [['Loses his protection', 'His last speaker stack is gone.', 'bare']],
   speaker: [['Falls apart', 'He is gone, and so is the music.', 'crumble']],
+  vine: [['Withers', 'She is gone.', 'crumble']],
   warden: [['Shield knocked aside', 'It is worn out.', 'aside', 'ready']],
 };
 
@@ -191,7 +192,7 @@ function everyone(you: Star): [title: string, who: Player[]][] {
   return [
     ['You', [{ name: 'You', star: you, world: null }]],
     ...(Object.keys(WORLDS) as WorldId[]).map((w): [string, Player[]] => [WORLDS[w].name, WORLDS[w].kinds.flatMap((k) => foesOf(k, w))]),
-    ['Bosses', BOSSES.flatMap(({ kind, home }) => [...foesOf(kind, home), ...(PARTS[kind] ? foesOf(PARTS[kind].kind, home) : [])])],
+    ['Bosses', BOSSES.flatMap(({ kind, home }) => [...foesOf(kind, home), ...(PARTS[kind] ? foesOf(PARTS[kind].kind, home) : []), ...(kind === 'root' ? foesOf('vine', home) : [])])],
     ['Things', THINGS.map(([thing, name]) => ({ name, star: { what: 'thing', thing, style: 0 }, world: null }))],
   ];
 }

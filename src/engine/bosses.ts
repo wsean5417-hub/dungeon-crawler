@@ -1,9 +1,10 @@
 import { takeTurn } from './ai';
-import { ENEMY } from './balance';
+import { ENEMY, GRID_H, GRID_W } from './balance';
 import { clearFallen, hurt } from './damage';
 import { best, closeIn, flight, hit, inReach, inSight } from './foes';
-import { blockedTiles, cratesOnly, distance, inCover, inRoom, pinched, sees, strikes, tileIndex } from './grid';
+import { blockedTiles, cratesOnly, distance, distanceField, inCover, inRoom, pinched, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { flushOut, smash, touchFloor } from './hazards';
+import { dice, mix } from './random';
 import { makeEnemy } from './scenarios';
 import { ricochet } from './ricochet';
 import { ahead, allTiles, area, calmDown, cross, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, towards, type Turn, walkTo, ways, wound } from './tricks';
@@ -22,6 +23,8 @@ export const BOSS = {
   foreman: { hammer: 8, shoulder: 5, fuse: 2 },
   captain: { anchor: 5, guns: 6 },
   headliner: { beat: 6, slap: 4, record: 3, far: 5 },
+  /** `sprouts` is how many vines come up at once and `most` how many there can be, for one player; `open` for how many of her turns the heart is. */
+  root: { sprout: 7, sprouts: 2, most: 3, cuts: 2, open: 3, bored: 2, ache: 0.09, seed: 3 },
 } as const;
 
 const statsOf = (kind: BossKind) => ({ ...ENEMY[kind], range: ENEMY[kind].range ?? 0 });
@@ -596,10 +599,129 @@ function strolls(turn: Turn, target: Player, move: number): boolean {
 /** Whether he is about to use his hands, rather than only his lights. */
 const playsSolo = (me: Enemy) => (me.clock ?? 0) % 3 === 0;
 
+// ---- Old Mother Root ----
+
+/** Never moves. The floor turns red where her vines come up a turn later, and from there they lash out by themselves. Whoever stays beside her is lashed as well, every other turn. Her heart is behind bars, so attacks do half damage. Counter: cut enough vines and the bars open for a while. A vine cannot come up under somebody who stands there and takes it. Halfway there are more of them. */
+function root(turn: Turn): void {
+  const { state, me } = turn;
+  const angry = halfway(turn);
+  const lashed = me.trick === 'lash';
+  if (me.trick === 'sprout') grows(turn);
+  else if (me.windup) land(turn, ENEMY.root.damage);
+  if (me.open !== undefined && --me.open <= 0) {
+    delete me.open;
+    me.guarded = true;
+    stance(turn, 'shut');
+  }
+  if (!standing(state).length) return;
+  const spitsNow = spits(me);
+  me.clock = (me.clock ?? 0) + 1;
+  const near = standing(state).some((p) => rings(p, me) === 1);
+  if (near && !lashed) return ready(turn, 'lash', area(state, me, 1, 1));
+  // Between two rounds of vines she spits a seed, at anybody she can see.
+  if (spitsNow) {
+    const victim = best(standing(state).filter((p) => rings(p, me) > 1 && inSight(turn, p, statsOf('root').range)), (p) => -distance(p, me));
+    if (victim) hit(turn, victim, BOSS.root.seed, 'throw', inCover(cratesOnly(state), me, victim));
+    if (!near) return;
+  }
+  const more = state.players.length - 1 + (angry ? 1 : 0);
+  const vines = state.enemies.filter((e) => e.kind === 'vine').length;
+  // Not while she is trying to get those bars shut.
+  const count = me.open === undefined ? Math.min(BOSS.root.sprouts + more, BOSS.root.most + more - vines) : 0;
+  const middles = count > 0 ? beds(turn, count) : [];
+  if (middles.length) {
+    ready(turn, 'sprout', allTiles.filter((t) => inRoom(state, t.x, t.y) && !cratesOnly(state)[tileIndex(t.x, t.y)] && !has(rooted(state), t) && middles.some((m) => distance(m, t) <= 1)));
+    me.line = middles;
+  } else if (near) ready(turn, 'lash', area(state, me, 1, 1));
+}
+/** Whether she spits on her next turn, which is every other one. */
+const spits = (me: Enemy) => (me.clock ?? 0) % 2 === 1;
+/** Whoever cannot be anywhere else. */
+const rooted = (state: FightState) => state.enemies.filter((e) => e.kind === 'root' || e.kind === 'vine');
+/** Where vines could come up: under or beside the players, away from her, from each other and from the ways in and out, and never so that they wall anybody in. */
+function beds(turn: Turn, count: number): Vec[] {
+  const { state, me } = turn;
+  const doors = state.exits.flatMap((e) => e.tiles);
+  const taken = [...rooted(state), ...state.barrels];
+  const roll = dice(mix(state.round * 97 + tileIndex(prey(turn).x, prey(turn).y), 47));
+  const found: Vec[] = [];
+  const target = prey(turn);
+  const after = [target, ...standing(state).filter((p) => p !== target)];
+  const free = allTiles.filter((t, i) => inRoom(state, t.x, t.y) && !cratesOnly(state)[i] && rings(t, me) > 1 && !has(doors, t) && !taken.some((o) => rings(o, t) < 2));
+  const luck = new Map(free.map((t) => [t, roll(20)]));
+  for (let n = 0; n < count; n++) {
+    const p = after[n % after.length]!;
+    const spots = free.filter((t) => !found.some((o) => distance(o, t) < 3) && roomy(state, [...found, t]));
+    // The first right under them, the next a few steps away.
+    const t = best(spots, (o) => (n < after.length ? -distance(o, p) * 10 : -Math.abs(distance(o, p) - 3) * 10) + luck.get(o)! / 4);
+    if (!t) break;
+    found.push(t);
+  }
+  return found;
+}
+/** Whether every tile can still be reached with these in the way as well. */
+function roomy(state: FightState, more: Vec[]): boolean {
+  const walls = new Uint8Array(GRID_W * GRID_H);
+  const solid = [...state.crates, ...rooted(state), ...more];
+  allTiles.forEach((t, i) => (walls[i] = Number(!inRoom(state, t.x, t.y) || has(solid, t))));
+  const start = allTiles[walls.indexOf(0)]!;
+  const steps = distanceField(start, walls);
+  return walls.every((wall, i) => wall || steps[i] !== UNREACHED);
+}
+/** Up they come, wherever nobody stands. */
+function grows(turn: Turn): void {
+  const { state, me } = turn;
+  const middles = me.line ?? [];
+  land(turn, BOSS.root.sprout);
+  if (me.hp <= 0) return;
+  const taken = blockedTiles(state);
+  summon(turn, 'vine', middles.filter((t) => taken[tileIndex(t.x, t.y)] !== 1));
+}
+/** Another vine is cut, which hurts her as well. With enough of them gone the bars spring open, and she forgets what she was about to do. */
+function opens(state: FightState, events: GameEvent[]): void {
+  const me = state.enemies.find((e) => e.kind === 'root' && e.hp > 0);
+  if (!me) return;
+  events.push({ type: 'burn', hit: hurt(me, Math.ceil(me.maxHp * BOSS.root.ache), false), torn: true });
+  if (!me.guarded || me.hp <= 0) return;
+  me.cut = (me.cut ?? 0) + 1;
+  if (me.cut < BOSS.root.cuts + state.players.length - 1) return;
+  delete me.cut;
+  delete me.guarded;
+  me.open = BOSS.root.open;
+  if (me.windup) {
+    calmDown(me);
+    events.push({ type: 'windup', id: me.id, tiles: [] });
+  }
+  stance({ state, me, events }, 'open');
+}
+
+/** Lashes all round itself if somebody is beside it, and else along a line of three, always red a turn ahead. Left alone it goes back into the ground, which does not count as cutting it. */
+export function vine(turn: Turn): void {
+  const { state, me, events } = turn;
+  if (me.windup) land(turn, ENEMY.vine.damage);
+  if (!standing(state).length) return;
+  const { range = 0 } = ENEMY.vine;
+  const near = best(standing(state).filter((p) => rings(p, me) <= range), (p) => -rings(p, me));
+  if (!near) {
+    me.clock = (me.clock ?? 0) + 1;
+    if (me.clock <= BOSS.root.bored) return;
+    me.hp = 0;
+    me.fled = true;
+    events.push({ type: 'stance', id: me.id, now: 'crumble' });
+    return clearFallen(state, events);
+  }
+  me.clock = 0;
+  const others = rooted(state);
+  const line = straight(state, me, towards(me, near), range);
+  const stop = line.findIndex((t) => has(others, t));
+  const tiles = rings(near, me) === 1 ? area(state, me, 1, 1).filter((t) => !has(others, t)) : stop < 0 ? line : line.slice(0, stop);
+  if (tiles.length) ready(turn, rings(near, me) === 1 ? 'lash' : 'slam', tiles);
+}
+
 // ---- Hooks ----
 
 export function BOSSES_ACT(): Record<BossKind, (turn: Turn) => void> {
-  return { queen, commander, warden, twin, foreman, captain, headliner };
+  return { queen, commander, warden, twin, foreman, captain, headliner, root };
 }
 
 /** What a boss's fall does to those left. */
@@ -615,6 +737,7 @@ export function bossFallen(state: FightState, me: Enemy, events: GameEvent[]): v
     delete other.guarded;
     stance({ state, me: other, events }, 'bare');
   }
+  if (me.kind === 'vine' && !me.fled) opens(state, events);
   if (me.kind !== 'twin') return;
   for (const other of state.enemies) {
     if (other.kind !== 'twin' || other.hp <= 0 || other.angry) continue;
@@ -634,8 +757,8 @@ export interface Reach {
 export function bossReach(me: Enemy, { walk, melee, mark }: Reach): boolean {
   const { move, range = 0 } = ENEMY[me.kind];
   if (!isBoss(me.kind)) return false;
-  // His ship reaches every row there is.
-  if (me.kind === 'captain' || me.kind === 'headliner') return mark(() => true), true;
+  // His ship reaches every row there is, and her roots every tile.
+  if (me.kind === 'captain' || me.kind === 'headliner' || me.kind === 'root') return mark(() => true), true;
   if (me.kind === 'warden') {
     melee([me]);
     const from = walk(move);
@@ -669,6 +792,8 @@ export function bossStrikes(me: Enemy, { walk, melee, shot, mark, flown, sees }:
     if (!playsSolo(me)) return;
     melee([me]);
     mark((t) => distance(me, t) >= BOSS.headliner.far && distance(me, t) <= range && sees(me, t));
+  } else if (me.kind === 'root') {
+    if (spits(me)) mark((t) => rings(me, t) > 1 && distance(me, t) <= range && sees(me, t));
   } else if (me.kind === 'twin') melee(walk(move + (angry ? 1 : 0)));
   else melee([me]);
 }

@@ -2,6 +2,7 @@
 import { bosses } from './bosses';
 import { foes } from './foes';
 import { hurt } from './hurt';
+import { mother } from './mother';
 import { player } from './player';
 import { tomb } from './tomb';
 import { trooper } from './trooper';
@@ -182,6 +183,24 @@ export const GROUPS: Group[] = [
       entry('headliner-die', 'He goes down', 'His health is gone.', 'headliner/die', 'Drops the microphone', hurt.unplugged),
       entry('speaker-hurt', 'A speaker stack is damaged', 'You attack it.', 'speaker/hurt', 'The upper box jumps', hurt.rattles),
       entry('speaker-die', 'A speaker stack breaks', 'You smash it, or he goes down.', 'speaker/die', 'The upper box lands on its face', hurt.dropsBox),
+    ],
+  },
+  {
+    id: 'root', name: 'Old Mother Root', entries: [
+      entry('root-sprout', 'Vines come up', 'The floor turns red on one turn, and they are there on the next.', ['root/windup sprout', 'root/sprout'], 'Leans on the floor, and it breaks open', mother.callsThemUp),
+      entry('root-lash', 'She lashes round herself', 'You are next to her.', ['root/windup lash', 'root/lash'], 'Both tendrils, and roots all round', mother.sweepsRound),
+      entry('root-seed', 'She spits a seed', 'She can see you, between two rounds of vines.', 'root/throw', 'Rears up first', mother.spitsSeed),
+      entry('root-open', 'Her heart opens', 'You cut enough vines.', 'root/open', 'The bars spring apart', mother.flungOpen),
+      entry('root-shut', 'Her heart closes', 'After a while.', 'root/shut', 'Pulled shut by hand', mother.pulledShut),
+      entry('root-angry', 'She loses her temper', 'Half her health is gone.', 'root/angry', 'All of her shakes', mother.swells),
+      entry('root-hurt', 'She or a vine is hurt', 'You attack it.', all('hurt', 'root', 'vine'), 'Bends, and the roots hold', mother.flinches),
+      entry('root-stunned', 'She or a vine is stunned', 'You defended against it.', all('stunned', 'root', 'vine'), 'Sways until it is over', mother.reels),
+      entry('root-die', 'She dies', 'Her health is gone.', 'root/die', 'The flower hangs, and the helmet rolls away', mother.wilts),
+      entry('vine-grow', 'A vine comes up', 'Nobody stands on the spot.', 'vine/grow', 'Out in one jerk', mother.breaksOut),
+      entry('vine-slam', 'A vine slams down', 'You are in reach of it.', ['vine/windup slam', 'vine/slam'], 'The floor breaks open all along the line', mother.slamsDown),
+      entry('vine-lash', 'A vine lashes round itself', 'You are next to it.', ['vine/windup lash', 'vine/lash'], 'Once all the way round', mother.whirls),
+      entry('vine-die', 'A vine is cut', 'Its health is gone.', 'vine/die', 'In two, and it lies down beside its hole', mother.cutThrough),
+      entry('vine-sink', 'A vine goes back', 'Nobody has been near it for a while.', 'vine/sink', 'Slips into the ground', mother.slipsBack),
     ],
   },
   {

@@ -103,6 +103,14 @@ const NAMES: Record<EnemyKind, { title: string; names: string[] }> = {
     'Grandmaster Cassette, Rewound but Not Forgotten',
     'Lord Bassface the Unmutable',
   ),
+  root: absurd(
+    'Old Mother Root, Who Never Forgets a Lawnmower',
+    'Nana Nightshade, Head of the Garden Club',
+    'Great-Grandmother Thistle, Still Not Dead',
+    'Auntie Compost and Her Bleeding Heart',
+    'Lady Petunia Strangle, Best in Show',
+  ),
+  vine: { title: 'Vine ', names: ['Ivy', 'Creep', 'Bramble', 'Tangle', 'Twine', 'Sprig', 'Tendril', 'Coil'] },
   speaker: { title: 'Speaker stack ', names: ['Boom', 'Thud', 'Doof', 'Wub', 'Oomph'] },
 };
 

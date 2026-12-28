@@ -15,6 +15,8 @@ export const KIND_NAMES: Record<EnemyKind, [string, string]> = {
   scarabs: ['Swarm of scarabs', 'Swarms of scarabs'], mummy: ['Mummy', 'Mummies'], statue: ['Statue', 'Statues'],
   queen: ['Hive Queen', 'Hive Queens'], commander: ['Commander', 'Commanders'], warden: ['Warden', 'Wardens'], twin: ['Twin', 'Twins'], foreman: ['Foreman', 'Foremen'],
   captain: ['Captain', 'Captains'],
+  root: ['Mother Root', 'Mother Roots'],
+  vine: ['Vine', 'Vines'],
   headliner: ['Headliner', 'Headliners'],
   speaker: ['Speaker stack', 'Speaker stacks'],
 };

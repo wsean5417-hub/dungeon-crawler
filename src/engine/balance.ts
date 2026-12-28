@@ -98,7 +98,9 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   foreman: { hp: 56, move: 2, damage: 6, range: 5, weapon: 'fists', heavy: true, boss: true, fireproof: true },
   captain: { hp: 48, move: 2, damage: 7, range: 6, weapon: 'fists', heavy: true, boss: true },
   headliner: { hp: 32, move: 3, damage: 6, range: 6, weapon: 'fists', heavy: true, boss: true },
+  root: { hp: 32, move: 0, damage: 7, range: 7, weapon: 'claws', heavy: true, boss: true, weak: 'fire' },
   speaker: { hp: 8, move: 0, damage: 0, weapon: 'fists', heavy: true, part: true },
+  vine: { hp: 7, move: 0, damage: 6, range: 4, weapon: 'claws', heavy: true, part: true, weak: 'fire' },
 };
 
 /** Damage of a shot fired when ready. More than a normal shot, as the reward for guessing right: it kills a healthy crawler. */

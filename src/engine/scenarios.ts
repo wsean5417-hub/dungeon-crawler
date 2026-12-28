@@ -81,6 +81,8 @@ export const NATURES: Record<EnemyKind, Nature[]> = {
   captain: ['skipper'],
   headliner: ['deejay'],
   speaker: ['stack'],
+  root: ['granny'],
+  vine: ['creeper'],
 };
 /** The order decides which bit of the seed picks each kind's natures. */
 const KINDS = Object.keys(NATURES) as EnemyKind[];
@@ -209,6 +211,7 @@ export function setUp(layout: Layout, players: Recruit[], seed: number, scale?: 
         if (might) enemy.might = might;
       }
       if (kind === 'headliner' && layout.enemies.some((e) => e.kind === 'speaker')) enemy.guarded = true;
+      if (kind === 'root') enemy.guarded = true;
       return enemy;
     }),
     round: 1,

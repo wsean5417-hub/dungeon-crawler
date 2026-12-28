@@ -196,6 +196,24 @@ export const SCENES: Record<string, () => Scene> = {
   'speaker-hurt': () => struck('speaker', undefined, 'them', 4, 'neon'),
   'speaker-die': () => struck('speaker', undefined, 'them', 0, 'neon'),
   'headliner-die': () => struck('headliner', undefined, 'them', 0, 'neon'),
+  'root-sprout': () => versus('jungle', 'root', undefined, 8, trick('sprout', [...round(4, 4), { x: 4, y: 4 }].filter((t) => t.x === 4 || t.y === 4), { to: { x: 4, y: 4 } })),
+  'root-lash': () => versus('jungle', 'root', undefined, 5, trick('lash', round(5, 4), { to: { x: 5, y: 4 } })),
+  'root-seed': () => versus('jungle', 'root', undefined, 8, attack('throw')),
+  'root-open': () => versus('jungle', 'root', undefined, 6, [{ type: 'stance', id: E(), now: 'open' }]),
+  'root-shut': () => versus('jungle', 'root', undefined, 6, [{ type: 'stance', id: E(), now: 'shut' }]),
+  'root-angry': () => versus('jungle', 'root', undefined, 6, [{ type: 'stance', id: E(), now: 'angry' }]),
+  'root-hurt': () => struck('root', undefined, 'them', 8, 'jungle'),
+  'root-stunned': () => versus('jungle', 'root', undefined, 6, [{ type: 'stunned', id: E() }]),
+  'root-die': () => struck('root', undefined, 'them', 0, 'jungle'),
+  'vine-grow': () => {
+    const s = versus('jungle', 'root', undefined, 9, []);
+    const enemy = { ...versus('jungle', 'vine', undefined, 6, []).state.enemies[0]!, id: 'enemy:7' };
+    return { ...s, events: [{ type: 'summon', id: E(), enemies: [enemy] }] };
+  },
+  'vine-slam': () => versus('jungle', 'vine', undefined, 7, trick('slam', line(6, 3), { to: { x: 6, y: 4 } })),
+  'vine-lash': () => versus('jungle', 'vine', undefined, 5, trick('lash', round(5, 4), { to: { x: 5, y: 4 } })),
+  'vine-die': () => struck('vine', undefined, 'them', 0, 'jungle'),
+  'vine-sink': () => make({ world: 'jungle', me: { x: 3, y: 4 }, foes: [{ kind: 'vine', x: 6, y: 4 }, { kind: 'root', x: 9, y: 4 }] }, { x: 6, y: 4 }, [{ type: 'stance', id: E(), now: 'crumble' }]),
   'captain-axe': () => versus('pirate', 'captain', undefined, 5, attack('sword')),
   'captain-round': () => versus('pirate', 'captain', undefined, 5, trick('cleave', round(5, 4), { to: { x: 5, y: 4 } })),
 };
