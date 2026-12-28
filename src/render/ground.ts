@@ -9,7 +9,7 @@ import { atOnce, type Steps } from './steps';
 import { age, BROKEN, CLEAN, fill, type Pen, type Roll, SIZE, STAINED, type Stuffing, WORN } from './pens';
 
 /** Where something is laid into the main floor: in front of the doors, from door to door, along the back wall, in the middle, in a corner, over one side of the room, here and there, or in one row right across. */
-export type Way = 'door' | 'path' | 'wall' | 'middle' | 'corner' | 'half' | 'spots' | 'row';
+export type Way = 'door' | 'path' | 'wall' | 'middle' | 'corner' | 'spots' | 'row';
 export interface Floor {
   name: string;
   /** How much of a metal it is. */
@@ -62,9 +62,10 @@ const MOST = 3;
 /** Dots for each tile in the picture of stains, cracks and edges. */
 const FINE = 32;
 const FAR = 1;
-const usual = ({ soft }: Floor): Way[] => (soft ? ['corner', 'corner', 'path', 'spots'] : ['half', 'half', 'door', 'middle', 'path']);
+/** Where there is a reason for it, such as a door. A room is never simply split in two. */
+const usual = ({ soft }: Floor): Way[] => (soft ? ['corner', 'corner', 'path', 'spots'] : ['door', 'door', 'path']);
 /** Two of these in one room would cut each other up. */
-const CLASH: Partial<Record<Way, Way[]>> = { path: ['half', 'middle', 'door', 'row'], half: ['path', 'middle'], middle: ['path', 'half', 'row'], door: ['path'], row: ['path', 'middle'] };
+const CLASH: Partial<Record<Way, Way[]>> = { path: ['middle', 'door', 'row'], middle: ['path', 'row'], door: ['path'], row: ['path', 'middle'] };
 const box = (x0: number, y0: number, x1: number, y1: number) => (x: number, y: number) => {
   const [dx, dy] = [Math.min(x - x0, x1 - x), Math.min(y - y0, y1 - y)];
   return dx > 0 && dy > 0 ? Math.min(dx, dy) : -Math.hypot(Math.min(0, dx), Math.min(0, dy));
@@ -100,11 +101,6 @@ export function area(way: Way, soft: boolean, { w, h, doors, entry }: Plan, roll
     case 'middle': {
       const [x, y] = [2 + roll(2), h > 8 ? 2 + roll(2) : 2];
       return box(x, y, w - x, h - y);
-    }
-    case 'half': {
-      const x = Math.floor(w / 3) + roll(2);
-      if (roll(3)) return roll(2) ? box(-OUT, -OUT, x, h + OUT) : box(w - x, -OUT, w + OUT, h + OUT);
-      return box(-OUT, -OUT, w + OUT, 2 + roll(2));
     }
     case 'corner': {
       const corners = [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => ({ x: x!, y: y!, r: 2 + roll(20) / 10 }));

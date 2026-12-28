@@ -34,7 +34,7 @@ export const floors: Floor[] = [
     },
   },
   { name: 'Bare rock', metal: 0, stuff: 'stone', seam: 0.6, beside: [0, 6, 9, 4], draw: (c, h, r, roll) => { stones(c, h, r, roll, [[0, 0, 7, 9], [7, 0, 9, 6], [7, 6, 5, 10], [12, 6, 4, 6], [0, 9, 7, 7], [12, 12, 4, 4]], ['#4d5661', '#454d58', '#565f69'], { gap: 1.5, round: 20, mortar: '#23282f' }); specks(c, h, roll, 900); cracks([[c, 'rgba(20,24,30,.8)'], [h, '#202020']], roll, 3, 1.6); blotches(c, h, roll, 4, ['rgba(170,186,198,.18)'], 20, 60, 0.05); } },
-  { name: 'Walkway', metal: 0, stuff: 'wood', seam: 0.4, beside: [3, 6], as: ['path', 'door', 'half'], fixed: true, draw: (c, h, r, roll, base) => { planks(c, h, r, roll, 4, ['#57432f', '#4d3a2a', '#604a34'], base); blotches(c, h, roll, 3, ['rgba(170,186,196,.16)'], 30, 90, 0.05); } },
+  { name: 'Walkway', metal: 0, stuff: 'wood', seam: 0.4, beside: [3, 6], as: ['path', 'door'], fixed: true, draw: (c, h, r, roll, base) => { planks(c, h, r, roll, 4, ['#57432f', '#4d3a2a', '#604a34'], base); blotches(c, h, roll, 3, ['rgba(170,186,196,.16)'], 30, 90, 0.05); } },
   {
     name: 'Crystal veins', metal: 0.05, stuff: 'ground', soft: true, seam: 0.5, small: ['corner', 'spots'],
     draw: (c, h, r, roll, _, veins) => { fill(c, '#333b47'); fill(h, '#808080'); fill(r, '#d0d0d0'); blotches(c, h, roll, 10, ['rgba(70,82,98,.5)', 'rgba(20,26,34,.5)'], 20, 60, 0.15); specks(c, h, roll, 700); cracks([[c, '#5fc9e6'], [h, '#ffffff'], [r, '#303030']], veins(), 5, 3, 0.35); },

@@ -17,7 +17,7 @@ export const floors: Floor[] = [
     shine: (e) => squares(e, ['#4a4a4a', '#1c1c1c', '#222222', '#3a3a3a']),
   },
   { name: 'Roof gravel', metal: 0, stuff: 'ground', soft: true, seam: 0.4, beside: [7, 6, 5], draw: (c, h, r, roll) => { fill(c, '#34323b'); fill(h, '#707070'); fill(r, '#f0f0f0'); for (const col of ['#45434d', '#2a2831', '#54515c', '#3a3742']) blobs([[c, col], [h, 'rgba(255,255,255,.35)']], roll, 130, 5, 0.75); blotches(c, r, roll, 3, ['rgba(12,11,18,.6)'], 26, 70); } },
-  { name: 'Diner tiles', metal: 0.05, stuff: 'tile', seam: 0.4, small: ['half', 'middle'], tint: (x, y) => ((x + y) % 2 ? '#8d8894' : '#2a2433'), draw: (c, h, r, roll) => { fill(c, '#e8e4ee'); fill(h, '#b0b0b0'); fill(r, '#3c3c3c'); blotches(c, r, roll, 5, ['rgba(60,50,70,.25)'], 20, 60); cracks([[c, 'rgba(40,34,50,.35)']], roll, 1, 1.2); } },
+  { name: 'Diner tiles', metal: 0.05, stuff: 'tile', seam: 0.4, small: ['middle'], tint: (x, y) => ((x + y) % 2 ? '#8d8894' : '#2a2433'), draw: (c, h, r, roll) => { fill(c, '#e8e4ee'); fill(h, '#b0b0b0'); fill(r, '#3c3c3c'); blotches(c, r, roll, 5, ['rgba(60,50,70,.25)'], 20, 60); cracks([[c, 'rgba(40,34,50,.35)']], roll, 1, 1.2); } },
   {
     name: 'Laser grid', metal: 0.2, stuff: 'tile', seam: 0.3, small: ['middle', 'wall'], fixed: true,
     draw: (c, h, r) => { fill(c, '#0f0b1c'); fill(h, '#808080'); fill(r, '#4a4a4a'); lines(c, '#3a1c5a'); },

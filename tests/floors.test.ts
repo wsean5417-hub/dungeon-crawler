@@ -50,7 +50,7 @@ describe('floors', () => {
   });
 
   it('lays hard floors along the lines between tiles', () => {
-    for (const way of ['door', 'path', 'wall', 'middle', 'half', 'spots', 'row'] as Way[]) for (let seed = 0; seed < 20; seed++) {
+    for (const way of ['door', 'path', 'wall', 'middle', 'spots', 'row'] as Way[]) for (let seed = 0; seed < 20; seed++) {
       const at = area(way, false, PLAN, dice(seed));
       for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++) {
         const inside = [[0.05, 0.05], [0.95, 0.05], [0.5, 0.5], [0.05, 0.95], [0.95, 0.95]].map(([dx, dy]) => at(x + dx!, y + dy!) > 0);
