@@ -2,6 +2,7 @@
 import type { GameEvent, Hit, Vec } from '../engine/types';
 import { old as beat } from './disco';
 import { old } from './haul';
+import { old as roots } from './roots';
 import type { Missile, UnitView, View } from './view';
 
 type Strike = Extract<GameEvent, { type: 'strike' }>;
@@ -220,6 +221,10 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
       else await lean(view, u, last, 0.7);
       return;
     }
+    case 'sprout':
+    case 'lash':
+    case 'slam':
+      return void (await roots(view, u, e));
     case 'eggs':
       // All at once, so heard once.
       view.noise?.('egg');

@@ -3,6 +3,7 @@ import { ahead, land } from '../src/engine/tricks';
 import { threatened } from '../src/engine/ai';
 import { ENEMY, GRID_W } from '../src/engine/balance';
 import { BOSS } from '../src/engine/bosses';
+import { applyAction } from '../src/engine/fight';
 import { cratesOnly, distance, distanceField, ground, inCover, tileIndex } from '../src/engine/grid';
 import { ricochet } from '../src/engine/ricochet';
 import { makeTest } from '../src/engine/rooms';
@@ -535,6 +536,98 @@ describe('the Headliner', () => {
       expect(foe(s).trick).toBe('beat');
       expect(foe(s).windup!.length).toBeGreaterThan(55);
     }
+  });
+});
+
+describe('Old Mother Root', () => {
+  const at = (s: FightState) => ({ x: foe(s).x, y: foe(s).y });
+  const beds = (s: FightState) => foe(s).line!;
+  /** With vines standing on these tiles. */
+  const grown = (...tiles: [number, number][]) => room([['root', 9, 4], ...tiles.map(([x, y]) => ['vine', x, y] as ['vine', number, number])]);
+  it('has vines come up a turn after the floor turned red, but not under somebody who stays there', () => {
+    const s = end(room([['root', 9, 4]])).state;
+    expect(foe(s).trick).toBe('sprout');
+    expect(beds(s)).toHaveLength(BOSS.root.sprouts);
+    // The first right under you.
+    expect(beds(s)[0]).toEqual({ x: 4, y: 4 });
+    const stays = end(s);
+    expect(hp(stays.state)).toBeLessThanOrEqual(20 - BOSS.root.sprout);
+    expect(of(stays.events, 'summon')[0]!.enemies.map((e) => e.kind)).toEqual(['vine']);
+    const goes = end(stand(s, 0, 0));
+    expect(of(goes.events, 'summon')[0]!.enemies).toHaveLength(2);
+    expect(hp(goes.state)).toBe(20);
+  });
+  it('never moves, and cannot be shoved', () => {
+    let s = room([['root', 5, 4]]);
+    expect(applyAction(s, 'p0', shove()).ok).toBe(false);
+    for (let i = 0; i < 8; i++) {
+      s = end(Object.assign(structuredClone(s), { players: s.players.map((p) => ({ ...p, hp: 20 })) })).state;
+      expect(at(s)).toEqual({ x: 5, y: 4 });
+    }
+  });
+  it('spits a seed at whoever she can see on every other turn, and lashes whoever stays beside her', () => {
+    const spat = (x: number, y: number) => 20 - hp(end(stand(put(room([['root', 9, 4]], { crates: [crate(6, 6)] }), 0, { clock: 1 }), x, y)).state);
+    expect(spat(4, 4)).toBe(BOSS.root.seed);
+    expect(spat(1, 4)).toBe(0);
+    const s = end(room([['root', 5, 4]])).state;
+    expect(foe(s).trick).toBe('lash');
+    expect(foe(s).windup).toHaveLength(8);
+    expect(hp(end(s).state)).toBe(20 - ENEMY.root.damage);
+  });
+  it('takes half damage until enough vines are cut, and every one of them hurts her too', () => {
+    let s = put(put(put(grown([4, 3], [5, 3]), 1, { hp: 1 }), 2, { hp: 1 }), 0, { x: 5, y: 4 });
+    const ache = Math.ceil(ENEMY.root.hp * BOSS.root.ache);
+    expect(foe(ok(s, slash()).state).hp).toBe(ENEMY.root.hp - 3);
+    let r = ok(s, slash(1));
+    expect(foe(r.state)).toMatchObject({ guarded: true, hp: ENEMY.root.hp - ache });
+    r = ok(put(r.state, 0, { windup: [{ x: 0, y: 0 }], trick: 'sprout' }), slash(2));
+    expect(foe(r.state)).toMatchObject({ open: BOSS.root.open, windup: null, hp: ENEMY.root.hp - 2 * ache });
+    expect(foe(r.state).guarded).toBeUndefined();
+    s = r.state;
+    Object.assign(s.players[0]!, { ap: 2, struck: false });
+    expect(foe(ok(s, slash()).state).hp).toBe(ENEMY.root.hp - 2 * ache - 6);
+    // Two more turns of yours, and then it is over.
+    s = stand(s, 0, 0);
+    const shut = Array.from({ length: BOSS.root.open }, () => { s = end(stand(s, 0, 0)).state; return !!foe(s).guarded; });
+    expect(shut).toEqual([false, false, true]);
+  });
+  it('has vines that hit along a line or all round themselves, always red a turn ahead', () => {
+    const s = end(put(grown([7, 4]), 0, { clock: 5, stunned: true })).state;
+    expect(foe(s, 1)).toMatchObject({ trick: 'slam', windup: [6, 5, 4, 3].map((x) => ({ x, y: 4 })) });
+    expect(hp(end(s).state)).toBeLessThanOrEqual(20 - ENEMY.vine.damage);
+    const near = end(put(grown([5, 4]), 0, { stunned: true })).state;
+    expect(foe(near, 1).trick).toBe('lash');
+    expect(foe(near, 1).windup).toHaveLength(8);
+  });
+  it('has vines that go back into the ground when nobody is near, which does not count', () => {
+    let s = put(stand(grown([8, 7]), 0, 0), 0, { clock: 0 });
+    for (let i = 0; i <= BOSS.root.bored; i++) s = put(end(stand(s, 0, 0)).state, 0, { windup: null });
+    expect(s.enemies.some((e) => e.x === 8 && e.y === 7 && e.kind === 'vine')).toBe(false);
+    expect(foe(s)).toMatchObject({ guarded: true, hp: ENEMY.root.hp });
+    expect(foe(s).cut).toBeUndefined();
+  });
+  it('never walls anybody in, and never has more vines than she may', () => {
+    for (let seed = 1; seed <= 25; seed++) for (const more of [{}, half('root')]) {
+      let s = makeTest('plain', [], seed, { id: 'p0', name: 'A' }, { boss: 'root', world: 'jungle' });
+      const { x, y } = foe(s);
+      expect(s.crates.some((c) => rings(c, { x, y }) < 2)).toBe(false);
+      Object.assign(foe(s), more);
+      for (let i = 0; i < 10; i++) {
+        s = end(Object.assign(structuredClone(s), { players: [{ ...s.players[0]!, hp: 200 }] })).state;
+        const vines = s.enemies.filter((e) => e.kind === 'vine');
+        expect(vines.length).toBeLessThanOrEqual(BOSS.root.most + 1);
+        const walls = cratesOnly(s);
+        for (const e of s.enemies) walls[tileIndex(e.x, e.y)] = 1;
+        const steps = distanceField(s.players[0]!, walls);
+        for (let ty = 0; ty < s.h; ty++) for (let tx = 0; tx < s.w; tx++) if (!walls[tileIndex(tx, ty)]) expect(steps[tileIndex(tx, ty)]).toBeLessThan(200);
+      }
+    }
+  });
+  it('has more vines at a time once she is badly hurt, and takes them with her', () => {
+    expect(beds(end(put(room([['root', 9, 4]]), 0, half('root'))).state)).toHaveLength(BOSS.root.sprouts + 1);
+    const r = ok(put(put(grown([2, 2]), 0, { hp: 1, x: 5, y: 4 }), 1, {}), slash());
+    expect(r.state.status).toBe('exploring');
+    expect(of(r.events, 'stance')).toMatchObject([{ id: 'enemy:1', now: 'crumble' }]);
   });
 });
 

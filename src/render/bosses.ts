@@ -3,6 +3,7 @@ import { Matrix4, SphereGeometry, type Vector3 } from 'three';
 import { both, type Bump, loft, loose, lump, near, paint, push, range, type Ring, sheet, slab, step, tube } from './clay';
 import { captains } from './captain';
 import { headliners } from './headliner';
+import { mothers } from './mother';
 import type { Foe } from './foes';
 import { figure, fist, girdle, hand, HEAD, head, jacket, mop, neck, skinAt, skirts, sleeve, strap } from './folk';
 import { ball, glow, held, LEATHER, move, type Part, pin, plain, posed, STEEL, type Stuff, taper, V } from './real';
@@ -453,6 +454,7 @@ export const bosses: Record<string, Foe> = {
   foreman: { build: 'huge', bulk: 1.55, looks: [foreman] },
   ...captains,
   ...headliners,
+  ...mothers,
 };
 /** Shapes to choose from, only to be looked at in `lab`. */
 export const ideas: Record<string, Foe> = {};

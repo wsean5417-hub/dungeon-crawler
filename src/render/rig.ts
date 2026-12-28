@@ -6,7 +6,7 @@
  * Off unless something needs it, and then every model and shader is exactly as it was without this file.
  */
 import { Box3, BufferAttribute, BufferGeometry, Color, Matrix4, Quaternion, Vector3 } from 'three';
-import { BACK, PLACES } from './joints';
+import { BACK, MOTHER, PLACES, STEM } from './joints';
 
 export const rig = { on: false };
 
@@ -65,6 +65,8 @@ interface Beast {
   arms?: { R: Vector3; L: Vector3; rider?: Side[] };
   /** Elbows, for the one whose arms bend. */
   fore?: { R: Vector3; L: Vector3 };
+  /** Mother Root's: something is held by the left arm, and two sets of bars open. */
+  bars?: true;
   feet: Vector3;
   /** Where it bites, or spits, on its head. */
   mouth: Vector3;
@@ -172,6 +174,15 @@ const KINDS: Record<string, Kind> = {
   headliner: {
     body: PLACES.hips, tail: PLACES.disc, arms: { R: PLACES.R.shoulder, L: PLACES.L.shoulder }, fore: { R: PLACES.R.elbow, L: PLACES.L.elbow }, feet: V(BACK, 1.02, 0.25), mouth: V(0.4 + BACK, 1.6, 0),
     where: (v, { zone, c }) => zone === 'leg' ? [BODY, FOOT[sideOf(c.z)], smooth(1.0, 0.42, v.y)] : alone(ZONES[zone ?? ''] ?? BODY),
+  },
+  root: {
+    body: V(0, 0.1, 0), head: MOTHER.neck, jaw: MOTHER.bloom.clone().add(V(0.2, -0.26, 0)), tail: MOTHER.heart, arms: { R: MOTHER.armR, L: MOTHER.armL }, bars: true, feet: V(0, 0, 0), mouth: MOTHER.bloom.clone().add(V(0.4, -0.3, 0)),
+    where: (v, { zone }) => zone === 'neck' ? [BODY, HEAD, smooth(MOTHER.neck.y, MOTHER.neck.y + 0.8, v.y)] : zone === 'armR' || zone === 'armL' ? [BODY, CLAW[zone === 'armR' ? 'R' : 'L'], smooth(0.2, 0.75, Math.abs(v.z))]
+      : alone(({ low: LOW, bloom: HEAD, jaw: JAW, heart: TAIL, barR: ROTOR, barL: ROTOR + 1, guest: ROTOR + 2 } as Record<string, number>)[zone ?? ''] ?? BODY),
+  },
+  vine: {
+    body: V(0, 0, 0), head: STEM.cut, feet: V(0, 0, 0), mouth: V(0.5, 1.2, 0),
+    where: (v, { zone }) => zone === 'stump' ? [LOW, BODY, smooth(-0.1, 0.25, v.y)] : alone(zone === 'low' ? LOW : HEAD),
   },
   speaker: {
     body: V(0, 0.02, 0), head: V(0.36, 1.02, 0), feet: V(0, 0, 0), mouth: V(0.4, 1.3, 0),
@@ -500,6 +511,8 @@ export interface Pose4 {
   /** Bends an elbow: inwards, up, and sideways. */
   foreR?: P3;
   foreL?: P3;
+  /** How far Mother Root's bars are flung open, from 0 to 1. */
+  open?: number;
   /** 1 is with nothing in its hand any more, and no record on its deck if `fuse` is 1 as well. */
   bare?: number;
   footR?: P3;
@@ -516,7 +529,7 @@ export interface Pose4 {
 const N = 60;
 /** The same for those who are not like a person. The two are told apart by how long they are. */
 const M = 52;
-const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37, fuse: 38, apart: 39, curl: 40, foreR: 41, foreL: 44, outR: 47, outL: 48, bare: 49 } as const;
+const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37, fuse: 38, apart: 39, curl: 40, foreR: 41, foreL: 44, outR: 47, outL: 48, bare: 49, open: 50 } as const;
 const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46, apart: 50, empty: 51, on: 53, palms: 56 } as const;
 export type Numbers = Float64Array;
 
@@ -1172,6 +1185,11 @@ export class Rig {
       const foot = three(BT[s === 'R' ? 'footR' : 'footL']);
       joint(all[FOOT[s]]!, spare[1]!.set(b.feet.x, b.feet.y, b.feet.z * sign(s)), 0, 0, -n[BT.splay]! * sign(s), foot[0] - n[BT.go]!, foot[1], foot[2] - n[BT.aside]!);
     }
+    if (b.bars) {
+      for (const [i, s] of ([[0, 1], [1, -1]] as const)) all[ROTOR + i]!.multiply(joint(m1, spare[1]!.copy(MOTHER.heart).setZ(MOTHER.hinge * s), n[BT.open]! * MOTHER.wide * s, 0, 0));
+      all[ROTOR + 2]!.copy(all[CLAW.L]!);
+      if (n[BT.bare]! > 0.5) all[ROTOR + 2]!.multiply(m1.makeScale(0, 0, 0).setPosition(b.arms!.L));
+    }
     if (this.curl.value > 0.5) for (const s of ['R', 'L'] as const) all[FOOT[s]]!.copy(body);
     this.topple(three(BT.fall), n[BT.tall]!);
     if (n[BT.apart]! > 0) this.throwOff(n[BT.apart]!, n[BT.up]!, sk.by);
@@ -1330,6 +1348,10 @@ export class Rig {
     if (n[BT.bare]! > 0.5) all[ROTOR + 2]!.multiply(m1.makeScale(0, 0, 0).setPosition(b.fore!.R));
   }
 
+  /** The middle of the helmet that Mother Root holds. */
+  guest(sk: Skeleton): Vector3 {
+    return MOTHER.guest.clone().applyMatrix4(this.all[CLAW.L]!).multiplyScalar(sk.by);
+  }
   /** The middle of the Headliner's right-hand record, and his microphone: where it is and which way it points. */
   platter(sk: Skeleton): Vector3 {
     return sk.beast!.tail!.clone().applyMatrix4(this.all[TAIL]!).multiplyScalar(sk.by);

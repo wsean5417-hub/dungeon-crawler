@@ -136,7 +136,7 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       const band = Math.floor(h / 3);
       // One side is left free, most often the one the door is on.
       const y = grouped && free ? roll(h - FREE) + (low ? 0 : FREE) : grouped ? roll(h) : third === 0 ? roll(band + 1) : third === 1 ? h - 1 - roll(band + 1) : band + roll(h - 2 * band);
-      const x = quiet ? Math.floor(w / 2) - 1 + roll(Math.ceil(w / 2) + 1) : w - 4 + roll(kinds.some((k) => PARTS[k]) ? 3 : 4);
+      const x = quiet ? Math.floor(w / 2) - 1 + roll(Math.ceil(w / 2) + 1) : w - 4 + roll(kinds.some((k) => PARTS[k] || k === 'root') ? 3 : 4);
       if (starts.some((s) => distance(s, { x, y }) < (quiet ? NOTICE + 2 : 7))) continue;
       // They stand about in two groups, with a way past them and out.
       if (grouped && door.some((d) => distance(d, { x, y }) < STEALTH.door)) continue;
@@ -150,6 +150,9 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
       if (at) spots.push(at);
     }
     if (spots.length < count) continue;
+    // Mother Root never moves, so there has to be room all round her.
+    const mother = spots[kinds.indexOf('root')];
+    if (mother && (mother.y < 1 || mother.y > h - 2 || crates.some((c) => Math.max(Math.abs(c.x - mother.x), Math.abs(c.y - mother.y)) < 2))) continue;
 
     // Barrels stand well away from the players and from each other.
     const barrels: Barrel[] = [];

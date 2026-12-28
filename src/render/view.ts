@@ -995,8 +995,9 @@ void main() {
         if (!FOE_KINDS.includes(e.kind)) yield* unitSteps(e.nature, e.number);
         else yield* this.meet(e.kind, lookOf(e));
         // Some look different later on, and bosses call others.
-        if (['warden', 'captain', 'armour', 'mummy', 'statue', 'miner'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
+        if (['root', 'warden', 'captain', 'armour', 'mummy', 'statue', 'miner'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
         if (isBoss(e.kind) && WORLDS[look.world].kinds.includes('trooper')) called.push(...NATURES.trooper);
+        if (e.kind === 'root') for (let i = 0; i < looksOf('vine'); i++) later.push(['vine', i]);
         if (isBoss(e.kind)) for (const kind of WORLDS[look.world].kinds) if (FOE_KINDS.includes(kind)) for (let i = 0; i < looksOf(kind); i++) later.push([kind, i]);
       }
       const cover = coverIn(look);
@@ -1155,14 +1156,14 @@ void main() {
   /** The same as `update`, for a change in the middle of a turn. */
   stance(id: string, now: Stance): void {
     const e = this.known.get(id);
-    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false }, dropped: { armed: false }, fetched: { armed: true }, stuck: { armed: false }, down: { down: 2 }, stir: { down: 1 }, rise: { down: 0 } };
+    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false }, dropped: { armed: false }, fetched: { armed: true }, stuck: { armed: false }, down: { down: 2 }, stir: { down: 1 }, rise: { down: 0 }, open: { open: 1 }, shut: {} };
     const u = this.units.get(id);
     // Only statues show it in their shape. For the others `rage` does.
     if (u?.kind === 'statue') Object.assign(change, { angry: { angry: true }, calm: { angry: false } });
     if (!e || !u || !change[now]) return;
     const { y } = u.body.rotation;
-    const { stuck, ...free } = e;
-    this.update({ ...(now === 'fetched' ? free : e), ...change[now] });
+    const { stuck, open, ...free } = e;
+    this.update({ ...(now === 'fetched' || now === 'shut' ? free : e), ...change[now] });
     u.body.rotation.y = y;
   }
 

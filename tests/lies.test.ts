@@ -27,3 +27,16 @@ test('you go down on one knee when you are stunned', async () => {
   await played(scene, picked(), { each: (units) => { held ||= units.get('me')!.pose.held; } });
   expect(held).toBe(true);
 });
+test('Mother Root and her vines never leave their spot, whatever they do', async () => {
+  for (const id of ['root-sprout', 'root-lash', 'root-seed', 'root-open', 'root-shut', 'root-angry', 'root-hurt', 'root-die', 'vine-slam', 'vine-lash', 'vine-die']) {
+    let far = 0;
+    let first: { x: number; z: number } | null = null;
+    await played(SCENES[id]!(), picked(), { each: (units) => {
+      const p = units.get('enemy:0')?.body.position;
+      if (!p) return;
+      first ??= { x: p.x, z: p.z };
+      far = Math.max(far, Math.hypot(p.x - first.x, p.z - first.z));
+    } });
+    expect(far, id).toBeLessThan(0.001);
+  }
+});

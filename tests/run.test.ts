@@ -45,12 +45,7 @@ describe('a run', () => {
       let run = startCampaign(seed, solo);
       const met: string[] = [];
       for (let world = 0; world < WORLD_IDS.length; world++) {
-        const own = BOSSES.find((b) => b.home === (run.world ?? 'station'));
-        const boss = bossOf(run);
-        if (own) expect(boss).toBe(own.kind);
-        // Worlds that have none yet borrow one, but never the one just beaten.
-        else expect(boss).not.toBe(met.at(-1));
-        met.push(boss);
+        met.push(bossOf(run));
         run = nextWorld({ ...run, status: 'cleared' }, solo);
       }
       expect(new Set(met).size).toBe(BOSSES.length);
@@ -122,9 +117,10 @@ describe('the boss', () => {
     expect([again.enemies, again.crates]).toEqual([fight.enemies, fight.crates]);
   });
 
-  it('is the same one every time in a world that has its own', () => {
+  it('is the one who lives there, and every world has its own', () => {
     for (const { kind, home } of BOSSES) for (let seed = 1; seed <= 50; seed++) expect(bossOf({ seed, world: home })).toBe(kind);
-    expect(new Set(BOSSES.map((b) => b.home)).size).toBe(BOSSES.length);
+    expect(new Set(BOSSES.map((b) => b.home)).size).toBe(WORLD_IDS.length);
+    expect(BOSSES).toHaveLength(WORLD_IDS.length);
     const { kind } = enterRoom(reach(7, 'castle')).enemies[0]!;
     expect(kind).toBe(bossOf({ seed: 7, world: 'castle' }));
   });

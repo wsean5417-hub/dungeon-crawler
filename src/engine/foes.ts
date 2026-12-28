@@ -1,5 +1,5 @@
 import { ACID, ENEMY, FIRE_ROUNDS, GRID_H, GRID_W } from './balance';
-import { bossReach, BOSSES_ACT, bossFallen, bossStrikes, tearLoose } from './bosses';
+import { bossReach, BOSSES_ACT, bossFallen, bossStrikes, tearLoose, vine } from './bosses';
 import { clearFallen } from './damage';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, inRoom, pathTo, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { ahead, allTiles, area, blast, calmDown, closeHit, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, stick, throwOff, towards, type Turn, walkTo, ways, wound } from './tricks';
@@ -822,6 +822,7 @@ export const FOES: Partial<Record<EnemyKind, (turn: Turn) => void>> = {
   spitter, crab, pirate, cannoneer, burrower, miner, yeti, ghost, knight, armour, beetle, wasp, snapper, cinder, stoker, hammerer, thug, drone, bouncer, mummy, scarabs, statue,
   ...BOSSES_ACT(),
   speaker: () => {},
+  vine,
 };
 
 // ---- What the game shows of their reach ----
@@ -911,6 +912,9 @@ export function foeReach(state: FightState, me: Enemy, now = false): Uint8Array 
       melee([me]);
       break;
     }
+    case 'vine':
+      mark((t) => rings(me, t) <= range);
+      break;
     case 'snapper':
       shot();
       break;
@@ -949,7 +953,7 @@ export function foeReach(state: FightState, me: Enemy, now = false): Uint8Array 
 
 /** Those that need a turn to get ready for what they do from afar, and can at most lash out at whoever is beside them until then. */
 export const slow = (e: Enemy): 'never' | 'beside' | null =>
-  e.kind === 'brute' || e.kind === 'hammerer' || e.kind === 'stoker' || e.kind === 'armour' || (e.kind === 'cinder' && e.nature !== 'trailer') ? 'never'
+  e.kind === 'brute' || e.kind === 'hammerer' || e.kind === 'stoker' || e.kind === 'armour' || e.kind === 'vine' || (e.kind === 'cinder' && e.nature !== 'trailer') ? 'never'
   : e.kind === 'cannoneer' || e.kind === 'burrower' || e.kind === 'yeti' || e.kind === 'beetle' || e.kind === 'cinder' || (e.kind === 'miner' && e.nature === 'blaster') ? 'beside'
   : null;
 

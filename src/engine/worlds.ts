@@ -25,6 +25,7 @@ export const BOSSES: { kind: BossKind; name: string; count: number; home: WorldI
   { kind: 'foreman', name: 'The Foreman', count: 1, home: 'volcano' },
   { kind: 'captain', name: 'The Captain', count: 1, home: 'pirate' },
   { kind: 'headliner', name: 'The Headliner', count: 1, home: 'neon' },
+  { kind: 'root', name: 'Old Mother Root', count: 1, home: 'jungle' },
 ];
 
 export const isHeavy = (kind: EnemyKind) => ENEMY[kind].heavy === true;
@@ -67,5 +68,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   foreman: 'Throws barrels with burning fuses. Set them off early, while he stands beside them. Any still burning explode when he dies.',
   captain: 'Fires his anchor along the red line and hauls in whoever it catches. If it catches a crate instead, he is stunned until he tears loose. His ship fires along whole rows, as far as the first crate.',
   headliner: 'Lights up the dance floor in patterns. The tiles that stay dark are the next to light up. While a speaker stack stands, attacks deal half damage to him.',
+  root: 'Never moves. Vines burst out of the red tiles and lash out from there. Attacks deal half damage to her until you have cut enough of them to open her heart. Weak to fire.',
+  vine: 'One of Mother Root’s. Hits the red tiles a turn later, and goes back into the ground if nobody is near. Weak to fire.',
   speaker: 'Protects the Headliner for as long as it stands. It does nothing else, so smash it.',
 };

@@ -7,14 +7,14 @@ import { bodyOf, gash, wayTo } from './hits';
 import type { Act, Move } from './types';
 
 /** Which way the blow pushes somebody, as they see it: forwards, and to the right. */
-function pushed({ u, to }: Act): [ahead: number, right: number] {
+export function pushed({ u, to }: Act): [ahead: number, right: number] {
   const { x, z } = wayTo(u, to);
   if (!x && !z) return [-1, 0];
   const f = facing(u);
   return [-(x * f.x + z * f.z), -(z * f.x - x * f.z)];
 }
 /** Lights up for a moment, as whatever is hit always has, and bleeds. */
-function wince(a: Act, much = 0.5): void {
+export function wince(a: Act, much = 0.5): void {
   const { view, u, to } = a;
   void view.tween(170, (t) => u.material.emissive.setScalar((1 - t) * 0.55));
   const { x, z } = wayTo(u, to);
@@ -28,7 +28,7 @@ export function goesLimp({ view, u }: Act, ms = 350): void {
  * Stunned, and stays like that until something else happens or the game says that it is over: see `resume` in `view.ts`.
  * `into` leads up to it, and `round` goes on and on from the last of those.
  */
-const dazed = (into: Key[], round: Key[], out: Key[], on?: (a: Act) => void): Move => async (a) => {
+export const dazed = (into: Key[], round: Key[], out: Key[], on?: (a: Act) => void): Move => async (a) => {
   const { view, u } = a;
   const again = async (first: Key[]) => {
     await act(view, u, first, { keep: true, ...(on && first === into && { on: { 2: () => on(a) } }) });
@@ -47,7 +47,7 @@ const dazed = (into: Key[], round: Key[], out: Key[], on?: (a: Act) => void): Mo
   view.resume.set(u.id, start);
   await again(into);
 };
-const thud = ({ view, u }: Act, much = 0.6, shake = 0.4) => {
+export const thud = ({ view, u }: Act, much = 0.6, shake = 0.4) => {
   view.effects.dust(u.body.position.x - 0.5, u.body.position.z - 0.5, much * 0.45);
   if (shake) void view.shake(shake);
 };
