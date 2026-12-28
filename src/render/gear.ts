@@ -10,7 +10,7 @@ import { strap } from './body/mesh';
 import { build, piece } from './body/kit';
 import { BELT, type Body, boneOf, drawing, gripAt, type Hang, HANGS, isLong, type Kind, laying, lifting, type Reach, soft, stowing, type Sway, type Track, unbuckling } from './carry';
 import { realWeapon } from './real';
-import { lead, type Numbers, type P3, Rig, type Side, type Skeleton, sway } from './rig';
+import { lead, nudge, type Numbers, type P3, Rig, type Side, type Skeleton, sway } from './rig';
 
 /** In its holder, in the hand, or put down somewhere. */
 export type Where = 'slung' | 'held' | 'aside';
@@ -20,7 +20,7 @@ interface Move { what: What; track: Track; since: number; to: Where; /** Less th
 export interface Spot { at: Hang; elbow: P3; body: Body; over?: P3; whole?: true }
 const SIDES = ['R', 'L'] as const;
 /** Where grenades hang: one on either side of the belt, towards the back, and so much smaller than on a table. */
-export const HUNG = { size: 0.72, x: -0.1, y: 0.62, z: 0.225 };
+export const HUNG = { size: 0.72, x: -0.115, y: 0.62, z: 0.225 };
 const mirror = (s: Side) => (s === 'R' ? 1 : -1);
 const [tmp, tmp2, IN, ONE] = [new Matrix4(), new Matrix4(), new Matrix4(), new Vector3(1, 1, 1)];
 void ONE;
@@ -103,6 +103,14 @@ export class Gear {
   has(s: Side): number {
     const m = this.moves[s];
     return m && !m.off ? (m.what === 'out' || m.what === 'lift' ? m.track.at(m.since).has : m.track.at(m.since).has) : this.where[s] === 'held' ? 1 : 0;
+  }
+  /** Something is on its way into a hand, or there already. */
+  get takes(): boolean {
+    return SIDES.some((s) => (this.moves[s]?.to ?? this.where[s]) === 'held');
+  }
+  /** This one is on its way somewhere. */
+  goes(s: Side): boolean {
+    return !!this.moves[s];
   }
   /** Nothing is on its way. */
   get still(): boolean {
@@ -211,6 +219,14 @@ export class Gear {
         r.elbow.transformDirection(chest);
       }
       lead(n, s, to, r.elbow, r.much * much);
+    }
+    // The other arm swings out a little, as it does by itself when one reaches far over the shoulder.
+    const [one] = doing;
+    if (doing.length === 1 && one && isLong(this.kinds[one[0]]) && !one[1].free) {
+      const other: Side = one[0] === 'R' ? 'L' : 'R';
+      const { twist } = one[1].at(one[2]).body;
+      const k = Math.max(-0.6, (twist * mirror(one[0])) / 0.32) * one[3] * calm;
+      if (this.where[other] === 'slung') nudge(n, other, [0.09 * k, 0.05 * Math.abs(k), 0.07 * Math.abs(k) * mirror(other)]);
     }
     return n;
   }

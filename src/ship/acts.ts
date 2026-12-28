@@ -34,11 +34,13 @@ const stretch: Beat[] = [
 ];
 const hips: Beat[] = [[0.6, { R: hand([0.08, 0.86, 0.24], [0.6, -0.3, -0.7]), L: hand([0.08, 0.86, -0.24], [0.6, -0.3, 0.7]), elbowR: [-0.4, 0, 1], elbowL: [-0.4, 0, -1], nod: -0.1 }], [2.4, { R: hand([0.08, 0.86, 0.24], [0.6, -0.3, -0.7]), L: hand([0.08, 0.86, -0.24], [0.6, -0.3, 0.7]), elbowR: [-0.4, 0, 1], elbowL: [-0.4, 0, -1], look: 0.5 }], [4.4, { R: hand([0.08, 0.86, 0.24], [0.6, -0.3, -0.7]), L: hand([0.08, 0.86, -0.24], [0.6, -0.3, 0.7]), elbowR: [-0.4, 0, 1], elbowL: [-0.4, 0, -1], look: -0.4, nod: 0.1 }], [5, {}]];
 /** Has a good look at the gun, down the sights, and puts it away. */
+/** The elbow well out, so that the forearm goes along with a gun that lies across. */
+const ASIDE: P3 = [-0.25, -0.35, 1];
 const checkGun: Beat[] = [
   [1.5, { R: hand([0.32, 0.98, 0.12], [0.85, 0.3, -0.4], [-0.3, 0.95, 0]), nod: 0.3 }],
   // One side of it and then the other, as far as a wrist goes.
-  [2.4, { R: hand([0.33, 1.02, 0.1], [0.8, 0.35, -0.5], [-0.25, 0.75, -0.55]), nod: 0.32, look: -0.05 }], [3.3, { R: hand([0.34, 1.02, 0.12], [0.85, 0.3, -0.4], [-0.2, 0.8, 0.5]), nod: 0.3, look: 0.1 }], [4, { R: hand([0.42, 1.2, 0.08], [1, 0, 0]), nod: 0.08, tilt: 0.1 }],
-  [5.3, { R: hand([0.42, 1.2, 0.08], [1, 0.02, 0.15]), nod: 0.08, tilt: 0.1, twist: 0.2 }], [6, { R: hand([0.32, 0.98, 0.12], [0.85, 0.3, -0.4], [-0.3, 0.95, 0]), nod: 0.2 }],
+  [2.4, { R: hand([0.33, 1.02, 0.1], [0.8, 0.35, -0.5], [-0.25, 0.75, -0.55]), nod: 0.32, look: -0.05 }], [3.3, { R: hand([0.34, 1.02, 0.12], [0.85, 0.3, -0.4], [-0.2, 0.8, 0.5]), nod: 0.3, look: 0.1 }], [4, { R: hand([0.42, 1.2, 0.08], [1, 0, 0]), elbowR: ASIDE, nod: 0.08, tilt: 0.1 }],
+  [5.3, { R: hand([0.42, 1.2, 0.08], [1, 0.02, 0.15]), elbowR: ASIDE, nod: 0.08, tilt: 0.1, twist: 0.2 }], [6, { R: hand([0.32, 0.98, 0.12], [0.85, 0.3, -0.4], [-0.3, 0.95, 0]), nod: 0.2 }],
 ];
 /** Turns the blade over in the light. */
 const checkBlade: Beat[] = [
@@ -58,16 +60,16 @@ const scratch = (k: number): P3 => [0.05 + 0.03 * k, 1.44, 0.23];
 export const PUZZLED: Record<'axe' | 'shotgun' | 'grenade' | 'any', Beat[]> = {
   // Upside down, staring at the wrong end.
   axe: [
-    [1.3, { L: hand([0.34, 1.12, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), nod: 0.1 }], [2.3, { L: hand([0.36, 1.12, -0.08], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), nod: 0.4, tilt: 0.2 }],
-    [3, { L: hand([0.36, 1.12, -0.08], [0.55, -0.8, 0.2], [0.5, 0.3, 0.8]), nod: 0.4, tilt: -0.25 }], [3.6, { L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), R: { ...HELMET, p: scratch(0) }, tilt: -0.2 }],
-    [3.9, { L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), R: { ...HELMET, p: scratch(1) }, tilt: -0.2 }], [4.2, { L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), R: { ...HELMET, p: scratch(0) }, tilt: -0.2 }],
-    [5, { L: hand([0.34, 0.95, -0.24], [0.2, 0.95, 0]), nod: -0.1 }], [5.8, { L: hand([0.34, 0.95, -0.24], [0.2, 0.95, 0]), nod: 0.15 }],
+    [1.3, { L: hand([0.38, 1.1, -0.14], [0.55, -0.8, 0.2], [-0.8, -0.55, 0]), nod: 0.1 }], [2.3, { L: hand([0.36, 1.12, -0.08], [0.55, -0.8, 0.2], [-0.8, -0.55, 0]), nod: 0.4, tilt: 0.2 }],
+    [3, { L: hand([0.36, 1.12, -0.08], [0.55, -0.8, 0.2], [-0.75, -0.4, 0.5]), nod: 0.4, tilt: -0.25 }], [3.6, { L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [-0.8, -0.55, 0]), R: { ...HELMET, p: scratch(0) }, tilt: -0.2 }],
+    [3.9, { L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [-0.8, -0.55, 0]), R: { ...HELMET, p: scratch(1) }, tilt: -0.2 }], [4.2, { L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [-0.8, -0.55, 0]), R: { ...HELMET, p: scratch(0) }, tilt: -0.2 }],
+    [5, { L: hand([0.34, 0.95, -0.24], [0.2, 0.95, 0], [-0.95, 0.2, 0]), nod: -0.1 }], [5.8, { L: hand([0.34, 0.95, -0.24], [0.2, 0.95, 0], [-0.95, 0.2, 0]), nod: 0.15 }],
   ],
   // Flat on both palms, held well away.
   shotgun: [
-    [1.3, { R: hand([0.5, 0.96, 0.06], [0, 0, -1]), L: hand([0.5, 0.9, -0.24], [1, 0, 0]), lean: -0.14, nod: 0.05 }], [2.4, { R: hand([0.52, 0.96, 0.06], [0, 0.05, -1]), L: hand([0.52, 0.9, -0.24], [1, 0, 0]), lean: -0.2, look: 0.5, tilt: 0.2 }],
-    [3.4, { R: hand([0.52, 0.96, 0.06], [0, -0.05, -1]), L: hand([0.52, 0.9, -0.24], [1, 0, 0]), lean: -0.16, look: -0.5, tilt: -0.2 }], [4.1, { R: hand([0.4, 1.12, 0.05], [-0.35, 0.3, -0.9]), nod: 0.25 }],
-    [4.9, { R: hand([0.44, 1.05, 0.12], [-0.4, 0.25, -0.88]), lean: -0.18, nod: -0.15 }], [5.6, { R: hand([0.36, 0.95, 0.2], [1, 0.1, 0]), nod: 0.1 }], [6.4, { R: hand([0.36, 0.95, 0.2], [1, 0.1, 0]) }],
+    [1.3, { R: hand([0.38, 0.97, 0.05], [0.55, 0.08, -0.83]), elbowR: ASIDE, L: hand([0.44, 0.9, -0.24], [1, 0, 0]), lean: -0.14, nod: 0.05 }], [2.4, { R: hand([0.39, 0.97, 0.05], [0.55, 0.13, -0.83]), elbowR: ASIDE, L: hand([0.45, 0.9, -0.24], [1, 0, 0]), lean: -0.2, look: 0.5, tilt: 0.2 }],
+    [3.4, { R: hand([0.39, 0.97, 0.05], [0.55, 0.03, -0.83]), elbowR: ASIDE, L: hand([0.45, 0.9, -0.24], [1, 0, 0]), lean: -0.16, look: -0.5, tilt: -0.2 }], [4.1, { R: hand([0.34, 1.1, 0.07], [0.2, 0.3, -0.9]), elbowR: ASIDE, nod: 0.25 }],
+    [4.9, { R: hand([0.36, 1.05, 0.1], [0.2, 0.25, -0.88]), elbowR: ASIDE, lean: -0.18, nod: -0.15 }], [5.6, { R: hand([0.36, 0.95, 0.2], [1, 0.1, 0]), nod: 0.1 }], [6.4, { R: hand([0.36, 0.95, 0.2], [1, 0.1, 0]) }],
   ],
   // Takes one off the belt, weighs it, finds that the pin is loose, and very gently puts it back. `mate.ts` shows the grenade itself.
   grenade: [
@@ -98,7 +100,7 @@ const only = ([r, l]: Hands, s: Stance): Stance => ({ ...(r && { R: s.R, ...(s.e
 /** What is too long to sit down with on the back. */
 export const longOnes = (kit: Kit): Hands => [isLong(kit.gun), isLong(kit.melee)];
 /** How things are carried from one place to another: upright, in front of them. */
-export const CARRIED: Stance = { R: hand([0.27, 1.02, 0.25], [0.3, 0.95, 0.06], [-0.95, 0.3, 0]), L: hand([0.28, 0.95, -0.26], [0.08, 1, -0.04], [-1, 0.08, 0]) };
+export const CARRIED: Stance = { R: hand([0.27, 1.02, 0.25], [0.5, 0.85, -0.14], [-0.86, 0.49, -0.14]), L: hand([0.28, 0.95, -0.26], [0.08, 1, -0.04], [-1, 0.08, 0]) };
 /** Leaning against the front of what they sit on, head down, one on either side: how far the edge of it is, how high, and how much it leans. */
 const LEANS: Partial<Record<PlaceId, [edge: number, high: number, slant: number]>> = { sofa: [0.13, 0.38, 0.26], crate: [0.23, 0.6, 0.1] };
 export const leansAt = (place: PlaceId): boolean => place in LEANS;
@@ -107,7 +109,12 @@ export function leant(place: PlaceId, kind: MeleeKind | GunKind): { p: P3; way: 
   const [s, c] = [Math.sin(slant), Math.cos(slant)];
   const side = handOf(kind) === 'R' ? 1 : -1;
   const long = kind === 'sword' ? 0.83 : kind === 'axe' ? 0.7 : 0.68;
-  return { p: [edge + (high - 0.02) * (s / c) - long * s, 0.02 + long * c, 0.37 * side], way: [s, -c, 0], edge: [0, 0, -side] };
+  // A blade stands on its end a little further out, so that the head of an axe is clear of the seat, and turned the way the arm
+  // comes down with it: turned any other way, the wrist has to do it.
+  const out = kind === 'shotgun' ? 0 : place === 'sofa' ? 0.1 : 0.05;
+  const turned = kind === 'shotgun' ? 0 : 1.45;
+  const [across, along] = [Math.cos(turned), -Math.sin(turned)];
+  return { p: [out + edge + (high - 0.02) * (s / c) - long * s, 0.02 + long * c, 0.37 * side], way: [s, -c, 0], edge: [along * c, along * s, -side * across] };
 }
 export interface Act {
   beats: Beat[];
@@ -282,16 +289,26 @@ export function idles(place: PlaceId | null, kit: Kit): Act[] {
 const FACES: P3 = [-0.05, 0.3, 0.95];
 /** On the platform, for the arms to reach. */
 export const ARMS_OUT: Stance = {
-  R: hand([0.27, 0.98, 0.4], [0.35, 0.62, 0.7], [-0.6, 0.7, -0.3]), L: hand([0.27, 0.93, -0.4], [0.12, 0.95, -0.3], FACES), elbowR: [-0.8, -0.8, 0.4], elbowL: [-0.8, -0.8, -0.4],
+  R: hand([0.27, 0.98, 0.4], [0.61, 0.61, 0.51], [-0.54, 0.79, -0.29]), L: hand([0.27, 0.93, -0.4], [0.12, 0.95, -0.3], FACES), elbowR: [-0.8, -0.8, 0.4], elbowL: [-0.8, -0.8, -0.4],
   footR: [-0.04, 0, 0.05], footL: [0.06, 0, -0.05], hip: [0, -0.015, 0.02], nod: 0.05,
 };
+const SHOWN = hand([0.29, 1.02, 0.39], [0.65, 0.54, 0.51], [-0.5, 0.82, -0.28]);
 /** And has a look at one and then the other, weighing them. */
 export const SHOWS: Act[] = [act([
-  [1, { ...ARMS_OUT, look: 0.55, nod: 0.18, twist: 0.08 }], [1.6, { ...ARMS_OUT, look: 0.55, nod: 0.2, twist: 0.08, R: hand([0.29, 1.02, 0.39], [0.4, 0.55, 0.7], [-0.55, 0.75, -0.3]) }], [2.4, { ...ARMS_OUT, look: 0.5, nod: 0.18, twist: 0.08 }],
+  [1, { ...ARMS_OUT, look: 0.55, nod: 0.18, twist: 0.08 }], [1.6, { ...ARMS_OUT, look: 0.55, nod: 0.2, twist: 0.08, R: SHOWN }], [2.4, { ...ARMS_OUT, look: 0.5, nod: 0.18, twist: 0.08 }],
   [3.4, { ...ARMS_OUT, look: -0.55, nod: 0.18, twist: -0.08 }], [4, { ...ARMS_OUT, look: -0.55, nod: 0.2, twist: -0.08, L: hand([0.29, 0.98, -0.39], [0.16, 0.95, -0.25], FACES) }], [4.8, { ...ARMS_OUT, look: -0.5, nod: 0.18, twist: -0.08 }], [5.8, ARMS_OUT], [8, ARMS_OUT],
 ], BOTH)];
 /** With everything in hand again. */
 export const ARMED: Stance = { both: 0 };
+const [HELD_BLADE, HELD_UP] = [hand([0.32, 0.88, -0.33], [0.93, 0.33, -0.17], [-0.34, 0.94, 0]), hand([0.32, 0.88, -0.33], [0.36, 0.93, -0.05], [-0.93, 0.36, 0])];
+/** A pistol points the way the forearm does, a little down, where a long gun stands upright. */
+const PISTOL = new Map<Stance['R'], Stance['R']>([[CARRIED.R, hand([0.3, 0.93, 0.23], [0.95, -0.3, 0], [0.3, 0.95, 0])], [ARMS_OUT.R, hand([0.27, 1, 0.38], [0.92, -0.24, 0.3], [0.23, 0.97, 0.07])], [SHOWN, hand([0.29, 1.05, 0.37], [0.93, -0.16, 0.32], [0.15, 0.99, 0.05])]]);
+/** The same pose with the hands the way they are round what they have: a wrist hardly bends while it carries something. */
+export function fits(s: Stance, kit: Kit): Stance {
+  if (s === ARMED) return { ...s, L: kit.melee === 'sword' ? HELD_BLADE : HELD_UP };
+  const R = kit.gun === 'handgun' && PISTOL.get(s.R);
+  return R ? { ...s, R } : s;
+}
 /** How they sit there while nothing else is going on. */
 export const SEATS: Partial<Record<PlaceId, Stance>> = { sofa: SOFA, crate: CRATE, bunk: BED, bench: BENCH, bench2: BENCH, rail: PERCH, bar: LEAN, bar2: LEAN, bar3: LEAN };
 const PRESS = (k: number): Stance => ({ R: hand([0.34 + 0.06 * k, 1.0 + 0.05 * k, 0.1], [1, 0.1, 0]), nod: 0.2, lean: 0.05 + 0.03 * k });
@@ -380,13 +397,15 @@ const spar: Beat[] = [
 ];
 /** The right hand held out with something standing on it. */
 const under = (x = 0, z = 0, more: Stance = {}): Stance => ({ L: hand([0.2, 0.92, -0.38], [0.5, 0.2, -0.8]), nod: 0.02, ...more, R: hand([0.36 + x, 1.0, 0.1 + z], [0.95, 0.25, 0], [-0.25, 0.95, 0]) });
+/** Which way the back of the blade is, so that the forearm runs straight on into the fist. */
+const ALONG: P3 = [-0.5, 0, -0.85];
 /** The left hand puts it there, or takes it off again. */
-const setting = (): Stance => ({ ...under(), L: hand([0.36, 1.18, 0.1], [0, 1, 0], [1, 0, 0]), elbowL: [-0.2, -0.3, -1] });
+const setting = (): Stance => ({ ...under(), L: hand([0.36, 1.18, 0.1], [0, 1, 0], ALONG), elbowL: [-0.2, -0.3, -1] });
 const standing = (from: number, n: number): Beat[] => Array.from({ length: n }, (_, i): Beat => [from + i * 0.55, under([0.02, -0.03, 0.04, 0, -0.02, 0.05][i % 6], [0.03, -0.04, 0.05, -0.05, 0.02, -0.02][i % 6], { side: [0.04, -0.05, 0.06, -0.06, 0.02, 0][i % 6], hip: [0, 0, [0.02, -0.02, 0.03, -0.03, 0, 0][i % 6]!] })]);
 const steady: Beat[] = [
-  [1.3, { L: hand([0.36, 1.05, -0.12], [0, 1, 0], [1, 0, 0]), nod: 0.2 }], [2, setting()], [2.4, setting()], ...standing(2.9, 11),
+  [1.3, { L: hand([0.36, 1.05, -0.12], [0, 1, 0], ALONG), nod: 0.2 }], [2, setting()], [2.4, setting()], ...standing(2.9, 11),
   // Look at that!
-  [9, under(0, 0, { look: -0.5, nod: -0.1 })], [9.8, under(0, 0, { look: -0.5, nod: -0.05, tilt: 0.12 })], [10.4, setting()], [10.6, setting()], [11.3, { L: hand([0.36, 1.05, -0.12], [0, 1, 0], [1, 0, 0]), nod: 0.15 }],
+  [9, under(0, 0, { look: -0.5, nod: -0.1 })], [9.8, under(0, 0, { look: -0.5, nod: -0.05, tilt: 0.12 })], [10.4, setting()], [10.6, setting()], [11.3, { L: hand([0.36, 1.05, -0.12], [0, 1, 0], ALONG), nod: 0.15 }],
 ];
 const HOP: Stance = { footL: [0.16, 0.3, 0.02, -0.4], hip: [0, -0.03, 0.05], lean: 0.32, nod: 0.3, R: hand([0.36, 0.78, 0.08], [0.6, -0.7, -0.3]), L: hand([0.34, 0.76, -0.12], [0.6, -0.7, 0.3]) };
 const PICKS: Stance = { hip: [-0.1, -0.24, 0], lean: 0.85, nod: 0.1, footR: [-0.12, 0, 0.03], footL: [0.12, 0, -0.03], L: { p: [0.42, 0.12, -0.3], way: [0.5, -0.35, -0.8], edge: [0.8, 0.2, 0.5], free: true }, elbowL: [-0.3, 0.3, -0.9] };

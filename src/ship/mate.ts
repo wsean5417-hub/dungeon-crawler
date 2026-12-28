@@ -6,9 +6,9 @@ import { Gear, HUNG, type Spot as Put } from '../render/gear';
 import { Pose } from '../render/pose';
 import { realUnit } from '../render/real';
 import { between, blend, fistOf, gone, type Numbers, restOf, type Side, skeletonOf, stand, type Stance } from '../render/rig';
-import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, CARRIED, DROPPED, EASY, type Hands, idles, type Kit, leansAt, leant, longOnes, SEATS, SHOWS, watch } from './acts';
+import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, CARRIED, DROPPED, EASY, fits, type Hands, idles, type Kit, leansAt, leant, longOnes, SEATS, SHOWS, watch } from './acts';
 import { Stride } from './stride';
-import { DECKS, type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, RACK, type Spot, behind, curved, stairsAt, wayTo } from './plan';
+import { DECKS, type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, RACK, type Spot, behind, past, curved, stairsAt, wayTo } from './plan';
 
 /** Tiles a second, just strolling. */
 const STROLL = 1.25;
@@ -20,6 +20,8 @@ const kindsOf = (kit: Kit): Record<Side, Kind> => ({ R: kit.gun, L: kit.melee })
 type Stop = 'strip' | 'dress';
 /** Bent over the shelf of the rack. For the right hand. */
 const STOOPS: Body = [-0.1, 0.24, 0.05, 0.2, 0.15, 0, 0.03];
+/** How far ahead of the body a foot may be, at most, for that. */
+const LEG_BACK = -0.12;
 export class Mate {
   readonly body = new Object3D();
   readonly shadow: Mesh;
@@ -211,7 +213,9 @@ export class Mate {
   /** Beside the seat. */
   private spot(s: Side): Put | null {
     const at = leansAt(this.place0) ? leant(this.place0, kindsOf(this.kit)[s]) : null;
-    return at && { at, elbow: [-0.4, 0.7, 0.6], body: [0, 0.2, 0.06, 0.25, 0.35, 0, 0], over: [0, 0.1, 0.02], whole: true };
+    // Whoever puts down a blade comes from outside and above with the elbow behind them, past the knees and the table.
+    const how: Pick<Put, 'elbow' | 'over'> = s === 'R' ? { elbow: [0, 0.72, 0.12], over: [0, 0.1, 0.08] } : { elbow: [-1, 0, 0.3], over: [0.02, 0.18, -0.2] };
+    return at && { at, ...how, body: [0, 0.2, 0.06, 0.25, 0.35, 0, 0], whole: true };
   }
   private settle(): void {
     this.begin(this.ahead?.act ?? null);
@@ -248,8 +252,11 @@ export class Mate {
   /** Weapons off the back into the hands, down beside the seat, and all the way back. True while they are at it and have to stay as they are. */
   private shift(): boolean {
     const { gear, wants } = this;
-    const seated = !!this.chair && this.sat === 1;
-    const near = !this.stop && lengthOf(this, this.path) < this.speed * 1.3;
+    const seated = !!this.chair && this.sat > 0.75;
+    // Two of them take longer, and should be out before there is a seat right behind. Nothing starts next to the bar.
+    const left = lengthOf(this, this.path) / this.speed;
+    const soon = !past(this.x, this.z) ? 0.5 : wants?.[0] && wants[1] && this.roomy ? 2.2 : 1.3;
+    const near = !this.stop && (left < soon || (left < 2.2 && gear.takes));
     let busy = false;
     for (const [i, s] of SIDES.entries()) {
       if (this.racked[s]) continue;
@@ -261,12 +268,24 @@ export class Mate {
       // Nobody puts away what they need again in a moment, or swings it at a wall behind them.
       if (where === 'slung' && this.path.length && gear.where[s] === 'held' && (wants?.[i] || (this.stop === 'strip' && gear.whole[s]) || (isLong(gear.kinds[s]) && !this.roomy))) where = 'held';
       if (where === 'aside') this.place0 = this.place;
+      if (where === 'held' && gear.where[s] === 'slung' && !this.handy(s)) where = 'slung';
       // Whatever is put down goes with its holder, or that would be in the cushions.
       const done = gear.goal(s, where, this.here, where === 'aside' ? this.spot(s) : null, !!wants?.[i] && this.errand === 'waiting');
       // Nobody gets up or sits down before the hands are free for it.
-      if (!done && (this.chair || wants?.[i]) && !(this.walking && !this.chair)) busy = true;
+      // Once it is nearly where they carry it, the legs begin, and so does the hand while they still settle.
+      if (!done && (this.chair || wants?.[i]) && !(this.walking && !this.chair) && !(where === 'held' && gear.ready(s)) && !(this.sat < 1 && where === 'aside')) busy = true;
     }
     return busy;
+  }
+  /** A dagger comes off the thigh as that leg goes back: while it swings forward, the wrist would have to fold up for it. */
+  private handy(s: Side): boolean {
+    const { gear, steps } = this;
+    if (gear.kinds[s] !== 'dagger' || gear.goes(s) || !this.path.length || steps?.way !== this.path) return true;
+    // Where that foot will be when the hand gets there.
+    const at = steps.at + (this.going * 0.45) / gear.pace;
+    if (at >= steps.plan.long) return true;
+    const [{ x, z, yaw }, foot] = [steps.plan.place(at), steps.plan.feet(at)[1]!];
+    return (foot.x - x) * Math.cos(yaw) - (foot.z - z) * Math.sin(yaw) < LEG_BACK;
   }
   /** Whether there is nothing behind them to swing anything at, here or where they get to meanwhile. */
   private get roomy(): boolean {
@@ -412,8 +431,9 @@ export class Mate {
     const left = lengthOf(this, this.path);
     // Never more steps in a second than legs can do, up to speed in a moment, and slower on the last bit.
     const slope = plan.slope(steps.at);
-    const most = plan.place(steps.at).turns || Math.abs(slope) > 0.2 ? plan.step(steps.at) * (quick ? 4 : 2.5) : Infinity;
-    const want = Math.min(this.speed, most) * Math.min(1, 0.5 + left * 1.3);
+    const round = plan.place(steps.at).turns;
+    const most = round || Math.abs(slope) > 0.2 ? plan.step(steps.at) * (quick ? 4 : 2.5) : Infinity;
+    const want = Math.min(this.speed, most) * Math.min(1, (round ? 0.75 : 0.5) + left * 1.3);
     this.going += (want - this.going) * (1 - Math.exp(-dt * (want < this.going ? 14 : 7)));
     const go = this.going * dt;
     this.steep += (slope - this.steep) * (1 - Math.exp(-dt * 7));
@@ -570,7 +590,7 @@ export class Mate {
     if (!sk || !rig) return;
     const rest = restOf(sk);
     const { gear } = this;
-    const pose = (s: Stance) => stand(sk, rest, s === ARMED ? s : { ...EASY, ...elbows(s), ...s });
+    const pose = (s: Stance) => stand(sk, rest, s === ARMED ? fits(s, this.kit) : { ...EASY, ...elbows(s), ...fits(s, this.kit) });
     const full = [gear.has('R'), gear.has('L')] as const;
     /** With both arms empty, and with them as they are when there is something in them: each arm is somewhere between the two. */
     const arms = (empty: Numbers, held: Numbers) => (full[0] || full[1] ? blend(empty, held, ...full) : empty);
