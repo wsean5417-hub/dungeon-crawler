@@ -42,13 +42,26 @@ for key, title in SECTIONS.items():
         assert note or pick, name
     listed.append(dict(id=key, name=title, sounds=rows))
 
+# Loops go alone, as they are big. The rest of a part travels in packs of at most about 1 MB.
+packed = out / 'page'; packed.mkdir(exist_ok=True)
+def pack(name, files): (packed / name).write_text(json.dumps({f: base64.b64encode((out / f).read_bytes()).decode() for f in files}))
+for part in listed:
+    n, now, size = 0, [], 0
+    for s in part['sounds']:
+        for v in s['versions']:
+            if s['loop']:
+                v['pack'] = v['file'].replace('.mp3', '.json'); pack(v['pack'], [v['file']]); continue
+            if size > 800_000: pack(f"{part['id']}-{n}.json", now); n, now, size = n + 1, [], 0
+            v['pack'] = f"{part['id']}-{n}.json"; now.append(v['file']); size += (out / v['file']).stat().st_size
+    if now: pack(f"{part['id']}-{n}.json", now)
+
 fonts = sounds.parent / 'node_modules/@fontsource/chakra-petch/files'
 face = ''.join(f"@font-face{{font-family:'Chakra Petch';font-weight:{w};font-display:swap;src:url(data:font/woff2;base64,{base64.b64encode((fonts / f'chakra-petch-latin-{w}-normal.woff2').read_bytes()).decode()}) format('woff2')}}" for w in (600, 700))
 css = re.sub(r"@import[^\n]*\n", '', (sounds / 'page.css').read_text())
 credits = ''.join(f"<li>{html.escape(c['title'])}, by {html.escape(c['author'])} ({c['licence']}), <a href=\"{html.escape(c['page'] or '')}\">source</a></li>" for c in sorted(data['credits'].values(), key=lambda c: (c['licence'], c['author'], c['title'])))
 page = (here / 'page.html').read_text()
 for k, v in dict(FONTS=face, CSS=css, DATA=json.dumps(listed, ensure_ascii=False).replace('</', '<\\/'), CREDITS=credits, SCRIPT=(here / 'page.js').read_text()).items(): page = page.replace('/*' + k + '*/', v)
-(out / 'index.html').write_text(page)
+(packed / 'index.html').write_text(page)
 rows = ['# Recordings used', '', 'Every recording behind the versions in this folder. All were trimmed, mixed, repitched or filtered. CC BY 4.0 ones must be credited in the game; CC0 ones need no credit.',
         '', '"Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/) and FoleySet by Sunshiyu Wang and Alexander Lerch are licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).', '',
         'The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra (https://zenodo.org/records/4060432), which as a collection is CC BY 4.0: keep this line.', '',

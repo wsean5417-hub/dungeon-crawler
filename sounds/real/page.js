@@ -16,6 +16,17 @@ function audio() {
 // Squared, because that is closer to how loudness is heard.
 function setVolume() { if (volume) volume.gain.value = (mine.volume / 100) ** 2 * 1.6; }
 function stop(kind) { const p = now[kind]; now[kind] = null; if (p) { p.button.classList.remove('on', 'busy'); p.end?.(); } }
+/** Many small files travel together in packs, so that the page is a few dozen files and not hundreds. */
+const packs = new Map();
+async function fileOf(version) {
+  if (!packs.has(version.pack)) {
+    const got = fetch(version.pack).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+    packs.set(version.pack, got);
+    got.catch(() => packs.delete(version.pack));
+  }
+  const text = (await packs.get(version.pack))[version.file];
+  return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+}
 async function play(sound, version, button) {
   const kind = sound.loop ? 'loop' : 'once';
   audio();
@@ -26,9 +37,7 @@ async function play(sound, version, button) {
   try {
     let data = loaded.get(version.file);
     if (!data) {
-      const r = await fetch(version.file);
-      if (!r.ok) throw new Error(String(r.status));
-      data = await ctx.decodeAudioData(await r.arrayBuffer());
+      data = await ctx.decodeAudioData((await fileOf(version)).buffer);
       loaded.set(version.file, data);
       if (loaded.size > 24) loaded.delete(loaded.keys().next().value);
     }
@@ -42,10 +51,13 @@ async function play(sound, version, button) {
   } catch {
     // Some browsers do not allow the way above. A plain player still works.
     if (now[kind] !== me) return;
-    const plain = new Audio(version.file);
+    let url;
+    try { url = URL.createObjectURL(new Blob([await fileOf(version)], { type: 'audio/mpeg' })); } catch { stop(kind); button.title = 'This did not load. Try again.'; return; }
+    if (now[kind] !== me) return URL.revokeObjectURL(url);
+    const plain = new Audio(url);
     plain.loop = sound.loop; plain.volume = Math.min(1, (mine.volume / 100) ** 2 * 1.6);
     plain.onended = () => { if (now[kind] === me) stop(kind); };
-    me.end = () => plain.pause();
+    me.end = () => { plain.pause(); URL.revokeObjectURL(url); };
     try { await plain.play(); } catch { stop(kind); button.title = 'This did not play. Try again.'; return; }
   }
   button.classList.remove('busy'); button.classList.add('on');
