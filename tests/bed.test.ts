@@ -33,8 +33,11 @@ it('takes everything off before lying down, and puts it all on again before goin
     // Out of the middle of it as well.
     for (let i = 0; i < 100; i++) m.tick(0.05, []);
     void m.send('waiting', only('floor'), quick);
-    for (let i = 0; i < 1200 && m.walking; i++) m.tick(0.05, []);
-    expect([m.walking, m.x, m.gear.belt, m.gear.where.R, m.gear.where.L]).toEqual([false, placeOf('floor').x, 'on', 'slung', 'slung']);
+    // As he goes on from there. What he does once he has arrived may take one of them.
+    for (let i = 0; i < 1200 && m.x < -5.5; i++) m.tick(0.05, []);
+    expect([m.gear.belt, m.gear.where.R, m.gear.where.L]).toEqual(['on', 'slung', 'slung']);
     expect(Math.max(...far())).toBeLessThan(0.45);
+    for (let i = 0; i < 1200 && m.walking; i++) m.tick(0.05, []);
+    expect([m.walking, m.x]).toEqual([false, placeOf('floor').x]);
   }
 });

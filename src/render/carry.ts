@@ -70,7 +70,8 @@ export function smoothly(at: number[], v: number[]): (t: number) => number {
   const d = v.slice(1).map((b, i) => (b - v[i]!) / (at[i + 1]! - at[i]!));
   const m = v.map((_, i) => { const [a, b] = [d[i - 1] ?? 0, d[i] ?? 0]; return a * b > 0 ? (2 * a * b) / (a + b) : 0; });
   return (t) => {
-    const i = Math.max(0, Math.min(v.length - 2, at.findIndex((x) => x > t) - 1));
+    const after = at.findIndex((x) => x > t);
+    const i = after < 0 ? v.length - 2 : Math.max(0, after - 1);
     const h = at[i + 1]! - at[i]!;
     const k = Math.max(0, Math.min(1, (t - at[i]!) / h));
     return v[i]! * (1 + 2 * k) * (1 - k) ** 2 + m[i]! * h * k * (1 - k) ** 2 + v[i + 1]! * k * k * (3 - 2 * k) + m[i + 1]! * h * k * k * (k - 1);
