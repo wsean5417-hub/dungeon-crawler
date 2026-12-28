@@ -287,7 +287,7 @@ Now only the sword does this, and only in two versions (armoured or not). Every 
 
 ## PICKS FROM THE TESTING AREA (the user, 28 December)
 
-Word for word. Where these differ from what stands above, these are newer and win. 131 are still to be picked. Those marked (+) came later the same day.
+Word for word. Where these differ from what stands above, these are newer and win. 122 are still to be picked. Those marked (+) came later the same day.
 
 - Footsteps: none of these (note: Needs to be boots on metal)
 - Sword hits flesh: Wet chop
@@ -374,6 +374,15 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - (+) Commander hurt: Curse under breath
 - (+) Commander at half health: Wounded roar
 - (+) Commander dies: Falls at attention (note: add in an electrical sizzle from his legs)
+- (+) Warden arrives: Three deep tolls
+- (+) Warden bashes with the shield: Wall of iron
+- (+) Warden thrusts or charges: none of these (note: should be more thud like as its a sold punch withh a short groan, similar to the brutes slam)
+- (+) Warden stamps: Ringing shockwave (note: bit more of a thud added)
+- (+) Warden throws the shield: Spinning iron (note: needs to have a sound for when it bounces)
+- (+) Hitting the Warden: Dull thud
+- (+) Warden hurt: Deep huh
+- (+) Warden at half health: none of these
+- (+) Warden dies: none of these (note: similar to brute)
 - Bouncer attacks: Heave you over
 
 Later the same day: "wheres the trooper walking sound, that should be the player walking sound". So "Storm trooper" is the player's step on metal too, and there are no separate footsteps for the player any more.
