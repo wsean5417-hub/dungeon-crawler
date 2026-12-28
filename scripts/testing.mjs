@@ -1,5 +1,6 @@
 // Plays the testing area with real clicks and taps: the showroom, every weapon, and grenades.
 // Run with: npm run playtest:testing [-- screenshot-folder]. Needs Playwright with Chromium.
+// ONLY=desktop,phone-upright picks screens.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
@@ -181,7 +182,9 @@ async function playOn([name, options, kit]) {
   await page.close();
 }
 
-const results = await Promise.allSettled(GAMES.map(playOn));
+const games = GAMES.filter(([name]) => !process.env.ONLY || process.env.ONLY.split(',').includes(name));
+if (!games.length) throw new Error(`No such screen: ${process.env.ONLY}`);
+const results = await Promise.allSettled(games.map(playOn));
 for (const r of results) if (r.status === 'rejected') {
   failed = true;
   console.error(r.reason);

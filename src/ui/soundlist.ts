@@ -5,7 +5,6 @@
  */
 export interface Sound { pack?: string; name: string; loop?: true; settled?: true; versions: [name: string, file: string][] }
 export const SOUNDS: Record<string, Sound> = {
-  'step': { pack: 'you', name: "Footsteps", versions: [["Bare feet on metal", "step-bare-feet-on-metal"], ["Soft pitter patter", "step-soft-pitter-patter"], ["Heavier bare steps", "step-heavier-bare-steps"]] },
   'sword-hit': { pack: 'you', name: "Sword hits flesh", versions: [["Deep slice", "sword-hit-deep-slice"], ["Wet chop", "sword-hit-wet-chop"], ["Quick cut", "sword-hit-quick-cut"]] },
   'sword-hit-trooper': { pack: 'you', name: "Sword hits armour", versions: [["Armour crunch", "sword-hit-trooper-armour-crunch"], ["Blade through metal", "sword-hit-trooper-blade-through-metal"], ["Dented plate", "sword-hit-trooper-dented-plate"]] },
   'gun-shot': { pack: 'you', name: "Handgun and rifle shot", versions: [[".45 pistol", "gun-shot-45-pistol"], ["9mm pistol", "gun-shot-9mm-pistol"], ["9mm indoors", "gun-shot-9mm-indoors"]] },
@@ -24,7 +23,7 @@ export const SOUNDS: Record<string, Sound> = {
   'bite': { pack: 'enemies', name: "Crawler bite", versions: [["Jaws snap shut", "bite-jaws-snap-shut"], ["Wet chomp", "bite-wet-chomp"], ["Insect lunge", "bite-insect-lunge"], ["Tearing bite", "bite-tearing-bite"]] },
   'crawler-hurt': { pack: 'enemies', name: "Crawler hurt", versions: [["Shrill screech", "crawler-hurt-shrill-screech"], ["Angry hiss", "crawler-hurt-angry-hiss"], ["Piggy squeal", "crawler-hurt-piggy-squeal"], ["Shell cracks", "crawler-hurt-shell-cracks"]] },
   'crawler-death': { pack: 'enemies', name: "Crawler dies", versions: [["Big splat", "crawler-death-big-splat"], ["Burst and drip", "crawler-death-burst-and-drip"], ["Squeal then splat", "crawler-death-squeal-then-splat"]] },
-  'trooper-step': { pack: 'enemies', name: "Trooper steps", versions: [["Storm trooper", "trooper-step-storm-trooper"], ["Heavy march", "trooper-step-heavy-march"], ["Plates rattling", "trooper-step-plates-rattling"]] },
+  'trooper-step': { pack: 'enemies', name: "Footsteps, yours and the troopers'", versions: [["Storm trooper", "trooper-step-storm-trooper"], ["Heavy march", "trooper-step-heavy-march"], ["Plates rattling", "trooper-step-plates-rattling"]] },
   'trooper-hurt': { pack: 'enemies', name: "Trooper hurt", versions: [["Oof in a helmet", "trooper-hurt-oof-in-a-helmet"], ["More robotic", "trooper-hurt-more-robotic"], ["Muffled grunt", "trooper-hurt-muffled-grunt"]] },
   'trooper-death': { pack: 'enemies', name: "Trooper dies", versions: [["Cry and collapse", "trooper-death-cry-and-collapse"], ["Long groan", "trooper-death-long-groan"], ["Scream no helmet", "trooper-death-scream-no-helmet"]] },
   'idle-brute': { pack: 'enemies', name: "Brute, unaware", versions: [["Slow heavy mutter", "idle-brute-slow-heavy-mutter"], ["Grunt with every move", "idle-brute-grunt-with-every-move"], ["Big animal breathing", "idle-brute-big-animal-breathing"]] },

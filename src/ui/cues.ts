@@ -46,8 +46,10 @@ export class Score {
   private walk(id: string): string[] {
     const kind = this.kind(id);
     if (kind !== 'player') return there(`${nameOf(kind)}-step`);
-    const own = `${this.scene.look.world}-floor`;
-    return [own in SOUNDS ? own : 'step'];
+    // The tomb has no floor of its own yet, but it is stone as well. On metal it is the same boot as a trooper's.
+    const { world } = this.scene.look;
+    const own = `${world === 'tomb' ? 'castle' : world}-floor`;
+    return [own in SOUNDS ? own : 'trooper-step'];
   }
   /** Something of their own if there is, and else their attack. */
   private does(id: string, what: string, own: Partial<Record<string, string>>): string[] {
