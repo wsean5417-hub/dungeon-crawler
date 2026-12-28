@@ -52,6 +52,28 @@ export interface Listeners {
   phase: (id: string) => void;
 }
 
+/** Bends down for something at their feet, has it in hand at `lowest`, and stands up again. */
+async function stoops(view: View, u: UnitView, lowest: () => void): Promise<void> {
+  const { model } = u;
+  const y = model.position.y;
+  let has = false;
+  try {
+    await view.tween(560, (t) => {
+      const k = t < 0.45 ? t / 0.45 : t < 0.6 ? 1 : (1 - t) / 0.4;
+      const down = k * k * (3 - 2 * k);
+      model.rotation.z = -0.75 * down;
+      model.position.y = y - 0.06 * down;
+      if (t < 0.52 || has) return;
+      has = true;
+      lowest();
+    });
+  } finally {
+    model.rotation.z = 0;
+    model.position.y = y;
+    if (!has) lowest();
+  }
+}
+
 /** Plays a list of events in order. Resolves once the last one has finished. */
 export async function playEvents(view: View, events: GameEvent[], cells: Pickup[], maxHp: Map<string, number>, on: Listeners) {
   let acting = '';
@@ -264,6 +286,20 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         else if (e.facing) face(u, u.body.position.x + e.facing.x, u.body.position.z + e.facing.y);
         if (e.now === 'down' || e.now === 'stir' || e.now === 'rise' || e.now === 'crumble') {
           await rest(view, u, e.now);
+          break;
+        }
+        if (u.kind === 'miner' && e.now === 'dropped') {
+          view.stance(e.id, e.now);
+          // Where it hit them. In the testing area it only falls out of his hand.
+          view.leave(e.id, e.at ?? { x: u.body.position.x - 0.2, y: u.body.position.z - 0.5 });
+          break;
+        }
+        if (u.kind === 'miner' && e.now === 'fetched') {
+          await stoops(view, u, () => {
+            view.leave(e.id, null);
+            view.stance(e.id, e.now);
+            view.floatText(e.id, STANCES.fetched!, '#ffd166');
+          });
           break;
         }
         view.stance(e.id, e.now);
@@ -760,6 +796,8 @@ async function blow(
   if (far) {
     const missile = style === 'throw' ? THROWN[from.kind] : undefined;
     const at = { x: to.body.position.x - 0.5, y: to.body.position.z - 0.5 };
+    // It is the one from his hand that flies.
+    if (missile === 'pickaxe') view.stance(from.id, 'dropped');
     await Promise.all([view.tween(140, lunge), missile ? view.lob(from, at, missile, 0.8) : view.shot(from, at)]);
     if (missile === 'acid') view.effects.splash(at.x, at.y, 'acid');
     await impact(view, hit, maxHp, onHit, from);

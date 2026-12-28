@@ -340,7 +340,7 @@ function miner(turn: Turn): void {
   hit(turn, target, damage, 'throw', inCover(cratesOnly(state), me, target));
   me.armed = false;
   me.dropped = { x: target.x, y: target.y };
-  stance(turn, 'dropped');
+  turn.events.push({ type: 'stance', id: me.id, now: 'dropped', at: me.dropped });
 }
 
 /** Leaps on you from afar, and leaves ice for good, which takes twice the steps to cross. Counter: be gone when it lands, and get off the ice. Up close it swats you across it. */

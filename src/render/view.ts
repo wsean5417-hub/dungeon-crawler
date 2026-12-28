@@ -985,7 +985,7 @@ void main() {
         if (!FOE_KINDS.includes(e.kind)) yield* unitSteps(e.nature);
         else yield* this.meet(e.kind, lookOf(e));
         // Some look different later on, and bosses call others.
-        if (['warden', 'armour', 'mummy', 'statue'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
+        if (['warden', 'armour', 'mummy', 'statue', 'miner'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
         if (isBoss(e.kind)) for (const kind of WORLDS[look.world].kinds) if (FOE_KINDS.includes(kind)) for (let i = 0; i < looksOf(kind); i++) later.push([kind, i]);
       }
       yield* this.set.foresee(this.renderer, look, state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1), state.entry, jobOf(state.puzzle, state.puzzle?.start.crates ?? [], state.floor));
@@ -1069,14 +1069,22 @@ void main() {
   /** Pickaxes that miners have thrown and not fetched yet lie on the floor. */
   setDropped(enemies: Enemy[]): void {
     this.dropped.clear();
-    for (const { dropped } of enemies) {
-      if (!dropped) continue;
+    for (const { id, dropped } of enemies) if (dropped) this.leave(id, dropped);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+  /** The pickaxe of this miner lies there from now on, or nowhere any more. */
+  leave(id: string, at: Vec | null): void {
+    for (const m of [...this.dropped.children]) if (m.name === id) this.dropped.remove(m);
+    if (at) {
       const m = new Mesh(missileShape('pickaxe'), droppedMaterial);
-      m.position.set(dropped.x + 0.5, 0.05, dropped.y + 0.5);
+      m.name = id;
+      m.position.set(at.x + 0.5, 0.05, at.y + 0.5);
       m.rotation.set(Math.PI / 2, 0, 0.6);
       m.castShadow = true;
       this.dropped.add(m);
     }
+    this.renderer.shadowMap.needsUpdate = true;
     this.invalidate();
   }
 

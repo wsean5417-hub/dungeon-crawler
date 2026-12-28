@@ -473,8 +473,8 @@ export type GameEvent =
   | { type: 'charge'; id: string; path: Vec[]; hits: Hit[]; done: boolean }
   /** A wind-up of one of the newer kinds lands on those tiles. `to` is where the enemy ends up, and `floor` and `broken` the whole room's afterwards. */
   | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: Vec[] }; bounces?: Vec[] }
-  /** An enemy looks different from now on. `facing` is always the way it faces now, if it has one. */
-  | { type: 'stance'; id: string; now: Stance; facing?: Vec }
+  /** An enemy looks different from now on. `facing` is always the way it faces now, if it has one. `at` is where something of theirs landed. */
+  | { type: 'stance'; id: string; now: Stance; facing?: Vec; at?: Vec }
   /** Someone is thrown, or pulled, to `to`. `hits` has what it did to them and anyone they landed against. */
   | { type: 'fling'; id: string; target: string; how: 'throw' | 'pull' | 'knock'; to: Vec; hits: Hit[] }
   /** An enemy takes hold of a player, or lets go. */

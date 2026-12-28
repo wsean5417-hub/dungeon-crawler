@@ -90,7 +90,7 @@ const pick = (): Part[] => [
   [taper(V(0.37, 0, 0), V(0.45, 0, 0), 0.034, 0.034, 8), STEEL],
 ];
 /** Still at work, long after the last shift. */
-function miner(bones: boolean): Part[] {
+function miner(bones: boolean, armed = true): Part[] {
   const body = skinAt(1.12, 1.1);
   const roll = dice(bones ? 21 : 4);
   const snow: Stuff = ['#e4edf2', 0.8, 0, 0, 1.2];
@@ -115,7 +115,7 @@ function miner(bones: boolean): Part[] {
       [loft([[0.02, 1.4, 0, 0.12, 0.137], [0.016, 1.45, 0, 0.114, 0.13], [0.008, 1.5, 0, 0.082, 0.092], [0.005, 1.52, 0, 0.02]], { sides: 22, shape: (a) => 1 + 0.02 * Math.cos(a * 2) }), ['#c9961e', 0.4, 0.25, 0, 0.8]],
       [loft([[0.03, 1.398, 0, 0.152, 0.178], [0.03, 1.41, 0, 0.142, 0.166]], { sides: 24, fine: 1, ends: 'flat' }), ['#c9961e', 0.4, 0.25, 0, 0.8]], [loft([[0.08, 1.49, 0, 0.02, 0.02], [-0.02, 1.525, 0, 0.02, 0.014], [-0.1, 1.48, 0, 0.02, 0.014]], { sides: 7 }), ['#a87a14', 0.4, 0.3, 0, 0.6]],
       [taper(V(0.12, 1.455, 0), V(0.185, 1.455, 0), 0.036, 0.045, 14), STEEL], [ball(0.038, 0.18, 1.455, 0, [0.5, 1, 1], 11), glow('#ffe08a', 4)],
-      ...fist(V(0.28, 0.975, -0.27), V(0.4, 1, 0), elbow, cold), ...held(pick(), posed(0.28, 0.975, -0.27, 1.2, 0.15)),
+      ...fist(V(0.28, 0.975, -0.27), V(0.4, 1, 0), elbow, cold), ...(armed ? held(pick(), posed(0.28, 0.975, -0.27, 1.2, 0.15)) : []),
       ...hand(V(0.29, 0.9, 0.245), V(1, 0.15, -0.1), V(0, 0.4, -1), cold, { size: 1.15, curl: 0.6 }));
   } else {
     // Only bones, in a good coat.
@@ -207,6 +207,6 @@ function yeti(old: boolean): Part[] {
 
 export const mine: Record<string, Foe> = {
   burrower: { build: 'bug', bulk: 1.05, looks: [() => burrower(false), () => burrower(true)] },
-  miner: { build: 'person', looks: [() => miner(false), () => miner(true)] },
+  miner: { build: 'person', looks: [() => miner(false), () => miner(true), () => miner(false, false)] },
   yeti: { build: 'brute', bulk: 1.35, looks: [() => yeti(false), () => yeti(true)] },
 };
