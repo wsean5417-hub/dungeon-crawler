@@ -802,17 +802,20 @@
       width: 14px;
       height: 14px;
     }
-    & #target {
-      right: 8px;
-      bottom: calc(8px + var(--safe-b));
-      background: rgb(var(--dark));
-    }
     & .news {
       display: none;
     }
     & #banner {
       font-size: 30px;
       padding-inline: 4%;
+    }
+  }
+  /* Where it lies over the buttons. On anything wider it is beside whoever was pressed, and pinning it here as well would stretch it. */
+  @media (orientation: portrait) and (max-width: 600px) {
+    & #target {
+      right: 8px;
+      bottom: calc(8px + var(--safe-b));
+      background: rgb(var(--dark));
     }
   }
   @media (orientation: portrait) and (max-width: 380px) {

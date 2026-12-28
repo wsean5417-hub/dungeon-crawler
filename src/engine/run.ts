@@ -136,7 +136,7 @@ function shuffled<T>(items: readonly T[], roll: (n: number) => number): T[] {
 /** What each sign means this run, by number. Players have to find out for themselves, so a server must never send this. */
 export const meanings = (seed: number): RoomKind[] => shuffled([...SAFER, ...HARDER], dice(mix(seed, 101)));
 
-/** Who waits at the end. The space station always has one of its own two, and any other world can have anybody. Nobody comes twice until all have been beaten, and never twice in a row if that can be helped. */
+/** Who waits at the end: whoever lives there. A world without a boss of its own yet borrows one, if possible one who has been beaten already but not just now, so that the others are still new when their own world comes. */
 export function bossOf({ seed, world = 'station', bosses = [], extra, room = 0 }: Pick<Run, 'seed' | 'world' | 'bosses' | 'extra'> & { room?: number }): BossKind {
   if (extra) {
     // All of them, before anyone comes back.
@@ -144,11 +144,10 @@ export function bossOf({ seed, world = 'station', bosses = [], extra, room = 0 }
     const pool = BOSSES.map((b) => b.kind).filter((b) => !met.includes(b) && b !== bosses.at(-1));
     return pool[dice(mix(seed, 103 + room * 41))(pool.length)]!;
   }
-  const all: BossKind[] = world === 'station' ? ['queen', 'commander'] : BOSSES.map((b) => b.kind);
-  const fresh = all.filter((b) => !bosses.includes(b));
-  // It is his tomb.
-  if (world === 'tomb' && fresh.includes('warden')) return 'warden';
-  const pool = fresh.length ? fresh : all.filter((b) => b !== bosses.at(-1));
+  const own = BOSSES.find((b) => b.home === world);
+  if (own) return own.kind;
+  const old = BOSSES.map((b) => b.kind).filter((b) => bosses.includes(b) && b !== bosses.at(-1));
+  const pool = old.length ? old : BOSSES.map((b) => b.kind).filter((b) => b !== (bosses.at(-1) ?? 'queen'));
   return pool[dice(mix(seed, 103))(pool.length)]!;
 }
 

@@ -118,7 +118,7 @@ const OWN: Record<string, [name: string, about: string, ...now: Stance[]][]> = {
   beetle: [['Is stunned', 'It rolled into something.', 'dizzy']],
   thug: [['Gets angry', 'His friends are near.', 'angry'], ['Calms down', 'He is on his own.', 'calm']],
   mummy: [['Falls to pieces', 'Its health is gone, but somebody else is still up.', 'down'], ['Gets up again', 'Two turns later, unless you damage the remains.', 'down', 'stir', 'rise'], ['Crumbles', 'Nobody is left to get up for.', 'down', 'crumble']],
-  statue: [['Its eyes light up', 'You stood still for two turns.', 'angry', 'calm']],
+  statue: [['Its eyes light up', 'You hardly moved for two turns.', 'angry', 'calm']],
   commander: [['Reloads', 'The machine is out of shells.', 'reload'], ['Draws his sabre', 'In his second half.', 'draw']],
   warden: [['Shield knocked aside', 'It is worn out.', 'aside', 'ready']],
 };

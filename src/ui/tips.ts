@@ -16,7 +16,7 @@ const TIPS: Tip[] = [
   { fits: (s) => s.barrels.some((b) => b.leaves === 'water') && s.enemies.some((e) => ENEMY[e.kind].weak === 'water'), text: 'Everything in the volcano is weak to water. Burst a water barrel beside it, or shove it into a puddle.' },
   { fits: (s) => s.floor.some((f) => f.kind === 'sand'), text: 'Quicksand is slow to cross, and pulls everyone in it one tile to its middle each turn. Whoever is in the middle takes 2 damage. Scarabs and statues are not affected.' },
   { fits: (s) => s.enemies.some((e) => e.kind === 'mummy'), text: 'A mummy that falls to pieces gets up again. Damage the remains, or finish it with fire or an explosion.' },
-  { fits: (s) => s.enemies.some((e) => e.kind === 'statue'), text: 'A statue comes one tile closer for each tile you walk. Stand still for two turns in a row and it comes anyway.' },
+  { fits: (s) => s.enemies.some((e) => e.kind === 'statue'), text: 'A statue comes one tile closer for every two you walk. Walk less than that for two turns in a row and it comes anyway.' },
   { fits: (s) => s.barrels.length > 0 && s.enemies.some((e) => e.kind === 'trooper'), text: 'Barrels explode when hit, and fuel ones break crates. Troopers will shoot one beside you.' },
   { fits: (s) => s.barrels.length > 0 && s.enemies.every((e) => e.kind !== 'trooper'), text: 'Barrels explode when hit, and fuel ones break crates. Keep a tile away.' },
   { fits: (s) => s.enemies.some((e) => e.kind === 'brute'), text: 'Red tiles are where the brute will hit. Aliens take damage from it too, so lure them in.' },

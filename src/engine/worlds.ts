@@ -16,13 +16,13 @@ export const WORLDS: Record<WorldId, { name: string; kinds: EnemyKind[]; extra?:
 };
 export const WORLD_IDS = Object.keys(WORLDS) as WorldId[];
 
-/** `count` is how many of it make up the fight. */
-export const BOSSES: { kind: BossKind; name: string; count: number }[] = [
-  { kind: 'queen', name: 'Hive Queen', count: 1 },
-  { kind: 'commander', name: 'Commander', count: 1 },
-  { kind: 'warden', name: 'Warden', count: 1 },
-  { kind: 'twin', name: 'The Twins', count: 2 },
-  { kind: 'foreman', name: 'The Foreman', count: 1 },
+/** `count` is how many of it make up the fight, and `home` the one world where it is the boss. */
+export const BOSSES: { kind: BossKind; name: string; count: number; home: WorldId }[] = [
+  { kind: 'queen', name: 'Hive Queen', count: 1, home: 'station' },
+  { kind: 'commander', name: 'Commander', count: 1, home: 'mine' },
+  { kind: 'warden', name: 'Warden', count: 1, home: 'tomb' },
+  { kind: 'twin', name: 'The Twins', count: 2, home: 'castle' },
+  { kind: 'foreman', name: 'The Foreman', count: 1, home: 'volcano' },
 ];
 
 export const isHeavy = (kind: EnemyKind) => ENEMY[kind].heavy === true;
@@ -54,7 +54,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   bouncer: 'Throws you straight across the room. Mind what is behind you.',
   mummy: 'Falls to pieces, and gets up again two turns later unless you damage the remains. Fire and explosions finish it for good. One kind pulls you in with its bandages. Weak to ice.',
   scarabs: 'A swarm that runs over low crates and bites everyone beside it. The fewer are left, the less damage it deals. Weak to ice.',
-  statue: 'Comes one tile closer for every tile you walk. Stand still for two turns and it comes anyway. One kind breaks through crates. Weak to ice.',
+  statue: 'Comes one tile closer for every two you walk. Walk less than that for two turns and it comes anyway. One kind breaks through crates. Weak to ice.',
   queen: 'Dives at you, spits from afar, and lays eggs. Stand on an egg to squash it before it hatches.',
   commander: 'Calls in troops and guns, and shouts orders to whoever is left.',
   warden: 'His shield blocks all damage from the front, and turns slowly. Get round him or shove it aside. An attack that hits nobody leaves him open for a turn.',
