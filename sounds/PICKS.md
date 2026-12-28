@@ -346,7 +346,7 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - Run over: none of these
 - Run won: none of these
 - (+) Trooper, unaware: Bored whistle
-- (+) Dagger swing: Barely a whisper (note: hits)
+- (+) Dagger swing: Barely a whisper
 - (+) Dagger hit: Stab and draw
 - Battle axe swing: Heave and swing
 - Battle axe hit: Cleaver bite
