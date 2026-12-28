@@ -910,8 +910,11 @@ async function act(action: Action) {
           if (h.saved) showBanner('Second wind!', 'Safe until your next turn');
         }
         else if (h.hp <= 0) {
-          visor?.tellNews(newsOf(before, result.events, h.target));
-          orderChip(h.target)?.classList.add('gone');
+          // A mummy in pieces is not dead yet.
+          if (!after.enemies.some((e) => e.id === h.target)) {
+            visor?.tellNews(newsOf(before, result.events, h.target));
+            orderChip(h.target)?.classList.add('gone');
+          }
           if (marked.get(h.target)?.length) mark(h.target, []);
         }
       },
