@@ -98,7 +98,12 @@ export function* building(parts: Piece[]): Steps<BufferGeometry> {
   const index = new (n > 65535 ? Uint32Array : Uint16Array)(parts.reduce((t, p) => t + p.shape.i.length, 0));
   const [paint, v] = [new Color(), V(0, 0, 0)];
   let [at, to] = [0, 0];
-  parts.forEach(({ shape: s, look, bone: where, about: middle }, k) => {
+  let since = 0;
+  for (const [k, { shape: s, look, bone: where, about: middle }] of parts.entries()) {
+    if ((since += s.count) > 1500) {
+      since = 0;
+      yield;
+    }
     paint.set(look.color);
     position.set(s.p, at * 3);
     normal.set(s.n, at * 3);
@@ -114,7 +119,7 @@ export function* building(parts: Piece[]): Steps<BufferGeometry> {
       about.set(typeof middle === 'function' ? middle(v, i).toArray() : middle ? middle.toArray() : soft(v), at * 3);
       if (where) bone.set(typeof where === 'function' ? where(v, i) : where, at * 3);
     }
-  });
+  }
   const g = new BufferGeometry();
   const put = (name: string, a: BufferAttribute) => g.setAttribute(name, a);
   put('position', new BufferAttribute(position, 3));

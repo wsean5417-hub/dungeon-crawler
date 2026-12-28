@@ -323,7 +323,7 @@ const shellOut = (a: number, t: number) => {
 };
 const HEAD = V(0.03, 1.335, 0);
 
-function headParts(d: Dress, fine: number): Piece[] {
+function* headParts(d: Dress, fine: number): Steps<Piece[]> {
   const parts: Piece[] = [];
   const add = (shape: Shape, look: Look) => parts.push(piece(shape, look, [SKULL, 0, 0], HEAD));
   const k = (n: number) => Math.max(1, Math.round(n * fine));
@@ -361,6 +361,8 @@ function headParts(d: Dress, fine: number): Piece[] {
     over(-1.95, -1.15, 0.56, 0.9, painted(d.spare), 0.001, 0.009);
     for (const a of [-1.82, -1.28]) add(stud(shellAt(a, 0.64, 0.009), shellOut(a, 0.64), 0.008, 0.005), STEEL);
   }
+  yield;
+  grain.fine = fine;
   // His number, at the back and on the left where there is room.
   const from = d.helmet === 'cover' ? Math.PI : -0.78;
   if (d.helmet !== 'cover') add(stencil(d.number, 0.034, (x, y) => shellAt(from - x / 0.145, 0.6 - y / 0.19, 0.0004), shellOut(from, 0.6)), painted('#c9c4b2', 0.7));
@@ -373,6 +375,8 @@ function headParts(d: Dress, fine: number): Piece[] {
   add(turned(lamp.clone().add(V(-0.045, 0, 0)), lamp.clone().add(V(0.03, 0, 0)), [[0, 0], [0.0105, 0.02], [0.0105, 0.6], [0.0145, 0.72], [0.0145, 1], [0.012, 0.92]], 10), DARK);
   add(turned(lamp.clone().add(V(0.02, 0, 0)), lamp.clone().add(V(0.029, 0, 0)), [[0.0118, 0], [0.008, 1], [0, 1]], 10), lit('#ffe9c4', 1.3));
 
+  yield;
+  grain.fine = fine;
   // Under it a mask over the whole face, sealed against the helmet by a rubber lip.
   const MASK: Look = { color: '#2d2e2b', rough: 0.62, metal: 0, bump: 0.35, kind: KIND.rubber };
   add(rounds([1.2, 1.222, 1.25, 1.285, 1.32, 1.36, 1.41].map((y) => ({ at: (a: number) => faceAt(a, y), edge: 0 })).reverse(), Math.max(15, k(26))), MASK);
@@ -398,6 +402,8 @@ function headParts(d: Dress, fine: number): Piece[] {
     add(hoop(go(0.0345), o, 0.0365, 0.003, Math.max(10, k(18)), 5), lit(d.light, 0.55));
     if (s > 0) for (const y of [-0.014, 0.014]) { const h = Math.sqrt(0.037 ** 2 - y * y); const side = V(0, 0, 0).crossVectors(o, UP).normalize(); const c = go(0.0365).add(V(0, y, 0)); add(rod(c.clone().addScaledVector(side, -h), c.clone().addScaledVector(side, h), 0.0032, 6), STEEL); }
   }
+  yield;
+  grain.fine = fine;
   // What he breathes through.
   const ahead = V(0.96, -0.28, 0).normalize();
   const mouth = V(0.112, 1.258, 0);
@@ -417,13 +423,15 @@ function headParts(d: Dress, fine: number): Piece[] {
     tin(-1, 0.055, 0.034, painted(d.spare));
     tin(1, 0.018, 0.024, DARK);
   } else for (const s of [1, -1]) tin(s, 0.016, 0.023, STEEL);
+  yield;
+  grain.fine = fine;
   // Straps that hold the mask, below the helmet.
   for (const s of [1, -1]) add(strap(Array.from({ length: 6 }, (_, i) => { const a = s * mix(1.15, 2.7, i / 5); return { p: faceAt(a, mix(1.262, 1.25, i / 5), 0.001), out: V(Math.cos(a), 0, Math.sin(a)) }; }), 0.02, 0.0045), canvas(d.webbing));
   return parts;
 }
 
 /** Everything on the body above the hips, drawn as if he stood straight. */
-function trunkParts(d: Dress, fine: number): Piece[] {
+function* trunkParts(d: Dress, fine: number): Steps<Piece[]> {
   const parts: Piece[] = [];
   const add = (shape: Shape, look: Look, bone: Where = trunkBone) => parts.push(piece(shape, look, bone));
   const k = (n: number) => Math.max(1, Math.round(n * fine));
@@ -433,11 +441,15 @@ function trunkParts(d: Dress, fine: number): Piece[] {
   const vest = canvas(d.vest);
   const sheet = (y0: number, y1: number, a0: number, a1: number, more: number, rest: { nu: number; nv: number; thick: number; bevel?: number; round?: number }) => plating((u, v) => trunk(mix(y0, y1, (v + 1) / 2), mix(a0, a1, (u + 1) / 2), more), { bevel: 0.007, round: 0.28, ...rest, nu: k(rest.nu), nv: k(rest.nv), out: awayAt((y0 + y1) / 2, (a0 + a1) / 2) });
 
+  yield;
+  grain.fine = fine;
   // The carrier: a thick panel in front and one behind, with tapes sewn across them to hang things on.
   add(sheet(0.905, 1.112, -0.94, 0.94, 0.002, { nu: 12, nv: 6, thick: 0.026, bevel: 0.013, round: 0.2 }), vest, onChest);
   add(sheet(0.9, 1.125, Math.PI - 0.96, Math.PI + 0.96, 0.002, { nu: 12, nv: 6, thick: 0.024, bevel: 0.012, round: 0.2 }), vest, onChest);
   const across = (y: number, a0: number, a1: number, more: number, wide: number, thick: number, look: Look, bone: Where = onChest) => add(strap(Array.from({ length: Math.max(5, k(14)) }, (_, i, all = Math.max(5, k(14)) - 1) => { const a = mix(a0, a1, i / all); return { p: trunk(y, a, more), out: awayAt(y, a) }; }), wide, thick), look, bone);
   for (const y of [0.932, 0.966]) across(y, -0.88, 0.88, 0.0275, 0.015, 0.003, web);
+  yield;
+  grain.fine = fine;
   // A hard plate on the chest, bolted through, and half of it replaced.
   add(sheet(0.99, 1.094, -0.72, 0.1, 0.027, { nu: 7, nv: 4, thick: 0.011 }), plate, onChest);
   add(sheet(0.985, 1.09, 0.13, 0.74, 0.0265, { nu: 6, nv: 4, thick: 0.0095, round: 0.18 }), spare, onChest);
@@ -446,12 +458,16 @@ function trunkParts(d: Dress, fine: number): Piece[] {
   // A strip of tape where a crack ran, and his stripes: two bent bars that mean nothing to anybody outside this ship.
   add(sheet(1.028, 1.046, 0.1, 0.6, 0.0365, { nu: 4, nv: 1, thick: 0.002, bevel: 0.002, round: 0 }), TAPE, onChest);
 
+  yield;
+  grain.fine = fine;
   // Four magazines across the belly, and one place that is empty.
   const EMPTY = d.number === '12' ? 2 : d.number === '24' ? 0 : -1;
   [-0.72, -0.25, 0.22, 0.68].forEach((a, i) => {
     if (i === EMPTY) return void add(sheet(0.835, 0.9, a - 0.17, a + 0.17, 0.004, { nu: 2, nv: 1, thick: 0.006 }), web, trunkBone);
     parts.push(...pouch(trunk(0.868, a, 0.003), awayAt(0.868, a), [0.052, 0.086, 0.032], web, i % 2 ? DARK : canvas(d.uniform), onChest, fine));
   });
+  yield;
+  grain.fine = fine;
   // The box that mixes his air, on the breastbone, with a gauge and a light.
   const box = trunk(0.958, 0, 0.032);
   parts.push(...moved([
@@ -462,6 +478,8 @@ function trunkParts(d: Dress, fine: number): Piece[] {
     piece([0, 1].reduce((s, i) => s.add(brick(0.01, 0.01, 0.01, 0.012 + i * 0.017, -0.011, 0.028, 0.002, 0)), new Shape()), but(RUBBER, { color: '#5d2320' }), onChest),
   ], new Matrix4().makeBasis(V(0, 0, -1), UP, V(1, 0, 0)).setPosition(box)));
 
+  yield;
+  grain.fine = fine;
   // Wide straps over the shoulders, padded, with a buckle in front.
   for (const s of [1, -1]) {
     const path = Array.from({ length: Math.max(7, k(13)) }, (_, i, all = Math.max(7, k(13)) - 1) => {
@@ -479,6 +497,8 @@ function trunkParts(d: Dress, fine: number): Piece[] {
     for (const y of [0.925, 0.972]) across(y, s * 0.98, s * 2.16, 0.0135, 0.02, 0.0045, web);
     parts.push(...buckle(trunk(0.948, s * 1.42, 0.017), awayAt(0.948, s * 1.42), V(1, 0, 0), 0.03, 0.028, onChest));
   }
+  yield;
+  grain.fine = fine;
   // A small radio on the left of his chest, with a short aerial.
   const talk = trunk(1.07, -1.02, 0.02);
   parts.push(...moved([
@@ -489,6 +509,8 @@ function trunkParts(d: Dress, fine: number): Piece[] {
     piece(brick(0.008, 0.006, 0.004, -0.004, 0.018, 0.026, 0.001, 0), lit('#8dff6a', 2), onChest),
   ], new Matrix4().makeBasis(UP.clone().cross(awayAt(1.07, -1.02)).normalize(), UP, awayAt(1.07, -1.02)).setPosition(talk)));
 
+  yield;
+  grain.fine = fine;
   // The sealed collar: a ring clamped onto the old jacket, with a skirt of rubber under it.
   add(turned(V(-0.004, 1.12, 0), V(-0.002, 1.172, 0), [[0.142, 0], [0.13, 0.4], [0.113, 0.8], [0.106, 1]], Math.max(15, k(28))), RUBBER, onChest);
   add(turned(V(-0.002, 1.156, 0), V(0, 1.2, 0), [[0.108, 0], [0.12, 0.08], [0.1235, 0.25], [0.1235, 0.62], [0.118, 0.8], [0.108, 1], [0.092, 1]], Math.max(15, k(28))), spare2, onChest);
@@ -498,6 +520,8 @@ function trunkParts(d: Dress, fine: number): Piece[] {
     parts.push(...moved([piece(brick(0.03, 0.013, 0.036, 0, 0.006, 0, 0.004), STEEL, onChest), piece(brick(0.012, 0.008, 0.044, 0, 0.0135, 0, 0.002, 0), DARK, onChest)], onto(V(-0.001, 1.177, 0).addScaledVector(o, 0.1225), o, V(0, 0, 0).crossVectors(UP, o))));
   }
 
+  yield;
+  grain.fine = fine;
   // On his back a number, the tank across the small of it, and what else he carries.
   add(sheet(0.985, 1.1, Math.PI - 0.62, Math.PI + 0.62, 0.0255, { nu: 8, nv: 4, thick: 0.01 }), d.back === 'plain' ? spare : plate, onChest);
   for (const a of [-0.52, 0.52]) for (const y of [1.0, 1.085]) add(stud(trunk(y, Math.PI + a, 0.0345), awayAt(y, Math.PI + a), 0.0068, 0.005), STEEL, onChest);
@@ -512,6 +536,8 @@ function trunkParts(d: Dress, fine: number): Piece[] {
   }
   add(turned(V(X, 0.915, 0.012), V(X, 0.915, 0.034), [[0.0472, 0], [0.0482, 0.1], [0.0482, 0.9], [0.0472, 1]], m), mark, onChest);
   add(turned(V(X, 0.915, -0.03), V(X, 0.915, 0.008), [[0.0472, 0], [0.049, 0.05], [0.0485, 0.5], [0.049, 0.95], [0.0472, 1]], m), TAPE, onChest);
+  yield;
+  grain.fine = fine;
   // A hose from it, under the arm to the box in front.
   add(hose([V(X, 0.915, 0.146), V(X + 0.03, 0.9, 0.186), V(-0.06, 0.888, 0.198), V(0.03, 0.892, 0.19), V(0.098, 0.912, 0.142), V(0.146, 0.94, 0.082), V(0.152, 0.948, 0.05)], (t) => (Math.round(t * k(26)) % 2 ? 0.0098 : 0.0078), 7, k(26)), RUBBER, onChest);
   if (d.back === 'roll') {
@@ -528,6 +554,8 @@ function trunkParts(d: Dress, fine: number): Piece[] {
     add(hose([V(-0.17, 1.135, 0.066), V(-0.182, 1.25, 0.069), V(-0.205, 1.37, 0.072)], (t) => 0.0045 - 0.0025 * t, 5, 5), RUBBER, onChest);
   }
 
+  yield;
+  grain.fine = fine;
   // The belt, and what hangs on it.
   add(strap(Array.from({ length: Math.max(12, k(26)) }, (_, i) => { const a = (i / Math.max(12, k(26))) * Math.PI * 2; return { p: trunk(0.742, a, 0.006), out: awayAt(0.742, a) }; }), 0.05, 0.011, { closed: true }), web, onHips);
   parts.push(...moved([piece(brick(0.056, 0.012, 0.044, 0, 0, 0, 0.006), DARK, onHips), piece(brick(0.02, 0.012, 0.05, 0, 0.003, 0, 0.003, 0), STEEL, onHips)], onto(trunk(0.742, 0, 0.017), V(1, 0, 0), V(0, 0, 1))));
@@ -535,6 +563,8 @@ function trunkParts(d: Dress, fine: number): Piece[] {
   side(-0.95, [0.062, 0.08, 0.038], vest);
   side(-2.05, [0.078, 0.088, 0.044], web);
   side(Math.PI, [0.1, 0.062, 0.036], canvas(d.uniform));
+  yield;
+  grain.fine = fine;
   // A water bottle in its cover, on the right behind the hip.
   const [at, o] = [trunk(0.72, 2.25, 0.012), awayAt(0.72, 2.25)];
   parts.push(...moved([
@@ -544,7 +574,7 @@ function trunkParts(d: Dress, fine: number): Piece[] {
   return parts;
 }
 
-function legParts(s: Side, d: Dress, fine: number): Piece[] {
+function* legParts(s: Side, d: Dress, fine: number): Steps<Piece[]> {
   const m = sign(s);
   const parts: Piece[] = [];
   const k = (n: number) => Math.max(1, Math.round(n * fine));
@@ -557,6 +587,8 @@ function legParts(s: Side, d: Dress, fine: number): Piece[] {
   const front = V(1, 0, 0);
   const odd = d.knee === s;
 
+  yield;
+  grain.fine = fine;
   // A pocket on the outside of the thigh, and tape or a strap round it.
   const r = (t: number) => mix(0.092, 0.073, t);
   const out = V(0.12, 0.02, m).normalize();
@@ -568,6 +600,8 @@ function legParts(s: Side, d: Dress, fine: number): Piece[] {
     parts.push(...buckle(hip.clone().lerp(knee, 0.3).add(V(0.092, 0, 0.012 * m)), front, V(0, 0, 1), 0.026, 0.026, thigh));
   }
 
+  yield;
+  grain.fine = fine;
   // The knee pad: a hard shell on a soft one, and two straps.
   const cap = (more: number, wide: number, tall: number) => (u: number, v: number) => {
     const w = V(1 - 0.3 * (u * u + v * v), v * tall, u * wide).normalize();
@@ -585,6 +619,8 @@ function legParts(s: Side, d: Dress, fine: number): Piece[] {
     for (const t of [0.46, 0.76]) add(tied(knee, low, t, 0.076, 0.02, 0.005, Math.max(9, k(18))), web, shin);
   } else add(tied(knee, low, 0.93, 0.071, 0.02, 0.005, Math.max(9, k(18))), web, shin);
 
+  yield;
+  grain.fine = fine;
   // The boot: tall, laced, with a rounded toe. Drawn with its heel under the ankle, then turned out a little.
   const boot: Field = (x, y, z) => {
     let f = melt(cone(V(-0.034, 0.07, 0), V(0.035, 0.068, 0), 0.052, 0.05)(x, y, z), egg(V(0.09, 0.056, 0.003 * m), 0.078, 0.048, 0.055)(x, y, z), 0.03);
@@ -598,6 +634,8 @@ function legParts(s: Side, d: Dress, fine: number): Piece[] {
   const print = (grow: number): [number, number][] => ([[-0.09, 0], [-0.075, 0.04], [-0.035, 0.05], [0.02, 0.046], [0.07, 0.054], [0.12, 0.052], [0.155, 0.034], [0.168, 0.002], [0.155, -0.032], [0.12, -0.05], [0.07, -0.05], [0.02, -0.044], [-0.035, -0.049], [-0.075, -0.04]] as [number, number][]).map(([x, z]) => [x + Math.sign(x - 0.04) * grow, (z + Math.sign(z) * grow) * -m]);
   const laid = (outline: [number, number][], y: number, tall: number, bevel: number) => cut(outline, tall, bevel, bevel).move(new Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, y + tall / 2, 0));
   footed.push(piece(laid(print(0.004), 0.02, 0.02, 0.004), RUBBER));
+  yield;
+  grain.fine = fine;
   // Under it two steel plates with coils in them, which hold on to a deck, and the clamps that keep them on.
   const part = (from: number, to: number) => { const p = print(0.007); const inside = p.map(([x, z]): [number, number] => [clamp(x, from, to), z]); return inside.filter(([x, z], i) => { const [a, b] = inside[(i + inside.length - 1) % inside.length]!; return Math.hypot(a - x, b - z) > 0.004; }); };
   footed.push(piece(laid(part(-0.2, -0.012), 0, 0.021, 0.004).add(laid(part(0.03, 0.3), 0, 0.021, 0.004)), STEEL));
@@ -619,7 +657,7 @@ function legParts(s: Side, d: Dress, fine: number): Piece[] {
 }
 
 /** How each hand holds what it holds: along the bar, which way the knuckles go, and the middle of it. */
-function armParts(s: Side, limb: Limb, duty: Duty, grip: Matrix4, d: Dress, fine: number): Piece[] {
+function* armParts(s: Side, limb: Limb, duty: Duty, grip: Matrix4, d: Dress, fine: number): Steps<Piece[]> {
   const { from, elbow, to } = limb;
   const m = sign(s);
   const parts: Piece[] = [];
@@ -631,6 +669,8 @@ function armParts(s: Side, limb: Limb, duty: Duty, grip: Matrix4, d: Dress, fine
   const outside = elbow.clone().sub(from.clone().add(to).multiplyScalar(0.5)).add(V(0, 0, 0.12 * m)).normalize();
   const [web, mark] = [canvas(d.webbing), painted(d.mark, 0.6)];
 
+  yield;
+  grain.fine = fine;
   // One shoulder has a plate hung from it, square like a tile, with his stripes on it. The other has only the band.
   const down = elbow.clone().sub(from).normalize();
   const o = V(0, 0.32, m).addScaledVector(down, -V(0, 0.32, m).dot(down)).normalize();
@@ -669,6 +709,8 @@ function armParts(s: Side, limb: Limb, duty: Duty, grip: Matrix4, d: Dress, fine
     add(tied(from, elbow, 0.62, 0.0615, 0.036, 0.004, sides), mark, onUpper);
   }
 
+  yield;
+  grain.fine = fine;
   // A pad on the elbow, on its own straps.
   const f = fore.clone().normalize();
   const w = f.clone().cross(outside).normalize();
@@ -678,6 +720,8 @@ function armParts(s: Side, limb: Limb, duty: Duty, grip: Matrix4, d: Dress, fine
   add(plating(cup(-0.002, 0.95), { nu: k(5), nv: k(5), thick: 0.0095, bevel: 0.006, round: 0.55, out: outside }), canvas('#33342f'), onFore);
   add(plating(cup(0.007, 0.66), { nu: k(5), nv: k(5), thick: 0.0105, bevel: 0.006, round: 0.55, out: outside }), painted(s === d.knee ? d.spare2 : d.plate), onFore);
 
+  yield;
+  grain.fine = fine;
   // Sleeves taped shut over long gloves with a metal ring, so that they hold air.
   const long = fore.length();
   const p = (back: number) => to.clone().addScaledVector(f, -back);
@@ -697,6 +741,8 @@ function armParts(s: Side, limb: Limb, duty: Duty, grip: Matrix4, d: Dress, fine
     ], onto(p(0.088).addScaledVector(face, 0.044), face, f)));
   }
 
+  yield;
+  grain.fine = fine;
   // The hand.
   const onHand: Bound = [ARM[s] + 2, 0, 0];
   const about = new Vector3().setFromMatrixPosition(grip);
@@ -792,11 +838,11 @@ export function* trooper(duty: Duty, which: number, fine = 1): Steps<Piece[]> {
     return hips[2] > 0.02 ? hips : legs;
   };
   const parts: Piece[] = [piece(cloth, { ...canvas(d.uniform), kind: KIND.camo }, bone)];
-  for (const p of trunkParts(d, fine)) parts.push({ ...p, shape: bent.shape(p.shape) });
+  for (const p of yield* trunkParts(d, fine)) parts.push({ ...p, shape: bent.shape(p.shape) });
   yield;
   set();
   const middle = HEAD.clone().applyMatrix4(head);
-  parts.push(...moved(headParts(d, fine), head).map((p) => ({ ...p, about: middle })));
+  parts.push(...moved(yield* headParts(d, fine), head).map((p) => ({ ...p, about: middle })));
   yield;
   set();
   // Between collar and mask everything gives: partly with the chest, partly with the head.
@@ -822,10 +868,10 @@ export function* trooper(duty: Duty, which: number, fine = 1): Steps<Piece[]> {
   yield;
   for (const s of SIDES) {
     set();
-    parts.push(...legParts(s, d, fine));
+    parts.push(...(yield* legParts(s, d, fine)));
     yield;
     set();
-    parts.push(...armParts(s, arms[s], duty, grip, d, fine));
+    parts.push(...(yield* armParts(s, arms[s], duty, grip, d, fine)));
     yield;
   }
   set();

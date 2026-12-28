@@ -71,7 +71,8 @@ export const PLAYER_BUILD: Build = body() === 'new' ? 'hero' : 'person';
 if (body() === 'new') Object.assign(newer, { unit: playerModel, weapon: playerWeapon });
 /** The same for troopers. */
 export const TROOPER_BUILD: Build = body('trooper') === 'new' ? 'hero' : 'person';
-if (body('trooper') === 'new') newer.trooper = trooperSteps;
+// Two of a kind are never one after the other in a room, so that two next to each other in the list count as one.
+if (body('trooper') === 'new') newer.trooper = (duty, number) => trooperSteps(duty, number >> 1);
 
 /** What `Pose.team` has to be for a suit of this colour. */
 export const paintOf = (color: string | number): Color => {

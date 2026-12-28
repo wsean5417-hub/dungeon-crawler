@@ -35,7 +35,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
 import { litOf, trace } from '../engine/puzzle';
 import { doorsOpen } from '../engine/fight';
-import type { Barrel, Crate, Enemy, EnemyKind, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
+import type { Barrel, Crate, Enemy, EnemyKind, FightState, FloorKind, FloorTile, Nature, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
+import { NATURES } from '../engine/scenarios';
 import type { Moves } from './moves/types';
 import { faceOf } from './faces';
 import { Outline } from './outline';
@@ -981,6 +982,7 @@ void main() {
   private foreseeing = 0;
   private *building(rooms: (() => { state: FightState; look: Look } | null)[]): Steps {
     const later: [string, number][] = [];
+    const called: Nature[] = [];
     // Whatever is in every room but not shown in this one, such as what lights up in a puzzle.
     void this.prepare();
     for (const room of rooms) {
@@ -994,6 +996,7 @@ void main() {
         else yield* this.meet(e.kind, lookOf(e));
         // Some look different later on, and bosses call others.
         if (['warden', 'captain', 'armour', 'mummy', 'statue', 'miner'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
+        if (isBoss(e.kind) && WORLDS[look.world].kinds.includes('trooper')) called.push(...NATURES.trooper);
         if (isBoss(e.kind)) for (const kind of WORLDS[look.world].kinds) if (FOE_KINDS.includes(kind)) for (let i = 0; i < looksOf(kind); i++) later.push([kind, i]);
       }
       const cover = coverIn(look);
@@ -1004,6 +1007,7 @@ void main() {
       yield* this.set.foresee(this.renderer, look, state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1), state.entry, jobOf(state.puzzle, state.puzzle?.start.crates ?? [], state.floor));
     }
     for (const [kind, variant] of later) yield* this.meet(kind, variant);
+    for (const nature of called) for (let i = 0; i < 6; i += 2) yield* unitSteps(nature, i);
   }
   /** Gets somebody ready who is not here yet: the model, what draws it, and the picture beside its name. */
   private *meet(kind: string, variant: number): Steps {
