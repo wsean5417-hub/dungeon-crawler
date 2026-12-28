@@ -175,6 +175,16 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    id: 'headliner', name: 'The Headliner', entries: [
+      entry('headliner-beat', 'The floor lights up', 'He counts you in on one turn, and the beat drops on the next.', ['headliner/windup beat', 'headliner/beat'], 'Up goes the finger, and he lands on both feet', bosses.hitsTheBeat),
+      entry('headliner-slap', 'He slaps you away', 'You are next to him while he takes a break.', 'headliner/knock', 'With the foam finger', bosses.biggestFan),
+      entry('headliner-record', 'He throws a record', 'You are far away while he takes a break.', 'headliner/throw', 'Off his own deck, and it comes back', bosses.spinsOne),
+      entry('headliner-die', 'He goes down', 'His health is gone.', 'headliner/die', 'Drops the microphone', hurt.unplugged),
+      entry('speaker-hurt', 'A speaker stack is damaged', 'You attack it.', 'speaker/hurt', 'The upper box jumps', hurt.rattles),
+      entry('speaker-die', 'A speaker stack breaks', 'You smash it, or he goes down.', 'speaker/die', 'The upper box lands on its face', hurt.dropsBox),
+    ],
+  },
+  {
     id: 'captain', name: 'The Captain', entries: [
       entry('captain-anchor', 'He throws the anchor', 'He points it on one turn, and it flies on the next.', ['captain/windup anchor', 'captain/windup salvo', 'captain/anchor', 'captain/yank'], 'Off the end of the boom, and hauled back in', bosses.throwsAnchor),
       entry('captain-guns', 'His ship fires', 'He raises the axe on one turn, and lets it drop on the next.', ['captain/windup broadside', 'captain/broadside'], 'On a wave of his axe', bosses.signals),
@@ -188,9 +198,9 @@ export const GROUPS: Group[] = [
       entry('blocked', 'You block it', 'You were defending, or it did nothing.', 'player/blocked', 'On the forearms', hurt.forearms),
       entry('hurt-people', 'A person is hurt', 'Troopers, pirates, miners, stokers, thugs, knights and mummies.', all('hurt', ...PEOPLE, 'mummy', 'knight', 'armour'), 'Stagger', hurt.stagger),
       entry('hurt-broad', 'A big one is hurt', 'Brutes, yetis, hammerers, cannoneers, bouncers, statues, the Warden, the Foreman and the Captain.', all('hurt', ...BROAD), 'Hardly notices', hurt.hardlyNoticed),
-      entry('hurt-crawling', 'A crawling one is hurt', 'Crawlers, spitters, crabs, diggers, beetles, cinders, the plant and the Hive Queen.', all('hurt', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'), 'Recoils', hurt.recoil),
+      entry('hurt-crawling', 'A crawling one is hurt', 'Crawlers, spitters, crabs, diggers, beetles, cinders, the plant and the Hive Queen.', all('hurt', 'headliner', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'), 'Recoils', hurt.recoil),
       entry('stunned-people', 'A person is stunned', 'You shoved them into something.', all('stunned', 'player', ...PEOPLE, 'mummy', 'knight', 'armour', ...BROAD), 'Down on one knee until it is over', hurt.oneKnee),
-      entry('stunned-crawling', 'A crawling one is stunned', 'You shoved it into something.', all('stunned', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'), 'Wobbles and shakes its head until it is over', hurt.wobble),
+      entry('stunned-crawling', 'A crawling one is stunned', 'You shoved it into something.', all('stunned', 'headliner', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'), 'Wobbles and shakes its head until it is over', hurt.wobble),
     ],
   },
   {

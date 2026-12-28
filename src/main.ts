@@ -1139,6 +1139,7 @@ const PHASES: Record<BossKind, string> = {
   twin: 'The last twin wants revenge',
   foreman: 'The Foreman has lost his temper',
   captain: 'The Captain wants all guns firing',
+  headliner: 'The Headliner turns it up',
 };
 
 function showPhase(id: string) {
@@ -1296,7 +1297,7 @@ function showCondition(s: FightState, id: string) {
   if (!e) return;
   const calm = unaware(s, e);
   if (!e.stunned) view.resume.delete(id);
-  view.setStatus(id, calm ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.burrowed && 'Underground', e.inside && 'Hiding', e.down && (e.down === 1 ? 'Gets up next turn' : 'In pieces'), e.angry && (isBoss(e.kind) ? 'Phase 2' : e.kind === 'statue' ? 'Awake' : 'Angry'), e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), calm);
+  view.setStatus(id, calm ? 'Unaware' : [e.stunned && 'Stunned', e.asleep && 'Asleep', e.exposed && 'Guard down', e.guarded && 'Protected', e.burrowed && 'Underground', e.inside && 'Hiding', e.down && (e.down === 1 ? 'Gets up next turn' : 'In pieces'), e.angry && (isBoss(e.kind) ? 'Phase 2' : e.kind === 'statue' ? 'Awake' : 'Angry'), e.holding && 'Holding on', e.burning && 'On fire'].filter(Boolean).join(', '), calm);
 }
 
 const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.id === id);

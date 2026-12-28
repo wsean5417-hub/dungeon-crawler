@@ -4,7 +4,7 @@ import { MOST } from '../engine/rooms';
 import { NATURES, setUp } from '../engine/scenarios';
 import type { BossKind, EnemyKind, FightState, FloorTile, GunKind, MeleeKind } from '../engine/types';
 import { type Levels, suits, UPGRADE_IDS, UPGRADES } from '../engine/upgrades';
-import { ABOUT as ABOUT_FOE, BOSSES, WORLDS, type WorldId } from '../engine/worlds';
+import { ABOUT as ABOUT_FOE, BOSSES, PARTS, WORLDS, type WorldId } from '../engine/worlds';
 import { type Body, body, wear } from '../render/body/chosen';
 import { looksOf } from '../render/foes';
 import type { Exhibit } from '../render/set';
@@ -100,7 +100,7 @@ const LOW = new Set<EnemyKind>(['crawler', 'spitter', 'crab', 'burrower', 'beetl
 export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]; pins: Pin[] } {
   const { world } = setup.look;
   const crowd = WORLDS[world].kinds.flatMap(each);
-  const bosses = bossesOf(world).flatMap(({ kind }) => each(kind)).slice(0, 6);
+  const bosses = bossesOf(world).flatMap(({ kind }) => [kind, ...(PARTS[kind] ? [PARTS[kind].kind] : [])].flatMap(each)).slice(0, 6);
   const spot = (i: number) => ({ x: (i * 11.4) / (crowd.length + 1) + 0.2, y: ROWS[2]! });
   const everyone = [...crowd.map((kind, i) => ({ kind, ...spot(i + 1) })), ...bosses.map((kind, i) => ({ kind, x: column(i), y: BOSS_ROW }))];
   const state = setUp(

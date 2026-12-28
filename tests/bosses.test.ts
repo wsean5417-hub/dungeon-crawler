@@ -8,7 +8,7 @@ import { ricochet } from '../src/engine/ricochet';
 import { makeTest } from '../src/engine/rooms';
 import { area, rings } from '../src/engine/tricks';
 import type { BossKind, FightState, Vec } from '../src/engine/types';
-import { BOSSES } from '../src/engine/worlds';
+import { BOSSES, isPart, PARTS } from '../src/engine/worlds';
 import { along, rollWay } from '../src/render/stunts';
 import { crate, end, fire, foe, hp, of, ok, put, room, shove, shown, slash, stand } from './arena';
 import { tally } from './steady';
@@ -440,12 +440,10 @@ it('a boss is never out of reach where the game says you are safe', () => {
   }
 });
 
-it('every boss can be beaten by someone sensible, and beats someone who stands still', () => {
-  for (const { kind } of BOSSES) {
-    const start = (seed: number) => makeTest('plain', [], seed, { id: 'p0', name: '' }, { boss: kind });
-    expect(tally(start, 20).won).toBeGreaterThan(0.3);
-    expect(tally(start, 20, { move: false }).won).toBeLessThan(0.7);
-  }
+it.each(BOSSES)('$name can be beaten by someone sensible, and beats someone who stands still', ({ kind }) => {
+  const start = (seed: number) => makeTest('plain', [], seed, { id: 'p0', name: '' }, { boss: kind });
+  expect(tally(start, 20).won).toBeGreaterThan(0.3);
+  expect(tally(start, 20, { move: false }).won).toBeLessThan(0.7);
 }, 60_000);
 
 it('the beetle is drawn rolling over every red tile, bounces and all', () => {
@@ -470,5 +468,85 @@ it('going to and fro round the Warden works once, not twice running', () => {
     if (hp(s) === 20 && !foe(s).windup) idle++;
     else idle = 0;
     expect(idle).toBeLessThan(2);
+  }
+});
+
+describe('the Headliner', () => {
+  const lit = (s: FightState, t: Vec) => foe(s).windup?.some((o) => o.x === t.x && o.y === t.y) ?? false;
+  it('lights up one half of the floor and then the other, starting with yours', () => {
+    const a = end(room([['headliner', 10, 1]])).state;
+    expect(foe(a).trick).toBe('beat');
+    expect(lit(a, { x: 4, y: 4 })).toBe(true);
+    const r = end(a);
+    expect(hp(r.state)).toBe(hp(a) - BOSS.headliner.beat);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++) if (rings({ x, y }, foe(a))) expect(lit(r.state, { x, y })).toBe(!lit(a, { x, y }));
+    // Then he needs a moment.
+    expect(foe(end(r.state).state).windup).toBe(null);
+  });
+  it('plays the same patterns in the same order', () => {
+    let s = room([['headliner', 10, 1]]);
+    const looks: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      s = end(Object.assign(structuredClone(s), { players: s.players.map((p) => ({ ...p, hp: 20, x: 0, y: 0 })) })).state;
+      const has = (x: number, y: number) => lit(s, { x, y });
+      if (foe(s).windup && i % 3 === 0) looks.push(has(0, 1) === has(0, 0) ? 'columns' : has(1, 0) === has(0, 0) ? (has(1, 2) === has(0, 2) ? 'rows' : 'rings') : 'chequers');
+    }
+    expect(looks.slice(0, 3)).toEqual(['rows', 'chequers', 'columns']);
+    expect(looks).toHaveLength(4);
+  });
+  it('always leaves somewhere dark within reach', () => {
+    for (let seed = 1; seed <= 25; seed++) for (const more of [{}, half('headliner')]) {
+      let s = makeTest('plain', [], seed, { id: 'p0', name: 'A' }, { boss: 'headliner' });
+      Object.assign(foe(s), more);
+      for (let i = 0; i < 8; i++) {
+        const [me] = s.players;
+        const steps = distanceField(me!, ground({ ...s, barrels: [] }), me!.stats.move);
+        if (foe(s).windup) expect([...steps].some((n, t) => n <= me!.stats.move && !lit(s, { x: t % GRID_W, y: Math.floor(t / GRID_W) }))).toBe(true);
+        s = end(Object.assign(structuredClone(s), { players: [{ ...me!, hp: 20 }] })).state;
+      }
+    }
+  });
+  it('is protected until the last speaker stack is gone', () => {
+    const s = room([['headliner', 5, 4], ['speaker', 4, 3], ['speaker', 3, 4]]);
+    expect(foe(ok(s, slash()).state).hp).toBe(ENEMY.headliner.hp - 3);
+    let r = ok(put(put(s, 1, { hp: 1 }), 2, { hp: 1 }), slash(1));
+    expect(foe(r.state).guarded).toBe(true);
+    r = ok(r.state, slash(2));
+    expect(of(r.events, 'stance')).toMatchObject([{ id: 'enemy:0', now: 'bare' }]);
+    expect(foe(r.state).guarded).toBeUndefined();
+    Object.assign(r.state.players[0]!, { ap: 2, struck: false });
+    expect(foe(ok(r.state, slash()).state).hp).toBe(ENEMY.headliner.hp - 6);
+  });
+  it('takes his speakers down with him', () => {
+    const r = ok(put(room([['headliner', 5, 4], ['speaker', 9, 3]]), 0, { hp: 1 }), slash());
+    expect(r.state.status).toBe('exploring');
+    expect(of(r.events, 'stance')).toMatchObject([{ id: 'enemy:1', now: 'crumble' }]);
+  });
+  it('slaps you away in his break, and throws records only at those far off', () => {
+    const near = end(room([['headliner', 5, 4]]));
+    expect(near.state.players[0]).toMatchObject({ x: 3, y: 4, hp: 20 - BOSS.headliner.slap });
+    expect(hp(end(room([['headliner', 7, 4]])).state)).toBe(20);
+    expect(hp(end(room([['headliner', 9, 4]])).state)).toBe(20 - BOSS.headliner.record);
+  });
+  it('takes no more breaks once he is badly hurt', () => {
+    let s = put(room([['headliner', 10, 1]]), 0, half('headliner'));
+    for (let i = 0; i < 7; i++) {
+      s = end(Object.assign(structuredClone(s), { players: s.players.map((p) => ({ ...p, hp: 20 })) })).state;
+      expect(foe(s).trick).toBe('beat');
+      expect(foe(s).windup!.length).toBeGreaterThan(55);
+    }
+  });
+});
+
+it('what belongs to a boss is there from the start, for every player one more, and walls nobody in', () => {
+  for (const [boss, part] of Object.entries(PARTS)) for (let seed = 1; seed <= 40; seed++) for (const n of [1, 4]) {
+    const team = Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: 'A' }));
+    const s = makeTest('plain', [], seed, team, { boss: boss as BossKind });
+    const parts = s.enemies.filter((e) => isPart(e.kind));
+    expect(parts.map((e) => e.kind)).toEqual(Array(part.count(n)).fill(part.kind));
+    const walls = cratesOnly(s);
+    for (const p of parts) walls[tileIndex(p.x, p.y)] = 1;
+    const steps = distanceField(s.players[0]!, walls);
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (!walls[tileIndex(x, y)]) expect(steps[tileIndex(x, y)]).toBeLessThan(200);
   }
 });

@@ -55,6 +55,8 @@ type Strike = Extract<GameEvent, { type: 'strike' }>;
 type Trick = Strike['trick'];
 /** The tiles round one, itself last. */
 const round = (x: number, y: number, far = 1): Vec[] => [-far, 0, far].flatMap((dy) => [-far, 0, far].map((dx) => ({ x: x + dx, y: y + dy }))).filter((t) => t.x !== x || t.y !== y);
+/** Every other tile, but for his own. */
+const CHEQUERS: Vec[] = Array.from({ length: 80 }, (_, i) => ({ x: i % 10, y: Math.floor(i / 10) })).filter((t) => (t.x + t.y) % 2 === 0);
 const line = (from: number, to: number, y = 4): Vec[] => Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => ({ x: from + i * Math.sign(to - from || 1), y }));
 /** What it does with those tiles, after it has said so if `ready`. */
 const trick = (what: Trick, tiles: Vec[], { ready = true, to, hits = [hit('me', 5, 6)], more = [], broken }: { ready?: boolean; to?: Vec; broken?: { crates: Crate[]; wrecks: Vec[] }; hits?: Hit[]; more?: GameEvent[] } = {}): GameEvent[] => [
@@ -188,6 +190,9 @@ export const SCENES: Record<string, () => Scene> = {
   ]),
   'captain-guns': () => make({ world: 'pirate', me: { x: 4, y: 4 }, foes: [{ kind: 'captain', x: 7, y: 2 }], crates: [{ x: 3, y: 5 }] }, { x: 7, y: 4 },
     trick('broadside', [...line(9, 0), ...line(9, 4, 5)], { to: { x: 7, y: 2 }, broken: { crates: CRATES, wrecks: [{ x: 3, y: 5 }] } })),
+  'headliner-beat': () => versus('neon', 'headliner', undefined, 7, trick('beat', CHEQUERS, { to: { x: 7, y: 4 } })),
+  'headliner-slap': () => versus('neon', 'headliner', undefined, 5, fling('knock', 3)),
+  'headliner-record': () => versus('neon', 'headliner', undefined, 9, attack('throw')),
   'captain-axe': () => versus('pirate', 'captain', undefined, 5, attack('sword')),
   'captain-round': () => versus('pirate', 'captain', undefined, 5, trick('cleave', round(5, 4), { to: { x: 5, y: 4 } })),
 };

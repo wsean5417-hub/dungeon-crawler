@@ -5,7 +5,7 @@ import { ENEMY } from '../engine/balance';
 import { applyAction } from '../engine/fight';
 import type { Action, Barrel, Crate, Enemy, EnemyKind, GameEvent, GunKind, Hit, MeleeKind, Nature, Pickup, Stance, Vec } from '../engine/types';
 import { NATURES } from '../engine/scenarios';
-import { BOSSES, isBoss, WORLDS, type WorldId } from '../engine/worlds';
+import { BOSSES, isBoss, isPart, PARTS, WORLDS, type WorldId } from '../engine/worlds';
 import { ENTRIES, type Entry, pick, PICK } from '../render/moves/catalog';
 import type { Moves } from '../render/moves/types';
 import { playEvents } from '../render/playback';
@@ -123,7 +123,7 @@ function castOf(star: Star): Bill[] {
   if (!you) rest.push(...(OWN[star.shape] ?? OWN[star.kind] ?? []).map(([name, about, ...now]) => plain(name, about, () => pair(7, stances(...now), { asleep: now[0] === 'wake', burrowed: now[0] === 'surface', inside: now[0] === 'appear' }))));
   if (!you && star.kind === 'crab') rest.push(plain('Turns round', 'It spends its whole turn on that.', () => pair(6, [{ type: 'stance', id, now: 'turn', facing: { x: 0, y: 1 } }], { facing: { x: -1, y: 0 } })));
   if (!you && isBoss(star.kind)) rest.push(plain('Loses its temper', 'Half its health is gone.', () => pair(7, stances('angry'))));
-  if (!you && !isBoss(star.kind)) rest.push(plain('Is shoved', 'You push it away.', () => pair(5, [{ type: 'shove', id: 'me', target: id, to: { x: 6, y: 4 }, hits: [], solid: false, stunned: false }])));
+  if (!you && !isBoss(star.kind) && !isPart(star.kind)) rest.push(plain('Is shoved', 'You push it away.', () => pair(5, [{ type: 'shove', id: 'me', target: id, to: { x: 6, y: 4 }, hits: [], solid: false, stunned: false }])));
   if (you) rest.push(plain('Is thrown', 'A bouncer has got hold of you.', () => {
     const s = SCENES['bouncer']!();
     return s;
@@ -151,6 +151,8 @@ const OWN: Record<string, [name: string, about: string, ...now: Stance[]][]> = {
   mummy: [['Falls to pieces', 'Its health is gone, but somebody else is still up.', 'down'], ['Gets up again', 'Two turns later, unless you damage the remains.', 'down', 'stir', 'rise'], ['Crumbles', 'Nobody is left to get up for.', 'down', 'crumble']],
   statue: [['Its eyes light up', 'You hardly moved for two turns.', 'angry', 'calm']],
   commander: [['Reloads', 'The machine is out of shells.', 'reload'], ['Draws his sabre', 'In his second half.', 'draw']],
+  headliner: [['Loses his protection', 'His last speaker stack is gone.', 'bare']],
+  speaker: [['Falls apart', 'He is gone, and so is the music.', 'crumble']],
   warden: [['Shield knocked aside', 'It is worn out.', 'aside', 'ready']],
 };
 
@@ -189,7 +191,7 @@ function everyone(you: Star): [title: string, who: Player[]][] {
   return [
     ['You', [{ name: 'You', star: you, world: null }]],
     ...(Object.keys(WORLDS) as WorldId[]).map((w): [string, Player[]] => [WORLDS[w].name, WORLDS[w].kinds.flatMap((k) => foesOf(k, w))]),
-    ['Bosses', BOSSES.flatMap(({ kind, home }) => foesOf(kind, home))],
+    ['Bosses', BOSSES.flatMap(({ kind, home }) => [...foesOf(kind, home), ...(PARTS[kind] ? foesOf(PARTS[kind].kind, home) : [])])],
     ['Things', THINGS.map(([thing, name]) => ({ name, star: { what: 'thing', thing, style: 0 }, world: null }))],
   ];
 }

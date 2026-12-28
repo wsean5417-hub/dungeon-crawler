@@ -158,7 +158,7 @@ button:disabled {
 .tag:is(.crawler, .crab, .burrower, .ghost, .beetle, .cinder, .thug, .scarabs) {
   background: #a5e35c;
 }
-.tag:is(.trooper, .pirate, .miner, .knight, .wasp, .stoker, .drone, .mummy) {
+.tag:is(.trooper, .pirate, .miner, .knight, .wasp, .stoker, .drone, .mummy, .speaker) {
   background: #a9c0ec;
 }
 .tag.spitter {
@@ -167,7 +167,7 @@ button:disabled {
 .tag:is(.brute, .cannoneer, .yeti, .armour, .snapper, .hammerer, .bouncer, .statue) {
   background: #f08ab8;
 }
-.tag:is(.queen, .commander, .warden, .twin, .foreman, .captain) {
+.tag:is(.queen, .commander, .warden, .twin, .foreman, .captain, .headliner) {
   background: #ff7a5c;
 }
 .row {

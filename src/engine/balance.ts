@@ -53,6 +53,8 @@ export interface EnemyStats {
   /** Cannot be shoved, and shots do not stop it. */
   heavy?: true;
   boss?: true;
+  /** Belongs to a boss, comes only with that one, and goes when it does. */
+  part?: true;
   /** Never touches the floor, whatever is on it. */
   flies?: true;
   fireproof?: true;
@@ -95,6 +97,8 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   twin: { hp: 25, move: 2, damage: 3, range: 5, weapon: 'fists', heavy: true, boss: true },
   foreman: { hp: 56, move: 2, damage: 6, range: 5, weapon: 'fists', heavy: true, boss: true, fireproof: true },
   captain: { hp: 48, move: 2, damage: 7, range: 6, weapon: 'fists', heavy: true, boss: true },
+  headliner: { hp: 32, move: 3, damage: 6, range: 6, weapon: 'fists', heavy: true, boss: true },
+  speaker: { hp: 8, move: 0, damage: 0, weapon: 'fists', heavy: true, part: true },
 };
 
 /** Damage of a shot fired when ready. More than a normal shot, as the reward for guessing right: it kills a healthy crawler. */

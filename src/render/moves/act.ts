@@ -75,6 +75,15 @@ export function letGo(u: UnitView): void {
   held.delete(u);
   homes.delete(u);
 }
+/** Whoever of the players is closest, for those who should not look at anything else for long. */
+export function nearestTo(view: View, u: UnitView): Vec | undefined {
+  let [found, least] = [undefined as Vec | undefined, Infinity];
+  for (const p of view.units.values()) {
+    const far = p.body.position.distanceTo(u.body.position);
+    if (p.kind === 'player' && far < least) [found, least] = [{ x: p.body.position.x - 0.5, y: p.body.position.z - 0.5 }, far];
+  }
+  return found;
+}
 /** Lets go of a stance that led to nothing, and stands where it belongs again. */
 export function standDown(view: View, u: UnitView): void {
   const home = homes.get(u);

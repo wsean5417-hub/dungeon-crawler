@@ -1,5 +1,6 @@
 /** How the newer enemies' attacks look: what they throw, where they land, and what that stirs up. */
 import type { GameEvent, Hit, Vec } from '../engine/types';
+import { old as beat } from './disco';
 import { old } from './haul';
 import type { Missile, UnitView, View } from './view';
 
@@ -103,6 +104,7 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
   const u = view.units.get(e.id);
   if (!u || !e.tiles.length) return;
   if (e.trick === 'anchor' || e.trick === 'broadside' || e.trick === 'yank') return old(view, u, e, struck);
+  if (e.trick === 'beat') return beat(view, u, e);
   const { effects } = view;
   const middle = e.tiles[0]!;
   const centre = middleOf(e.tiles);

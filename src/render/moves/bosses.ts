@@ -3,8 +3,9 @@ import { Vector3 } from 'three';
 import type { Vec } from '../../engine/types';
 import { type Pose4, skeletonOf } from '../rig';
 import type { UnitView } from '../view';
-import { act, sternOf, comesRound, faceTo, facing, farTo, handOf, type Key, mouthOf, strike, tipOf } from './act';
+import { act, sternOf, comesRound, faceTo, facing, farTo, handOf, type Key, mouthOf, nearestTo, strike, tipOf } from './act';
 import { does, dustAt, dustOn, goes, spits, stretch, waits, wounds } from './foes';
+import { drops, spins } from '../disco';
 import { castAnchor, tearsFree, volley } from '../haul';
 import { bodyOf, shoot } from './hits';
 import { goesLimp } from './hurt';
@@ -493,7 +494,16 @@ const throwsAnchor = {
 };
 /** Up goes the axe, and out there they are waiting for it to come down. */
 const signals = {
-  'windup broadside': readies([{ at: 3, hip: [0, -0.08, 0], lean: 0.1, twist: 0.1, L: LOW_AXE, footL: [0.1, 0, 0], footR: [-0.06, 0, 0.02] }, { at: 6, hip: [0, 0, 0], lean: -0.1, twist: -0.15, nod: -0.05, L: HIGH_AXE, elbowL: [0, 0, -1], ease: 'out' }, { at: 7, L: { ...HIGH_AXE, p: [0.12, 1.28, -0.46] } }, { at: 9, L: HIGH_AXE }]),
+  // A look at his ship and a wave with the axe, and then he has eyes for nobody but you again.
+  'windup broadside': (async (a) => {
+    const { view, u } = a;
+    await comesRound(view, u, a.to, 4);
+    await act(view, u, [
+      { at: 3, hip: [0, -0.04, 0], lean: -0.06, twist: 0, nod: -0.05, L: HIGH_AXE, elbowL: [0, 0, -1], ease: 'out' },
+      { at: 5, side: 0.06, L: { ...HIGH_AXE, p: [0.12, 1.24, -0.6] } }, { at: 7, side: -0.04, L: { ...HIGH_AXE, p: [0.12, 1.3, -0.38] } }, { at: 9, side: 0, L: HIGH_AXE },
+    ], { keep: true });
+    await readies([{ at: 3, L: { ...HIGH_AXE, p: [0.12, 1.28, -0.46] } }, { at: 4, L: HIGH_AXE }])({ ...a, to: nearestTo(view, u) ?? a.to });
+  }) as Move,
   broadside: (async (a) => {
     const { view, u, tiles, hits, broken } = a;
     let fired: Promise<unknown> | undefined;
@@ -563,7 +573,53 @@ const machineTopples: Move = async (a) => {
   ], { keep: true, on: { 1: spark(1), 4: spark(1), 8: spark(1), 14: () => { spark(2)(); void view.shake(1.6); dustAt(a, 0.8); } } });
 };
 
+// The Headliner, who has two arms for the music and two for himself.
+
+/** The finger comes down from up there and points at you, or gets ready to. */
+const FINGER = { up: { armL: [0, 0.15], foreL: [0, 0.1, 0], outL: 0.25 }, back: { armL: [0, 0.7], foreL: [0, 0.4, 0], outL: 0.1 }, at: { armL: [0.35, -1.35], foreL: [0, -0.15, 0], outL: 0 } } satisfies Record<string, Pose4>;
+const hitsTheBeat = {
+  // Counts you in: down on one leg, down on the other, and up goes the finger.
+  'windup beat': readies([
+    { at: 2, b: { at: [0, -0.07, 0.03], roll: 0.09, armL: [0, -0.5], foreL: [0, -0.2, 0], armR: [0.05, 0.05], footL: [0, 0.07, 0] }, ease: 'out' },
+    { at: 4, b: { at: [0, -0.07, -0.03], roll: -0.09, armL: [0, 0.1], foreL: [0, 0, 0], footL: [0, 0, 0], footR: [0, 0.07, 0] } },
+    { at: 6, b: { at: [-0.05, 0.02, 0], roll: 0.03, tip: -0.1, ...FINGER.up, armR: [0.1, 0.12], footR: [0, 0, 0] }, ease: 'out' },
+    { at: 7, b: { at: [-0.05, -0.02, 0] } }, { at: 9 },
+  ]),
+  beat: (async (a) => {
+    const { view, u } = a;
+    let landing: Promise<unknown> | undefined;
+    await act(view, u, [
+      { at: 1, b: { at: [0, -0.13, 0], tip: 0.05, roll: 0, ...FINGER.back } },
+      { at: 3, up: 0.3, b: { at: [0, 0.03, 0], tip: -0.12, footR: [-0.05, 0.05, 0.05], footL: [-0.05, 0.05, -0.05] }, ease: 'out' },
+      // Everything lands at once.
+      { at: 5, up: 0, b: { at: [0, -0.15, 0], tip: 0.14, ...FINGER.at, armR: [0, -0.1], footR: [0, 0, 0.05], footL: [0, 0, -0.05] }, ease: 'in' },
+      { at: 6, b: { at: [0, -0.11, 0] } }, { at: 8, b: { at: [0, -0.06, 0], tip: 0.06 } }, { at: 13, rest: true },
+    ], { on: { 5: () => { void drops(view, a.tiles); void view.shake(1); dustAt(a, 0.5); wounds(a, 0.8, 0.8); landing = a.land(); } } });
+    await landing;
+  }) as Move,
+};
+const biggestFan: Move = (a) => does(a, [
+  { at: 3, b: { at: [-0.05, -0.06, 0], turn: -0.5, tip: -0.03, armL: [-0.5, 0.4], foreL: [0, 0.2, 0], outL: 0.1 }, ease: 'out' }, { at: 4 },
+  { at: 6, go: 0.12, b: { at: [0.1, -0.08, 0], turn: 0.45, tip: 0.1, armL: [0.55, -1.35], foreL: [0.2, -0.2, 0], outL: 0, footL: [0.2, 0, 0] }, ease: 'in' },
+  { at: 7, b: { turn: 0.6 } }, { at: 9 }, { at: 14, rest: true },
+], 6, { on: { 6: () => { void a.view.shake(0.8); wounds(a, 0.6, 0.3); } } });
+const spinsOne: Move = async (a) => {
+  const { view, u, target } = a;
+  if (!target) return;
+  await comesRound(view, u, a.to, 3);
+  let away: Promise<unknown> | undefined;
+  let back = false;
+  await act(view, u, [
+    { at: 3, b: { at: [-0.04, -0.07, 0], turn: 0.4, tip: 0.02, armR: [-0.2, 0.2] }, ease: 'out' }, { at: 4 },
+    { at: 5, b: { turn: -0.1, fuse: 1 }, ease: 'line' }, { at: 6, b: { turn: -0.35, at: [0.05, -0.05, 0] }, ease: 'out' },
+  ], { keep: true, on: { 5: () => { away = spins(view, u, target, () => a.land(), () => { back = true; }); } } });
+  while (!back) await act(view, u, [{ at: 1, b: { at: [0.02, -0.05, 0], turn: -0.15 } }], { keep: true });
+  await act(view, u, [{ at: 0, b: { fuse: 0, at: [0, -0.09, 0] } }, { at: 5, rest: true }]);
+  await away;
+};
+
 export const bosses = {
+  hitsTheBeat, biggestFan, spinsOne,
   royalSpit, layOne: layEggs('one'), layQuick: layEggs('quick'), layRing: layEggs('ring'), layFlick: layEggs('flick'), dive, legsGive,
   wholeSide, kneels, conducts, lunge, tantrum, machineTopples, punch, quake, ram, discus, bellyFlop, heaves: partner, roundhouse, hurlsKeg, push, throwsAnchor, signals, chops, wholeTurn,
 };

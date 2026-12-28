@@ -14,7 +14,7 @@ import { crate, end, fire, foe, hp, move, of, ok, put, room, shove, shown, slash
 it('every kind has a home, a nature and a line about it', () => {
   const homes = Object.values(WORLDS).flatMap((w) => w.kinds);
   for (const kind of Object.keys(ENEMY) as EnemyKind[]) {
-    expect(homes.includes(kind)).toBe(!ENEMY[kind].boss);
+    expect(homes.includes(kind)).toBe(!ENEMY[kind].boss && !ENEMY[kind].part);
     expect(ABOUT[kind].length).toBeGreaterThan(20);
     expect(NATURES[kind].length).toBeGreaterThan(0);
   }

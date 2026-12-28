@@ -2,13 +2,13 @@ import { takeTurn } from './ai';
 import { ENEMY } from './balance';
 import { clearFallen, hurt } from './damage';
 import { best, closeIn, flight, hit, inReach, inSight } from './foes';
-import { blockedTiles, cratesOnly, distance, inCover, inRoom, pinched, sees, tileIndex } from './grid';
+import { blockedTiles, cratesOnly, distance, inCover, inRoom, pinched, sees, strikes, tileIndex } from './grid';
 import { flushOut, smash, touchFloor } from './hazards';
 import { makeEnemy } from './scenarios';
 import { ricochet } from './ricochet';
 import { ahead, allTiles, area, calmDown, cross, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, towards, type Turn, walkTo, ways, wound } from './tricks';
 import type { BossKind, Enemy, EnemyKind, FightState, GameEvent, Hit, Player, Vec } from './types';
-import { isBoss, WORLDS } from './worlds';
+import { isBoss, isPart, WORLDS } from './worlds';
 
 /** The bosses. They hunt from the start, change halfway, and never call for help without end. */
 export const BOSS = {
@@ -21,6 +21,7 @@ export const BOSS = {
   twin: { fastball: 7, pincer: 2, rage: 3, rest: 2, run: 2 },
   foreman: { hammer: 8, shoulder: 5, fuse: 2 },
   captain: { anchor: 5, guns: 6 },
+  headliner: { beat: 6, slap: 4, record: 3, far: 5 },
 } as const;
 
 const statsOf = (kind: BossKind) => ({ ...ENEMY[kind], range: ENEMY[kind].range ?? 0 });
@@ -547,14 +548,73 @@ export function tearLoose({ state, me, events }: Turn): void {
   if (broken) flushOut(state, events);
 }
 
+// ---- The Headliner ----
+
+/** The tiles his song lights up: one half of the floor, or the other. Badly hurt he plays all but one tile in three instead. */
+export const PATTERNS: ((t: Vec, me: Vec) => number)[] = [(t) => t.y, (t) => t.x + t.y, (t) => t.x, (_, me) => rings(_, me)];
+
+/** Has the dance floor light up a turn ahead, first the half somebody stands on and then the other, in the same order of patterns every time. After every two he takes a break to slap whoever is close or throw a record. While any of his speakers stand they protect him. Counter: the dark half is next, so step across and back, and smash the speakers first. Halfway he stops taking breaks, and leaves only every third stripe dark. */
+function headliner(turn: Turn): void {
+  const { state, me } = turn;
+  const { move, range } = statsOf('headliner');
+  const angry = halfway(turn);
+  if (me.windup) {
+    land(turn, BOSS.headliner.beat);
+    if (me.hp <= 0 || !standing(state).length) return;
+  }
+  const solo = playsSolo(me);
+  me.clock = (me.clock ?? 0) + 1;
+  if (solo) {
+    const near = inReach(turn, prey(turn));
+    if (near) fling(turn, near, towards(me, near), 1, BOSS.headliner.slap, 'knock');
+    else {
+      const target = prey(turn);
+      if (distance(me, target) >= BOSS.headliner.far && inSight(turn, target, range)) hit(turn, target, BOSS.headliner.record, 'throw', inCover(cratesOnly(state), me, target));
+      else if (!strolls(turn, target, move)) return;
+    }
+    if (me.stunned || !standing(state).length) return;
+  }
+  const step = me.clock % 3;
+  if (!step && (!strolls(turn, prey(turn), move) || !angry)) return;
+  const target = prey(turn);
+  const shape = PATTERNS[Math.floor(me.clock / 3) % PATTERNS.length]!;
+  const of = angry ? 3 : 2;
+  const at = (t: Vec) => shape(t, me) % of;
+  // First where somebody stands, then what stayed dark.
+  if (step === 1 || me.dark === undefined) me.dark = (at(target) + 1) % of;
+  else me.dark = (me.dark + 1) % of;
+  const crates = cratesOnly(state);
+  const taken = state.enemies.filter((e) => isPart(e.kind));
+  ready(turn, 'beat', allTiles.filter((t, i) => inRoom(state, t.x, t.y) && !crates[i] && !same(t, me) && !has(taken, t) && at(t) !== me.dark));
+}
+/** Comes closer, but rather not along a wall: he is wide. */
+function strolls(turn: Turn, target: Player, move: number): boolean {
+  const { state } = turn;
+  const w = ways(turn, target, move);
+  return walkTo(turn, w, (t, left) => (strikes(w.open, t, target) ? 0 : -left * 10) - (t.x < 1 || t.y < 1 || t.x > state.w - 2 || t.y > state.h - 2 ? 15 : 0));
+}
+/** Whether he is about to use his hands, rather than only his lights. */
+const playsSolo = (me: Enemy) => (me.clock ?? 0) % 3 === 0;
+
 // ---- Hooks ----
 
 export function BOSSES_ACT(): Record<BossKind, (turn: Turn) => void> {
-  return { queen, commander, warden, twin, foreman, captain };
+  return { queen, commander, warden, twin, foreman, captain, headliner };
 }
 
 /** What a boss's fall does to those left. */
 export function bossFallen(state: FightState, me: Enemy, events: GameEvent[]): void {
+  // What belonged to it goes with it.
+  if (isBoss(me.kind)) for (const other of state.enemies) {
+    if (other.hp <= 0 || !isPart(other.kind) || state.enemies.some((e) => e.hp > 0 && isBoss(e.kind))) continue;
+    other.hp = 0;
+    events.push({ type: 'stance', id: other.id, now: 'crumble' });
+  }
+  if (me.kind === 'speaker' && !state.enemies.some((e) => e.hp > 0 && e.kind === 'speaker')) for (const other of state.enemies) {
+    if (!other.guarded || other.hp <= 0) continue;
+    delete other.guarded;
+    stance({ state, me: other, events }, 'bare');
+  }
   if (me.kind !== 'twin') return;
   for (const other of state.enemies) {
     if (other.kind !== 'twin' || other.hp <= 0 || other.angry) continue;
@@ -575,7 +635,7 @@ export function bossReach(me: Enemy, { walk, melee, mark }: Reach): boolean {
   const { move, range = 0 } = ENEMY[me.kind];
   if (!isBoss(me.kind)) return false;
   // His ship reaches every row there is.
-  if (me.kind === 'captain') return mark(() => true), true;
+  if (me.kind === 'captain' || me.kind === 'headliner') return mark(() => true), true;
   if (me.kind === 'warden') {
     melee([me]);
     const from = walk(move);
@@ -605,6 +665,10 @@ export function bossStrikes(me: Enemy, { walk, melee, shot, mark, flown, sees }:
       melee([me]);
     }
   } else if (me.kind === 'warden') mark((t) => rings(me, t) === 1 && (me.wary === true || ahead(me, me.facing!, t)));
-  else if (me.kind === 'twin') melee(walk(move + (angry ? 1 : 0)));
+  else if (me.kind === 'headliner') {
+    if (!playsSolo(me)) return;
+    melee([me]);
+    mark((t) => distance(me, t) >= BOSS.headliner.far && distance(me, t) <= range && sees(me, t));
+  } else if (me.kind === 'twin') melee(walk(move + (angry ? 1 : 0)));
   else melee([me]);
 }

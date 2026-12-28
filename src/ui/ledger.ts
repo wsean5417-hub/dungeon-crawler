@@ -15,6 +15,8 @@ export const KIND_NAMES: Record<EnemyKind, [string, string]> = {
   scarabs: ['Swarm of scarabs', 'Swarms of scarabs'], mummy: ['Mummy', 'Mummies'], statue: ['Statue', 'Statues'],
   queen: ['Hive Queen', 'Hive Queens'], commander: ['Commander', 'Commanders'], warden: ['Warden', 'Wardens'], twin: ['Twin', 'Twins'], foreman: ['Foreman', 'Foremen'],
   captain: ['Captain', 'Captains'],
+  headliner: ['Headliner', 'Headliners'],
+  speaker: ['Speaker stack', 'Speaker stacks'],
 };
 const TOOL_NAMES: Record<(typeof TOOLS)[number], string> = { sword: 'Sword', dagger: 'Dagger', axe: 'Battle axe', handgun: 'Handgun', shotgun: 'Shotgun', grenade: 'Grenades and dynamite', barrel: 'Barrels', shove: 'Shoves', hazard: 'Hazards', other: 'Other enemies' };
 const WAY_NAMES: Record<(typeof WAYS)[number], string> = { melee: 'Melee', projectile: 'Projectiles', explosion: 'Explosions', hazard: 'Hazards', shove: 'Shoves into something', aimed: 'Aimed shots', unaware: 'While they were unaware', friendly: 'By another enemy' };

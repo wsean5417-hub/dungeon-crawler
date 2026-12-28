@@ -6,6 +6,7 @@
  * Off unless something needs it, and then every model and shader is exactly as it was without this file.
  */
 import { Box3, BufferAttribute, BufferGeometry, Color, Matrix4, Quaternion, Vector3 } from 'three';
+import { BACK, PLACES } from './joints';
 
 export const rig = { on: false };
 
@@ -62,6 +63,8 @@ interface Beast {
   jaw?: Vector3;
   /** Claws, scythes, sleeves: whatever is at the front, right and left. `rider` if they are on the head's part. */
   arms?: { R: Vector3; L: Vector3; rider?: Side[] };
+  /** Elbows, for the one whose arms bend. */
+  fore?: { R: Vector3; L: Vector3 };
   feet: Vector3;
   /** Where it bites, or spits, on its head. */
   mouth: Vector3;
@@ -95,9 +98,12 @@ const CLAW = { R: 3, L: 4 };
 const FOOT = { R: 5, L: 6 };
 /** The first of four that come off. */
 const ROTOR = 9;
+const FORE = { R: ROTOR, L: ROTOR + 1 };
+/** What the parts of the Headliner go along with. */
+const ZONES: Record<string, number> = { armR: CLAW.R, foreR: FORE.R, mic: ROTOR + 2, armL: CLAW.L, foreL: FORE.L, disc: TAIL };
 /** Where the fuse of a cinder goes in. */
 const FUSE = new Vector3(0.02, 0.77, 0.02);
-interface Whole { c: Vector3; min: Vector3; max: Vector3; size: Vector3; loose: boolean; limb: Limb | undefined }
+interface Whole { c: Vector3; min: Vector3; max: Vector3; size: Vector3; loose: boolean; limb: Limb | undefined; zone: string | undefined }
 interface Kind extends Omit<Beast, 'tips'> { where: (v: Vector3, part: Whole) => Bound }
 const alone = (bone: number): Bound => [bone, 0, 0];
 const legsOut = (from: number, to: number) => (v: Vector3): Bound => [BODY, FOOT[sideOf(v.z)], smooth(from, to, Math.abs(v.z))];
@@ -163,6 +169,14 @@ const KINDS: Record<string, Kind> = {
       : Math.abs(c.z) > 0.2 && c.y < 1.0 ? [BODY, FOOT[sideOf(c.z)], smooth(0.92, 0.2, v.y)]
       : [BODY, HEAD, v.x > 0.05 ? smooth(1.2, 1.32, v.y) : 0],
   },
+  headliner: {
+    body: PLACES.hips, tail: PLACES.disc, arms: { R: PLACES.R.shoulder, L: PLACES.L.shoulder }, fore: { R: PLACES.R.elbow, L: PLACES.L.elbow }, feet: V(BACK, 1.02, 0.25), mouth: V(0.4 + BACK, 1.6, 0),
+    where: (v, { zone, c }) => zone === 'leg' ? [BODY, FOOT[sideOf(c.z)], smooth(1.0, 0.42, v.y)] : alone(ZONES[zone ?? ''] ?? BODY),
+  },
+  speaker: {
+    body: V(0, 0.02, 0), head: V(0.36, 1.02, 0), feet: V(0, 0, 0), mouth: V(0.4, 1.3, 0),
+    where: (_, { zone }) => alone(zone === 'top' ? HEAD : BODY),
+  },
   commander: {
     body: V(0, 0.92, 0), head: V(0, 1.235, 0), arms: { R: V(-0.01, 1.66, 0.12), L: V(0.05, 0.92, -0.33), rider: ['R'] }, feet: V(0, 0.86, 0.19), mouth: V(0.12, 1.8, 0),
     where: (v, { c, limb, max, size }) =>
@@ -182,7 +196,7 @@ function bindBeast(parts: [BufferGeometry, unknown][], kind: Kind, by: number): 
     const p = g.getAttribute('position') as BufferAttribute;
     const { min, max } = box.setFromBufferAttribute(p).clone();
     const c = min.clone().add(max).multiplyScalar(0.5);
-    const part: Whole = { c, min, max, size: max.clone().sub(min), loose: ((stuff as number[])[4] ?? 0) < 0, limb: g.userData.limb as Limb | undefined };
+    const part: Whole = { c, min, max, size: max.clone().sub(min), loose: ((stuff as number[])[4] ?? 0) < 0, limb: g.userData.limb as Limb | undefined, zone: g.userData.zone as string | undefined };
     const to = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const b = where(v.fromBufferAttribute(p, i), part);
@@ -342,7 +356,7 @@ function cling(parts: [BufferGeometry, unknown][]): void {
   const all = parts.map(([g]) => {
     const bone = g.getAttribute('bone') as BufferAttribute;
     const at = box.setFromBufferAttribute(g.getAttribute('position') as BufferAttribute).clone();
-    return { p: g.getAttribute('position').array, count: bone.count, bone: bone.array, at, long: at.getSize(V(0, 0, 0)).length(), stays: !!(g.userData.limb || g.userData.hose || g.userData.grip) };
+    return { p: g.getAttribute('position').array, count: bone.count, bone: bone.array, at, long: at.getSize(V(0, 0, 0)).length(), stays: !!(g.userData.zone || g.userData.limb || g.userData.hose || g.userData.grip) };
   });
   const near = box.clone();
   const mine = new Uint8Array(64);
@@ -480,6 +494,14 @@ export interface Pose4 {
   L?: P3;
   armR?: [inwards: number, up: number];
   armL?: [inwards: number, up: number];
+  /** Raises the whole arm sideways. */
+  outR?: number;
+  outL?: number;
+  /** Bends an elbow: inwards, up, and sideways. */
+  foreR?: P3;
+  foreL?: P3;
+  /** 1 is with nothing in its hand any more, and no record on its deck if `fuse` is 1 as well. */
+  bare?: number;
   footR?: P3;
   footL?: P3;
   /** Legs up and out, or curled in below. */
@@ -493,8 +515,8 @@ export interface Pose4 {
 }
 const N = 60;
 /** The same for those who are not like a person. The two are told apart by how long they are. */
-const M = 48;
-const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37, fuse: 38, apart: 39, curl: 40 } as const;
+const M = 52;
+const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37, fuse: 38, apart: 39, curl: 40, foreR: 41, foreL: 44, outR: 47, outL: 48, bare: 49 } as const;
 const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46, apart: 50, empty: 51, on: 53, palms: 56 } as const;
 export type Numbers = Float64Array;
 
@@ -1145,6 +1167,7 @@ export class Rig {
     for (const s of ['R', 'L'] as const) {
       const i = BT[s === 'R' ? 'armR' : 'armL'];
       on(CLAW[s], b.arms?.rider?.includes(s) ? all[HEAD]! : body, b.arms?.[s], -n[i]! * sign(s), -n[i + 1]!, three(BT[s]));
+      if (b.fore) this.elbow(b, n, s);
       // Feet do not go along: where they are is said by itself.
       const foot = three(BT[s === 'R' ? 'footR' : 'footL']);
       joint(all[FOOT[s]]!, spare[1]!.set(b.feet.x, b.feet.y, b.feet.z * sign(s)), 0, 0, -n[BT.splay]! * sign(s), foot[0] - n[BT.go]!, foot[1], foot[2] - n[BT.aside]!);
@@ -1279,6 +1302,27 @@ export class Rig {
       };
     }
     return out;
+  }
+
+  /** The rest of an arm that bends, and what is in its hand. */
+  private elbow(b: Beast, n: Numbers, s: Side): void {
+    const { all } = this;
+    const shoulder = b.arms![s];
+    all[CLAW[s]]!.multiply(joint(m1, shoulder, 0, 0, -n[s === 'R' ? BT.outR : BT.outL]! * sign(s)));
+    const i = BT[s === 'R' ? 'foreR' : 'foreL'];
+    all[FORE[s]]!.multiplyMatrices(all[CLAW[s]]!, joint(m1, b.fore![s], -n[i]! * sign(s), -n[i + 1]!, -n[i + 2]! * sign(s)));
+    if (s === 'L') return;
+    all[ROTOR + 2]!.copy(all[FORE.R]!);
+    if (n[BT.bare]! > 0.5) all[ROTOR + 2]!.multiply(m1.makeScale(0, 0, 0).setPosition(b.fore!.R));
+  }
+
+  /** The middle of the Headliner's right-hand record, and his microphone: where it is and which way it points. */
+  platter(sk: Skeleton): Vector3 {
+    return sk.beast!.tail!.clone().applyMatrix4(this.all[TAIL]!).multiplyScalar(sk.by);
+  }
+  mic(sk: Skeleton): { at: Vector3; way: Vector3 } {
+    const m = this.all[FORE.R]!;
+    return { at: PLACES.R.hand.clone().applyMatrix4(m).multiplyScalar(sk.by), way: V(-0.12, 0.12, -1).transformDirection(m) };
   }
 
   /** Where it bites or spits, in the model. */
