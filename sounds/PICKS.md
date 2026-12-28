@@ -287,7 +287,7 @@ Now only the sword does this, and only in two versions (armoured or not). Every 
 
 ## PICKS FROM THE TESTING AREA (the user, 28 December)
 
-Word for word. Where these differ from what stands above, these are newer and win. 156 are still to be picked.
+Word for word. Where these differ from what stands above, these are newer and win. 153 are still to be picked. The three marked (+) came later the same day.
 
 - Footsteps: none of these (note: Needs to be boots on metal)
 - Sword hits flesh: Wet chop
@@ -305,7 +305,9 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - Crawler bite: Wet chomp
 - Crawler hurt: Angry hiss
 - Crawler dies: Big splat
+- (+) Trooper steps: Storm trooper
 - Trooper hurt: none of these
+- (+) Trooper dies: none of these
 - Stunned enemy loses its turn: Ears ringing
 - Hitting a barrel: none of these
 - Fuel barrel explodes: Fireball
@@ -337,6 +339,7 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - Life lost: none of these
 - Run over: none of these
 - Run won: none of these
+- (+) Trooper, unaware: Bored whistle
 - Battle axe swing: Heave and swing
 - Battle axe hit: Cleaver bite
 - Battle axe finishing blow: Through and down
@@ -350,3 +353,5 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - Acid lands: Heavy splat
 - Acid sizzling: Spitting embers
 - Bouncer attacks: Heave you over
+
+Later the same day: "wheres the trooper walking sound, that should be the player walking sound". So "Storm trooper" is the player's step on metal too, and there are no separate footsteps for the player any more.
