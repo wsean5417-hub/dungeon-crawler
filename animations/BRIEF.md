@@ -60,3 +60,4 @@ Rules that follow from it:
 - A raised hand has its elbow below or beside it, not behind.
 - Who sits, sits on something, steps up to it, and has their arms on top of the table.
 - Never let a body walk closer to a post, railing or corner than its arms swing.
+- Nothing appears in a hand from nowhere: it is taken from the thigh, the belt or the back, where it can be seen, and put back there.

@@ -111,8 +111,8 @@ export const PLACES = {
   weapons2: at(-1.05, -1.3, NORTH, 'floor'),
   weapons3: at(-3.05, -1.45, NORTH, 'weapons'),
   weapons4: at(-0.75, -0.75, 2.2, 'floor'),
-  bench: seat(at(0.35, -1.18, NORTH, 'behind'), 0, -1.3, 0.56),
-  bench2: seat(at(1.06, -1.18, NORTH, 'hall', 'below'), 0.7, -1.3, 0.56),
+  bench: seat(at(0.35, -1.09, NORTH, 'behind'), 0, -1.3, 0.56),
+  bench2: seat(at(1.06, -1.09, NORTH, 'hall', 'below'), 0.7, -1.3, 0.56),
   bench3: at(-0.6, -1.3, NORTH, 'floor'),
   bench4: at(1.55, -0.6, 2.2, 'hall'),
   bar: seat(at(-5.05, -0.66, NORTH, 'aisle'), -5.4, -0.73, 0.62),
@@ -123,6 +123,7 @@ export const PLACES = {
   radio2: at(6.35, 1.55, NORTH, 'aft'),
   radio3: at(6.35, 0.05, SOUTH, 'deck'),
   radio4: at(5.55, 1.45, 0.4, 'radio', 'aft'),
+  rail: at(4.32, 0.3, Math.PI, 'deck', 'aft'),
   aft: at(5.1, 1.55, null, 'deck', 'radio'),
   panel: at(6.05, -1.3, NORTH, 'deck'),
   panel2: at(5.35, -1.35, 0.9, 'deck', 'landing'),
@@ -151,6 +152,31 @@ const ways = new Map<PlaceId, Set<PlaceId>>();
 for (const [a, { to }] of Object.entries(PLACES) as [PlaceId, Place][]) for (const b of to as PlaceId[]) for (const [x, y] of [[a, b], [b, a]] as const) (ways.get(x) ?? ways.set(x, new Set()).get(x)!).add(y);
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 export const allWays = (): [PlaceId, PlaceId][] => [...ways].flatMap(([a, to]) => [...to].filter((b) => a < b).map((b): [PlaceId, PlaceId] => [a, b]));
+
+/** Whether somebody can go straight from one to the other without brushing against anything. Stairs are for walking up the middle of. */
+export function direct(a: Spot, b: Spot): boolean {
+  const long = far(a, b);
+  const y = level(a.x, a.z);
+  const room = (x: number, z: number) => {
+    let near = Infinity;
+    for (const [mx, mz, w, d] of Object.values(FURNITURE)) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(x - mx) - w), Math.max(0, Math.abs(z - mz) - d)) - 0.36);
+    for (const [x1, z1, x2, z2] of FENCES) {
+      const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / ((x2 - x1) ** 2 + (z2 - z1) ** 2)));
+      near = Math.min(near, Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t) - 0.42);
+    }
+    return near;
+  };
+  // Closer than that only to what they are standing next to anyway, and never closer still.
+  const [first, last] = [Math.min(0, room(a.x, a.z)), Math.min(0, room(b.x, b.z))];
+  for (let at = 0; at <= long; at += 0.06) {
+    const [x, z] = [a.x + ((b.x - a.x) * at) / long, a.z + ((b.z - a.z) * at) / long];
+    if (stairsAt(x, z) || level(x, z) !== y || room(x, z) < Math.min(at < 0.3 ? first : 0, long - at < 0.3 ? last : 0) - 1e-6) return false;
+  }
+  return true;
+}
+const level = (x: number, _z: number): number => (x < -3.75 ? DECKS.lounge : x >= 3.82 ? DECKS.cockpit : DECKS.armoury);
+/** Everything with a railing on it. */
+const FENCES = [...RAILS.map(([a, b, c, d]) => [a, b, c, d] as const), ...STAIRS.flatMap((s) => [[s.x0, s.z0, s.x1, s.z0], [s.x0, s.z1, s.x1, s.z1]] as const)];
 
 /** The shortest way from where somebody is to one of the places, without the place they are at. */
 export function wayTo(from: Spot, goal: PlaceId): Spot[] {
@@ -182,7 +208,13 @@ export function wayTo(from: Spot, goal: PlaceId): Spot[] {
   const out: Spot[] = [];
   for (let p: PlaceId | undefined = goal; p; p = back.get(p)) out.unshift({ x: placeOf(p).x, z: placeOf(p).z });
   if (out.length > 1 && far(from, out[0]!) < 0.05) out.shift();
-  return out;
+  // Straight across, wherever there is room.
+  const way: Spot[] = [];
+  for (let now = from, i = 0; i < out.length; i++) {
+    for (let j = out.length - 1; j > i; j--) if (direct(now, out[j]!)) { i = j; break; }
+    way.push((now = out[i]!));
+  }
+  return way;
 }
 export const lengthOf = (from: Spot, path: Spot[]): number => path.reduce((sum, p, i) => sum + far(i ? path[i - 1]! : from, p), 0);
 
@@ -197,7 +229,7 @@ const FOR: Record<Exclude<Errand, 'waiting'>, PlaceId[]> = {
   door: ['door', 'door2', 'door3', 'door4'],
   gone: ['airlock'],
 };
-export const IDLE: PlaceId[] = ['sofa', 'crate', 'window', 'admire', 'outside', 'floor', 'hall', 'bar', 'bunk', 'middle', 'weapons', 'bench'];
+export const IDLE: PlaceId[] = ['sofa', 'crate', 'window', 'rail', 'admire', 'outside', 'floor', 'hall', 'bar', 'bunk', 'middle', 'weapons', 'bench'];
 /** Where to go for that: the first place nobody else has. */
 export function placeFor(errand: Errand, taken: ReadonlySet<PlaceId>, dice: () => number, not?: PlaceId): PlaceId {
   if (errand !== 'waiting') return FOR[errand].find((p) => !taken.has(p)) ?? FOR[errand][0]!;

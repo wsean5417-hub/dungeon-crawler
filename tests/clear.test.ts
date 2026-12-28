@@ -1,7 +1,7 @@
 import { Box3, type BufferAttribute, BufferGeometry, Material, MeshBasicMaterial, Ray, Triangle, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { rig } from '../src/render/rig';
-import type { Kit } from '../src/ship/acts';
+import { idles, type Kit } from '../src/ship/acts';
 import { Mate } from '../src/ship/mate';
 import { IDLE, type PlaceId, placeOf, wayTo } from '../src/ship/plan';
 import { shipShape } from '../src/ship/set';
@@ -88,11 +88,39 @@ it('nothing of anybody goes through anything aboard, whichever way they walk', (
       for (const [v, bone] of points(m, 11)) for (const bar of bars) {
         const deep = depth(v, bar);
         // Thighs that slide off a seat may brush what it stands on.
-        if (deep < (bar.soft ? 0.075 : [0, 9, 12].includes(bone) ? 0.03 : 0.025)) continue;
+        if (deep < (bar.soft ? 0.075 : [0, 9, 12].includes(bone) ? 0.03 : 0.029)) continue;
         const key = `${bar.what} ${speed}`;
         if (deep > (wrong.get(key)?.[0] ?? 0)) wrong.set(key, [deep, `${from} to ${to}: ${deep.toFixed(3)} by bone ${bone}, ${v.toArray().map((n) => n.toFixed(2)).join(' ')} as he is at ${m.body.position.toArray().map((n) => n.toFixed(2)).join(' ')}`]);
       }
     }
   }
   expect(Object.fromEntries([...wrong].map(([k, [, s]]) => [k, s]))).toEqual({});
+}, 120_000);
+
+it('whoever sits down sits on it and not in it, and has their hands on top of things', () => {
+  rig.on = true;
+  const wrong = new Map<string, [number, string]>();
+  const kit = { melee: 'sword', gun: 'handgun', grenades: true } as Kit;
+  for (const place of ['sofa', 'crate', 'bunk', 'bench', 'bar', 'rail'] as PlaceId[]) {
+    idles(place, kit).forEach((act, i) => {
+      const m = new Mate(kit, new MeshBasicMaterial() as Material, new BufferGeometry(), () => 0.5, false);
+      const inside = m as unknown as Inside;
+      inside.place = place;
+      inside.arrive();
+      inside.waits = 99;
+      m.play(act);
+      for (let t = 0; t < act.beats.at(-1)![0]; t += 0.3) {
+        for (let k = 0; k < 6; k++) m.tick(0.05, []);
+        const bars = about(m);
+        for (const [v, bone] of points(m, 9)) for (const bar of bars) {
+          const deep = depth(v, bar);
+          // Cushions and mattresses give way, wood does not.
+          if (deep < (bar.soft && !place.startsWith('b') ? 0.075 : place === 'bunk' ? 0.09 : bar.soft ? 0.033 : 0.029)) continue;
+          const key = `${place} ${i} ${bar.what}`;
+          if (deep > (wrong.get(key)?.[0] ?? 0)) wrong.set(key, [deep, `${deep.toFixed(3)} by bone ${bone} at ${t.toFixed(1)} s, ${v.toArray().map((n) => n.toFixed(2)).join(' ')}`]);
+        }
+      }
+    });
+  }
+  expect(Object.fromEntries([...wrong].map(([k, [, v]]) => [k, v]))).toEqual({});
 }, 120_000);

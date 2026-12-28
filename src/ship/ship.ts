@@ -342,8 +342,9 @@ export class Ship {
     this.me.body.visible = this.me.shadow.visible = !inside;
     this.desk.all.visible = inside;
     if (inside) this.tickDesk(dt);
-    const muddled = all.map((m) => m.doing('muddle')).find((t) => t !== null) ?? null;
-    if (muddled !== null) this.armoury.muddle(muddled);
+    const victim = all.find((m) => m.doing('muddle') !== null);
+    const muddled = victim?.doing('muddle') ?? null;
+    if (muddled !== null) this.armoury.muddle(muddled, victim!.prank);
     else if (this.muddled) this.armoury.offer(this.shot === 'armoury' && !this.me.walking);
     this.muddled = muddled !== null;
     const moving = this.armoury.tick(this.clock, dt);
@@ -390,16 +391,16 @@ export class Ship {
     const { middle = 0, size = 1 } = desk.thing.userData as { middle?: number; size?: number };
     const drop = Math.max(0, 1 - desk.shown * 4);
     const busy = desk.lit > 0 ? 1 : 0;
-    // Every now and then it is picked up.
-    const k = this.still || busy ? 0 : Math.max(0, Math.sin(t * 0.55)) ** 6;
+    // Every now and then one hand runs along it. Nothing leaves the bench.
+    const k = this.still || busy ? 0 : Math.max(0, Math.sin(t * 0.55)) ** 4;
     desk.thing.scale.setScalar(size);
-    desk.thing.position.set(middle * size, 0.03 + drop * 0.25 + k * 0.1, 0.02);
-    desk.thing.rotation.z = k * 0.5;
+    desk.thing.position.set(middle * size, 0.03 + drop * 0.25, 0.02);
+    desk.thing.rotation.z = 0;
     const [right, left] = desk.hands as [Mesh, Mesh];
-    right.position.set(0.24 - busy * 0.08 - k * 0.04, 0.035 + k * 0.1 + Math.abs(Math.sin(t * 22)) * 0.02 * busy, 0.14);
-    right.rotation.set(0, 0.35 + Math.sin(t * 1.7) * 0.04 + busy * Math.sin(t * 22) * 0.15, k * 0.3);
-    left.position.set(-0.24 + k * 0.04, 0.035 + k * 0.1, 0.15);
-    left.rotation.set(0, -0.35 + Math.sin(t * 1.3 + 1) * 0.04, -k * 0.3);
+    right.position.set(0.24 - busy * 0.08 - k * 0.09, 0.035 + Math.abs(Math.sin(t * 22)) * 0.02 * busy, 0.14);
+    right.rotation.set(0, 0.35 + Math.sin(t * 1.7) * 0.04 + busy * Math.sin(t * 22) * 0.15 + k * 0.25, 0);
+    left.position.set(-0.24, 0.035, 0.15);
+    left.rotation.set(0, -0.35 + Math.sin(t * 1.3 + 1) * 0.04, 0);
     desk.flash!.intensity = busy ? (0.4 + 0.6 * Math.abs(Math.sin(t * 40))) * 5 * desk.lit : 0;
   }
 

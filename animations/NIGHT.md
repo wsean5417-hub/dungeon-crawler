@@ -260,3 +260,14 @@ The user, 27 December: "And in multiplayer can we give people accolades like "th
 - Everyone gets exactly one, and nobody the same one. Each goes to whoever stands out most from the others, not just to the highest number, so that one good player does not take them all.
 - Ideas: The Killer (most kills), The Bait (attacked most), The Box Pusher, The Wall (most damage stopped by defending), The Ghost (most unaware enemies killed), The Bomber (explosions), The Liability (hurt teammates most), The Medic, The Hoarder (med cells), The Sightseer (most tiles walked), The Philosopher (most turns ended with actions left), The Bowler (shoves into things), Floor Inspector (went down most).
 - Teasing, never mean. How often you got each one goes on the stats page.
+
+## The night of 28 December
+
+In this order, with helpers wherever a job stands on its own. Test link only.
+
+1. **Menus in the ship.** The user: "work on the actual ingame menus, like the upgrade window, settings, friends, etc, they should all match the overall theme and style".
+2. **Upgrades per weapon.** The user: "you select the weapon on the bench, he pulls it out or an arm places it down if its not equipped and then you can see only the upgrades for that item, have an equip or equipped button on there even though they are supposed to equip it at the loadout spot".
+3. **Crates for every world.** "Variations to the crates for all worlds, stay the same sizes but different textures."
+4. **Mock-ups of a 7 for realism.** "we started at a 1 for graphical realism, id say we are now at a 4, would like to see some mock ups for a 7 on the realism scale for everything." A private page of pictures to look at; nothing goes into the game before the user has picked.
+
+**For stage 4:** every player gets a suit of a different colour ("note different colours of suit for the multiplayer mode").

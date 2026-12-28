@@ -4,7 +4,7 @@ import type { P3, Stance } from '../render/rig';
 import type { PlaceId } from './plan';
 
 /** A pose and the second it is reached at. Whatever it leaves out is as in `EASY`. */
-export type Beat = [at: number, stance: Stance];
+export type Beat = [at: number, stance: Stance, /** Straight through, without coming to rest there. */ flows?: true];
 /** Weapons away, arms hanging. */
 export const EASY: Stance = {
   R: { p: [0.07, 0.66, 0.31], way: [0.45, -0.9, 0], edge: [0.9, 0.45, 0] },
@@ -14,7 +14,7 @@ export const EASY: Stance = {
 const hand = (p: P3, way: P3 = [1, 0.1, 0], edge: P3 = [0, 1, 0]) => ({ p, way, edge });
 /** Sitting on something that high. From the middle of the seat, not from where they stood. */
 const sit = (high: number, more: Stance = {}): Stance => ({
-  hip: [0, high - 0.68, 0], lean: 0.08, footR: [0.27, Math.max(0, high - 0.5), 0.03, 0.1], footL: [0.23, Math.max(0, high - 0.5), -0.03, 0.1],
+  hip: [0, high - 0.68, 0], lean: 0.08, footR: [0.27, Math.max(0, high - 0.44), 0.03, 0.1], footL: [0.23, Math.max(0, high - 0.44), -0.03, 0.1],
   R: hand([0.27, 0.76, 0.2], [1, -0.2, 0]), L: hand([0.27, 0.76, -0.2], [1, -0.2, 0]), ...more,
 });
 const HELMET = hand([0.05, 1.42, 0.24], [-0.2, 1, -0.4], [1, 0, 0]);
@@ -32,20 +32,39 @@ const stretch: Beat[] = [
   [4.6, { ...both([0.05, 0.88, 0.42], [-0.8, -0.2, 0.5]), nod: 0.1 }], [5.2, {}],
 ];
 const hips: Beat[] = [[0.6, { R: hand([0.08, 0.86, 0.24], [0.6, -0.3, -0.7]), L: hand([0.08, 0.86, -0.24], [0.6, -0.3, 0.7]), elbowR: [-0.4, 0, 1], elbowL: [-0.4, 0, -1], nod: -0.1 }], [2.4, { R: hand([0.08, 0.86, 0.24], [0.6, -0.3, -0.7]), L: hand([0.08, 0.86, -0.24], [0.6, -0.3, 0.7]), elbowR: [-0.4, 0, 1], elbowL: [-0.4, 0, -1], look: 0.5 }], [4.4, { R: hand([0.08, 0.86, 0.24], [0.6, -0.3, -0.7]), L: hand([0.08, 0.86, -0.24], [0.6, -0.3, 0.7]), elbowR: [-0.4, 0, 1], elbowL: [-0.4, 0, -1], look: -0.4, nod: 0.1 }], [5, {}]];
+/**
+ * Nothing turns up in a hand from nowhere. A handgun hangs at the right thigh, where `mate.ts` shows it, and the hand
+ * goes there for it. Whatever is too long for that is slung on the back, for a hand over the shoulder, and a grenade from the back of the belt.
+ */
+export const HOLSTER: Stance = { R: hand([0.0, 0.64, 0.27], [0.12, -1, 0], [1, 0.12, 0]), elbowR: [-1, 0.1, 0.5] };
+/** Slung beside the tanks, with the handle at the shoulder. */
+export const BACK_R: Stance = { R: hand([-0.24, 1.22, 0.21], [-0.05, -1, 0], [0, 0, 1]), elbowR: [0.5, 0.35, 0.8] };
+export const BACK_L: Stance = { L: hand([-0.24, 1.22, -0.21], [-0.05, -1, 0], [-1, 0.05, 0]), elbowL: [0.5, 0.35, -0.8] };
+const from = (gun: GunKind): Stance => (gun === 'handgun' ? HOLSTER : BACK_R);
+/** Takes it: the hand goes there, closes round it, and has it. The next beat is where it goes with it. */
+const take = (at: number, there: Stance, empty: [R: number, L: number], more: Stance = {}): Beat[] => [[at, { ...more, ...there }], [at + 0.22, { ...more, ...there, empty }]];
+/** And puts it back. It is there from the first of these beats, and gone after the last. */
+const stow = (at: number, there: Stance, empty: [R: number, L: number], more: Stance = {}): Beat[] => [[at, { ...more, ...there, empty }], [at + 0.2, { ...more, ...there }], [at + 0.8, {}]];
 /** Has a good look at the gun, down the sights, and puts it away. */
-const checkGun: Beat[] = [
-  [0.4, { empty: [1, 1], R: hand([0.1, 0.72, 0.26], [0.4, -0.9, 0], [0.9, 0.4, 0]) }], [1, { empty: [0, 1], R: hand([0.32, 0.98, 0.12], [0.85, 0.3, -0.4], [-0.3, 0.95, 0]), nod: 0.3 }],
-  // One side of it and then the other, as far as a wrist goes.
-  [1.9, { empty: [0, 1], R: hand([0.33, 1.02, 0.1], [0.8, 0.35, -0.5], [-0.25, 0.75, -0.55]), nod: 0.32, look: -0.05 }], [2.8, { empty: [0, 1], R: hand([0.34, 1.02, 0.12], [0.85, 0.3, -0.4], [-0.2, 0.8, 0.5]), nod: 0.3, look: 0.1 }], [3.5, { empty: [0, 1], R: hand([0.42, 1.2, 0.08], [1, 0, 0]), nod: 0.08, tilt: 0.1 }],
-  [4.8, { empty: [0, 1], R: hand([0.42, 1.2, 0.08], [1, 0.02, 0.15]), nod: 0.08, tilt: 0.1, twist: 0.2 }], [5.5, { empty: [0, 1], R: hand([0.12, 0.74, 0.27], [0.45, -0.9, 0], [0.9, 0.45, 0]) }], [5.8, {}],
-];
+const checkGun = (gun: GunKind): Beat[] => {
+  const has = { empty: [0, 1] as [number, number] };
+  return [
+    ...take(0.6, from(gun), [0, 1], { nod: 0.15, look: 0.15 }), [1.5, { ...has, R: hand([0.32, 0.98, 0.12], [0.85, 0.3, -0.4], [-0.3, 0.95, 0]), nod: 0.3 }],
+    // One side of it and then the other, as far as a wrist goes.
+    [2.4, { ...has, R: hand([0.33, 1.02, 0.1], [0.8, 0.35, -0.5], [-0.25, 0.75, -0.55]), nod: 0.32, look: -0.05 }], [3.3, { ...has, R: hand([0.34, 1.02, 0.12], [0.85, 0.3, -0.4], [-0.2, 0.8, 0.5]), nod: 0.3, look: 0.1 }], [4, { ...has, R: hand([0.42, 1.2, 0.08], [1, 0, 0]), nod: 0.08, tilt: 0.1 }],
+    [5.3, { ...has, R: hand([0.42, 1.2, 0.08], [1, 0.02, 0.15]), nod: 0.08, tilt: 0.1, twist: 0.2 }], [6, { ...has, R: hand([0.32, 0.98, 0.12], [0.85, 0.3, -0.4], [-0.3, 0.95, 0]), nod: 0.2 }], ...stow(6.9, from(gun), [0, 1], { nod: 0.15, look: 0.15 }),
+  ];
+};
 /** Turns the blade over in the light. */
 const checkBlade: Beat[] = [
-  [0.4, { L: hand([0.12, 0.8, -0.26], [0.3, 0.9, 0]) }], [0.9, { empty: [1, 0], L: hand([0.34, 0.98, -0.18], [0.1, 1, 0.25]), nod: 0.2 }], [2, { empty: [1, 0], L: hand([0.34, 0.98, -0.18], [0.1, 1, 0.3], [0, 0.3, 1]), nod: 0, look: -0.1 }],
-  [3, { empty: [1, 0], L: hand([0.4, 0.98, -0.2], [0.5, 0.5, -0.7]), R: hand([0.36, 1.04, 0.0]), nod: 0.25 }], [4.2, { empty: [1, 0], L: hand([0.4, 0.98, -0.2], [0.5, 0.5, -0.7]), R: hand([0.44, 1.1, -0.12]), nod: 0.25 }], [5, { empty: [1, 0], L: hand([0.12, 0.8, -0.26], [0.3, 0.9, 0]) }], [5.3, {}],
+  ...take(0.6, BACK_L, [1, 0]), [1.4, { empty: [1, 0], L: hand([0.34, 0.98, -0.18], [0.1, 1, 0.25]), nod: 0.2 }], [2.4, { empty: [1, 0], L: hand([0.34, 0.98, -0.18], [0.1, 1, 0.3], [0, 0.3, 1]), nod: 0, look: -0.1 }],
+  [3.4, { empty: [1, 0], L: hand([0.4, 0.98, -0.2], [0.5, 0.5, -0.7]), R: hand([0.36, 1.04, 0.0]), nod: 0.25 }], [4.6, { empty: [1, 0], L: hand([0.4, 0.98, -0.2], [0.5, 0.5, -0.7]), R: hand([0.44, 1.1, -0.12]), nod: 0.25 }], ...stow(5.6, BACK_L, [1, 0]),
 ];
 const shrug: Stance = { R: hand([0.18, 0.98, 0.5], [0.4, 0.5, 0.8]), L: hand([0.18, 0.98, -0.5], [0.4, 0.5, -0.8]), tilt: 0.25, nod: 0.05, up: 0.01 };
 
+/** The back of the belt, where grenades hang. */
+const BELT: Stance = { R: hand([-0.1, 0.72, 0.24], [0.2, -1, 0], [0.9, 0.2, 0]), elbowR: [-1, 0.1, 0.5] };
+const UPRIGHT: P3 = [-0.3, 1, 0];
 const scratch = (k: number): P3 => [0.05 + 0.03 * k, 1.44, 0.23];
 /**
  * What is this, and how did it get here? The first time something new is in their hands, and now and then while they
@@ -54,28 +73,35 @@ const scratch = (k: number): P3 => [0.05 + 0.03 * k, 1.44, 0.23];
 export const PUZZLED: Record<'axe' | 'shotgun' | 'grenade' | 'any', Beat[]> = {
   // Upside down, staring at the wrong end.
   axe: [
-    [0.5, { empty: [1, 0], L: hand([0.34, 1.12, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), nod: 0.1 }], [1.5, { empty: [1, 0], L: hand([0.36, 1.12, -0.08], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), nod: 0.4, tilt: 0.2 }],
-    [2.2, { empty: [1, 0], L: hand([0.36, 1.12, -0.08], [0.55, -0.8, 0.2], [0.5, 0.3, 0.8]), nod: 0.4, tilt: -0.25 }], [2.8, { empty: [1, 0], L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), R: { ...HELMET, p: scratch(0) }, tilt: -0.2 }],
-    [3.1, { empty: [1, 0], L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), R: { ...HELMET, p: scratch(1) }, tilt: -0.2 }], [3.4, { empty: [1, 0], L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), R: { ...HELMET, p: scratch(0) }, tilt: -0.2 }],
-    [4.2, { empty: [1, 0], L: hand([0.34, 0.95, -0.24], [0.2, 0.95, 0]), nod: -0.1 }], [5, { empty: [1, 0], L: hand([0.34, 0.95, -0.24], [0.2, 0.95, 0]), nod: 0.15 }], [5.6, {}],
+    ...take(0.6, BACK_L, [1, 0]),
+    [1.3, { empty: [1, 0], L: hand([0.34, 1.12, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), nod: 0.1 }], [2.3, { empty: [1, 0], L: hand([0.36, 1.12, -0.08], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), nod: 0.4, tilt: 0.2 }],
+    [3, { empty: [1, 0], L: hand([0.36, 1.12, -0.08], [0.55, -0.8, 0.2], [0.5, 0.3, 0.8]), nod: 0.4, tilt: -0.25 }], [3.6, { empty: [1, 0], L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), R: { ...HELMET, p: scratch(0) }, tilt: -0.2 }],
+    [3.9, { empty: [1, 0], L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), R: { ...HELMET, p: scratch(1) }, tilt: -0.2 }], [4.2, { empty: [1, 0], L: hand([0.34, 1.1, -0.1], [0.55, -0.8, 0.2], [0.8, 0.55, 0]), R: { ...HELMET, p: scratch(0) }, tilt: -0.2 }],
+    [5, { empty: [1, 0], L: hand([0.34, 0.95, -0.24], [0.2, 0.95, 0]), nod: -0.1 }], [5.8, { empty: [1, 0], L: hand([0.34, 0.95, -0.24], [0.2, 0.95, 0]), nod: 0.15 }], ...stow(6.7, BACK_L, [1, 0]),
   ],
   // Flat on both palms, held well away.
   shotgun: [
-    [0.5, { empty: [0, 1], R: hand([0.5, 0.96, 0.06], [0, 0, -1]), L: hand([0.5, 0.9, -0.24], [1, 0, 0]), lean: -0.14, nod: 0.05 }], [1.6, { empty: [0, 1], R: hand([0.52, 0.96, 0.06], [0, 0.05, -1]), L: hand([0.52, 0.9, -0.24], [1, 0, 0]), lean: -0.2, look: 0.5, tilt: 0.2 }],
-    [2.6, { empty: [0, 1], R: hand([0.52, 0.96, 0.06], [0, -0.05, -1]), L: hand([0.52, 0.9, -0.24], [1, 0, 0]), lean: -0.16, look: -0.5, tilt: -0.2 }], [3.3, { empty: [0, 1], R: hand([0.4, 1.12, 0.05], [-0.35, 0.3, -0.9]), nod: 0.25 }],
-    [4.1, { empty: [0, 1], R: hand([0.44, 1.05, 0.12], [-0.4, 0.25, -0.88]), lean: -0.18, nod: -0.15 }], [4.8, { empty: [0, 1], R: hand([0.36, 0.95, 0.2], [1, 0.1, 0]), nod: 0.1 }], [5.6, { empty: [0, 1], R: hand([0.36, 0.95, 0.2], [1, 0.1, 0]) }], [6.1, {}],
+    ...take(0.6, BACK_R, [0, 1]),
+    [1.3, { empty: [0, 1], R: hand([0.5, 0.96, 0.06], [0, 0, -1]), L: hand([0.5, 0.9, -0.24], [1, 0, 0]), lean: -0.14, nod: 0.05 }], [2.4, { empty: [0, 1], R: hand([0.52, 0.96, 0.06], [0, 0.05, -1]), L: hand([0.52, 0.9, -0.24], [1, 0, 0]), lean: -0.2, look: 0.5, tilt: 0.2 }],
+    [3.4, { empty: [0, 1], R: hand([0.52, 0.96, 0.06], [0, -0.05, -1]), L: hand([0.52, 0.9, -0.24], [1, 0, 0]), lean: -0.16, look: -0.5, tilt: -0.2 }], [4.1, { empty: [0, 1], R: hand([0.4, 1.12, 0.05], [-0.35, 0.3, -0.9]), nod: 0.25 }],
+    [4.9, { empty: [0, 1], R: hand([0.44, 1.05, 0.12], [-0.4, 0.25, -0.88]), lean: -0.18, nod: -0.15 }], [5.6, { empty: [0, 1], R: hand([0.36, 0.95, 0.2], [1, 0.1, 0]), nod: 0.1 }], [6.4, { empty: [0, 1], R: hand([0.36, 0.95, 0.2], [1, 0.1, 0]) }], ...stow(7.1, BACK_R, [0, 1]),
   ],
-  // Shakes it next to an ear. The grenade itself is put in the hand by whoever plays this.
+  // Takes one off the belt, weighs it, finds that the pin is loose, and very gently puts it back. `mate.ts` shows the grenade itself.
   grenade: [
-    [0.5, { R: hand([0.36, 1.08, 0.16], [0.2, 1, 0]), nod: 0.2 }], [1.4, { R: hand([0.36, 1.1, 0.16], [0.2, 1, 0]), nod: 0.25, tilt: 0.25 }], [1.9, { R: hand([0.1, 1.33, 0.25], [0.2, 1, 0]), tilt: 0.2, look: -0.1 }],
-    [2.05, { R: hand([0.1, 1.27, 0.25], [0.2, 1, 0]), tilt: 0.2 }], [2.2, { R: hand([0.1, 1.35, 0.25], [0.2, 1, 0]), tilt: 0.2 }], [2.35, { R: hand([0.1, 1.27, 0.25], [0.2, 1, 0]), tilt: 0.2 }], [2.5, { R: hand([0.1, 1.33, 0.25], [0.2, 1, 0]), tilt: 0.2 }],
-    [3.3, { R: hand([0.52, 1.0, 0.3], [0.2, 1, 0]), lean: -0.22, look: -0.7 }], [4.3, { R: hand([0.52, 1.0, 0.3], [0.2, 1, 0]), lean: -0.22, look: -0.7, nod: 0.1 }], [5, { R: hand([0.12, 0.76, 0.24], [0.4, -0.9, 0]) }], [5.3, {}],
+    [0.6, { ...BELT, look: 0.3, nod: 0.15 }], [0.85, { ...BELT, look: 0.3, nod: 0.15 }], [1.6, { R: hand([0.36, 1.0, 0.16], [0.6, 0.3, 0], UPRIGHT), nod: 0.28 }],
+    // Up and down in the palm.
+    ...[2.1, 2.7, 3.3].flatMap((t): Beat[] => [[t, { R: hand([0.36, 0.95, 0.16], [0.6, 0.3, 0], UPRIGHT), nod: 0.3 }], [t + 0.3, { R: hand([0.36, 1.03, 0.16], [0.6, 0.3, 0], UPRIGHT), nod: 0.24 }]]),
+    [4, { R: hand([0.36, 0.98, 0.16], [0.6, 0.3, 0], UPRIGHT), nod: 0.36, tilt: 0.2 }], [4.5, { R: hand([0.36, 0.98, 0.16], [0.6, 0.3, 0], UPRIGHT), nod: 0.38, tilt: 0.2 }],
+    // Oh.
+    [4.8, { R: hand([0.52, 1.0, 0.3], [0.8, 0.1, 0.1], UPRIGHT), lean: -0.2, look: -0.6, nod: 0.05 }], [6, { R: hand([0.52, 1.0, 0.3], [0.8, 0.1, 0.1], UPRIGHT), lean: -0.2, look: -0.65, nod: 0.05 }],
+    [7.2, { ...BELT, look: 0.3, nod: 0.2 }], [7.5, { ...BELT, look: 0.3, nod: 0.2 }], [8.2, {}],
   ],
-  // Turns up in the hand, a look about, and quickly behind the back.
+  // What was that behind the back? A look at it, a look about, and quickly behind the back again.
   any: [
-    [0.3, { empty: [1, 0], L: hand([0.38, 0.98, -0.3], [0.35, 0.95, 0]) }], [1.2, { empty: [1, 0], L: hand([0.38, 0.98, -0.3], [0.35, 0.95, 0]), nod: 0.3, look: -0.25 }], [1.9, { ...shrug, empty: [1, 0], L: hand([0.3, 1, -0.45], [0.3, 0.95, -0.2]) }],
-    [2.5, { empty: [1, 0], L: hand([0.38, 0.98, -0.3], [0.35, 0.95, 0]), R: { ...HELMET, p: scratch(0) }, look: 0.8 }], [3.1, { empty: [1, 0], L: hand([0.38, 0.98, -0.3], [0.35, 0.95, 0]), R: { ...HELMET, p: scratch(1) }, look: -0.8 }],
-    [3.6, { empty: [1, 0], L: hand([-0.24, 0.86, -0.2], [0.1, 0.5, 0.85]), elbowL: [-0.3, 0, -1], nod: -0.15 }], [5, { empty: [1, 0], L: hand([-0.24, 0.86, -0.2], [0.1, 0.5, 0.85]), elbowL: [-0.3, 0, -1], look: 0.5, nod: -0.15, side: 0.06 }], [5.5, {}],
+    ...take(0.6, BACK_L, [1, 0]),
+    [1.2, { empty: [1, 0], L: hand([0.38, 0.98, -0.3], [0.35, 0.95, 0]) }], [2.1, { empty: [1, 0], L: hand([0.38, 0.98, -0.3], [0.35, 0.95, 0]), nod: 0.3, look: -0.25 }], [2.8, { ...shrug, empty: [1, 0], L: hand([0.3, 1, -0.45], [0.3, 0.95, -0.2]) }],
+    [3.4, { empty: [1, 0], L: hand([0.38, 0.98, -0.3], [0.35, 0.95, 0]), R: { ...HELMET, p: scratch(0) }, look: 0.8 }], [4, { empty: [1, 0], L: hand([0.38, 0.98, -0.3], [0.35, 0.95, 0]), R: { ...HELMET, p: scratch(1) }, look: -0.8 }],
+    [4.5, { empty: [1, 0], L: hand([-0.24, 0.86, -0.2], [0.1, 0.5, 0.85]), elbowL: [-0.3, 0, -1], nod: -0.15 }], [5.9, { empty: [1, 0], L: hand([-0.24, 0.86, -0.2], [0.1, 0.5, 0.85]), elbowL: [-0.3, 0, -1], look: 0.5, nod: -0.15, side: 0.06 }], ...stow(6.7, BACK_L, [1, 0]),
   ],
 };
 
@@ -87,42 +113,83 @@ export interface Kit {
 export interface Act {
   beats: Beat[];
   /** Something in the right hand that is not part of the model. */
-  grenade?: boolean;
+  grenade?: [from: number, to: number];
+  /** Starts with empty hands, whatever comes after it. */
+  fresh?: true;
   /** After this they go somewhere else. */
   enough?: boolean;
   /** Something else joins in. */
   name?: 'muddle';
+  /** Which of the things the arms get up to with whoever is on the platform. */
+  prank?: number;
 }
 const act = (beats: Beat[]): Act => ({ beats });
+/** When it is off the belt. */
+const GRENADE: [number, number] = [0.78, 7.4];
+/** Both weapons out, ready to go. */
+export const draw = (kit: Kit): Act => ({ fresh: true, beats: [[0.4, { ...BACK_L, ...from(kit.gun) }], [0.6, { ...BACK_L, ...from(kit.gun), empty: [0, 0] }], [1.2, ARMED]] });
 /** What fits somebody with these, in no particular order. */
 export function puzzles(kit: Kit): Act[] {
-  return [act(PUZZLED.any), ...(kit.melee === 'axe' ? [act(PUZZLED.axe)] : []), ...(kit.gun === 'shotgun' ? [act(PUZZLED.shotgun)] : []), ...(kit.grenades ? [{ beats: PUZZLED.grenade, grenade: true }] : [])];
+  return [act(PUZZLED.any), ...(kit.melee === 'axe' ? [act(PUZZLED.axe)] : []), ...(kit.gun === 'shotgun' ? [act(PUZZLED.shotgun)] : []), ...(kit.grenades ? [{ beats: PUZZLED.grenade, grenade: GRENADE }] : [])];
 }
 /** For something that has only just been bought. */
-export const puzzleFor = (what: MeleeKind | GunKind | 'grenades'): Act => (what === 'grenades' ? { beats: PUZZLED.grenade, grenade: true } : act(what === 'axe' || what === 'shotgun' ? PUZZLED[what] : PUZZLED.any));
+export const puzzleFor = (what: MeleeKind | GunKind | 'grenades'): Act => (what === 'grenades' ? { beats: PUZZLED.grenade, grenade: GRENADE } : act(what === 'axe' || what === 'shotgun' ? PUZZLED[what] : PUZZLED.any));
 
-const SOFA = sit(0.38, { lean: -0.14 });
+const SOFA = sit(0.38, { lean: -0.14, ...both([0.27, 0.7, 0.17], [-0.7, -0.5, 0.6]) });
+/** Forward, with the forearms on the knees. */
+const SLUMP: Stance = { ...SOFA, lean: 0.34, nod: -0.12, ...both([0.36, 0.84, 0.1], [-0.4, -0.6, 0.8]) };
 const CRATE = sit(0.73, { footR: [0.33, 0.2, 0.03, 0.1], footL: [0.31, 0.2, -0.03, 0.1] });
 const BED = sit(0.42);
 const [HANG, KICK]: Stance['footR'][] = [[0.31, 0.2, 0.03, 0.1], [0.42, 0.26, 0.03, 0]];
 const SWING: Beat[] = [[1, CRATE], [1.6, { ...CRATE, footR: KICK! }], [2.1, { ...CRATE, footR: HANG!, footL: KICK! }], [2.6, { ...CRATE, footR: KICK!, footL: HANG!, look: 0.4 }], [3.1, { ...CRATE, footR: HANG!, footL: KICK!, look: 0.4 }], [4, CRATE], [5.4, { ...CRATE, look: -0.5 }]];
 /** Forearms on the edge of the bar, feet on its rail. */
-const LEAN = sit(0.62, { lean: 0.2, nod: -0.04, footR: [0.2, 0.2, 0.03, 0.1], footL: [0.18, 0.2, -0.03, 0.1], ...both([0.35, 1.02, 0.1], [-0.5, -0.7, 0.6]) });
+const LEAN = sit(0.695, { lean: 0.2, nod: -0.04, footR: [0.2, 0.2, 0.03, 0.1], footL: [0.18, 0.2, -0.03, 0.1], ...both([0.35, 0.95, 0.1], [-0.5, -0.7, 0.6]) });
+/** Standing at a railing with both hands on it, looking down over the ship. */
+const PERCH: Stance = { hip: [-0.06, -0.03, 0], lean: 0.6, nod: 0.02, footR: [-0.16, 0, 0.02], footL: [0.02, 0, -0.02, 0], R: { p: [0.36, 0.665, 0.25], way: [0.25, 0, 0.97], edge: [0.95, -0.2, -0.25], free: true }, L: { p: [0.36, 0.665, -0.25], way: [0.25, 0, -0.97], edge: [0.95, -0.2, 0.25], free: true }, elbowR: [-0.5, 0.1, 0.85], elbowL: [-0.5, 0.1, -0.85] };
+const PERCHED: Beat[][] = [
+  [[1, PERCH], [2.6, { ...PERCH, look: 0.45, nod: 0.2 }], [4.6, { ...PERCH, look: 0.5, nod: 0.25 }], [6.4, { ...PERCH, look: -0.35, nod: 0.22 }], [8.4, { ...PERCH, look: -0.4, nod: 0.16 }], [9.6, PERCH]],
+  // The other foot, and a long look at nothing much.
+  [[1.2, { ...PERCH, hip: [-0.1, -0.03, 0.05], roll: 0.05, footL: [-0.12, 0.03, -0.02, 0.5], tilt: 0.12 }], [4, { ...PERCH, hip: [-0.1, -0.03, 0.05], roll: 0.05, footL: [-0.12, 0.03, -0.02, 0.5], tilt: 0.12, nod: 0.24, look: -0.15 }], [5.4, PERCH], [6.6, { ...PERCH, lean: 0.5, nod: -0.2 }], [8, PERCH]],
+];
 
-/** One big yawn, and then it is no use: down they go, on their side because of the tanks. The pillow is on their right. */
-const DOWN = (more: Stance = {}): Stance => ({
-  fall: [0, 1.5], up: 0.62, aside: -0.62, go: -0.06, footR: [0.06, 0.1, -0.62], footL: [0.16, 0.14, -0.5], lean: 0.06, tilt: 0.06,
-  R: hand([0.2, 1.12, 0.12], [0.3, 1, 0]), L: hand([0.24, 0.86, -0.04], [0.6, -0.5, 0.6]), ...more,
-});
+/**
+ * Over on to their side, from sitting (0) to lying (1): first the shoulder goes down on the arm, and only then the legs
+ * come up. The bottom stays on the mattress all the way. On their side because of the tanks; the pillow is on their right.
+ */
+function over(k: number, more: Stance = {}): Stance {
+  const part = (a: number, b: number) => { const t = Math.max(0, Math.min(1, (k - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const [falls, legs] = [part(0, 0.8), part(0.3, 1)];
+  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  // The chest goes first and the hips follow.
+  const roll = 1.5 * mix(part(0.05, 0.95), falls, 0.4);
+  const [c, s] = [Math.cos(roll), Math.sin(roll)];
+  // Where the hips are, and from that how far everything is moved, as they topple about where they stand.
+  const [low, y, z] = [mix(-0.26, 0, legs), mix(0.42, 0.67, falls), mix(0, 0.06, falls)];
+  const [up, aside] = [y - (0.68 + low) * c, z - (0.68 + low) * s];
+  const foot = (at: P3, side: number): Stance['footR'] => {
+    const [dy, dz] = [at[1] - up, at[2] - aside];
+    return [at[0], dy * c + dz * s - 0.1, dz * c - dy * s - 0.135 * side + aside, 0.1 * (1 - legs)];
+  };
+  const lift = Math.sin(legs * Math.PI) * 0.06;
+  return {
+    fall: [0, roll], up, aside, go: -0.06 * falls, hip: [0, low, 0], lean: mix(0.16, 0.06, falls), side: 0.4 * Math.sin(Math.min(1, k * 1.15) * Math.PI), tilt: mix(0, 0.06, falls), nod: mix(0.2, 0, falls),
+    footR: foot([mix(0.27, 0.06, legs), mix(0.1, 0.53, legs) + lift, mix(0.165, -0.42, legs)], 1), footL: foot([mix(0.23, 0.16, legs), mix(0.1, 0.69, legs) + lift, mix(-0.165, -0.36, legs)], -1),
+    // The hand on that side goes down on the bed first, and ends up under the head.
+    R: hand([mix(0.27, 0.2, k), mix(0.76, 1.12, part(0.5, 1)), mix(0.2, 0.12, k) + 0.2 * Math.sin(part(0, 0.9) * Math.PI)], [mix(1, 0.3, k), mix(-0.2, 1, part(0.5, 1)), 0]),
+    L: hand([mix(0.27, 0.24, k), mix(0.76, 0.86, k), mix(-0.2, -0.04, k)], [mix(1, 0.6, k), mix(-0.2, -0.5, k), mix(0, 0.6, k)]), ...more,
+  };
+}
+const DOWN = (more: Stance = {}): Stance => over(1, more);
+const LIES = Array.from({ length: 17 }, (_, i) => i / 16);
+const calm = (k: number) => k * k * (3 - 2 * k);
 const nap: Beat[] = [
   [0.5, BED], [1.5, { ...BED, lean: -0.12, nod: -0.4, R: hand([0.02, 1.58, 0.36], [0, 1, 0.3], [1, 0, 0]), L: hand([0.2, 1.24, -0.06], [0.1, 0.8, 0.6]), elbowR: [0, 0, 1] }],
-  [2.7, { ...BED, lean: -0.16, nod: -0.48, side: 0.08, R: hand([-0.04, 1.6, 0.42], [0, 1, 0.4], [1, 0, 0]), L: hand([0.19, 1.25, -0.05], [0.1, 0.8, 0.6]), elbowR: [0, 0, 1] }], [3.5, { ...BED, lean: 0.2, nod: 0.3 }], [4.3, { ...BED, lean: 0.24, nod: 0.38 }],
-  // Over to one side, with the legs following.
-  [5.6, DOWN()], ...[7.4, 9.2, 11, 12.8, 14.6].map((t, i): Beat => [t, DOWN(i % 2 ? {} : { lean: 0.09, L: hand([0.25, 0.88, -0.05], [0.6, -0.5, 0.6]), ...(i === 2 && { footL: [0.24, 0.18, -0.5], nod: 0.12 }) })]),
-  [15.1, DOWN({ nod: -0.2, look: -0.3 })], [16.3, { ...BED, lean: 0.2, nod: 0.2 }], [17.4, { ...BED, look: 0.4 }], [18, BED],
+  [2.7, { ...BED, lean: -0.16, nod: -0.48, side: 0.08, R: hand([-0.04, 1.6, 0.42], [0, 1, 0.4], [1, 0, 0]), L: hand([0.19, 1.25, -0.05], [0.1, 0.8, 0.6]), elbowR: [0, 0, 1] }], [3.7, over(0)],
+  ...LIES.map((k): Beat => [3.9 + k * 2.6, over(calm(k)), true]), ...[8.2, 10, 11.8, 13.6, 15.4].map((t, i): Beat => [t, DOWN(i % 2 ? {} : { lean: 0.09, L: hand([0.25, 0.88, -0.05], [0.6, -0.5, 0.6]), ...(i === 2 && { nod: 0.12 }) })]),
+  [16, DOWN({ nod: -0.2, look: -0.3 })], ...LIES.map((k): Beat => [16.3 + k * 2.3, over(calm(1 - k)), true]), [19.4, { ...BED, look: 0.4 }], [20, BED],
 ];
 /** Sat down to work on something. It was here a moment ago. */
-const BENCH = sit(0.56, { lean: 0.14, nod: 0.25, footR: [0.24, 0.02, 0.03], footL: [0.2, 0.02, -0.03], ...both([0.36, 1.0, 0.13], [-0.5, -0.7, 0.6]) });
+const BENCH = sit(0.64, { lean: 0.14, nod: 0.25, footR: [0.24, 0.02, 0.03], footL: [0.2, 0.02, -0.03], ...both([0.36, 0.94, 0.13], [-0.5, -0.7, 0.6]) });
 const lost: Beat[] = [
   [0.7, BENCH], [1.5, { ...BENCH, nod: 0.45 }], [2.2, { ...BENCH, look: -0.7, twist: -0.2, nod: 0.35 }], [3, { ...BENCH, look: 0.75, twist: 0.2, nod: 0.35 }],
   // Lifts both hands to see whether it is under them.
@@ -132,13 +199,49 @@ const lost: Beat[] = [
   [8.8, { ...BENCH, lean: 0.04, nod: 0, R: { ...HELMET, p: [0.05, 1.44, 0.23] } }], [9.1, { ...BENCH, lean: 0.04, nod: 0, look: 0.2, R: { ...HELMET, p: [0.08, 1.44, 0.23] } }], [9.4, { ...BENCH, lean: 0.04, look: -0.2, R: { ...HELMET, p: [0.05, 1.44, 0.23] } }], [9.7, { ...BENCH, lean: 0.04, look: 0.2, R: { ...HELMET, p: [0.08, 1.44, 0.23] } }],
   [10.5, { ...BENCH, lean: 0, ...shrug }], [11.6, { ...BENCH, lean: 0, ...shrug, look: 0.4 }], [12.4, BENCH],
 ];
+/** The left hand up beside the helmet, where the left arm taps it. */
+const SWAT = hand([0.1, 1.42, -0.27], [-0.2, 1, 0.3], [1, 0, 0]);
 /** On the platform, although nobody asked for anything. The arms do their half in `arms.ts`, to the same seconds. */
 const muddle: Beat[] = [
   [0.6, {}], [1.6, { nod: -0.15 }], [2.4, { look: 0.75, twist: 0.12 }], [3.1, { look: 0.75, twist: 0.12, tilt: 0.15 }], [3.8, { look: -0.75, twist: -0.12 }], [4.5, { look: -0.75, twist: -0.12, tilt: -0.15 }],
   [5.2, shrug], [6.1, { ...shrug, tilt: -0.2, look: 0.2 }], [6.6, { nod: -0.1 }],
   // Tapped on the helmet.
-  [7.25, { nod: -0.1 }], [7.45, { nod: 0.3, lean: 0.1 }], [7.9, { nod: -0.25, lean: -0.08, R: { ...HELMET } }], [8.8, { nod: -0.2, R: { ...HELMET } }], [9.5, { ...shrug, look: -0.3 }], [10.4, { ...shrug, look: 0.3 }], [11.2, {}], [12.4, { look: 0.5, nod: -0.15 }], [13, {}],
+  [7.25, { nod: -0.1 }], [7.45, { nod: 0.3, lean: 0.1 }], [7.9, { nod: -0.15, lean: -0.05, look: -0.35, L: SWAT }], [8.15, { nod: -0.15, look: -0.45, L: { ...SWAT, p: [0.16, 1.5, -0.36] } }], [8.4, { nod: -0.15, look: -0.35, L: SWAT }], [8.8, { nod: -0.1, look: -0.4 }], [9.5, { ...shrug, look: -0.3 }], [10.4, { ...shrug, look: 0.3 }], [11.2, {}], [12.4, { look: 0.5, nod: -0.15 }], [13, {}],
 ];
+/** Pulled at the left ankle, and when they look there is nobody. Then at the other one. */
+const wobble = (s: 1 | -1, k: number): Stance => ({
+  side: -0.1 * s * k, lean: 0.08, nod: 0.1, hip: [0, -0.03, 0.05 * s],
+  ...(s < 0 ? { footR: [0.06, 0, -0.02], footL: [-0.13, 0.05 * k, -0.02, 0.4] } : { footL: [0.06, 0, 0.02], footR: [-0.13, 0.05 * k, 0.02, 0.4] }),
+  R: hand([0.16, 1.02, 0.46], [0.5, 0.1, 0.9]), L: hand([0.16, 1.02, -0.46], [0.5, 0.1, -0.9]), elbowR: [-0.3, -0.6, 0.8], elbowL: [-0.3, -0.6, -0.8],
+});
+const ankles: Beat[] = [
+  [1, {}], [2.1, { look: 0.3, nod: -0.05 }], [2.35, wobble(-1, 1)], [2.6, wobble(-1, 0.6)], [2.9, wobble(-1, 1)], [3.3, { hip: [0, -0.02, 0] }],
+  // Who was that?
+  [3.8, { look: -0.8, twist: -0.2, nod: 0.45 }], [4.7, { look: -0.8, twist: -0.2, nod: 0.45 }], [5.4, { look: 0.6, twist: 0.12 }], [6.2, { look: 0.5 }],
+  [6.5, wobble(1, 1)], [6.75, wobble(1, 0.6)], [7, wobble(1, 1)],
+  // Stamps on it, and is too late.
+  [7.35, { hip: [0, -0.02, -0.03], footR: [0.05, 0.16, 0], nod: 0.4, look: 0.4 }], [7.5, { hip: [0, -0.05, 0], footR: [0.05, 0, 0], nod: 0.45, look: 0.4 }], [8.1, { nod: 0.4, look: 0.5 }],
+  [8.8, { ...shrug, look: 0.3 }], [9.7, { ...shrug, look: -0.3, tilt: 0.1 }], [10.5, {}],
+];
+/** The right hand held out to be shaken, `up` higher. */
+const shakes = (up = 0): Stance => ({ R: hand([0.36, 0.98 + up, 0.17], [0.95, 0, -0.1], [0, 0.2, -1]), elbowR: [-0.5, -0.8, 0.3], look: 0.15, nod: 0.12, lean: 0.06 });
+const handshake: Beat[] = [
+  [0.8, {}], [1.5, { look: 0.3, nod: 0.15 }], [2.2, shakes()], [2.9, shakes()],
+  // Gone again.
+  [3.3, { ...shakes(), look: 0.4, nod: -0.25 }], [4, { ...shakes(), look: 0.4, nod: -0.25 }], [4.5, { look: 0.3, nod: 0.1 }], [5.6, { look: 0.3, nod: 0.12, tilt: 0.14 }],
+  // All right, once more.
+  [6.2, shakes()], [6.5, shakes(0.07)], [6.75, shakes(-0.03)], [7, shakes(0.07)], [7.25, shakes(-0.03)], [7.5, shakes(0.05)], [7.8, shakes()], [8.5, { nod: 0.25 }], [8.9, { nod: -0.05 }], [9.6, {}],
+];
+/** Rock, paper, scissors. An arm with a claw has only the scissors, and still wins. */
+const fist = (up: number): Stance => ({ R: hand([0.3, 0.98 + up, 0.16], [0.75, 0.4, -0.3], [-0.3, 0.8, -0.4]), L: hand([0.24, 0.86, -0.06], [0.5, -0.2, 0.8], [0.3, 0.9, 0]), elbowL: [-0.4, -0.7, -0.7], look: 0.12, nod: 0.24 });
+const paper: Stance = { ...fist(0), R: hand([0.38, 0.98, 0.16], [1, -0.05, -0.1], [0, 1, 0]) };
+const ROUND: Beat[] = [[0.3, fist(0.12)], [0.5, fist(-0.03)], [0.8, fist(0.12)], [1, fist(-0.03)], [1.3, fist(0.12)], [1.5, fist(-0.02)], [1.65, paper], [2.5, paper]];
+const game: Beat[] = [
+  [0.8, { look: 0.3 }], ...ROUND.map(([t, s]): Beat => [t + 1.2, s]), [4.2, { ...paper, nod: 0.5 }], [4.9, { nod: 0.45, side: 0.06 }],
+  // Best of three?
+  ...ROUND.map(([t, s]): Beat => [t + 5.2, s]), [8.2, { nod: 0.4, lean: 0.12, R: hand([0.1, 0.8, 0.28], [0.6, -0.8, 0]) }], [9.2, { ...shrug, look: 0.3 }], [10.1, { ...shrug, look: 0.4, tilt: 0.12 }], [10.8, {}],
+];
+const PRANKS = [muddle, ankles, handshake, game];
 /** Nobody has told them what to do for a while: a look at the screen on the arm, a tap on it, and a look at you. `base` is how they sit or stand. */
 export const watch = (base: Stance): Act => {
   const arm = hand([0.27, 1.06, 0.02], [0.3, 0.1, 1], [0.6, 0.8, 0]);
@@ -152,22 +255,31 @@ export const watch = (base: Stance): Act => {
 };
 /** For places where one does something else than stand about. The first pose is taken on arrival. */
 export function idles(place: PlaceId | null, kit: Kit): Act[] {
-  if (place === 'sofa') return [...looks(SOFA), [[1, SOFA], [2, { ...SOFA, R: hand([0.02, 1.0, 0.52], [0.2, 0.1, 1]), elbowR: [-1, 0.2, 0.4], look: 0.4 }], [6, { ...SOFA, R: hand([0.02, 1.0, 0.52], [0.2, 0.1, 1]), elbowR: [-1, 0.2, 0.4], look: -0.2, nod: -0.2 }]] as Beat[]].map(act);
+  if (place === 'sofa') return [...looks(SOFA), [[1, SOFA], [2.1, SLUMP], [4, { ...SLUMP, look: 0.35 }], [6, { ...SLUMP, look: -0.3, nod: 0 }], [7.2, SOFA]] as Beat[]].map(act);
+  if (place === 'rail') return PERCHED.map(act);
   if (place === 'crate') return [SWING, ...looks(CRATE)].map(act);
   if (place === 'bar') return looks(LEAN).map(act);
   if (place === 'bunk') return [{ beats: nap, enough: true }];
   if (place === 'bench') return [{ beats: lost, enough: true }];
-  if (place === 'weapons') return [{ beats: muddle, enough: true, name: 'muddle' }];
+  if (place === 'weapons') return PRANKS.map((beats, prank) => ({ beats, prank, enough: true, name: 'muddle' }));
   if (place === 'window') return [...looks(), hips].map(act);
   if (place === 'admire') return [act(hips), ...looks({ nod: -0.05 }).map(act)];
-  return [...looks().map(act), act(weight), act(hips), act(stretch), act(checkGun), act(checkBlade), ...puzzles(kit)];
+  return [...looks().map(act), act(weight), act(hips), act(stretch), act(checkGun(kit.gun)), act(checkBlade), ...puzzles(kit)];
 }
 /** On the platform, for the arms to reach. */
-export const ARMS_OUT: Stance = { R: hand([0.12, 1.0, 0.56], [0.5, 0.1, 0.9]), L: hand([0.12, 1.0, -0.56], [0.5, 0.1, -0.9]), elbowR: [-0.4, -1, 0], elbowL: [-0.4, -1, 0], empty: [0, 0], nod: 0.05 };
+export const ARMS_OUT: Stance = {
+  R: hand([0.27, 0.98, 0.4], [0.35, 0.62, 0.7], [-0.6, 0.7, -0.3]), L: hand([0.27, 0.93, -0.4], [0.12, 0.95, -0.3], [0.9, -0.1, 0.4]), elbowR: [-0.8, -0.8, 0.4], elbowL: [-0.8, -0.8, -0.4],
+  footR: [-0.04, 0, 0.05], footL: [0.06, 0, -0.05], hip: [0, -0.015, 0.02], empty: [0, 0], nod: 0.05,
+};
+/** And has a look at one and then the other, weighing them. */
+export const SHOWS: Act[] = [act([
+  [1, { ...ARMS_OUT, look: 0.55, nod: 0.18, twist: 0.08 }], [1.6, { ...ARMS_OUT, look: 0.55, nod: 0.2, twist: 0.08, R: hand([0.29, 1.02, 0.39], [0.4, 0.55, 0.7], [-0.55, 0.75, -0.3]) }], [2.4, { ...ARMS_OUT, look: 0.5, nod: 0.18, twist: 0.08 }],
+  [3.4, { ...ARMS_OUT, look: -0.55, nod: 0.18, twist: -0.08 }], [4, { ...ARMS_OUT, look: -0.55, nod: 0.2, twist: -0.08, L: hand([0.29, 0.98, -0.39], [0.16, 0.95, -0.25], [0.9, -0.1, 0.4]) }], [4.8, { ...ARMS_OUT, look: -0.5, nod: 0.18, twist: -0.08 }], [5.8, ARMS_OUT], [8, ARMS_OUT],
+])];
 /** With everything in hand again. */
 export const ARMED: Stance = { empty: [0, 0] };
 /** How they sit there while nothing else is going on. */
-export const SEATS: Partial<Record<PlaceId, Stance>> = { sofa: SOFA, crate: CRATE, bunk: BED, bench: BENCH, bench2: BENCH, bar: LEAN, bar2: LEAN, bar3: LEAN };
+export const SEATS: Partial<Record<PlaceId, Stance>> = { sofa: SOFA, crate: CRATE, bunk: BED, bench: BENCH, bench2: BENCH, rail: PERCH, bar: LEAN, bar2: LEAN, bar3: LEAN };
 const PRESS = (k: number): Stance => ({ R: hand([0.34 + 0.06 * k, 1.0 + 0.05 * k, 0.1], [1, 0.1, 0]), nod: 0.2, lean: 0.05 + 0.03 * k });
 const ORDER: Act[] = [act([[0.6, LEAN], [2, { ...LEAN, nod: -0.25, look: 0.25 }], [4.5, { ...LEAN, nod: -0.25, look: 0.1 }], [6, LEAN]])];
 /** At the radio, the panel and the bar, for as long as that screen is open. */
@@ -177,4 +289,4 @@ export const BUSY: Partial<Record<PlaceId, Act[]>> = {
   bar: ORDER, bar2: ORDER, bar3: ORDER,
 };
 /** For looking at them one by one, and for the tests. */
-export const MOVES: Record<string, Act> = { gun: { beats: checkGun }, blade: { beats: checkBlade }, stretch: { beats: stretch }, hips: { beats: hips }, watch: watch({}), watchSat: watch(CRATE), any: { beats: PUZZLED.any }, axe: { beats: PUZZLED.axe }, shotgun: { beats: PUZZLED.shotgun } };
+export const MOVES: Record<string, Act> = { gun: { beats: checkGun('handgun') }, longGun: { beats: checkGun('shotgun') }, draw: draw({ melee: 'sword', gun: 'handgun', grenades: false }), nap: { beats: nap }, blade: { beats: checkBlade }, stretch: { beats: stretch }, hips: { beats: hips }, watch: watch({}), watchSat: watch(CRATE), any: { beats: PUZZLED.any }, axe: { beats: PUZZLED.axe }, shotgun: { beats: PUZZLED.shotgun }, grenade: { beats: PUZZLED.grenade, grenade: GRENADE } };

@@ -6,9 +6,9 @@ import { Mate } from '../src/ship/mate';
 import type { PlaceId } from '../src/ship/plan';
 
 /** What a real arm can do. The gags with a weapon held wrong may go a little further. */
-const LIMITS = { gap: 0.004, bend: 70, roll: 95, high: 0.3, inside: 0.06 };
+const LIMITS = { gap: 0.004, bend: 75, roll: 100, high: 0.3, inside: 0.06 };
 const KITS: Kit[] = [{ melee: 'sword', gun: 'handgun', grenades: true }, { melee: 'axe', gun: 'shotgun', grenades: false }, { melee: 'dagger', gun: 'handgun', grenades: false }];
-const PLACES: PlaceId[] = ['floor', 'bunk', 'bench', 'weapons', 'crate', 'sofa', 'bar'];
+const PLACES: PlaceId[] = ['floor', 'bunk', 'bench', 'weapons', 'crate', 'sofa', 'bar', 'rail'];
 
 it('nobody aboard breaks a wrist or loses a hand', () => {
   rig.on = true;

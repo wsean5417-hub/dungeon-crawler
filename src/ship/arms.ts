@@ -21,7 +21,13 @@ class RobotArm {
   private readonly base: Mesh;
   private readonly upper: Mesh;
   private readonly lower: Mesh;
+  private readonly pole: Mesh;
+  private readonly fingers: Mesh[];
   readonly holds: Mesh;
+  /** How far open its claw is: 0 closed, 1 wide. */
+  open = 0.3;
+  private wide = 0.3;
+  private drop = 0;
   /** Where its claw is, and where it is going. */
   readonly at = new Vector3();
   readonly goal = new Vector3();
@@ -38,6 +44,13 @@ class RobotArm {
     this.base = piece(robotArm.base());
     this.upper = piece(robotArm.upper());
     this.lower = piece(robotArm.lower());
+    this.pole = piece(robotArm.pole());
+    this.fingers = [-1, 1].map((s) => {
+      const m = piece(robotArm.finger());
+      m.position.set(0.44, 0, s * 0.045);
+      this.lower.add(m);
+      return m;
+    });
     this.holds = new Mesh(undefined, solid);
     this.holds.visible = false;
     this.group.add(this.holds);
@@ -60,8 +73,16 @@ class RobotArm {
     const hum = Math.sin(now * 1.3 + this.side) * 0.012;
     const end = v[0]!.copy(this.at).setY(this.at.y + hum);
     this.rail += (Math.max(WALL.x - 1.45, Math.min(WALL.x + 1.45, end.x + this.side * 0.16)) - this.rail) * (1 - Math.exp(-dt * 7));
-    this.base.position.set(this.rail, RAIL.y, RAIL.z);
-    const from = v[1]!.set(this.rail, RAIL.y - 0.08, RAIL.z);
+    // Down on a pole for what is near the floor.
+    const across = (end.x - this.rail) ** 2 + (end.z - RAIL.z) ** 2;
+    this.drop += (Math.max(0, RAIL.y - 0.08 - end.y - Math.sqrt(Math.max(0.03, 0.96 - across))) - this.drop) * (1 - Math.exp(-dt * 12));
+    this.wide += (this.open - this.wide) * (1 - Math.exp(-dt * 18));
+    this.fingers.forEach((f, i) => (f.rotation.y = (i ? -1 : 1) * (this.wide * 0.9 - 0.12)));
+    this.pole.visible = this.drop > 0.03;
+    this.pole.position.set(this.rail, RAIL.y, RAIL.z);
+    this.pole.scale.y = Math.max(0.01, this.drop);
+    this.base.position.set(this.rail, RAIL.y - this.drop, RAIL.z);
+    const from = v[1]!.set(this.rail, RAIL.y - this.drop - 0.08, RAIL.z);
     const [a, b] = robotArm.long;
     const way = v[2]!.subVectors(end, from);
     const d = Math.max(0.12, Math.min(way.length(), (a + b) * 0.995));
@@ -129,7 +150,7 @@ export class Armoury {
   /** One of the hands of whoever is on the platform. They face the camera, so their right is on its left. */
   private hand(side: 1 | -1): Vector3 {
     const { x, z } = placeOf('weapons');
-    return new Vector3(x + side * 0.6, DECKS.armoury + 1.18, z + 0.02);
+    return new Vector3(x + side * 0.46, DECKS.armoury + 1.18, z + 0.3);
   }
 
   /** While somebody is there, the arms offer what they own and do not carry. */
@@ -175,10 +196,11 @@ export class Armoury {
     this.offer(true);
   }
   /** Somebody stands there who wants nothing. The arms come down, look them over, look at each other, and give up. */
-  muddle(t: number): void {
+  muddle(t: number, prank = 0): void {
     if (this.busy) return;
     const { x, z } = placeOf('weapons');
     const floor = DECKS.armoury;
+    if (prank) return this.play(t, prank, x, floor, z);
     for (const arm of this.arms) {
       const { side: s, goal } = arm;
       arm.take(null);
@@ -191,6 +213,49 @@ export class Armoury {
       else if (t < 9) goal.set(x + s * 0.75, floor + 1.5, z - 0.1);
       // A shrug, as far as an arm without shoulders can.
       else goal.set(x + s * 0.68, floor + 1.25 + (t > 9.5 && t < 10.3 ? 0.2 : 0), z - 0.02);
+    }
+  }
+  /** The other things they get up to. The first arm is on the right of whoever stands there, the second on the left. */
+  private play(t: number, prank: number, x: number, floor: number, z: number): void {
+    const [a, b] = this.arms;
+    for (const arm of this.arms) {
+      arm.take(null);
+      arm.goal.copy(arm.home);
+      arm.open = 0.3;
+    }
+    if (prank === 1) {
+      // Round behind an ankle, a tug, and back up there as if nothing had happened.
+      const [arm, s] = t < 4.9 ? [b, 1] as const : [a, -1] as const;
+      const since = t < 4.9 ? t - 0.9 : t - 5.1;
+      if (since > 0 && since < 2) {
+        const tug = since > 1.4 ? Math.sin(since * 24) * 0.02 - 0.05 : 0;
+        arm.goal.set(x + s * 0.2, floor + 0.2, z - 0.08 + tug);
+        if (since < 0.5) arm.goal.set(x + s * 0.55, floor + 0.7, z - 0.25);
+        arm.open = since < 1.2 ? 1 : 0;
+      } else if (t > 7.6 && t < 10) for (const one of this.arms) one.goal.y += Math.abs(Math.sin(t * 9 + one.side)) * 0.09;
+    } else if (prank === 2) {
+      const offers = t > 0.5 && t < 2.45 || t > 4.2 && t < 7.9;
+      if (offers) {
+        const shake = t > 6.2 && t < 7.7 ? Math.sin(((t - 6.2) / 0.5) * Math.PI * 2 - 0.6) * 0.045 : 0;
+        a.goal.set(x - 0.2, floor + 1.03 + shake, z + 0.42);
+        a.open = t > 6 && t < 7.8 ? 0.1 : 0.7;
+      } else if (t > 2.4 && t < 4.2) {
+        // Too slow! And it waves from up there.
+        a.goal.set(x - 0.5 + Math.sin(t * 13) * 0.07, floor + 1.72, z + 0.1);
+        a.open = Math.sin(t * 20) > 0 ? 1 : 0.2;
+      }
+    } else {
+      const since = t < 5.1 ? t - 1.2 : t - 5.2;
+      if (t > 0.5 && since < 2.6) {
+        const beat = since > 0 && since < 1.5 ? Math.max(0, Math.sin(((since - 0.05) / 0.5) * Math.PI * 2)) * 0.13 : 0;
+        a.goal.set(x - 0.4, floor + 1.06 + beat, z + 0.42);
+        // Scissors. Snip, snip.
+        a.open = since < 1.5 ? 0 : 0.55 + Math.sin(since * 16) * 0.45;
+        b.goal.set(x + 0.55, floor + 1.5, z + 0.05);
+      } else if (t > 1) for (const one of this.arms) {
+        one.goal.set(x + one.side * 0.55, floor + 1.55 + Math.abs(Math.sin(t * 8)) * 0.14, z);
+        one.open = 1;
+      }
     }
   }
   /** Whatever they were at is done. */
