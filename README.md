@@ -4,7 +4,7 @@ Working title. The repository, the save key and the folder names still say dunge
 
 A turn-based co-op dungeon crawler for the browser. Clear six rooms and a boss, then move on to a harder level with a new theme.
 
-**Current stage: 3 of 6, done.** Solo runs through seven worlds, each with six random rooms and a boss, with three lives a world. XP, a shop with upgrades, saving in the browser and recovery codes. Enemies grow with the worlds and with your upgrades. There is also a practice fight, and a testing area on the start screen with every world, enemy, boss, weapon, animation and sound.
+**Current stage: 3 of 6, done.** Solo runs through eight worlds, each with six random rooms and a boss, with three lives a world. XP, a shop with upgrades, saving in the browser and recovery codes. Enemies grow with the worlds and with your upgrades. There is also a practice fight, and a testing area on the start screen with every world, enemy, boss, weapon, animation and sound.
 
 ## Run it
 

@@ -116,6 +116,8 @@ const OWN: Record<string, [name: string, about: string, ...now: Stance[]][]> = {
   armour: [['Wakes up', 'You came too close.', 'wake'], ['Dozes off', 'You went away again.', 'sleep']],
   beetle: [['Is stunned', 'It rolled into something.', 'dizzy']],
   thug: [['Gets angry', 'His friends are near.', 'angry'], ['Calms down', 'He is on his own.', 'calm']],
+  mummy: [['Falls to pieces', 'Its health is gone, but somebody else is still up.', 'down'], ['Gets up again', 'Two turns later, unless you damage the remains.', 'down', 'stir', 'rise'], ['Crumbles', 'Nobody is left to get up for.', 'down', 'crumble']],
+  statue: [['Its eyes light up', 'You stood still for two turns.', 'angry', 'calm']],
   commander: [['Reloads', 'The machine is out of shells.', 'reload'], ['Draws his sabre', 'In his second half.', 'draw']],
   warden: [['Shield knocked aside', 'It is worn out.', 'aside', 'ready']],
 };
@@ -153,7 +155,7 @@ const MORE: Record<string, string[]> = {
 const ROOMS = ['door', 'cleared', 'your-turn', 'enemy-turn', 'press', 'invalid', 'undo', 'end-ask', 'run-start', 'life-lost', 'run-over', 'run-won'];
 const MUSIC = ['music-menu', 'music-calm', 'music-sneak', 'music-fight', 'music-boss'];
 const VOICED = new Set(['player', 'crawler', 'trooper', 'brute']);
-const ARMOURED = new Set(['trooper', 'knight', 'armour', 'warden', 'drone']);
+const ARMOURED = new Set(['trooper', 'knight', 'armour', 'warden', 'drone', 'statue']);
 
 /** Which sounds go with a scene, and when. */
 class Score {

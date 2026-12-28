@@ -153,16 +153,16 @@ button:disabled {
   padding: 0 6px;
   background: var(--suit);
 }
-.tag:is(.crawler, .crab, .burrower, .ghost, .beetle, .cinder, .thug) {
+.tag:is(.crawler, .crab, .burrower, .ghost, .beetle, .cinder, .thug, .scarabs) {
   background: #a5e35c;
 }
-.tag:is(.trooper, .pirate, .miner, .knight, .wasp, .stoker, .drone) {
+.tag:is(.trooper, .pirate, .miner, .knight, .wasp, .stoker, .drone, .mummy) {
   background: #a9c0ec;
 }
 .tag.spitter {
   background: #ffd45e;
 }
-.tag:is(.brute, .cannoneer, .yeti, .armour, .snapper, .hammerer, .bouncer) {
+.tag:is(.brute, .cannoneer, .yeti, .armour, .snapper, .hammerer, .bouncer, .statue) {
   background: #f08ab8;
 }
 .tag:is(.queen, .commander, .warden, .twin, .foreman) {

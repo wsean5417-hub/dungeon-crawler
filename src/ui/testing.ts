@@ -2,7 +2,7 @@
 import { GRENADE } from '../engine/balance';
 import { MOST } from '../engine/rooms';
 import { NATURES, setUp } from '../engine/scenarios';
-import type { BossKind, EnemyKind, FightState, GunKind, MeleeKind } from '../engine/types';
+import type { BossKind, EnemyKind, FightState, FloorTile, GunKind, MeleeKind } from '../engine/types';
 import { type Levels, suits, UPGRADE_IDS, UPGRADES } from '../engine/upgrades';
 import { ABOUT as ABOUT_FOE, BOSSES, WORLDS, type WorldId } from '../engine/worlds';
 import { looksOf } from '../render/foes';
@@ -36,7 +36,7 @@ export const ABOUT: Record<MeleeKind | GunKind | 'grenade', string> = {
   grenade: `Grenades: throw one up to ${GRENADE.range} tiles, over anything. It explodes after the enemies move, and deals ${GRENADE.damage} damage to everyone within a tile, you included. Breaks crates.`,
 };
 const ROOMS: Record<TestRoom, string> = { plain: 'Usual mix.', store: 'Barrels everywhere.', quiet: 'They have not noticed you yet.', medbay: 'With extra health lying about.' };
-const NAMES: Partial<Record<EnemyKind, string>> = { armour: 'Suit of armour', twin: 'Twin' };
+const NAMES: Partial<Record<EnemyKind, string>> = { armour: 'Suit of armour', twin: 'Twin', scarabs: 'Scarab swarm' };
 const nameOf = (kind: EnemyKind) => NAMES[kind] ?? BOSSES.find((b) => b.kind === kind)?.name ?? kind[0]!.toUpperCase() + kind.slice(1);
 const pluralOf = (kind: EnemyKind) => (kind === 'armour' ? 'Suits of armour' : `${nameOf(kind)}s`);
 /** A few of the world's first two kinds. */
@@ -92,7 +92,7 @@ const BOSS_ROW = 7.3;
 /** One of each look a kind comes in. */
 const each = (kind: EnemyKind) => Array<EnemyKind>(kind === 'warden' ? 1 : Math.max(NATURES[kind].length, looksOf(kind))).fill(kind);
 
-const LOW = new Set<EnemyKind>(['crawler', 'spitter', 'crab', 'burrower', 'beetle', 'cinder']);
+const LOW = new Set<EnemyKind>(['crawler', 'spitter', 'crab', 'burrower', 'beetle', 'cinder', 'scarabs']);
 /** Everything there is, in rows. It is a fight in which nobody moves, so that the game itself draws it. */
 export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]; pins: Pin[] } {
   const { world } = setup.look;
@@ -115,18 +115,25 @@ export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]
     [{ id: 'me', name: 'You', melee: setup.melee, gun: setup.gun }],
     0,
   );
-  // The second suit of armour has woken up.
+  // The second suit of armour has woken up, two mummies lie in pieces, and two statues have their eyes lit.
   state.enemies.forEach((e, i, all) => {
     if (e.kind === 'armour' && all.findIndex((o) => o.kind === 'armour') !== i) e.asleep = false;
+    const nth = all.slice(0, i).filter((o) => o.kind === e.kind).length;
+    const natures = NATURES[e.kind];
+    if (e.kind === 'mummy' || e.kind === 'statue') e.nature = natures[nth % natures.length]!;
+    if (e.kind === 'mummy' && nth >= natures.length) e.down = 1;
+    if (e.kind === 'statue' && nth >= natures.length) e.angry = true;
   });
   state.floor = [{ x: column(4), y: ROWS[1]!, kind: 'fire', left: null }, { x: 10, y: 3, kind: 'ice', left: null }, { x: 11, y: 3, kind: 'water', left: null }];
+  // Quicksand is only found here.
+  if (world === 'tomb') state.floor.splice(1, 2, ...[2, 3].flatMap((y) => [10, 11].map((x): FloorTile => ({ x, y, kind: 'sand', left: null, mid: { x: 10, y: 3 } }))));
   const { names = {} } = THEMES[setup.look.world];
   const called = (what: string, text: string) => names[what as keyof typeof names] ?? text;
   const exhibits = [...BLOWN.map(({ what, x }): Exhibit => ({ what, x, y: ROWS[0]! })), ...EXHIBITS.flatMap((row, r) => row.map(([what], i): Exhibit => ({ what, x: column(i), y: ROWS[r]! })))];
   const pins: Pin[] = [
     ...BLOWN.map(({ x, text, up }): Pin => ({ text, x, y: ROWS[0]!, up })),
     ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text: called(what, text), x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1, star: { thing: what } }))),
-    ...[...(['fire', 'ice', 'water'] as const).map((leaves) => barrelName(setup.look.world, leaves)), 'Med cell', 'Fire', 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5, star: { thing: ['fire', 'ice', 'water', 'medCell', 'flames', 'puddles'][i]! } })),
+    ...[...(['fire', 'ice', 'water'] as const).map((leaves) => barrelName(setup.look.world, leaves)), 'Med cell', 'Fire', world === 'tomb' ? 'Quicksand' : 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5, star: { thing: ['fire', 'ice', 'water', 'medCell', 'flames', 'puddles'][i]! } })),
     { text: 'You', ...spot(0), up: 1.75, star: 'player' },
     ...everyone.map(({ kind, x, y }, i): Pin => {
       const nth = everyone.slice(0, i).filter((e) => e.kind === kind).length;

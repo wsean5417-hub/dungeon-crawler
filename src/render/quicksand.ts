@@ -80,15 +80,16 @@ varying float vWhich; varying vec2 vIn, vOn; uniform float spin; uniform vec2 ed
 ${NOISE}
 // How much of it is here: all of its tiles together, without lines between them.
 float cover(vec2 p) {
-  p += (vec2(noise3(vec3(p * 1.7, 3.)), noise3(vec3(p * 1.7, 8.))) - .5) * .3;
+  vec2 q = p + (vec2(noise3(vec3(vOn * 1.3, 3.)), noise3(vec3(vOn * 1.3, 8.))) - .5) * .5 + (vec2(noise3(vec3(vOn * 3.7, 5.)), noise3(vec3(vOn * 3.7, 1.))) - .5) * .22;
   float sum = 0.;
   for (int i = 0; i < 9; i++) {
     if (mod(floor(vWhich / exp2(float(i))), 2.) < .5) continue;
-    vec2 d = abs(p - vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.));
+    vec2 d = abs(q - vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.));
     vec2 k = smoothstep(vec2(.74), vec2(.26), d);
     sum += k.x * k.y;
   }
-  return sum;
+  // Water and sand know no corners.
+  return sum * smoothstep(2.12, 1.55, length(q));
 }
 // Furrows that wind in to the middle, and never wind up: the whole pattern turns as one.
 float furrows(vec2 p) {
@@ -113,7 +114,7 @@ vec3 deep = vec3(.075, .044, .020);
 diffuseColor.rgb = mix(deep, dry, smoothstep(-.05, 1.15, far + (rise - .5) * .22)) * (.82 + .36 * grain);
 // The very middle is a hole.
 diffuseColor.rgb *= smoothstep(-.04, .26, far) * .75 + .25;
-diffuseColor.a = smoothstep(.16, .62, here + (grain - .5) * .22 + (rise - .5) * .08);`)
+diffuseColor.a = smoothstep(.12, .78, here + (grain - .5) * .4 + (rise - .5) * .12);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 vec2 e = vec2(.022, 0.);
 vec2 slope = vec2(bowl(vIn + e) - bowl(vIn - e), bowl(vIn + e.yx) - bowl(vIn - e.yx)) / .044;

@@ -295,12 +295,12 @@ export const tomb: Theme = {
     },
   ],
   lights: [
-    { name: 'Braziers', lamp: '#ff9a40', power: 15, sky: '#b4c2ff', sun: 1.35, air: 0.28 },
-    { name: 'Moon shafts', lamp: '#ffb468', power: 10, sky: '#b8ccff', sun: 1.9, air: 0.34 },
-    { name: 'Daybreak', lamp: '#ffc07a', power: 10, sky: '#ffd9a8', sun: 2.2, air: 0.38 },
-    { name: 'Low fires', lamp: '#ff7a34', power: 15, sky: '#a8a4d8', sun: 1.25, air: 0.27 },
-    { name: 'Gold room', lamp: '#ffd27a', power: 15, sky: '#ffe4b8', sun: 1.7, air: 0.34 },
-    { name: 'Cursed light', lamp: '#58e0b8', power: 14, sky: '#c0b8a8', sun: 1.35, air: 0.28 },
+    { name: 'Braziers', lamp: '#ff9a40', power: 9, sky: '#b4c2ff', sun: 1.35, air: 0.28 },
+    { name: 'Moon shafts', lamp: '#ffb468', power: 6.5, sky: '#b8ccff', sun: 1.9, air: 0.34 },
+    { name: 'Daybreak', lamp: '#ffc07a', power: 6.5, sky: '#ffd9a8', sun: 2.2, air: 0.38 },
+    { name: 'Low fires', lamp: '#ff7a34', power: 9, sky: '#a8a4d8', sun: 1.25, air: 0.27 },
+    { name: 'Gold room', lamp: '#ffd27a', power: 9, sky: '#ffe4b8', sun: 1.7, air: 0.34 },
+    { name: 'Cursed light', lamp: '#58e0b8', power: 9, sky: '#c0b8a8', sun: 1.35, air: 0.28 },
   ],
   lamp: (x, color) => [
     // A torch in a bronze ring.

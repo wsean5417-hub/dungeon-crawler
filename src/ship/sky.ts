@@ -111,6 +111,7 @@ void main() {
     const orb = ORBS[world];
     for (const key of ['low', 'high', 'cloud', 'air', 'glow'] as const) (uniforms[key]!.value as Color).set(orb[key]);
     uniforms.much!.value = [...orb.much];
+    uniforms.dunes!.value = orb.dunes ?? 0;
   }
   tick(now: number): void {
     if (this.still) return;

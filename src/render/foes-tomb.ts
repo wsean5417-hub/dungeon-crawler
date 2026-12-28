@@ -11,8 +11,8 @@ const luck = (seed: number) => { const roll = dice(seed); return () => roll(4096
 const CLOTH: Stuff = ['#fff', 0.92, 0, 0, 1.2];
 /** Linen as it was, linen between the windings, and what three thousand years leave on it. */
 interface Linen { pale: string; seam: string; stain: string }
-const OLD: Linen = { pale: '#b9a37c', seam: '#35261a', stain: '#6d5233' };
-const DYED: Linen = { pale: '#a98a5c', seam: '#2a1a14', stain: '#6b3526' };
+const OLD: Linen = { pale: '#bdb6a6', seam: '#2a1f18', stain: '#6f5c44' };
+const DYED: Linen = { pale: '#a78c66', seam: '#22140f', stain: '#66301f' };
 const HIDE = '#4a3324';
 
 const blotch = (p: Vector3) => Math.max(0, Math.sin(p.x * 23 + p.y * 9) * Math.sin(p.y * 17 - p.z * 21 + 1.3) * 1.2 - 0.25);
