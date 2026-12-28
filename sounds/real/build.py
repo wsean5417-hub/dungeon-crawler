@@ -6,7 +6,7 @@ import base64, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import dsp, mix, spec, music, missing, worlds, themes, places  # noqa: F401  music, missing and worlds add their sounds to spec's list
+import dsp, mix, spec, music, missing, worlds, themes, places, night  # noqa: F401  music, missing and worlds add their sounds to spec's list, and night the newest versions
 
 OUT = sys.argv[1]; only = sys.argv[2:]
 ORDER = ['Slower corridors', 'Dark drum, as before', 'Deep relief, no beat', 'Double knock, brighter']
@@ -36,9 +36,12 @@ def one(job):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    jobs = [(i, n, None) for i, s in enumerate(spec.SOUNDS) for n in s['versions']]
+    # What was turned down stays written here, but is not made any more.
+    gone = {(i, n) for i in night.NEW for n in night.OLD[i] if n not in night.KEEP[i]}
+    jobs = [(i, n, None) for i, s in enumerate(spec.SOUNDS) for n in s['versions'] if (s['id'], n) not in gone]
     at = {s['id']: i for i, s in enumerate(spec.SOUNDS)}
     made = [e for e in edits() if not only or e[0] in only]
+    if only and os.environ.get('NEW'): jobs = [j for j in jobs if j[1] in night.NEW.get(spec.SOUNDS[j[0]]['id'], [])]; made = []
     jobs += [(at[i], n, x) for i, n, x in made]
     if only: jobs = [j for j in jobs if spec.SOUNDS[j[0]]['id'] in only]
     jobs.sort(key=lambda j: spec.SOUNDS[j[0]]['kind'] != 'music')
@@ -48,7 +51,8 @@ if __name__ == '__main__':
     for i, s in enumerate(spec.SOUNDS):
         mine = [d for d in done if d[0] == i]
         if not mine: continue
-        mine.sort(key=lambda d: (d[1] not in made_names))
+        rank = night.NEW.get(s['id'], []) + night.KEEP.get(s['id'], [])
+        mine.sort(key=lambda d: (d[1] not in made_names, rank.index(d[1]) if d[1] in rank else 99))
         out.append(dict(section=s['section'], id=s['id'], kind=s['kind'], versions=[dict(name=n, used=sorted(u), **r) for _, n, r, u in mine]))
         for _, n, r, u in mine: print(f"{s['id']:18}{n:28}{r['seconds']:6}s {r['loud']:6} pk{r['peak']:5}  {r['low']:5}{r['mid']:6}{r['high']:6} small{r['small']:6}")
     credits = {}

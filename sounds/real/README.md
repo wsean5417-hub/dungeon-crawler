@@ -12,7 +12,7 @@ git clone --depth 1 --filter=blob:none --no-checkout https://github.com/facebook
 git clone --depth 1 --filter=blob:none --no-checkout https://github.com/buddingmonkey/FreeFirearmsSFXLibrary
 git clone --depth 1 --filter=blob:none --no-checkout https://github.com/sgossner/VCSL vcsl
 git -C Meta-open-sound ls-tree -r HEAD --name-only | grep ogg > meta.txt
-git -C FreeFirearmsSFXLibrary ls-tree -r HEAD --name-only | grep Master.Tracks > guns.txt
+git -C FreeFirearmsSFXLibrary ls-tree -r HEAD --name-only | grep -E '(Master.Tracks|Prepared.SFX)/' > guns.txt
 git -C vcsl ls-tree -r HEAD --name-only > vcsl.txt
 for p in field foleyset game; do mkdir -p rezsfx/packs/$p; curl -sSL -o rezsfx/packs/$p/index.json https://raw.githubusercontent.com/RezAIT00/rezsfx/HEAD/packs/$p/index.json; done
 # then, from the repository:
@@ -30,3 +30,14 @@ Recordings are fetched one at a time when first needed. Levels are 8 dB above th
 ```bash
 python3 -I sounds/real/export.py /tmp/snd/out   # public/sounds/<pack>.json and sounds/real/soundlist-new.ts
 ```
+
+## What was said on 28 December
+
+`night.py` has the sounds that were nearly right and those that were turned down, made again. It is built with the rest. `settle.py` then writes the sound list of the game (what was picked comes first, `fresh` names what is new) and puts together every file the page needs:
+
+```bash
+NEW=1 python3 -I sounds/real/build.py /tmp/snd/new gun-shot shotgun-fire     # only the new versions of these
+python3 -I sounds/real/settle.py /tmp/snd/new <folder with all older mp3 files> <game>/src/ui/soundlist.ts <folder to serve>
+```
+
+Two things to know about recordings of guns: near the muzzle out of doors a shot is one spike of a few milliseconds, so making it "as loud as it goes" leaves it quieter than a sword. `squash` brings up what follows the spike. And small steel parts are nearly all above 4 kHz, which is why they sounded like insects: `part` plays them lower and puts something with weight behind them.

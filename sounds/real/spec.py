@@ -3,7 +3,7 @@ from mix import settle, T, low, mix, moved, add, raw, passes, pitch, fade, wet, 
 import numpy as np
 
 # How loud each kind is next to the others, 8 dB above the game's own levels so a listening page is loud enough.
-LEVEL = dict(step=-22, menu=-20, quiet=-20, effect=-14, warn=-14, shot=-15, big=-10, sting=-14, bed=-21, music=-17)
+LEVEL = dict(step=-22, menu=-20, quiet=-20, effect=-14, warn=-14, shot=-15, big=-10, gun=-12, blast=-10, sting=-14, bed=-21, music=-17)
 SOUNDS = []
 
 def sound(section, id, kind, **versions):
