@@ -69,12 +69,12 @@ async function playOn([name, options, kit]) {
   await shot('close');
   await page.evaluate(() => window.__game.rough());
   // Have it do something, then put the showroom back.
-  await press('#act-0');
-  await page.waitForSelector('#act-0[aria-pressed="true"] + .sound');
+  await press('#play-act-0-0-0');
+  await page.waitForSelector('#play-act-0-0-0.on');
   if ((await page.evaluate(() => window.__game.view.units.size)) !== 2) errors.push('The brute is not alone with you while it shows what it does');
   await shot('act');
   await press('#tour-back');
-  if (await page.evaluate(() => window.__game.view.filming || document.querySelector('#act-0'))) errors.push('It did not stop showing what it does');
+  if (await page.evaluate(() => window.__game.view.filming || document.querySelector('.play'))) errors.push('It did not stop showing what it does');
   for (const id of [`#melee-${kit.melee}`, `#gun-${kit.gun}`, `#room-${kit.room}`, '#floor-1', '#floor-0', '#wall-4', '#light-3']) {
     await press(id);
     if ((await page.getAttribute(id, 'aria-pressed')) !== 'true') errors.push(`${id} was not chosen`);

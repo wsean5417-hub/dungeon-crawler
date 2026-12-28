@@ -1,8 +1,11 @@
 /** Playing and choosing sounds in the testing area. Only for testing, except that what is chosen here goes into the game. */
+import { vary } from './cues';
+import { button, copyBar, el, row, type Row } from './picking';
 import { CREDITS, SOUNDS } from './soundlist';
 
 const STORE = 'dungeon-crawler-sounds';
-interface Choice { pick?: string; note?: string }
+/** `of` is which versions there were when it was chosen, for sounds that have been made again: see `roundOf`. */
+interface Choice { pick?: string; note?: string; of?: string }
 const saved: { on: boolean; volume: number; mine: Record<string, Choice> } = { on: true, volume: 50, mine: {} };
 try {
   const was = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Partial<typeof saved> | null;
@@ -65,16 +68,29 @@ function load(file: string): Promise<AudioBuffer | null> {
   return now;
 }
 
+/** A name for the versions made since the last choice. */
+const roundOf = (id: string) => SOUNDS[id]!.fresh?.[0];
+/** What was picked and still counts: a version's name, or `NONE`. A pick from before a sound was made again does not, except where that one was right already. */
+function pickOf(id: string): string | undefined {
+  const { fresh, settled, versions } = SOUNDS[id]!;
+  const { pick, of } = saved.mine[id] ?? {};
+  const known = pick === NONE || versions.some(([name]) => name === pick);
+  const since = !fresh || of === roundOf(id) || fresh.includes(pick!);
+  if (pick && known && (since || (settled && pick !== NONE))) return pick;
+  return settled ? versions[0]![0] : undefined;
+}
+/** Nobody has said anything yet about the versions that were made last. */
+const isNew = (id: string) => !!SOUNDS[id]!.fresh && saved.mine[id]?.of !== roundOf(id) && !SOUNDS[id]!.fresh!.includes(saved.mine[id]?.pick ?? '');
 /** The version that plays: what was picked, or else the first. */
 function versionOf(id: string): string | undefined {
   const { versions } = SOUNDS[id]!;
-  const pick = saved.mine[id]?.pick;
+  const pick = pickOf(id);
   return pick === NONE ? undefined : (versions.find(([name]) => name === pick) ?? versions[0]!)[1];
 }
-export interface Playing { stop: () => void }
+export interface Playing { stop: () => void; ended?: () => void }
 const playing = new Set<Playing>();
 let heard = 0;
-async function start(file: string, loop = false, late = 0): Promise<Playing | undefined> {
+async function start(file: string, { loop = false, late = 0, rate = 1, loud = 1 } = {}): Promise<Playing | undefined> {
   const time = heard;
   const audio = ready();
   const asked = audio.currentTime;
@@ -85,6 +101,8 @@ async function start(file: string, loop = false, late = 0): Promise<Playing | un
   const fade = audio.createGain();
   source.buffer = buffer;
   source.loop = loop;
+  source.playbackRate.value = rate;
+  fade.gain.value = loud;
   source.connect(fade).connect(out);
   const me: Playing = {
     stop: () => {
@@ -93,78 +111,198 @@ async function start(file: string, loop = false, late = 0): Promise<Playing | un
       source.stop(audio.currentTime + 0.2);
     },
   };
-  source.onended = () => playing.delete(me);
+  source.onended = () => {
+    playing.delete(me);
+    me.ended?.();
+  };
   playing.add(me);
   source.start();
   return me;
 }
 export const cue = (id: string): Promise<Playing | undefined> => {
-  const file = saved.on ? versionOf(id) : undefined;
-  return file ? start(file, false, 0.25) : Promise.resolve(undefined);
+  const file = versionOf(id);
+  const { rate, gain: loud } = vary(id);
+  return file ? start(file, { late: 0.25, rate, loud }) : Promise.resolve(undefined);
 };
+/** How many can be heard right now, for the check that it is never more than one while choosing. */
+export const sounding = () => playing.size;
 export function hush(): void {
   heard++;
   for (const p of [...playing]) p.stop();
 }
 /** Has these at hand, so that they come in time. Does not wait for ever. */
 export async function fetchSounds(ids: string[]): Promise<void> {
-  if (!saved.on) return;
   const files = ids.flatMap((id) => versionOf(id) ?? []);
   await Promise.race([Promise.all(files.map(load)), new Promise((r) => setTimeout(r, 2500))]);
 }
 
-/** What was picked, to send on. */
+
+/** The headings, in order, and what goes under each. The first that fits is taken. */
+const HEADINGS: [title: string, fits: (id: string, pack: string) => boolean][] = [
+  ['Music', (id) => /^music-|-theme$/.test(id)],
+  ['What is hit', (_, pack) => pack === 'hits'],
+  ['You', (id) => ['defend', 'block', 'hurt', 'down', 'catch-fire', 'burn', 'heal', 'bonus', 'trooper-step', 'stunned'].includes(id)],
+  ['Weapons', (id, pack) => (pack === 'you' || pack === 'more-weapons' || id.startsWith('frag-'))],
+  ['Bosses', (_, pack) => pack === 'bosses'],
+  ['Space station', (id, pack) => pack === 'station' || pack === 'enemies' || id === 'acid'],
+  ['Pirate ship', (id, pack) => pack === 'pirate' || id.startsWith('pirate-')],
+  ['Frozen mine', (id, pack) => pack === 'mine' || id.startsWith('mine-')],
+  ['Haunted castle', (id, pack) => pack === 'castle' || id.startsWith('castle-')],
+  ['Jungle temple', (id, pack) => pack === 'jungle' || id.startsWith('jungle-')],
+  ['Volcano forge', (id, pack) => pack === 'volcano' || id.startsWith('volcano-')],
+  ['Neon rooftops', (id, pack) => pack === 'neon' || id.startsWith('neon-')],
+  ['Rooms', () => true],
+];
+const ORDER = ['You', 'Weapons', 'What is hit', 'Space station', 'Pirate ship', 'Frozen mine', 'Haunted castle', 'Jungle temple', 'Volcano forge', 'Neon rooftops', 'Bosses', 'Rooms', 'Music'];
+const under = (title: string) => {
+  const ids = Object.keys(SOUNDS).filter((id) => HEADINGS.find(([, fits]) => fits(id, SOUNDS[id]!.pack ?? ''))![0] === title);
+  // Each boss together, also those that got more sounds later.
+  const who = [...new Set(ids.map((id) => id.split('-')[0]!))];
+  return title === 'Bosses' ? ids.sort((a, b) => who.indexOf(a.split('-')[0]!) - who.indexOf(b.split('-')[0]!)) : ids;
+};
+
+/** What was picked, to send on: everything there is a pick or a note for, also what was settled before. */
 function picks(): string {
   const lines = Object.entries(SOUNDS).flatMap(([id, s]) => {
-    const { pick, note } = saved.mine[id] ?? {};
-    return pick || note?.trim() ? [`- ${s.name}: ${pick ?? 'not picked'}${note?.trim() ? ` (note: ${note.trim()})` : ''}`] : [];
+    const [pick, note] = [pickOf(id), saved.mine[id]?.note?.trim()];
+    return pick || note ? [`- ${s.name}: ${pick ?? 'not picked'}${isNew(id) ? ' (new versions still to hear)' : ''}${note ? ` (note: ${note})` : ''}`] : [];
   });
-  const left = Object.entries(SOUNDS).filter(([id, s]) => !s.settled && !saved.mine[id]?.pick).length;
-  return ['My sound picks from the testing area', '', ...lines, '', `Still to pick: ${left}`].join('\n');
+  return ['My sound picks from the testing area', '', ...lines, '', `Still to pick: ${toPick().length}`].join('\n');
+}
+const toPick = () => Object.keys(SOUNDS).filter((id) => !pickOf(id));
+
+type Filter = 'all' | 'left' | 'new';
+let filter: Filter = 'all';
+/** Where the list was left, for coming back from an animation. */
+let place = 0;
+
+/** Every sound there is, in one list: a name to hear it, and beside it a button to pick it. */
+export function soundList(panel: HTMLElement, { shows, see }: { shows: (id: string) => boolean; see: (id: string) => void }): void {
+  hush();
+  /** What plays, and its button. A new one always stops the last. */
+  let on: HTMLButtonElement | null = null;
+  const quiet = () => {
+    hush();
+    on?.classList.remove('on');
+    on = null;
+  };
+  const hear = async (b: HTMLButtonElement, file: string, loop: boolean) => {
+    const again = loop && on === b;
+    quiet();
+    if (again) return;
+    on = b;
+    b.classList.add('on');
+    b.title = '';
+    const going = await start(file, { loop });
+    if (on !== b) return;
+    if (!going) {
+      b.title = 'This did not load. Press it again.';
+      quiet();
+    } else going.ended = () => on === b && quiet();
+  };
+  const rows = new Map<string, Row>();
+  const left = el('span', '', 'picker-left');
+  left.setAttribute('role', 'status');
+  const chips = ([['all', 'All'], ['left', 'Still to pick'], ['new', 'New versions']] as [Filter, string][]).map(([f, text]) => {
+    const b = button(`sounds-${f}`, text, () => {
+      filter = f;
+      refresh();
+      list.scrollTop = 0;
+    });
+    return { f, b, text };
+  });
+  const list = el('div', '', 'picker-list');
+  const shown = (id: string) => filter === 'all' || (filter === 'left' ? !pickOf(id) : isNew(id));
+  const refresh = () => {
+    const [open, fresh] = [toPick().length, Object.keys(SOUNDS).filter(isNew).length];
+    for (const { f, b, text } of chips) {
+      b.textContent = `${text} ${f === 'all' ? Object.keys(SOUNDS).length : f === 'left' ? open : fresh}`;
+      b.setAttribute('aria-pressed', String(f === filter));
+    }
+    left.textContent = open ? `${open} still to pick` : 'All picked';
+    next.disabled = !open;
+    for (const [id, r] of rows) r.box.hidden = !shown(id);
+    for (const s of list.querySelectorAll('section')) s.hidden = ![...rows].some(([id, r]) => s.contains(r.box) && shown(id));
+    empty.hidden = [...rows.keys()].some(shown);
+  };
+  const next = button('sounds-next', 'Next to pick', () => {
+    // The first below what is in view, or else the very first.
+    const from = list.getBoundingClientRect().top + 60;
+    const open = [...rows].filter(([id, r]) => !pickOf(id) && !r.box.hidden);
+    if (!open.length) {
+      filter = 'left';
+      refresh();
+      return next.click();
+    }
+    const { box } = (open.find(([, r]) => r.box.getBoundingClientRect().top > from) ?? open[0]!)[1];
+    box.scrollIntoView({ block: 'start' });
+    box.querySelector<HTMLElement>('button')!.focus({ preventScroll: true });
+  });
+  const empty = el('p', 'Nothing left here.', 'picker-empty');
+  const jump = el('select');
+  jump.id = 'sounds-jump';
+  jump.setAttribute('aria-label', 'Go to');
+  jump.append(new Option('Go to…', ''), ...ORDER.map((t) => new Option(t)));
+  jump.onchange = () => {
+    if (filter !== 'all') {
+      filter = 'all';
+      refresh();
+    }
+    list.querySelector(`[data-title="${jump.value}"]`)?.scrollIntoView({ block: 'start' });
+    jump.value = '';
+  };
+  for (const title of ORDER) {
+    const part = el('section');
+    part.dataset.title = title;
+    part.append(el('h3', title));
+    for (const id of under(title)) {
+      const { name, loop, versions, fresh = [] } = SOUNDS[id]!;
+      const mine = () => (saved.mine[id] ??= {});
+      const r = row({
+        id, name, versions: versions.map(([v]) => ({ name: v, tag: fresh.includes(v) ? 'New' : '', hint: loop ? 'plays until you press it again' : '' })),
+        about: loop ? 'Press again to stop.' : '',
+        none: NONE,
+        picked: () => pickOf(id),
+        news: () => isNew(id),
+        play: (b, i) => void hear(b, versions[i]![1], !!loop),
+        pick: (v) => {
+          const c = mine();
+          if (c.pick === v && !isNew(id)) delete c.pick;
+          else c.pick = v;
+          if (roundOf(id)) c.of = roundOf(id)!;
+          save();
+          refresh();
+        },
+        note: { text: saved.mine[id]?.note ?? '', write: (text) => {
+          mine().note = text;
+          save();
+        } },
+        ...(shows(id) && { more: button(`see-${id}`, 'Hear it in the game', () => {
+          quiet();
+          place = list.scrollTop;
+          see(id);
+        }) }),
+      });
+      rows.set(id, r);
+      part.append(r.box);
+    }
+    list.append(part);
+  }
+  list.append(empty, soundCredits());
+  const bar = el('div', '', 'picker-top');
+  bar.append(...chips.map((c) => c.b), jump);
+  const foot = el('div', '', 'picker-foot');
+  foot.append(volume(), button('sounds-stop', 'Stop', quiet), next, ...copyBar('sounds-copy', picks, panel), left);
+  panel.replaceChildren(bar, list, foot);
+  refresh();
+  list.scrollTop = place;
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') => {
-  const e = document.createElement(tag);
-  e.textContent = text;
-  e.className = className;
-  return e;
-};
-const press = (id: string, text: string, on: (b: HTMLButtonElement) => void) => {
-  const b = el('button', text);
-  b.type = 'button';
-  b.id = id;
-  b.onclick = () => on(b);
-  return b;
-};
-
-/** Sound on or off, and the picks to copy. */
-export function soundBar(): HTMLElement {
-  const box = el('div', '', 'chips');
-  const text = () => `Sound: ${saved.on ? 'on' : 'off'}`;
-  const all = press('sounds-copy', 'Copy my sound picks', async (b) => {
-    try {
-      await navigator.clipboard.writeText(picks());
-      b.textContent = 'Copied, now paste it in the chat';
-    } catch {
-      // Not allowed here, so it is shown to copy by hand.
-      const area = box.querySelector('textarea') ?? box.appendChild(el('textarea'));
-      area.readOnly = true;
-      area.setAttribute('aria-label', 'My sound picks');
-      area.value = picks();
-      area.select();
-    }
-  });
-  box.append(press('sounds-on', text(), (b) => {
-    saved.on = !saved.on;
-    save();
-    hush();
-    if (saved.on) ready();
-    b.textContent = text();
-  }), all);
+export function volume(): HTMLElement {
   const slider = el('input');
-  slider.id = 'sounds-volume';
   slider.type = 'range';
   slider.max = '100';
+  slider.id = 'sounds-volume';
   slider.value = String(saved.volume);
   slider.oninput = () => {
     saved.volume = Number(slider.value);
@@ -173,58 +311,10 @@ export function soundBar(): HTMLElement {
   slider.onchange = save;
   const label = el('label', 'Volume', 'volume');
   label.append(slider);
-  box.append(label);
-  return box;
+  return label;
 }
 
-/** The versions of these sounds, to hear and to choose from. */
-export function soundRows(ids: string[]): HTMLElement[] {
-  return ids.map((id) => {
-    const { name, loop, settled, versions } = SOUNDS[id]!;
-    const box = el('div', '', 'sound');
-    box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', name);
-    const chips = el('div', '', 'chips');
-    const mine = () => (saved.mine[id] ??= {});
-    let going: Playing | undefined;
-    const show = () => [...chips.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === saved.mine[id]?.pick || (!!settled && b.textContent !== 'None' && !saved.mine[id]?.pick) || (b.textContent === 'None' && saved.mine[id]?.pick === NONE))));
-    const note = el('input');
-    note.id = `note-${id}`;
-    note.maxLength = 300;
-    note.placeholder = 'What should be different?';
-    note.setAttribute('aria-label', `Note about: ${name}`);
-    note.value = saved.mine[id]?.note ?? '';
-    note.hidden = !note.value && saved.mine[id]?.pick !== NONE;
-    note.oninput = () => {
-      mine().note = note.value;
-      save();
-    };
-    versions.forEach(([version, file], i) => chips.append(press(`sound-${id}-${i}`, version, async () => {
-      const again = loop && going && saved.mine[id]?.pick === version && playing.has(going);
-      hush();
-      going = undefined;
-      mine().pick = version;
-      save();
-      show();
-      if (!again) going = await start(file, loop);
-    })));
-    chips.append(press(`sound-${id}-none`, 'None', () => {
-      hush();
-      mine().pick = NONE;
-      note.hidden = false;
-      save();
-      show();
-    }), press(`sound-${id}-note`, 'Note', () => {
-      note.hidden = false;
-      note.focus();
-    }));
-    show();
-    box.append(el('b', settled ? `${name} (picked before)` : name), chips, note);
-    return box;
-  });
-}
-
-export function soundCredits(): HTMLElement {
+function soundCredits(): HTMLElement {
   const box = el('details');
   const list = el('ul');
   list.append(...CREDITS.map((c) => el('li', c)));

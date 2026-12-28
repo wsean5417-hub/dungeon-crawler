@@ -43,8 +43,8 @@ const nameOf = (kind: EnemyKind) => NAMES[kind] ?? BOSSES.find((b) => b.kind ===
 const pluralOf = (kind: EnemyKind) => (kind === 'armour' ? 'Suits of armour' : `${nameOf(kind)}s`);
 /** A few of the world's first two kinds. */
 const usual = (world: WorldId): Setup['enemies'] => ({ [WORLDS[world].kinds[0]!]: 2, [WORLDS[world].kinds[1]!]: 1 });
-/** The first world has its own two bosses. Later ones can have any. */
-const bossesOf = (world: WorldId) => (world === 'station' ? BOSSES.slice(0, 2) : BOSSES);
+/** Whoever lives here comes first. There is only room for six of them. */
+const bossesOf = (world: WorldId) => [...BOSSES].sort((a, b) => +(b.home === world) - +(a.home === world));
 
 export const newSetup = (): Setup => ({
   melee: 'axe',
@@ -100,7 +100,7 @@ const LOW = new Set<EnemyKind>(['crawler', 'spitter', 'crab', 'burrower', 'beetl
 export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]; pins: Pin[] } {
   const { world } = setup.look;
   const crowd = WORLDS[world].kinds.flatMap(each);
-  const bosses = bossesOf(world).flatMap(({ kind }) => each(kind));
+  const bosses = bossesOf(world).flatMap(({ kind }) => each(kind)).slice(0, 6);
   const spot = (i: number) => ({ x: (i * 11.4) / (crowd.length + 1) + 0.2, y: ROWS[2]! });
   const everyone = [...crowd.map((kind, i) => ({ kind, ...spot(i + 1) })), ...bosses.map((kind, i) => ({ kind, x: column(i), y: BOSS_ROW }))];
   const state = setUp(
@@ -160,7 +160,7 @@ const button = (text: string, press: () => void, className = '') => {
 };
 
 /** The panel beside the showroom. `changed` is called after every choice. */
-export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' | 'kit' | 'fight' | 'sounds') => void): void {
+export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' | 'kit' | 'fight') => void): void {
   const group = (title: string, ...inside: (HTMLElement | string)[]) => {
     const box = document.createElement('fieldset');
     const name = document.createElement('legend');
@@ -242,16 +242,12 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
   const chosen = UPGRADE_IDS.filter((id) => setup.upgrades[id] && suits(id, kit));
   const { floors, walls, lights } = THEMES[look.world];
   const top = el.scrollTop;
-  const sounds = button('Room and music sounds', () => changed('sounds'));
-  sounds.id = 'testing-sounds';
   el.replaceChildren(
-    row(sounds),
     group(
       'World',
       choice('world', (Object.keys(THEMES) as WorldId[]).map((w): [WorldId, string] => [w, THEMES[w].name]), look.world, (world) => {
         Object.assign(look, { world, floor: 'all', wall: 'all', light: 'all' });
         setup.enemies = usual(world);
-        if (!bossesOf(world).some((b) => b.kind === setup.boss)) setup.boss = null;
       }, 'look'),
     ),
     group(
