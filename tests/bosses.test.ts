@@ -10,7 +10,7 @@ import { area, rings } from '../src/engine/tricks';
 import type { BossKind, FightState, Vec } from '../src/engine/types';
 import { BOSSES } from '../src/engine/worlds';
 import { along, rollWay } from '../src/render/stunts';
-import { end, fire, foe, hp, of, ok, put, room, shove, shown, slash, stand } from './arena';
+import { crate, end, fire, foe, hp, of, ok, put, room, shove, shown, slash, stand } from './arena';
 import { tally } from './steady';
 
 const half = (kind: BossKind) => ({ hp: ENEMY[kind].hp / 2 - 1 });
@@ -339,6 +339,94 @@ describe('the Foreman', () => {
     const r = ok(stand(s, Math.max(0, barrel.x - 3), barrel.y), { type: 'attack', weapon: 'gun', target: barrel.id }).state;
     expect(foe(r).hp).toBeLessThanOrEqual(ENEMY.foreman.hp - 12);
     expect(hp(r)).toBe(20);
+  });
+});
+
+describe('the Captain', () => {
+  const aimed = (extra = {}) => put(room([['captain', 8, 4]], extra), 0, { trick: 'anchor', windup: [7, 6, 5, 4, 3, 2].map((x) => ({ x, y: 4 })), line: [7, 6, 5, 4, 3, 2].map((x) => ({ x, y: 4 })) });
+  it('points his anchor a turn ahead, and hauls in whoever is still there', () => {
+    const s = end(room([['captain', 9, 4]])).state;
+    expect(foe(s).trick).toBe('anchor');
+    expect(shown(s)).toContain('4,4');
+    expect(hp(s)).toBe(20);
+    const r = end(aimed());
+    const e = of(r.events, 'strike')[0]!;
+    expect(e).toMatchObject({ trick: 'anchor', hook: { target: 'p0', to: { x: 7, y: 4 } } });
+    expect(r.state.players[0]).toMatchObject({ x: 7, y: 4, hp: 20 - BOSS.captain.anchor });
+    // He has his hands full, so the axe comes a turn later.
+    expect(of(r.events, 'attack')).toHaveLength(0);
+    expect(hp(end(r.state).state)).toBeLessThan(hp(r.state));
+  });
+  it('catches a crate if there is one behind whoever stepped aside, and loses a turn tearing loose', () => {
+    const line = [7, 6, 5, 4].map((x) => ({ x, y: 4 }));
+    const s = stand(put(room([['captain', 8, 4]], { crates: [crate(3, 4)] }), 0, { trick: 'anchor', windup: line, line }), 5, 6);
+    const r = end(s);
+    expect(of(r.events, 'strike')[0]).toMatchObject({ trick: 'anchor', hits: [], stuck: { x: 3, y: 4 } });
+    expect(foe(r.state)).toMatchObject({ stunned: true, stuck: { x: 3, y: 4 }, windup: null });
+    const loose = end(r.state);
+    expect(of(loose.events, 'strike').map((e) => e.trick)).toEqual(['yank']);
+    expect(loose.state.crates).toEqual([]);
+    expect(foe(loose.state)).toMatchObject({ x: 8, y: 4, stunned: false, windup: null });
+    expect(foe(loose.state).stuck).toBeUndefined();
+    expect(foe(end(loose.state).state).windup).not.toBeNull();
+  });
+  it('hits a wall or nothing at all without getting stuck', () => {
+    const r = end(stand(aimed(), 5, 6));
+    expect(of(r.events, 'strike')[0]!.hits).toEqual([]);
+    expect(foe(r.state).stuck).toBeUndefined();
+    expect(hp(r.state)).toBe(20);
+  });
+  it('the anchor sets off a barrel on its way', () => {
+    const s = aimed();
+    s.barrels = [{ id: 'b', x: 6, y: 4, leaves: 'fire' }];
+    const r = end(s);
+    expect(r.state.barrels).toEqual([]);
+    expect(r.state.players[0]!.x).toBe(4);
+  });
+  it('his ship fires along a whole row, as far as the first crate, which breaks', () => {
+    const s = put(room([['captain', 8, 1]], { crates: [crate(2, 4)] }), 0, { trick: 'broadside', rows: [4], windup: [11, 10, 9, 8, 7, 6, 5, 4, 3].map((x) => ({ x, y: 4 })) });
+    const r = end(s);
+    expect(of(r.events, 'strike')[0]!.hits[0]!.damage).toBe(BOSS.captain.guns);
+    expect(r.state.crates).toEqual([]);
+    const safe = end(stand(structuredClone(s), 1, 4));
+    expect(of(safe.events, 'strike')[0]).toMatchObject({ hits: [], broken: { crates: [], wrecks: [{ x: 2, y: 4 }] } });
+  });
+  it('the ship never fires through him', () => {
+    for (let y = 0; y < 8; y++) for (const more of [{}, half('captain')]) {
+      let s = put(room([['captain', 8, y]]), 0, more);
+      for (let i = 0; i < 6 && s.status === 'fighting'; i++) {
+        s = end(s).state;
+        s.players[0]!.hp = 20;
+        const e = foe(s);
+        if (e.trick !== 'broadside' || !e.rows!.includes(e.y)) continue;
+        expect(e.windup!.filter((t) => t.y === e.y).every((t) => t.x > e.x)).toBe(true);
+      }
+    }
+  });
+  it('fires two rows at once, or one with the anchor, in the second half and not before', () => {
+    const seen = (more: object) => {
+      const rows = new Set<string>();
+      let s = put(room([['captain', 9, 4]]), 0, more);
+      for (let i = 0; i < 10; i++) {
+        s = end(put(stand(s, 4, 4), 0, { x: 9, y: 4 })).state;
+        s.players[0]!.hp = 20;
+        if (foe(s).windup) rows.add(`${foe(s).trick} ${foe(s).rows?.length ?? 0}`);
+      }
+      return rows;
+    };
+    expect([...seen({})].every((t) => t === 'anchor 0' || t === 'broadside 1')).toBe(true);
+    const late = seen(half('captain'));
+    expect(late.has('salvo 1') && late.has('broadside 2')).toBe(true);
+  });
+  it('swings his axe at whoever is beside him, and then all the way round if he is in the way of his ship', () => {
+    const s = end(room([['captain', 5, 4]])).state;
+    expect(hp(s)).toBe(20 - ENEMY.captain.damage);
+    const wide = end(s).state;
+    expect(foe(wide).trick).toBe('cleave');
+    expect(hp(wide)).toBe(hp(s));
+    expect(hp(end(wide).state)).toBe(hp(s) - ENEMY.captain.damage);
+    // On the other side of him, the guns can reach.
+    expect(foe(end(end(room([['captain', 3, 4]])).state).state)).toMatchObject({ trick: 'broadside', rows: [4] });
   });
 });
 

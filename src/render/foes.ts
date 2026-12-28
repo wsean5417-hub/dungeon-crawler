@@ -68,9 +68,10 @@ export const buildOf = (kind: string, variant = 0): Build => {
   return Array.isArray(build) ? build[variant % build.length]! : build;
 };
 export const looksOf = (kind: string): number => FOES[kind]?.looks.length ?? 1;
-/** Which of its looks an enemy has: one for each nature, or else they take turns. Armour looks different once it wakes up, statues while they see you move, mummies in pieces, a miner who has thrown his pickaxe, and the Warden without his shield. */
-export function lookOf({ kind, nature, number, asleep, armed, angry, down }: Enemy): number {
+/** Which of its looks an enemy has: one for each nature, or else they take turns. Armour looks different once it wakes up, statues while they see you move, mummies in pieces, a miner who has thrown his pickaxe, the Warden without his shield, and the Captain while his anchor is out. */
+export function lookOf({ stuck, kind, nature, number, asleep, armed, angry, down }: Enemy): number {
   if (kind === 'warden') return armed === false ? 1 : 0;
+  if (kind === 'captain') return armed === false || stuck ? 1 : 0;
   if (kind === 'miner' && armed === false && nature === 'picker') return 2;
   if (kind === 'armour') return asleep ? 0 : 1;
   const natures = NATURES[kind];

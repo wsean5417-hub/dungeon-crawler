@@ -286,20 +286,21 @@ export function carries(view: View, u: UnitView, side: Side, shape: BufferGeomet
 }
 /**
  * Lets go of a shield, which lands on its edge, topples and lies there for as long as the body does.
+ * Or anything else out of either hand, if `faced` and `upright` say where its front and its top were drawn.
  * `way` is where it topples to, `spots` are the places its middle may come to lie, the best first.
  */
-export async function dropsShield(view: View, u: UnitView, way: { x: number; z: number }, spots: { x: number; z: number }[], lands: (at: Vector3, much: number) => void): Promise<void> {
-  const shape = heldShape(u.model.geometry, 'R');
-  const [grip, rig] = [skeletonOf(u.model.geometry)?.arms.R?.grip, u.pose.rig];
+export async function dropsShield(view: View, u: UnitView, way: { x: number; z: number }, spots: { x: number; z: number }[], lands: (at: Vector3, much: number) => void, hand: Side = 'R', faced = new Vector3(Math.cos(0.2), 0, -Math.sin(0.2)), upright = new Vector3(0, 1, 0)): Promise<void> {
+  const shape = heldShape(u.model.geometry, hand);
+  const [grip, rig] = [skeletonOf(u.model.geometry)?.arms[hand]?.grip, u.pose.rig];
   if (!shape || !grip || !rig?.rigged.value) return;
-  const at = new Matrix4().copy(world(u)).multiply(rig.holds.R).setPosition(handOf(u, 'R'));
+  const at = new Matrix4().copy(world(u)).multiply(rig.holds[hand]).setPosition(handOf(u, hand));
   const m = new Mesh(shape, view.solid);
   m.castShadow = m.receiveShadow = true;
   at.decompose(m.position, m.quaternion, m.scale);
   // Its front and its top, the way it was modelled, and how far it reaches along them.
   const back = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(grip)).invert();
-  const front = new Vector3(Math.cos(0.2), 0, -Math.sin(0.2)).applyQuaternion(back);
-  const top = new Vector3(0, 1, 0).applyQuaternion(back);
+  const front = faced.clone().applyQuaternion(back);
+  const top = upright.clone().applyQuaternion(back);
   const side = new Vector3().crossVectors(top, front);
   const point = new Vector3();
   const corners = shape.getAttribute('position');

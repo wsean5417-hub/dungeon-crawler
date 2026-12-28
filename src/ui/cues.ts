@@ -3,8 +3,8 @@ import type { GameEvent, Hit, Trick } from '../engine/types';
 import { SOUNDS } from './soundlist';
 import type { Scene } from '../../animations/scenes';
 
-/** Those of the desert tomb have none of their own yet, and borrow the nearest there is. */
-const LIKE: Partial<Record<string, string>> = { twin: 'twins', mummy: 'ghost', scarabs: 'beetle', statue: 'armour' };
+/** Those of the desert tomb and the newest bosses have none of their own yet, and borrow the nearest there is. */
+const LIKE: Partial<Record<string, string>> = { twin: 'twins', captain: 'foreman', mummy: 'ghost', scarabs: 'beetle', statue: 'armour' };
 /** Sounds are named after who makes them. */
 const nameOf = (kind: string) => LIKE[kind] ?? kind;
 const there = (...ids: string[]) => ids.filter((id) => id in SOUNDS);
@@ -21,11 +21,12 @@ const STRIKES: Partial<Record<string, string>> = {
   'queen dive': 'queen-dive', 'commander barrage': 'commander-barrage', 'commander lunge': 'commander-lunge',
   'warden thrust': 'warden-thrust', 'warden lunge': 'warden-thrust', 'warden quake': 'warden-quake', 'warden shield': 'warden-throw',
   'twin leap': 'twins-throw', 'foreman smash': 'foreman-hammer', 'cannoneer cannonball': 'cannoneer-land',
+  'captain anchor': 'warden-throw', 'captain broadside': 'cannoneer-land', 'captain yank': 'foreman-shoulder', 'captain cleave': 'axe-swing',
   'miner dynamite': 'miner-blast', 'yeti leap': 'yeti-land', 'beetle roll': 'beetle-roll',
 };
-const WINDUPS: Partial<Record<string, string>> = { 'queen eggs': 'queen-call', 'miner dynamite': 'miner-fuse', 'cannoneer cannonball': 'cannoneer-attack', 'yeti leap': 'yeti-attack' };
+const WINDUPS: Partial<Record<string, string>> = { 'queen eggs': 'queen-call', 'miner dynamite': 'miner-fuse', 'cannoneer cannonball': 'cannoneer-attack', 'yeti leap': 'yeti-attack', 'captain broadside': 'cannoneer-attack', 'captain salvo': 'cannoneer-attack' };
 const FLINGS: Partial<Record<string, string>> = { 'foreman knock': 'foreman-shoulder', 'twin throw': 'twins-throw' };
-const ATTACKS: Partial<Record<string, string>> = { 'pirate gun': 'pirate-shot', 'thug throw': 'thug-bottle', 'queen bite': 'queen-sting', 'commander sword': 'commander-sabre', 'crawler throw': 'spit' };
+const ATTACKS: Partial<Record<string, string>> = { 'pirate gun': 'pirate-shot', 'thug throw': 'thug-bottle', 'queen bite': 'queen-sting', 'commander sword': 'commander-sabre', 'captain sword': 'axe-swing', 'crawler throw': 'spit' };
 /** For the test: all of these have to be there. */
 export const NAMED = [STRIKES, WINDUPS, FLINGS, ATTACKS].flatMap((o) => Object.values(o) as string[]);
 /** Those whose attack sounds are named in another way. */

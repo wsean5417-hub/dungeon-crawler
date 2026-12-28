@@ -87,6 +87,8 @@ export function ready({ me, events }: Turn, trick: Trick, tiles: Vec[]): void {
 export function calmDown(me: Enemy): void {
   me.windup = null;
   delete me.trick;
+  delete me.line;
+  delete me.rows;
 }
 
 export function stance({ me, events }: Turn, now: Stance, target: Enemy = me): void {
@@ -137,19 +139,19 @@ function ignite(state: FightState, tiles: Vec[], fires: number, events: GameEven
 }
 
 /** Lands a wind-up where the enemy stands, or moves it to `to` first. */
-export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 0, bounces }: { to?: Vec; floor?: FloorKind; left?: number | null; fires?: number; bounces?: Vec[] } = {}): Hit[] {
+export function land(turn: Turn, damage: number, { to, floor, left = 3, fires = 0, bounces, breaks }: { to?: Vec; floor?: FloorKind; left?: number | null; fires?: number; bounces?: Vec[]; breaks?: Vec[] } = {}): Hit[] {
   const { state, me, events } = turn;
   const tiles = me.windup!;
   const trick = me.trick!;
   calmDown(me);
-  const hits = hurtAll(turn, tiles, damage, BLASTS.has(trick) ? 'blast' : trick === 'shield' ? 'shot' : 'close');
+  const hits = hurtAll(turn, tiles, damage, BLASTS.has(trick) ? 'blast' : trick === 'shield' || trick === 'broadside' ? 'shot' : 'close');
   // Dropped at his own feet.
   if (trick === 'dynamite' && has(tiles, me)) hits.push(hurt(me, damage, false));
   if (to) Object.assign(me, { x: to.x, y: to.y });
   const after: GameEvent[] = [];
   if (floor) spread(state, tiles, floor, left, after, true);
   // The guns only break what a shell comes down on. Anything else that explodes breaks every crate it reaches.
-  const broken = trick === 'barrage' ? ignite(state, tiles, fires, after) : BLASTS.has(trick) && smash(state, (c) => has(tiles, c));
+  const broken = trick === 'barrage' ? ignite(state, tiles, fires, after) : (breaks || BLASTS.has(trick)) && smash(state, (c) => has(breaks ?? tiles, c));
   events.push({ type: 'strike', id: me.id, trick, tiles, hits, to: { x: me.x, y: me.y }, floor: state.floor, ...(bounces && { bounces }), ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) }, ...after);
   if (broken) flushOut(state, events);
   setOffAll(state, tiles, events);

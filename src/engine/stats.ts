@@ -108,6 +108,7 @@ export function count(before: FightState, after: FightState, events: GameEvent[]
       case 'bang': land(e.hits, null, 'grenade', 'explosion', 'explosion'); break;
       case 'blast': more('barrels'); land(e.hits, null, 'barrel', 'explosion', 'explosion'); break;
       case 'burn': land([e.hit], null, 'hazard', 'hazard', before.puzzle && !before.puzzle.solved ? 'puzzle' : 'hazard'); break;
+      case 'sink': land(e.hits, null, 'hazard', 'hazard'); break;
       case 'shove':
         if (e.id === me) {
           if (!e.shot) more('shoves');

@@ -57,9 +57,9 @@ type Trick = Strike['trick'];
 const round = (x: number, y: number, far = 1): Vec[] => [-far, 0, far].flatMap((dy) => [-far, 0, far].map((dx) => ({ x: x + dx, y: y + dy }))).filter((t) => t.x !== x || t.y !== y);
 const line = (from: number, to: number, y = 4): Vec[] => Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => ({ x: from + i * Math.sign(to - from || 1), y }));
 /** What it does with those tiles, after it has said so if `ready`. */
-const trick = (what: Trick, tiles: Vec[], { ready = true, to, hits = [hit('me', 5, 6)], more = [] }: { ready?: boolean; to?: Vec; hits?: Hit[]; more?: GameEvent[] } = {}): GameEvent[] => [
+const trick = (what: Trick, tiles: Vec[], { ready = true, to, hits = [hit('me', 5, 6)], more = [], broken }: { ready?: boolean; to?: Vec; broken?: { crates: Crate[]; wrecks: Vec[] }; hits?: Hit[]; more?: GameEvent[] } = {}): GameEvent[] => [
   ...(ready ? [{ type: 'windup', id: E(), tiles, trick: what } as GameEvent, { type: 'aim', id: 'me', dir: { x: 1, y: 0 } } as GameEvent] : []),
-  { type: 'strike', id: E(), trick: what, tiles, hits, to: to ?? { x: 6, y: 4 }, floor: [] }, ...more,
+  { type: 'strike', id: E(), trick: what, tiles, hits, to: to ?? { x: 6, y: 4 }, floor: [], ...(broken && { broken }) }, ...more,
 ];
 /** You at 4, and one of them at `x`. */
 const versus = (world: WorldId, kind: EnemyKind, nature: Nature | undefined, x: number, events: GameEvent[], more: Partial<Scene> = {}): Scene =>
@@ -176,4 +176,18 @@ export const SCENES: Record<string, () => Scene> = {
   'foreman-smash': () => versus('volcano', 'foreman', undefined, 5, trick('smash', round(5, 4))),
   'foreman-keg': () => make({ world: 'volcano', me: { x: 3, y: 4 }, foes: [{ kind: 'foreman', x: 7, y: 4 }] }, { x: 7, y: 4 }, [{ type: 'lob', id: E(), x: 4, y: 4, barrels: [{ id: 'keg', x: 4, y: 4, leaves: 'fire', fuse: 2 }] }]),
   'foreman-knock': () => versus('volcano', 'foreman', undefined, 5, fling('knock', 3)),
+
+  // First he catches you, and then only a crate, which he has to pull apart.
+  'captain-anchor': () => make({ world: 'pirate', me: { x: 3, y: 4 }, foes: [{ kind: 'captain', x: 7, y: 4 }], crates: [{ x: 5, y: 2 }] }, { x: 7, y: 4 }, [
+    { type: 'windup', id: E(), tiles: line(6, 1), trick: 'anchor' }, { type: 'aim', id: 'me', dir: { x: 1, y: 0 } },
+    { type: 'strike', id: E(), trick: 'anchor', tiles: line(6, 3), hits: [hit('me', 5, 6)], to: { x: 7, y: 4 }, floor: [], hook: { target: 'me', to: { x: 6, y: 4 } } },
+    { type: 'aim', id: 'me', dir: { x: 1, y: 0 } },
+    { type: 'strike', id: E(), trick: 'anchor', tiles: [{ x: 6, y: 3 }], hits: [], to: { x: 7, y: 4 }, floor: [], stuck: { x: 5, y: 2 } },
+    { type: 'stance', id: E(), now: 'stuck' }, { type: 'aim', id: 'me', dir: { x: 1, y: 0 } },
+    { type: 'strike', id: E(), trick: 'yank', tiles: [{ x: 5, y: 2 }], hits: [], to: { x: 7, y: 4 }, floor: [], broken: { crates: CRATES, wrecks: [{ x: 5, y: 2 }] } },
+  ]),
+  'captain-guns': () => make({ world: 'pirate', me: { x: 4, y: 4 }, foes: [{ kind: 'captain', x: 7, y: 2 }], crates: [{ x: 3, y: 5 }] }, { x: 7, y: 4 },
+    trick('broadside', [...line(9, 0), ...line(9, 4, 5)], { to: { x: 7, y: 2 }, broken: { crates: CRATES, wrecks: [{ x: 3, y: 5 }] } })),
+  'captain-axe': () => versus('pirate', 'captain', undefined, 5, attack('sword')),
+  'captain-round': () => versus('pirate', 'captain', undefined, 5, trick('cleave', round(5, 4), { to: { x: 5, y: 4 } })),
 };

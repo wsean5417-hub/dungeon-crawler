@@ -54,7 +54,7 @@ describe('boss rush', () => {
     for (let seed = 1; seed < 8; seed++) {
       let run = leave(nextWorld(win(seed), me), 1);
       const met: BossKind[] = [];
-      for (let n = 0; n < 30; n++) {
+      for (let n = 0; n < BOSSES.length * 4; n++) {
         if (run.status === 'cleared') {
           expect(n % BOSSES.length).toBe(0);
           run = { ...nextWorld({ ...run, lives: 2 }, me) };
@@ -70,9 +70,9 @@ describe('boss rush', () => {
         if (run.status === 'playing') expect(run.world).not.toBe(world);
         expect(run.extra!.done).toBe(n + 1);
       }
-      for (let i = 0; i < 30; i += 5) {
-        expect(new Set(met.slice(i, i + 5)).size).toBe(5);
-        orders.add(met.slice(i, i + 5).join());
+      for (let i = 0; i < met.length; i += BOSSES.length) {
+        expect(new Set(met.slice(i, i + BOSSES.length)).size).toBe(BOSSES.length);
+        orders.add(met.slice(i, i + BOSSES.length).join());
       }
       expect(met.some((b, i) => b === met[i + 1])).toBe(false);
     }

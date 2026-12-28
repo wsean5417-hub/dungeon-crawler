@@ -11,7 +11,7 @@ const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 const about = readFileSync(new URL('../src/engine/worlds.ts', import.meta.url), 'utf8').match(/ABOUT[^{]*\{([\s\S]*?)\n\};/)[1];
 const kinds = [...about.matchAll(/^ {2}(\w+): '/gm)].map((m) => m[1]);
-const BOSSES = ['queen', 'commander', 'warden', 'twin', 'foreman'];
+const BOSSES = ['queen', 'commander', 'warden', 'twin', 'foreman', 'captain'];
 const plain = kinds.filter((k) => !BOSSES.includes(k));
 if (kinds.length < 26 || !BOSSES.every((b) => kinds.includes(b))) throw new Error('Could not read the list of enemies');
 /** Every kind, three at a time, then every boss. The world only changes what it looks like. */

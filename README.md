@@ -127,7 +127,7 @@ npm run dev
 2. Done: explosive barrels, and burning, icy and wet floors. Barrels go off when hit, and enemies can set them off too. Fuel explodes: it hurts everything around and breaks crates. Ice and water only burst, which stings. Fire burns whoever stands in it, ice slows movement, water puts fire out. Few and far between.
 3. Done: special doors with signs that change meaning every run, and bonus goals.
 4. Done: two puzzle rooms, crates and mirrors.
-5. Done: a boss after room 6. The space station has the Hive Queen or the Commander, and later worlds can have any of the five (`bossOf` in `src/engine/run.ts`).
+5. Done: a boss after room 6. Each world has its own (`home` in `src/engine/worlds.ts`).
 
 The user turned down a steady shot bonus, enemies climbing out of vents, and saving actions. Gadgets may come later, as upgrades (stage 3).
 

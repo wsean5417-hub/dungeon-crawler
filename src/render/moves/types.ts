@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three';
-import type { Hit, Vec } from '../../engine/types';
+import type { Crate, Hit, Vec } from '../../engine/types';
 import type { UnitView, View } from '../view';
 
 /** Everything an animation needs to know about what is happening. */
@@ -17,6 +17,11 @@ export interface Act {
   tiles: Vec[];
   /** Where something that is thrown touches the walls on its way. */
   bounces?: Vec[];
+  /** Whom his anchor caught and where they end up, or the crate that caught the anchor. */
+  hook?: { target: string; to: Vec };
+  stuck?: Vec;
+  /** What is left of the crates afterwards. */
+  broken?: { crates: Crate[]; wrecks: Vec[] };
   /** Shows what the blow did to just one of them, for those that are hit one after another. The rest follows with `land`. */
   hurt?: (h: Hit) => Promise<unknown>;
   /** Whoever it is aimed at jerks back, and nothing else happens yet. */
