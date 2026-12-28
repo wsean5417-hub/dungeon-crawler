@@ -461,7 +461,8 @@
     white-space: nowrap;
     pointer-events: auto;
   }
-  & #actions button:hover:not(:disabled) {
+  /* Not while it asks whether you are sure, as a touch counts as pointing at it. */
+  & #actions button:hover:not(:disabled, .sure) {
     border-color: #fff;
     background: rgb(20 66 66 / 0.9);
   }
@@ -478,7 +479,9 @@
     text-shadow: none;
   }
   & #actions [aria-pressed='true'],
-  & #actions button.sure {
+  & #actions button.sure,
+  & #actions button.primary.sure:hover {
+    border-color: #fff;
     background: #ffd166;
     color: #14282c;
     text-shadow: none;
@@ -634,12 +637,20 @@
 
   /* Held upright: the room is as wide as the window, so everything goes above and below it. */
   @media (orientation: portrait) {
-    --top: calc(var(--safe-t) + 214px);
+    /* A goal or a boss takes a line of its own. Without either the room gets that as well. */
+    --line: 0px;
+    --top: calc(var(--safe-t) + 130px + var(--line));
     --right: 6px;
     --bottom: calc(var(--safe-b) + 182px);
     --left: 6px;
     --face: min(50px, calc((100vw - 30px) / (var(--n, 4) + 0.2) - 7px));
 
+    &.goal {
+      --line: 22px;
+    }
+    &.boss {
+      --line: 28px;
+    }
     & #status {
       grid-template: 22px 22px 58px 24px / minmax(0, 1fr) auto;
       justify-items: start;
@@ -703,7 +714,7 @@
       --step: clamp(2px, calc(170px / var(--max)), 7px) !important;
     }
     & #hint {
-      top: calc(var(--safe-t) + 138px);
+      top: calc(var(--safe-t) + 110px + var(--line));
       bottom: auto;
       width: max-content;
       max-width: calc(100vw - 16px);
@@ -787,7 +798,7 @@
   }
   /* Short as well: the hint lies over the far wall, or the floor would be too small to press. */
   @media (orientation: portrait) and (max-height: 760px) {
-    --top: calc(var(--safe-t) + 172px);
+    --top: calc(var(--safe-t) + 118px + var(--line));
     & #hint {
       font-size: 11.5px;
       line-height: 1.18;

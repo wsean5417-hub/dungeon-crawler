@@ -4,20 +4,39 @@ export interface Spot {
   z: number;
 }
 /** The lounge at the tail, the armoury a few steps down, and the cockpit above the door to the run. */
-export const DECKS = { lounge: 0, armoury: -0.9, cockpit: 0.6 };
-/** Steps go up along x, between two places. */
-const STEPS = [
-  { x0: -2.75, x1: -4.05, z0: 0.85, z1: 2.15, from: DECKS.armoury, to: DECKS.lounge },
-  { x0: 1.95, x1: 4, z0: -2.35, z1: -1.05, from: DECKS.armoury, to: DECKS.cockpit },
-];
-/** How high the floor is there. */
-export function floorAt(x: number, z: number): number {
-  for (const s of STEPS) {
-    const k = (x - s.x0) / (s.x1 - s.x0);
-    if (z > s.z0 && z < s.z1 && k >= 0 && k <= 1) return s.from + (s.to - s.from) * k;
-  }
-  return x < -4 ? DECKS.lounge : x >= 4 ? DECKS.cockpit : DECKS.armoury;
+export const DECKS = { lounge: 0, armoury: -0.9, cockpit: 0.9 };
+/** Stairs go up along x, from the lower floor to the edge of the deck above. The last step up is the deck itself. */
+export interface Stairs {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  from: number;
+  to: number;
+  /** How many times one steps up. */
+  ups: number;
 }
+export const STAIRS: Stairs[] = [
+  { x0: -2.5, x1: -3.75, z0: 0.85, z1: 2.15, from: DECKS.armoury, to: DECKS.lounge, ups: 4 },
+  { x0: 1.9, x1: 3.82, z0: -2.17, z1: -1.07, from: DECKS.armoury, to: DECKS.cockpit, ups: 8 },
+];
+export const stairsAt = (x: number, z: number): Stairs | undefined => STAIRS.find((s) => z > s.z0 && z < s.z1 && (x - s.x0) * (x - s.x1) <= 0);
+const deckAt = (x: number): number => (x < -3.75 ? DECKS.lounge : x >= 3.82 ? DECKS.cockpit : DECKS.armoury);
+/** How high somebody walks there: evenly up the stairs. */
+export function floorAt(x: number, z: number): number {
+  const s = stairsAt(x, z);
+  return s ? s.from + ((s.to - s.from) * (x - s.x0)) / (s.x1 - s.x0) : deckAt(x);
+}
+/** Where a foot goes that is put down about there: on the stairs, in the middle of a step. */
+export function footing(x: number, z: number): { x: number; y: number } {
+  const s = stairsAt(x, z);
+  if (!s) return { x, y: deckAt(x) };
+  const deep = (s.x1 - s.x0) / (s.ups - 1);
+  const i = Math.min(s.ups - 2, Math.floor((x - s.x0) / deep));
+  return { x: s.x0 + (i + 0.5) * deep, y: s.from + ((i + 1) * (s.to - s.from)) / s.ups };
+}
+/** Railings along the edges of the decks. Those of the stairs run along both sides of them. */
+export const RAILS: [x1: number, z1: number, x2: number, z2: number, y: number][] = [[-3.85, -2.3, -3.85, 0.85, DECKS.lounge], [3.95, -1.07, 3.95, 2.35, DECKS.cockpit]];
 
 /** What nobody can walk through: middle, half as wide and half as deep. */
 export const FURNITURE: Record<string, [x: number, z: number, w: number, d: number]> = {
@@ -30,7 +49,7 @@ export const FURNITURE: Record<string, [x: number, z: number, w: number, d: numb
   guns: [-2.1, -2.3, 1.5, 0.15],
   bench: [0.4, -2.05, 1.0, 0.4],
   crate: [1.45, 2.02, 0.38, 0.38],
-  crates: [-3.45, -0.55, 0.38, 0.38],
+  crates: [-3.2, -0.55, 0.38, 0.38],
   radio: [6.35, 0.8, 0.52, 0.52],
   panel: [6.05, -1.85, 0.45, 0.12],
   console: [8.15, 0, 0.3, 1],
@@ -51,14 +70,14 @@ const at = (x: number, z: number, yaw: number | null, ...to: string[]): Place =>
 export const PLACES = {
   tail: at(-7.6, 0.4, null, 'middle', 'airlock'),
   middle: at(-5.7, 0.35, null, 'top'),
-  top: at(-4.25, 1.5, null, 'foot'),
-  foot: at(-2.45, 1.5, null, 'floor'),
+  top: at(-4.3, 1.5, null, 'foot'),
+  foot: at(-2.2, 1.5, null, 'floor'),
   floor: at(-1.3, 0.6, null, 'hall'),
   hall: at(1.05, 0.55, null, 'below', 'ready'),
-  below: at(1.72, -0.75, null, 'step'),
-  step: at(1.95, -1.65, null, 'landing'),
-  landing: at(4.25, -1.65, null, 'deck'),
-  deck: at(5.0, -0.75, null),
+  below: at(1.5, -0.95, null, 'step'),
+  step: at(1.62, -1.62, null, 'landing'),
+  landing: at(4.5, -1.62, null, 'deck'),
+  deck: at(5.1, -0.75, null),
   ready: at(2.3, 0.95, 0),
 
   airlock: at(-8.35, 0.4, 0),

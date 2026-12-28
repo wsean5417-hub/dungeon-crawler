@@ -39,12 +39,15 @@ const SHOTS: Record<Scene_, Shot> = {
   settings: { from: [4.7, C + 1.7, 1.6], to: [6.05, C + 0.85, -1.6], fov: 42, aim: [-0.5, 0], tall: [0, -0.4], back: 0.6 },
   stats: { from: [-3.5, L + 1.65, 1.2], to: [-5.2, L + 0.95, -1.9], fov: 44, aim: [-0.4, 0], tall: [0, -0.45], back: 0.7 },
   door: { from: [0.35, A + 1.75, 3.5], to: [3.2, A + 0.7, 0.95], fov: 42, aim: [0, 0], tall: [0, -0.05], back: 0.8 },
-  through: { from: [4.4, A + 0.95, 0.95], to: [6.6, A + 0.9, 0.95], fov: 60 },
+  through: { from: [4.4, A + 1.1, 0.95], to: [6.6, A + 1.0, 0.95], fov: 60 },
 };
 const white = new Color(0xffffff);
 
 /** What an upgrade is fitted to, on the bench. */
 export type Work = Piece | keyof typeof KIT_PARTS;
+
+/** So much taller than a door in a room, so that nobody has to duck. */
+const DOOR_TALL = 1.44;
 
 export class Ship {
   readonly scene = new Scene();
@@ -60,7 +63,7 @@ export class Ship {
   private readonly armoury: Armoury;
   private readonly crew = new Map<string, Mate>();
   private readonly me: Mate;
-  private readonly keeper = { all: new Object3D(), head: new Object3D(), left: new Object3D(), right: new Object3D(), nod: 0, look: 0, frame: -1 };
+  private readonly keeper = { all: new Object3D(), head: new Object3D(), left: new Object3D(), right: new Object3D(), nod: 0, look: 0 };
   private readonly desk = { all: new Object3D(), hands: [] as Mesh[], thing: new Mesh<BufferGeometry, Material>(), what: '' as Work | '', shown: 0, flash: null as PointLight | null, lit: 0 };
   private shot: Scene_ = 'home';
   private readonly eye = new Vector3();
@@ -100,7 +103,7 @@ export class Ship {
     this.doorGlow = new PointLight(0xffa050, 7, 4, 1.7);
     this.doorGlow.position.set(DOOR.x - 0.9, A + 1.2, DOOR.z);
     this.door = new Mesh(forge(doorShape()), solid);
-    this.door.scale.setScalar(1.05);
+    this.door.scale.set(1.05, DOOR_TALL, 1.05);
     this.door.position.set(DOOR.x, A, DOOR.z);
     this.door.receiveShadow = true;
     scene.add(this.doorGlow, this.door);
@@ -325,7 +328,7 @@ export class Ship {
     this.sky.tick(now / 1000);
     this.flames.forEach((s, i) => s.scale.setScalar(1).multiply(new Vector3(4 + Math.sin(this.clock * 31 + i) * 0.25, 2 + Math.sin(this.clock * 23 + i) * 0.12, 1)));
     if (this.open && this.open < 1) this.open = Math.min(1, this.open + dt * 3.2);
-    this.door.position.y = A - this.open * this.open * 1.14;
+    this.door.position.y = A - this.open * this.open * (DOOR_TALL * 1.12 + 0.03);
     const going = this.shot === 'door' || this.shot === 'through';
     this.doorGlow.intensity += ((going ? 15 : 7) - this.doorGlow.intensity) * Math.min(1, dt * 5);
     this.pads.forEach((pad, i) => {
@@ -339,15 +342,12 @@ export class Ship {
   private tickKeeper(dt: number): void {
     const { keeper: k } = this;
     k.nod = Math.max(0, k.nod - dt * 0.7);
-    const f = Math.floor(this.clock * 12);
-    if (f === k.frame) return;
-    k.frame = f;
-    const t = f / 12;
+    const t = this.clock;
     // Watches whoever is near, and otherwise the glass he is wiping. A little late and a little stiff.
     const [dx, dz] = [this.me.x - k.all.position.x, this.me.z - k.all.position.z];
     const near = Math.hypot(dx, dz) < 3.4 && floorAt(this.me.x, this.me.z) > -0.4;
     const goal = near ? Math.max(-1.1, Math.min(1.1, Math.atan2(dx, dz))) : Math.sin(t * 0.23) > 0.75 ? 0.6 : 0.12;
-    k.look += Math.sign(goal - k.look) * Math.min(0.11, Math.abs(goal - k.look));
+    k.look += Math.sign(goal - k.look) * Math.min(dt * 1.3, Math.abs(goal - k.look));
     k.head.rotation.set(near ? 0.04 : 0.3, k.look, 0.03 + Math.sin(t * 0.6) * 0.03);
     if (k.nod > 0) k.head.rotation.x += Math.max(0, Math.sin((1 - k.nod) * Math.PI * 3)) * 0.35;
     const wipe = this.still || Math.sin(t * 0.31) < -0.55 ? 0 : 1;
@@ -362,7 +362,7 @@ export class Ship {
     const { desk } = this;
     desk.shown += dt;
     desk.lit = Math.max(0, desk.lit - dt * 0.8);
-    const t = this.still ? 0 : Math.floor(this.clock * 12) / 12;
+    const t = this.still ? 0 : this.clock;
     const { middle = 0, size = 1 } = desk.thing.userData as { middle?: number; size?: number };
     const drop = Math.max(0, 1 - desk.shown * 4);
     const busy = desk.lit > 0 ? 1 : 0;

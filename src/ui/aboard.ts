@@ -53,7 +53,7 @@ export class Home {
   constructor(
     private readonly ship: Ship,
     private readonly shop: Shop,
-    private readonly calls: { run: () => void; stats: () => void },
+    private readonly calls: { run: () => void; ready: () => Promise<void>; stats: () => void },
   ) {
     const on = (id: string, press: () => void) => ($<HTMLButtonElement>(id).onclick = press);
     on('ab-run', () => void this.run());
@@ -184,7 +184,9 @@ export class Home {
     this.turn('home');
     this.going = true;
     this.turn('door');
+    const ready = this.calls.ready();
     await this.ship.go('door');
+    await ready;
     if (!on()) return;
     await this.ship.leave();
     if (!on()) return;

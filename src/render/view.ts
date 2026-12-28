@@ -466,7 +466,8 @@ void main() {
       this.camera.updateMatrixWorld();
       return;
     }
-    if (this.turned) this.camera.position.set(w / 2 - 8, 17, h / 2);
+    // From further off on a tall screen, or whoever is at the far end would be tiny.
+    if (this.turned) this.camera.position.set(w / 2 - 12, 22, h / 2);
     else this.camera.position.set(w / 2, 15, h / 2 + 13.5);
     this.camera.lookAt(w / 2, 0, h / 2);
     this.camera.updateMatrixWorld();
@@ -485,7 +486,7 @@ void main() {
       this.turned = w < h;
       this.placeCamera();
     }
-    this.renderer.setPixelRatio(this.maxRatio);
+    this.renderer.setPixelRatio(this.aboard ? this.deck.ratio : this.maxRatio);
     this.renderer.setSize(w, h, false);
     this.aboard?.resize(w, h);
     for (const d of this.pins) d.size = null;
@@ -612,12 +613,12 @@ void main() {
       const busy = this.aboard.tick(now, Math.min(0.1, since / 1000)) || this.tweens.size > 0;
       this.renderer.shadowMap.autoUpdate = false;
       if (!this.blind) this.draw();
-      // Twelve poses a second are enough while nobody goes anywhere, but the camera drifts as well.
-      this.calm = Math.max(this.reducedMotion ? 80 : busy ? 0 : 30, this.rest);
-      this.watchSpeed(now, this.calm + 30);
+      // Somebody always moves and so does the camera, so every frame counts, but no more than some 60 a second.
+      this.calm = Math.max(this.reducedMotion && !busy ? 80 : 12, this.rest);
+      if (this.calm === 12) this.keepSmooth(since);
+      this.lastFrame = now;
       this.stale = false;
-      if (busy) this.invalidate();
-      else this.rested();
+      this.rested();
       return;
     }
     let fading = this.seeThrough();
@@ -660,6 +661,42 @@ void main() {
       this.lastFrame = 0;
     }
   };
+
+  /** The ship is drawn at a resolution of its own, as far more frames are wanted there. */
+  private readonly deck = { ratio: this.maxRatio, sum: 0, n: -40, tried: null as { ratio: number; gap: number; times: number } | null, settled: false };
+  /**
+   * Lowers it until some 60 frames a second come out. If that does not help, something else holds the frames back, such as a
+   * phone saving power, and it goes back to what it was.
+   */
+  private keepSmooth(gap: number): void {
+    const { deck } = this;
+    if (deck.settled || !gap || gap > 250) return;
+    // The first ones are always slow.
+    if (++deck.n <= 0) return;
+    deck.sum += gap;
+    if (deck.n < 40) return;
+    const mean = deck.sum / deck.n;
+    deck.sum = deck.n = 0;
+    let to = deck.ratio;
+    if (deck.tried && mean < deck.tried.gap * 0.85) deck.tried = null;
+    const least = mean > 36 ? 0.75 : 1;
+    if (mean > 20 && deck.ratio > least && (deck.tried?.times ?? 0) < 2) {
+      deck.tried = { ratio: deck.tried?.ratio ?? deck.ratio, gap: deck.tried?.gap ?? mean, times: (deck.tried?.times ?? 0) + 1 };
+      to = Math.max(least, deck.ratio * 0.72);
+    } else {
+      deck.settled = true;
+      if (deck.tried) to = deck.tried.ratio;
+    }
+    if (to === deck.ratio) return;
+    deck.ratio = to;
+    this.renderer.setPixelRatio(to);
+    this.draw();
+  }
+  /** Gets the graphics card ready for the room while something else is shown, or the first picture of it would take a second or more. */
+  async prepare(): Promise<void> {
+    const late = new Promise((done) => setTimeout(done, 5000));
+    await Promise.race([this.renderer.compileAsync(this.scene, this.camera).catch(() => {}), late]);
+  }
 
   /**
    * Draws at a lower resolution if this device cannot hold 30 frames a second. Phones in
@@ -732,7 +769,7 @@ void main() {
 
   /** Also only for the playtest: draws at a low resolution, for machines without a graphics card. */
   rough(): void {
-    this.maxRatio = 0.25;
+    this.maxRatio = this.deck.ratio = 0.25;
     this.set.simplify(true);
     this.resize();
   }

@@ -3,7 +3,7 @@ import { BufferGeometry, MeshBasicMaterial } from 'three';
 import { dice } from '../src/engine/random';
 import type { Kit } from '../src/ship/acts';
 import { Mate } from '../src/ship/mate';
-import { allWays, DECKS, FURNITURE, floorAt, IDLE, lengthOf, placeFor, placeOf, type PlaceId, PLACES, wayTo } from '../src/ship/plan';
+import { allWays, DECKS, FURNITURE, floorAt, footing, IDLE, lengthOf, placeFor, placeOf, type PlaceId, PLACES, RAILS, STAIRS, stairsAt, wayTo } from '../src/ship/plan';
 
 const ALL = Object.keys(PLACES) as PlaceId[];
 describe('aboard the ship', () => {
@@ -34,6 +34,35 @@ describe('aboard the ship', () => {
     }
     expect(floorAt(-6, 0)).toBe(DECKS.lounge);
     expect(floorAt(6, 0)).toBe(DECKS.cockpit);
+  });
+  it('keeps clear of every railing', () => {
+    const rails = [...RAILS.map(([x1, z1, x2, z2]) => [x1, z1, x2, z2] as const), ...STAIRS.flatMap((s) => [[s.x0, s.z0, s.x1, s.z0], [s.x0, s.z1, s.x1, s.z1]] as const)];
+    const wrong = new Set<string>();
+    for (const [a, b] of allWays()) for (let k = 0; k <= 1; k += 0.01) {
+      const [p, q] = [placeOf(a), placeOf(b)];
+      const [x, z] = [p.x + (q.x - p.x) * k, p.z + (q.z - p.z) * k];
+      for (const [x1, z1, x2, z2] of rails) {
+        const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / ((x2 - x1) ** 2 + (z2 - z1) ** 2)));
+        if (Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t) < 0.27) wrong.add(`${a} to ${b}`);
+      }
+    }
+    expect([...wrong]).toEqual([]);
+  });
+  it('has a step under every foot on the stairs, from the floor to the deck', () => {
+    for (const s of STAIRS) {
+      const z = (s.z0 + s.z1) / 2;
+      const highs = new Set<number>();
+      for (let k = 0.001; k < 1; k += 0.01) {
+        const x = s.x0 + (s.x1 - s.x0) * k;
+        const foot = footing(x, z);
+        expect(stairsAt(foot.x, z)).toBe(s);
+        expect(Math.abs(foot.y - floorAt(x, z))).toBeLessThan(0.25);
+        highs.add(foot.y);
+      }
+      expect(highs.size).toBe(s.ups - 1);
+      expect(floorAt(s.x1 + Math.sign(s.x1 - s.x0) * 0.01, z)).toBe(s.to);
+      expect(floorAt(s.x0 - Math.sign(s.x1 - s.x0) * 0.01, z)).toBe(s.from);
+    }
   });
   it('gets everywhere from everywhere, also from halfway', () => {
     for (const a of ALL) for (const b of ALL) {

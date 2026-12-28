@@ -281,6 +281,7 @@ function init() {
     // As if the first world had just been beaten.
     const profile = { ...saved.profile, best: Math.max(1, saved.profile.best) };
     keep({ profile, run: { ...startCampaign(newSeed(), team(profile)), status: 'cleared' }, fight: null });
+    ahead = null;
     play();
   };
   /** As if the last boss had just been beaten, with some numbers to look at if there are none. */
@@ -295,6 +296,7 @@ function init() {
       const pick = nextWorld(won(), team(saved.profile));
       const room = enterRoom(pick);
       keep({ run: nextRoom(pick, { ...room, status: 'left', players: room.players.map((p) => ({ ...p, leaving: mode === 'rush' ? 'door:1' : 'door:0' })) }), fight: null });
+      ahead = null;
       play();
     };
   button('test-moves').textContent = `New animations: ${trying() ? 'on' : 'off'}`;
@@ -420,7 +422,7 @@ function init() {
   const old = recall(MENU) === 'old' || (import.meta.env.MODE === 'e2e' && recall(MENU) !== 'new');
   if (!old) {
     ship = new Ship(view.reducedMotion, ...view.shade);
-    home = new Home(ship, shop, { run: play, stats: openStats });
+    home = new Home(ship, shop, { run: play, ready: getReady, stats: openStats });
     button('ab-end').onclick = () => {
       if (sure('ab-end', 'Lose this run?')) return;
       keep({ run: null, fight: null });
@@ -473,20 +475,42 @@ function sure(id: string, question: string): boolean {
   return true;
 }
 
+/** What comes when they go: the run where it was, the next world, or a new run. `room` is where they will be. */
+function coming() {
+  const now = saved.run;
+  const old = now?.status === 'playing' ? saved.fight : null;
+  const next = now?.status === 'playing' ? now : now?.status === 'cleared' ? nextWorld(now, team(saved.profile)) : startCampaign(newSeed(), team(saved.profile));
+  return { next, old, room: old ?? enterRoom(next) };
+}
+/** The same, with the room standing ready behind the ship. */
+let ahead: ReturnType<typeof coming> | null = null;
+async function getReady() {
+  ahead = null;
+  const all = coming();
+  try {
+    view.load(all.room, roomLook(all.next));
+  } catch (e) {
+    // What was saved cannot be shown. `play` knows what to do about that.
+    return console.warn(e);
+  }
+  ahead = all;
+  await view.prepare();
+}
+const roomLook = (now: Run) => lookFor(now.world ?? 'station', now.seed, now.room, now.path[now.room]!);
+
 /** Goes on with the run where it was, on to the next world, or starts afresh. */
 function play() {
-  let next = saved.run;
-  let fight = saved.fight;
-  if (next?.status !== 'playing') {
-    next = next?.status === 'cleared' ? nextWorld(next, team(saved.profile)) : startCampaign(newSeed(), team(saved.profile));
-    fight = null;
+  const loaded = ahead !== null;
+  const { next, old: fight, room } = ahead ?? coming();
+  ahead = null;
+  if (saved.run?.status !== 'playing') {
     if (next.level === 1) keep({ profile: { ...saved.profile, tally: add(saved.profile.tally, { runs: 1 }) }, run: next, fight: null });
   }
   acted = performance.now();
   run = next;
   test = false;
   const now = next;
-  begin(fight ?? enterRoom(now)).catch((e) => {
+  begin(room, undefined, loaded).catch((e) => {
     // Better to lose what was done in the room than to be shut out of the run for good.
     if (!fight) throw e;
     console.warn(e);
@@ -503,6 +527,7 @@ function ashore() {
   $('app').classList.remove('aboard');
   view.board(null);
 }
+let warmed = false;
 /** The ship, with these words on the visor. */
 function aboard(kicker: string, says: string) {
   const now = saved.run;
@@ -525,6 +550,9 @@ function aboard(kicker: string, says: string) {
   view.covered = true;
   ship.show(world, view.glow);
   view.board(ship);
+  // Every room needs most of the same.
+  if (!warmed) void view.prepare();
+  warmed = true;
   home!.show({
     kicker, says, world, profile,
     run: !now ? 'New run' : now.status === 'playing' ? 'Continue' : now.extra ? 'Next round' : 'Next world',
@@ -662,10 +690,11 @@ function startPractice(scenario: ScenarioId) {
 }
 
 /** Puts a fight on screen and hands over the controls. */
-async function begin(fight: FightState, through?: number) {
+async function begin(fight: FightState, through?: number, loaded = false) {
   if (busy) return;
+  visor?.enter(fight);
   ashore();
-  if (run) look = lookFor(run.world ?? 'station', run.seed, run.room, run.path[run.room]!);
+  if (run) look = roomLook(run);
   state = fight;
   told = null;
   if (run) keep({ run, fight });
@@ -680,7 +709,7 @@ async function begin(fight: FightState, through?: number) {
   showAiming();
   $('banner').hidden = true;
   named = '';
-  const walking = through === undefined ? view.load(state, look) : view.travel(state, look, through);
+  const walking = loaded ? undefined : through === undefined ? view.load(state, look) : view.travel(state, look, through);
   $('overlay').hidden = true;
   view.covered = false;
   $('app').inert = false;

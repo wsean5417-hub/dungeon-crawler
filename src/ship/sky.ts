@@ -56,7 +56,8 @@ void main() {
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
 }` }));
-    stars.renderOrder = -3;
+    // Last, so that nothing is worked out for what the ship covers anyway.
+    stars.renderOrder = 3;
     this.orb = new Mesh(new SphereGeometry(1, 96, 64), new ShaderMaterial({
       uniforms: { time: this.time, low: { value: new Color() }, high: { value: new Color() }, cloud: { value: new Color() }, air: { value: new Color() }, glow: { value: new Color() }, much: { value: [0, 0, 0, 0] }, dunes: { value: 0 } },
       vertexShader: 'varying vec3 at, out_, see; void main() { at = position; out_ = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); see = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -101,7 +102,7 @@ void main() {
     for (const [m, r] of [[this.orb, 60], [this.air, 63]] as const) {
       m.scale.setScalar(r);
       m.position.set(16, -66, -62);
-      m.renderOrder = -2;
+      m.renderOrder = m === this.orb ? 2 : -2;
     }
     this.group.add(stars, this.orb, this.air);
   }

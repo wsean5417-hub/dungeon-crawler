@@ -2,7 +2,7 @@
 import { type BufferGeometry, CylinderGeometry, ExtrudeGeometry, Matrix4, Shape, TorusGeometry, Vector2 } from 'three';
 import { at, ball, EDGE, glow, GUNMETAL, LEATHER, limb, move, type Part, plain, PROPS, RUBBER, slab, STEEL, type Stuff, taper, V } from '../render/real';
 import { THEMES } from '../render/theme';
-import { DECKS } from './plan';
+import { DECKS, RAILS, type Stairs, STAIRS } from './plan';
 
 const PANEL: Stuff = ['#59646a', 0.5, 0.65, 0, 0.7];
 const DARK: Stuff = ['#1d2326', 0.6, 0.6, 0, 0.5];
@@ -29,7 +29,8 @@ function body(pts: [number, number][], top: number, h: number): Part[] {
   const g = (grow: number, depth: number, y: number) =>
     new ExtrudeGeometry(new Shape(pts.map(([x, z]) => new Vector2(x + Math.sign(x - mx) * grow, z + Math.sign(z - mz) * grow))), { depth, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.16, bevelSegments: 2 })
       .rotateX(Math.PI / 2).translate(0, y, 0);
-  return [[g(0.12, h, top - 0.15), PLATE], [g(0.17, 0.05, top - h * 0.45), DARK], [g(-0.5, 0.5, top - h - 0.2), DARK]];
+  // A little lower than what lies on it, or the two would flicker through each other.
+  return [[g(0.12, h, top - 0.18), PLATE], [g(0.17, 0.05, top - h * 0.45), DARK], [g(-0.5, 0.5, top - h - 0.2), DARK]];
 }
 /** Panels, ribs that bend over, pipes and a strip of light. Two tiles to a panel. */
 function wall(x1: number, z1: number, x2: number, z2: number, y: number, { kinds = [0], pipes = true, lit = '#ffdcae', bend = 0.8 } = {}): Part[] {
@@ -70,21 +71,24 @@ function rail(x1: number, z1: number, x2: number, z2: number, y: number): Part[]
     ...Array.from({ length: n + 1 }, (_, i): Part => [taper(V((i * w) / n, 0, 0), V((i * w) / n, 0.62, 0), 0.028, 0.028, 8), EDGE]),
   ], x1, y, z1, turn);
 }
-/** Steps going up by `h` towards -z at turn 0, over `long`. */
-function steps(x: number, y: number, z: number, h: number, long: number, w: number, turn: number): Part[] {
-  const n = Math.round(h / 0.21);
-  const deep = long / n;
+/** Open steps between two rails. The top one is the edge of the deck, so nothing lies inside the floor up there. */
+function stairs({ x0, x1, z0, z1, from, to, ups }: Stairs): Part[] {
+  const [long, w, h] = [Math.abs(x1 - x0), z1 - z0, to - from];
+  const [up, deep] = [h / ups, long / (ups - 1)];
+  const side = w / 2;
   return put([
-    ...Array.from({ length: n }, (_, i): Part[] => [
-      [slab(w, 0.07, deep + 0.04, 0, (h / n) * (i + 1) - 0.035, -(i + 0.5) * deep, 0.015), PLATE],
-      [plain(w - 0.1, 0.012, 0.02, 0, (h / n) * (i + 1) + 0.002, -i * deep), glow('#ffb36a', 2)],
+    ...Array.from({ length: ups - 1 }, (_, i): Part[] => [
+      [slab(w - 0.06, 0.06, deep + 0.03, 0, up * (i + 1) - 0.03, -(i + 0.5) * deep, 0.012), PLATE],
+      [plain(w - 0.2, 0.012, 0.02, 0, up * (i + 1) + 0.002, -i * deep - 0.02), glow('#ffb36a', 2)],
     ]).flat(),
-    ...[-1, 1].flatMap((s): Part[] => [
-      [taper(V((s * w) / 2, 0.02, 0.05), V((s * w) / 2, h, -long), 0.05, 0.05, 8), EDGE],
-      [taper(V((s * w) / 2, 0.68, 0.05), V((s * w) / 2, h + 0.62, -long), 0.03, 0.03, 8), ORANGE],
-      [taper(V((s * w) / 2, 0, 0.05), V((s * w) / 2, 0.68, 0.05), 0.028, 0.028, 8), EDGE],
+    ...[-side, side].flatMap((x): Part[] => [
+      [taper(V(x, up - 0.1, 0.02), V(x, h - 0.1, -long), 0.05, 0.05, 8), EDGE], [taper(V(x, 0, 0), V(x, up, 0), 0.05, 0.05, 8), EDGE],
+      [taper(V(x, up + 0.62, 0), V(x, h + 0.62, -long), 0.03, 0.03, 8), ORANGE], [taper(V(x, up + 0.34, 0), V(x, h + 0.34, -long), 0.018, 0.018, 6), STEEL],
+      // A post at either end and halfway, and round ends to the rail.
+      ...[0, 0.5, 1].map((k): Part => [taper(V(x, up + (h - up) * k - 0.1, -long * k), V(x, up + (h - up) * k + 0.62, -long * k), 0.028, 0.028, 8), EDGE]),
+      ...[0, 1].map((k): Part => [ball(0.034, x, up + (h - up) * k + 0.62, -long * k), ORANGE]),
     ]),
-  ], x, y, z, turn);
+  ], x0, from, (z0 + z1) / 2, x1 > x0 ? -Math.PI / 2 : Math.PI / 2);
 }
 function thruster(x: number, y: number, z: number, r: number): Part[] {
   return put([
@@ -208,8 +212,8 @@ export const PADS: [x: number, z: number][] = [[2.75, 0.95], [2.35, 0.3], [2.35,
 export const padShape = (): Part[] => [[at(torus(0.2, 0.014, 'y', 28), 0, 0.055, 0), ['#ffffff', 0.4, 0, 1.3, 0]]];
 
 const doorFrame = (): Part[] => [
-  ...[-1.2, 1.2].flatMap((s): Part[] => [[slab(0.4, 1.42, 0.26, 0, 0.71, s, 0.03), EDGE], [plain(0.42, 1.05, 0.06, 0, 0.72, s), glow('#ff9a2e', 5)]]),
-  [slab(0.42, 0.18, 2.66, 0, 1.5, 0, 0.04), EDGE], [plain(0.44, 0.05, 2.0, 0, 1.5, 0), glow('#ffb35a', 4)],
+  ...[-1.2, 1.2].flatMap((s): Part[] => [[slab(0.4, 1.7, 0.26, 0, 0.85, s, 0.03), EDGE], [plain(0.42, 1.3, 0.06, 0, 0.86, s), glow('#ff9a2e', 5)]]),
+  [slab(0.42, 0.18, 2.66, 0, 1.71, 0, 0.04), EDGE], [plain(0.44, 0.05, 2.0, 0, 1.71, 0), glow('#ffb35a', 4)],
 ];
 export const DOOR = { x: 3.66, z: 0.95 };
 export const doorShape = (): Part[] => PROPS.door();
@@ -223,20 +227,20 @@ export function shipShape(): Part[] {
     ...body([[-9, -2.5], [-3.95, -2.5], [-3.95, 2.5], [-9, 2.5]], L, 0.8),
     ...put([...body([[4.1, -2.5], [8.6, -1.5], [9.6, 0], [8.6, 1.5], [4.1, 2.5]], 0, 0.1)], 0, C, 0),
     // The face of the cockpit deck, on both sides of the door.
-    ...[[-1.85, 1.3], [2.38, 0.36]].map(([z, w]): Part => [slab(0.16, 1.4, w!, 4.0, A + 0.7, z!, 0.02), PANEL]), [slab(0.24, 0.12, 5, 4.0, C - 0.12, 0, 0.03), ORANGE],
-    [slab(0.12, 1.5, 5, 6.2, A + 0.7, 0, 0.02), DARK], ...[-0.35, 2.25].map((z): Part => [slab(2.1, 1.5, 0.12, 5.15, A + 0.7, z, 0.02), PANEL]), ...[4.5, 5.2, 5.9].map((x): Part => [plain(0.04, 0.03, 2.4, x, A + 1.36, 0.95), glow('#ffb35a', 3)]),
+    ...[[-1.47, 2.06], [2.38, 0.36]].map(([z, w]): Part => [slab(0.16, C - A - 0.1, w!, 4.0, (A + C) / 2 - 0.05, z!, 0.02), PANEL]), [slab(0.24, 0.12, 5, 4.0, C - 0.12, 0, 0.03), ORANGE],
+    [slab(0.12, C - A, 5, 6.2, (A + C) / 2 - 0.05, 0, 0.02), DARK], ...[-0.35, 2.25].map((z): Part => [slab(2.1, C - A, 0.12, 5.15, (A + C) / 2 - 0.05, z, 0.02), PANEL]), ...[4.5, 5.2, 5.9].map((x): Part => [plain(0.04, 0.03, 2.4, x, C - 0.14, 0.95), glow('#ffb35a', 3)]),
     under(-9, -2.5, 5, 5, L), under(-4, -2.5, 8, 5, A),
-    ...wall(-9, -2.5, -4, -2.5, L, { kinds: [1, 0] }), ...wall(-9, 2.5, -9, -2.5, L, { lit: '', pipes: false, bend: 0 }), ...ledge(-9, 2.5, -4, 2.5, L, 0.25), ...rail(-4.05, -2.3, -4.05, 0.75, L),
-    ...wall(-4, -2.5, 4, -2.5, A, { kinds: [0, 1, 2, 0], bend: 0, lit: '' }), ...wall(-4, -2.5, 4, -2.5, C, { kinds: [0, 2, 1, 0], bend: 0.9 }),
-    ...windows(4, -2.5, 8.6, -1.5, C), ...windows(8.6, -1.5, 9.6, 0, C), ...windows(9.6, 0, 8.6, 1.5, C), ...ledge(4, 2.5, 8.6, 1.5, C, 0.2), ...rail(4.12, -0.95, 4.12, 2.35, C),
-    ...steps(-2.75, A, 1.5, L - A, 1.3, 1.3, Math.PI / 2), ...steps(1.95, A, -1.7, C - A, 2.05, 1.25, -Math.PI / 2),
+    ...wall(-9, -2.5, -4, -2.5, L, { kinds: [1, 0] }), ...wall(-9, 2.5, -9, -2.5, L, { lit: '', pipes: false, bend: 0 }), ...ledge(-9, 2.5, -4, 2.5, L, 0.25),
+    ...wall(-4, -2.5, 4, -2.5, A, { kinds: [0, 1, 2, 0], bend: 0, lit: '' }), ...wall(-4, -2.5, 4, -2.5, A + 1.5, { kinds: [0, 2, 1, 0], bend: 0.9 }),
+    ...windows(4, -2.5, 8.6, -1.5, C), ...windows(8.6, -1.5, 9.6, 0, C), ...windows(9.6, 0, 8.6, 1.5, C), ...ledge(4, 2.5, 8.6, 1.5, C, 0.2),
+    ...STAIRS.flatMap(stairs), ...RAILS.flatMap((r) => rail(...r)),
     // The lounge.
     ...put(airlock(), -8.95, L, 0.4), ...put(sofa(1.7), -7.75, L, -2.0), ...put(table(), -8.2, L, -0.95), ...put(bunks(), -7.75, L, 2.02, Math.PI), ...put(lockers(2), -6.15, L, 2.1, Math.PI),
     ...put([[slab(2.6, 0.02, 1.7, 0, 0.018, 0, 0.005), ['#4b2f2a', 0.98, 0, 0, 1]], [slab(2.3, 0.02, 1.4, 0, 0.022, 0, 0.005), ['#6b4a35', 0.98, 0, 0, 1]]], -7.4, L, -0.85),
     ...put(bar(), -5.25, L, -1.35), ...put(behindBar(), -5.25, L, -2.5),
     // The armoury.
     ...put(weaponWall(3), -2.1, A, -2.3), ...put(platform(), -2.1, A, -1.05), ...put(bench(2, [-0.4, 0.45]), 0.4, A, -2.02),
-    ...put(PROPS.crate(), 1.45, A, 2.02, 0.1), ...put(PROPS.crate(), -3.45, A, -0.55, 0.25),
+    ...put(PROPS.crate(), 1.45, A, 2.02, 0.1), ...put(PROPS.crate(), -3.2, A, -0.55, 0.25),
     ...put(readyFloor(1.7, 2.3), 2.7, A, 0.95), ...put(doorFrame(), DOOR.x + 0.02, A, DOOR.z),
     // The cockpit.
     ...put(radio(), 6.35, C, 0.8), ...put(panel(), 6.05, C, -1.88, -0.2), ...put(console_(), 8.1, C, 0, -Math.PI / 2),

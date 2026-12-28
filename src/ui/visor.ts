@@ -120,6 +120,13 @@ export class Visor implements Overlay {
     return [room, ...row, ...boxes.map((r) => zoneOf({ left: r.left - from.left, right: r.right - from.left, top: r.top - from.top, bottom: r.bottom - from.top }))];
   }
 
+  /** A room is about to come up. It stays the same size for as long as they are in it, whatever becomes of the boss or the goal. */
+  enter(s: FightState): void {
+    this.app.classList.toggle('goal', !!s.goal);
+    this.app.classList.toggle('boss', s.enemies.some((e) => isBoss(e.kind)));
+    if (this.on) this.view.insets = this.insets();
+  }
+
   /** Everything as it is now. */
   refresh(s: FightState): void {
     this.state = s;
