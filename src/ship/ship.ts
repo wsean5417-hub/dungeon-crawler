@@ -75,6 +75,8 @@ export class Ship {
   private readonly aim = { x: 0, y: 0, fov: 42 };
   private size = { w: 1, h: 1 };
   private cut = true;
+  /** From 1 to 0 while the camera draws back on its way from one place to the next. */
+  private hop = 0;
   private open = 0;
   /** The arms are busy with somebody who only looks around. */
   private muddled = false;
@@ -285,6 +287,9 @@ export class Ship {
   /** The camera goes there and so do you. Done when you are there. */
   async go(to: Exclude<Scene_, 'through'>): Promise<void> {
     if (to !== 'armoury') this.armoury.offer(false);
+    // From one close look to another it draws back a little on the way. The bench is right beside the armoury.
+    const near = (s: Scene_) => s === 'armoury' || s === 'bench';
+    if (to !== this.shot && to !== 'home' && this.shot !== 'home' && !(near(to) && near(this.shot))) this.hop = 1;
     this.shot = to;
     if (this.still) this.cut = true;
     await this.send('me', to === 'home' ? 'waiting' : to, to !== 'home');
@@ -343,6 +348,8 @@ export class Ship {
   }
 
   resize(w: number, h: number): void {
+    // A room that is made ready behind the ship asks for this as well.
+    if (w === this.size.w && h === this.size.h) return;
     this.size = { w, h };
     this.cut = true;
   }
@@ -440,6 +447,13 @@ export class Ship {
     const [tx, ty, tz] = shot.to;
     goal.set(...shot.from);
     look.set(tx, ty, tz);
+    if (this.hop > 0 && !this.cut) {
+      const k = Math.min(1, this.hop * 1.6);
+      const back = k * k * (3 - 2 * k) * 0.55;
+      goal.lerp(drift.set(...SHOTS.home.from), back);
+      look.lerp(drift.set(...SHOTS.home.to), back * 0.6);
+      this.hop = Math.max(0, this.hop - dt / 1.1);
+    }
     if (this.shot === 'home') {
       // On a tall screen the whole ship would be tiny, so it stays with you.
       if (tall) {

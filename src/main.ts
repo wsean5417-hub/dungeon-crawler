@@ -477,11 +477,13 @@ function sure(id: string, question: string): boolean {
   return true;
 }
 
+/** The seed of the next new run, known in advance so that its first room can be built while they are aboard. */
+let upcoming: number | null = null;
 /** What comes when they go: the run where it was, the next world, or a new run. `room` is where they will be. */
 function coming() {
   const now = saved.run;
   const old = now?.status === 'playing' ? saved.fight : null;
-  const next = now?.status === 'playing' ? now : now?.status === 'cleared' ? nextWorld(now, team(saved.profile)) : startCampaign(newSeed(), team(saved.profile));
+  const next = now?.status === 'playing' ? now : now?.status === 'cleared' ? nextWorld(now, team(saved.profile)) : startCampaign((upcoming ??= newSeed()), team(saved.profile));
   return { next, old, room: old ?? enterRoom(next) };
 }
 /** The same, with the room standing ready behind the ship. */
@@ -517,7 +519,7 @@ const roomLook = (now: Run): Look => ({
 function play() {
   const loaded = ahead !== null;
   const { next, old: fight, room } = ahead ?? coming();
-  ahead = null;
+  ahead = upcoming = null;
   if (saved.run?.status !== 'playing') {
     if (next.level === 1) keep({ profile: { ...saved.profile, tally: add(saved.profile.tally, { runs: 1 }) }, run: next, fight: null });
   }
@@ -570,6 +572,11 @@ function aboard(kicker: string, says: string) {
   // Every room needs most of the same.
   if (!warmed) void view.prepare();
   warmed = true;
+  // Built bit by bit, or the ship would stand still when they go.
+  view.foresee([() => {
+    const { next, room } = coming();
+    return { state: room, look: roomLook(next) };
+  }]);
   home!.show({
     kicker, says, world, profile, returning,
     run: !now ? 'New run' : now.status === 'playing' ? 'Continue' : now.extra ? 'Next round' : 'Next world',

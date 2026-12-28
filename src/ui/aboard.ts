@@ -150,11 +150,10 @@ export class Home {
 
   /** Walks there and opens it. Pressed again on the way, it is there at once. */
   async visit(page: Exclude<Page, 'home' | 'door'>): Promise<void> {
-    if (this.going) {
-      this.ship.skip();
-      if (this.page === page) return;
+    if (this.page === page) {
+      if (this.going) this.ship.skip();
+      return;
     }
-    if (this.page === page && !this.going) return;
     if (page === 'bench' && this.greeting) this.ship.work(this.greeting.profile.gun);
     this.going = true;
     // What is open closes at once, and the choice is marked.
@@ -184,7 +183,6 @@ export class Home {
       this.page = 'home';
       return this.calls.run();
     }
-    if (this.going) this.ship.skip();
     this.turn('home');
     this.going = true;
     this.turn('door');
