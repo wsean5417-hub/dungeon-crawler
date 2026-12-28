@@ -12,8 +12,9 @@ export const EASY: Stance = {
   elbowR: [-1, 0, 0.35], elbowL: [-1, 0, -0.35], empty: [1, 1], both: 0,
 };
 const hand = (p: P3, way: P3 = [1, 0.1, 0], edge: P3 = [0, 1, 0]) => ({ p, way, edge });
-const seat = (low: number, more: Stance = {}): Stance => ({
-  hip: [-0.3, low, 0], lean: 0.08, footR: [0.05, 0, 0.03], footL: [0.02, 0, -0.03],
+/** Sitting on something that high. From the middle of the seat, not from where they stood. */
+const sit = (high: number, more: Stance = {}): Stance => ({
+  hip: [0, high - 0.68, 0], lean: 0.08, footR: [0.27, Math.max(0, high - 0.5), 0.03, 0.1], footL: [0.23, Math.max(0, high - 0.5), -0.03, 0.1],
   R: hand([0.27, 0.76, 0.2], [1, -0.2, 0]), L: hand([0.27, 0.76, -0.2], [1, -0.2, 0]), ...more,
 });
 const HELMET = hand([0.05, 1.42, 0.24], [-0.2, 1, -0.4], [1, 0, 0]);
@@ -80,6 +81,10 @@ export interface Act {
   beats: Beat[];
   /** Something in the right hand that is not part of the model. */
   grenade?: boolean;
+  /** After this they go somewhere else. */
+  enough?: boolean;
+  /** Something else joins in. */
+  name?: 'muddle';
 }
 const act = (beats: Beat[]): Act => ({ beats });
 /** What fits somebody with these, in no particular order. */
@@ -89,16 +94,52 @@ export function puzzles(kit: Kit): Act[] {
 /** For something that has only just been bought. */
 export const puzzleFor = (what: MeleeKind | GunKind | 'grenades'): Act => (what === 'grenades' ? { beats: PUZZLED.grenade, grenade: true } : act(what === 'axe' || what === 'shotgun' ? PUZZLED[what] : PUZZLED.any));
 
-const LEAN: Stance = { hip: [0.1, -0.02, 0], lean: 0.32, nod: -0.1, R: hand([0.36, 0.82, 0.2], [1, -0.3, -0.4]), L: hand([0.36, 0.82, -0.2], [1, -0.3, 0.4]), elbowR: [-0.3, 0, 1], elbowL: [-0.3, 0, -1] };
-const SOFA = seat(-0.3, { lean: -0.14 });
-const CRATE = seat(-0.07, { footR: [0.02, 0.1, 0.03, 0.3], footL: [0.0, 0.06, -0.03, 0.3] });
-const SWING: Beat[] = [[1, CRATE], [1.6, { ...CRATE, footR: [0.12, 0.12, 0.03, 0.2] }], [2.1, { ...CRATE, footL: [0.12, 0.1, -0.03, 0.2] }], [2.6, { ...CRATE, footR: [0.12, 0.12, 0.03, 0.2], look: 0.4 }], [3.1, { ...CRATE, footL: [0.12, 0.1, -0.03, 0.2], look: 0.4 }], [4, CRATE], [5.4, { ...CRATE, look: -0.5 }]];
+const SOFA = sit(0.38, { lean: -0.14 });
+const CRATE = sit(0.67);
+const BED = sit(0.42);
+const [HANG, KICK]: Stance['footR'][] = [[0.23, 0.14, 0.03, 0.2], [0.38, 0.2, 0.03, 0]];
+const SWING: Beat[] = [[1, CRATE], [1.6, { ...CRATE, footR: KICK! }], [2.1, { ...CRATE, footR: HANG!, footL: KICK! }], [2.6, { ...CRATE, footR: KICK!, footL: HANG!, look: 0.4 }], [3.1, { ...CRATE, footR: HANG!, footL: KICK!, look: 0.4 }], [4, CRATE], [5.4, { ...CRATE, look: -0.5 }]];
+/** Elbows on the bar. */
+const LEAN = sit(0.53, { lean: 0.24, nod: -0.06, footR: [0.2, 0.17, 0.03, 0.1], footL: [0.18, 0.17, -0.03, 0.1], R: hand([0.36, 1.1, 0.15], [1, 0, -0.5]), L: hand([0.36, 1.1, -0.15], [1, 0, 0.5]), elbowR: [-0.3, 0.3, 1], elbowL: [-0.3, 0.3, -1] });
+
+/** One big yawn, and then it is no use: down they go, on their side because of the tanks. The pillow is on their right. */
+const DOWN = (more: Stance = {}): Stance => ({
+  fall: [0, 1.5], up: 0.62, aside: -0.62, go: -0.06, footR: [0.06, 0.1, -0.62], footL: [0.16, 0.14, -0.5], lean: 0.06, tilt: 0.06,
+  R: hand([0.2, 1.12, 0.12], [0.3, 1, 0]), L: hand([0.24, 0.86, -0.04], [0.6, -0.5, 0.6]), ...more,
+});
+const nap: Beat[] = [
+  [0.5, BED], [1.5, { ...BED, lean: -0.12, nod: -0.4, R: hand([0.02, 1.58, 0.36], [0, 1, 0.3], [1, 0, 0]), L: hand([0.2, 1.24, -0.06], [0.1, 0.8, 0.6]), elbowR: [0, 0, 1] }],
+  [2.7, { ...BED, lean: -0.16, nod: -0.48, side: 0.08, R: hand([-0.04, 1.6, 0.42], [0, 1, 0.4], [1, 0, 0]), L: hand([0.19, 1.25, -0.05], [0.1, 0.8, 0.6]), elbowR: [0, 0, 1] }], [3.5, { ...BED, lean: 0.2, nod: 0.3 }], [4.3, { ...BED, lean: 0.24, nod: 0.38 }],
+  // Over to one side, with the legs following.
+  [5.6, DOWN()], ...[7.4, 9.2, 11, 12.8, 14.6].map((t, i): Beat => [t, DOWN(i % 2 ? {} : { lean: 0.09, L: hand([0.25, 0.88, -0.05], [0.6, -0.5, 0.6]), ...(i === 2 && { footL: [0.24, 0.18, -0.5], nod: 0.12 }) })]),
+  [15.1, DOWN({ nod: -0.2, look: -0.3 })], [16.3, { ...BED, lean: 0.2, nod: 0.2 }], [17.4, { ...BED, look: 0.4 }], [18, BED],
+];
+/** Sat down to work on something. It was here a moment ago. */
+const BENCH = sit(0.48, { lean: 0.16, nod: 0.25, footR: [0.24, 0.02, 0.03], footL: [0.2, 0.02, -0.03], R: hand([0.36, 1.12, 0.16]), L: hand([0.36, 1.12, -0.16]), elbowR: [-0.5, 0.2, 1], elbowL: [-0.5, 0.2, -1] });
+const lost: Beat[] = [
+  [0.7, BENCH], [1.5, { ...BENCH, nod: 0.45 }], [2.2, { ...BENCH, look: -0.7, twist: -0.2, nod: 0.35 }], [3, { ...BENCH, look: 0.75, twist: 0.2, nod: 0.35 }],
+  // Lifts both hands to see whether it is under them.
+  [3.7, { ...BENCH, nod: 0.45, R: hand([0.32, 1.26, 0.2], [1, 0.2, 0], [0, 0.4, -1]), L: hand([0.32, 1.26, -0.2], [1, 0.2, 0], [0, 0.4, 1]) }], [4.6, { ...BENCH, nod: 0.45, R: hand([0.32, 1.26, 0.2], [1, 0.2, 0], [0, 0.4, -1]), L: hand([0.32, 1.26, -0.2], [1, 0.2, 0], [0, 0.4, 1]) }],
+  // On the floor, then? On either side.
+  [5.5, { ...BENCH, side: 0.38, lean: 0.1, look: 0.6, nod: 0.6, R: hand([0.2, 0.8, 0.42], [0.3, -1, 0.1]) }], [6.3, { ...BENCH, side: 0.38, lean: 0.1, look: 0.4, nod: 0.6, R: hand([0.24, 0.8, 0.42], [0.3, -1, 0.1]) }], [7.2, { ...BENCH, side: -0.38, lean: 0.1, look: -0.6, nod: 0.6, L: hand([0.2, 0.8, -0.42], [0.3, -1, -0.1]) }], [8, { ...BENCH, side: -0.34, lean: 0.1, look: -0.4, nod: 0.6, L: hand([0.24, 0.8, -0.42], [0.3, -1, -0.1]) }],
+  [8.8, { ...BENCH, lean: 0.04, nod: 0, R: { ...HELMET, p: [0.05, 1.44, 0.23] } }], [9.1, { ...BENCH, lean: 0.04, nod: 0, look: 0.2, R: { ...HELMET, p: [0.08, 1.44, 0.23] } }], [9.4, { ...BENCH, lean: 0.04, look: -0.2, R: { ...HELMET, p: [0.05, 1.44, 0.23] } }], [9.7, { ...BENCH, lean: 0.04, look: 0.2, R: { ...HELMET, p: [0.08, 1.44, 0.23] } }],
+  [10.5, { ...BENCH, lean: 0, ...shrug }], [11.6, { ...BENCH, lean: 0, ...shrug, look: 0.4 }], [12.4, BENCH],
+];
+/** On the platform, although nobody asked for anything. The arms do their half in `arms.ts`, to the same seconds. */
+const muddle: Beat[] = [
+  [0.6, {}], [1.6, { nod: -0.15 }], [2.4, { look: 0.75, twist: 0.12 }], [3.1, { look: 0.75, twist: 0.12, tilt: 0.15 }], [3.8, { look: -0.75, twist: -0.12 }], [4.5, { look: -0.75, twist: -0.12, tilt: -0.15 }],
+  [5.2, shrug], [6.1, { ...shrug, tilt: -0.2, look: 0.2 }], [6.6, { nod: -0.1 }],
+  // Tapped on the helmet.
+  [7.25, { nod: -0.1 }], [7.45, { nod: 0.3, lean: 0.1 }], [7.9, { nod: -0.25, lean: -0.08, R: { ...HELMET } }], [8.8, { nod: -0.2, R: { ...HELMET } }], [9.5, { ...shrug, look: -0.3 }], [10.4, { ...shrug, look: 0.3 }], [11.2, {}], [12.4, { look: 0.5, nod: -0.15 }], [13, {}],
+];
 /** For places where one does something else than stand about. The first pose is taken on arrival. */
 export function idles(place: PlaceId | null, kit: Kit): Act[] {
   if (place === 'sofa') return [...looks(SOFA), [[1, SOFA], [2, { ...SOFA, R: hand([0.02, 1.0, 0.52], [0.2, 0.1, 1]), elbowR: [-1, 0.2, 0.4], look: 0.4 }], [6, { ...SOFA, R: hand([0.02, 1.0, 0.52], [0.2, 0.1, 1]), elbowR: [-1, 0.2, 0.4], look: -0.2, nod: -0.2 }]] as Beat[]].map(act);
   if (place === 'crate') return [SWING, ...looks(CRATE)].map(act);
   if (place === 'bar') return looks(LEAN).map(act);
-  if (place === 'bunk') return [act(stretch)];
+  if (place === 'bunk') return [{ beats: nap, enough: true }];
+  if (place === 'bench') return [{ beats: lost, enough: true }];
+  if (place === 'weapons') return [{ beats: muddle, enough: true, name: 'muddle' }];
   if (place === 'window') return [...looks(), hips].map(act);
   if (place === 'admire') return [act(hips), ...looks({ nod: -0.05 }).map(act)];
   return [...looks().map(act), act(weight), act(hips), act(stretch), act(checkGun), act(checkBlade), ...puzzles(kit)];
@@ -107,11 +148,13 @@ export function idles(place: PlaceId | null, kit: Kit): Act[] {
 export const ARMS_OUT: Stance = { R: hand([0.12, 1.0, 0.56], [0.5, 0.1, 0.9]), L: hand([0.12, 1.0, -0.56], [0.5, 0.1, -0.9]), elbowR: [-0.4, -1, 0], elbowL: [-0.4, -1, 0], empty: [0, 0], nod: 0.05 };
 /** With everything in hand again. */
 export const ARMED: Stance = { empty: [0, 0] };
-export const SEATED: Stance = { hip: [-0.05, -0.2, 0], lean: 0.18, nod: 0.25, footR: [0.16, 0, 0.02], footL: [0.12, 0, -0.02], R: hand([0.4, 0.88, 0.14]), L: hand([0.4, 0.88, -0.14]) };
+/** How they sit there while nothing else is going on. */
+export const SEATS: Partial<Record<PlaceId, Stance>> = { sofa: SOFA, crate: CRATE, bunk: BED, bench: BENCH, bench2: BENCH, bar: LEAN, bar2: LEAN, bar3: LEAN };
 const PRESS = (k: number): Stance => ({ R: hand([0.34 + 0.06 * k, 1.0 + 0.05 * k, 0.1], [1, 0.1, 0]), nod: 0.2, lean: 0.05 + 0.03 * k });
+const ORDER: Act[] = [act([[0.6, LEAN], [2, { ...LEAN, nod: -0.25, look: 0.25 }], [4.5, { ...LEAN, nod: -0.25, look: 0.1 }], [6, LEAN]])];
 /** At the radio, the panel and the bar, for as long as that screen is open. */
 export const BUSY: Partial<Record<PlaceId, Act[]>> = {
   radio: [act([[0.6, { ...PRESS(0), nod: 0.35 }], [1.2, { ...PRESS(0.5), nod: 0.35 }], [2.4, { L: hand([0.06, 1.34, -0.2], [0, 1, 0]), R: PRESS(0.5).R!, tilt: -0.2 }], [5, { L: hand([0.06, 1.34, -0.2], [0, 1, 0]), R: PRESS(0).R!, tilt: -0.25, nod: 0.2 }], [6, PRESS(0)]])],
   panel: [act([[0.6, PRESS(0)], [1, PRESS(1)], [1.4, PRESS(0)], [2.4, { ...PRESS(0), tilt: 0.2 }], [2.8, PRESS(1)], [3.2, PRESS(0)], [5, { nod: 0.1 }]])],
-  bar: [act([[0.6, LEAN], [2, { ...LEAN, nod: -0.25, look: 0.25 }], [4.5, { ...LEAN, nod: -0.25, look: 0.1 }], [6, LEAN]])],
+  bar: ORDER, bar2: ORDER, bar3: ORDER,
 };

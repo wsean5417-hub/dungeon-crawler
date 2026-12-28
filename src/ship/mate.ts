@@ -3,8 +3,8 @@ import { type BufferGeometry, Mesh, Object3D, type Material } from 'three';
 import { PLAYER_BUILD } from '../render/body';
 import { Pose } from '../render/pose';
 import { realUnit, realWeapon } from '../render/real';
-import { between, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
-import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, EASY, idles, type Kit, SEATED } from './acts';
+import { between, gone, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
+import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, EASY, idles, type Kit, SEATS } from './acts';
 import { type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, type Spot, stairsAt, wayTo } from './plan';
 
 /** Tiles a second, just strolling. */
@@ -52,6 +52,9 @@ export class Mate {
   private clock = 0;
   /** Another pose instead of everything else, such as arms out. */
   private hold: Stance | null = null;
+  /** The seat they are on or about to take: how far it is from where they stand, and how much of the way they are, from 0 to 1. */
+  private chair: { x: number; z: number; pose: Stance } | null = null;
+  private sat = 0;
   /** Something to do as soon as they stand still. */
   private next: Act | null = null;
 
@@ -99,6 +102,7 @@ export class Mate {
     this.begin(null);
     this.hold = null;
     this.waits = 0;
+    this.wandered = 0;
     for (const done of this.there.splice(0)) done();
     if (!long || (this.still && errand !== 'waiting')) this.arrive();
     if (!this.path.length) return Promise.resolve();
@@ -110,18 +114,25 @@ export class Mate {
     Object.assign(this, { x, z, yaw: yaw ?? this.yaw });
     this.path = [];
     this.high = floorAt(x, z);
+    this.chair = null;
     this.settle();
+    this.sat = this.chair ? 1 : 0;
   }
   private settle(): void {
     this.begin(null);
-    this.hold = this.errand === 'armoury' && this.place === 'weapons' ? ARMS_OUT : this.errand === 'bench' ? SEATED : this.errand === 'door' ? ARMED : null;
+    this.hold = this.errand === 'armoury' && this.place === 'weapons' ? ARMS_OUT : this.errand === 'door' ? ARMED : null;
+    const { seat } = placeOf(this.place);
+    const pose = SEATS[this.place];
+    this.chair = seat && pose ? { x: seat.x - this.x, z: seat.z - this.z, pose } : null;
     for (const done of this.there.splice(0)) done();
   }
   /** Something particular, now or once they are there. */
   play(act: Act): void {
     this.next = act;
   }
+  private low = false;
   private begin(act: Act | null): void {
+    this.low = !!this.act && !act && this.shown !== null && this.lying;
     this.act = act;
     this.since = 0;
     this.from = this.shown;
@@ -132,12 +143,20 @@ export class Mate {
   tick(dt: number, others: Mate[]): void {
     this.clock += dt;
     this.since += dt;
-    this.blend = Math.min(1, this.blend + dt * 4);
-    if (this.path.length) this.walk(dt, others);
-    else {
+    // Nobody jumps out of bed.
+    this.blend = Math.min(1, this.blend + dt * (this.low ? 1.4 : 4));
+    if (this.blend === 1) this.low = false;
+    if (this.path.length) {
+      // First on their feet, then off.
+      if (this.chair && !this.low) this.sat = Math.max(0, this.sat - dt * (this.speed > 1.8 ? 2.4 : 1.5));
+      if (!this.sat) this.chair = null;
+      if (!this.chair) this.walk(dt, others);
+    } else {
       const { yaw } = placeOf(this.place);
       if (yaw !== null) this.turn(yaw, dt * 6);
-      this.pass(dt);
+      if (this.chair && this.sat < 1) {
+        if (yaw === null || Math.cos(yaw - this.yaw) > 0.97) this.sat = Math.min(1, this.sat + dt * 1.5);
+      } else this.pass(dt);
     }
     const goal = floorAt(this.x, this.z);
     this.high += (goal - this.high) * (1 - Math.exp(-dt * 16));
@@ -182,6 +201,14 @@ export class Mate {
       this.settle();
     }
   }
+  /** Flat on the bed, or nearly. */
+  private get lying(): boolean {
+    return !!this.act?.beats.some(([at, s], i, all) => s.fall && this.since > (all[i - 1]?.[0] ?? 0) && this.since < at + 0.6);
+  }
+  /** What they are doing that others have a part in, and for how long already. */
+  doing(name: Act['name']): number | null {
+    return !this.walking && this.act?.name === name ? this.since : null;
+  }
   private turn(yaw: number, much: number): void {
     const by = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw));
     this.yaw += Math.sign(by) * Math.min(Math.abs(by), much * Math.max(0.25, Math.min(1, Math.abs(by) * 2)));
@@ -197,6 +224,7 @@ export class Mate {
     if (this.act) {
       if (this.since > this.act.beats.at(-1)![0]) {
         this.last = this.act;
+        if (this.act.enough) this.wandered = 9;
         // Whatever comes next starts from here.
         this.begin(null);
         this.waits = 0.4 + this.dice() * 1.2;
@@ -218,10 +246,12 @@ export class Mate {
   wandered = 0;
 
   private put(): void {
-    this.body.position.set(this.x, this.high, this.z);
+    const over = this.chair ? soft(this.sat) : 0;
+    const [x, z] = [this.x + (this.chair?.x ?? 0) * over, this.z + (this.chair?.z ?? 0) * over];
+    this.body.position.set(x, this.high, z);
     this.body.rotation.y = this.yaw;
     // Small enough on the stairs to lie on one step.
-    this.shadow.position.set(this.x, footing(this.x, this.z).y + 0.02, this.z);
+    this.shadow.position.set(x, footing(x, z).y + 0.02, z);
     this.shadow.scale.setScalar(stairsAt(this.x, this.z) ? 0.55 : 1);
   }
 
@@ -259,6 +289,24 @@ export class Mate {
     return { ...EASY, footR: R, footL: L, turn: (L[0] - R[0]) * 0.2, twist: (R[0] - L[0]) * 0.3, lean: quick ? 0.13 : 0.04, hip: [0, -0.02 - Math.abs(R[0]) * 0.12, 0], R: arm(swing, 1), L: arm(-swing, -1) };
   }
 
+  /** On to the seat or off it, one foot after the other, and round the front of what is in the way. */
+  private settling({ x, z, pose }: NonNullable<Mate['chair']>, stands: (s: Stance) => Numbers): Numbers {
+    const [fx, fz] = [Math.cos(this.yaw), -Math.sin(this.yaw)];
+    const [ahead, aside] = [x * fx + z * fz, z * fx - x * fz];
+    const over = soft(this.sat);
+    const foot = (end: Stance['footR'], from: number): NonNullable<Stance['footR']> => {
+      const [ex = 0, ey = 0, ez = 0, toes = 0] = end ?? [];
+      const k = soft(Math.max(0, Math.min(1, (this.sat - from) / 0.55)));
+      const arc = Math.sin(k * Math.PI);
+      return [(ahead + ex) * k - ahead * over + arc * Math.abs(aside) * 0.7, ey * k + arc * 0.09, (aside + ez) * k - aside * over, toes * k];
+    };
+    // The foot on the side of the seat goes first.
+    const [r, l] = aside >= 0 ? [0, 0.45] : [0.45, 0];
+    const feet = { footR: foot(pose.footR, r), footL: foot(pose.footL, l) };
+    const [a, b] = [stands({ ...feet }), stands({ ...pose, ...feet })];
+    return between(a, b, soft(this.sat), new Float64Array(a));
+  }
+
   private show(): void {
     const sk = skeletonOf(this.model.geometry);
     const { rig } = this.pose;
@@ -266,11 +314,14 @@ export class Mate {
     const rest = restOf(sk);
     const pose = (s: Stance) => stand(sk, rest, s === ARMED ? s : { ...EASY, ...s });
     let n: Numbers;
-    if (this.path.length) n = pose(this.gait());
-    else if (this.act) n = sample(this.act.beats, this.since, pose, pose(this.hold ?? EASY));
-    else n = pose(this.hold ?? EASY);
+    const rests = this.hold ?? this.chair?.pose ?? EASY;
+    if (this.chair && (this.path.length || this.sat < 1)) n = this.settling(this.chair, pose);
+    else if (this.path.length) n = pose(this.gait());
+    else if (this.act) n = sample(this.act.beats, this.since, pose, pose(rests));
+    else n = pose(rests);
     if (this.from && this.blend < 1) n = between(this.from, n, soft(this.blend), new Float64Array(n));
     rig.set(sk, n);
+    this.model.position.set(...gone(n));
     this.shown = new Float64Array(n);
     this.grenade.visible = !!this.act?.grenade && this.since > 0.3 && this.since < 4.9;
     if (this.grenade.visible) this.grenade.matrix.copy(rig.holds.R);

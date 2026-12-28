@@ -24,11 +24,13 @@ const drum = (r1: number, r2: number, long: number, sides = 32) => new CylinderG
 const along = (x1: number, z1: number, x2: number, z2: number): [number, number] => [Math.hypot(x2 - x1, z2 - z1), -Math.atan2(z2 - z1, x2 - x1)];
 
 /** The outside under the floors: a solid piece in the shape of the outline, and a belly below it. */
-function body(pts: [number, number][], top: number, h: number): Part[] {
+function body(pts: [number, number][], top: number, h: number, thin = false): Part[] {
   const [mx, mz] = pts.reduce(([a, b], [x, z]) => [a + x / pts.length, b + z / pts.length], [0, 0]);
   const g = (grow: number, depth: number, y: number) =>
-    new ExtrudeGeometry(new Shape(pts.map(([x, z]) => new Vector2(x + Math.sign(x - mx) * grow, z + Math.sign(z - mz) * grow))), { depth, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.16, bevelSegments: 2 })
+    new ExtrudeGeometry(new Shape(pts.map(([x, z]) => new Vector2(x + Math.sign(x - mx) * grow, z + Math.sign(z - mz) * grow))), { depth, bevelEnabled: true, bevelThickness: thin ? 0.05 : 0.14, bevelSize: 0.16, bevelSegments: 2 })
       .rotateX(Math.PI / 2).translate(0, y, 0);
+  // Only a plate, as there is a room right under it.
+  if (thin) return [[g(0.12, h, top - 0.09), PLATE]];
   // A little lower than what lies on it, or the two would flicker through each other.
   return [[g(0.12, h, top - 0.18), PLATE], [g(0.17, 0.05, top - h * 0.45), DARK], [g(-0.5, 0.5, top - h - 0.2), DARK]];
 }
@@ -114,11 +116,11 @@ const table = (): Part[] => [
   ...([[0.15, 0.1], [-0.17, -0.05]] as const).map(([a, b]): Part => [taper(V(a, 0.42, b), V(a, 0.54, b), 0.05, 0.06, 14), ORANGE]),
   ...[0, 1, 2].map((i): Part => [slab(0.1, 0.008, 0.15, 0.02 + i * 0.06, 0.427 + i * 0.004, -0.2, 0.003), ['#d8d2c0', 0.8, 0, 0, 0.1]]),
 ];
-const bunks = (): Part[] => [
-  ...[0.3, 0.95].flatMap((y): Part[] => [
-    [slab(1.7, 0.1, 0.7, 0, y, 0, 0.03), EDGE], [slab(1.55, 0.12, 0.6, 0, y + 0.1, 0, 0.05), ['#2f4a52', 0.9, 0, 0, 0.9]], [slab(0.3, 0.12, 0.45, -0.62, y + 0.19, 0, 0.05), ['#b9b4a4', 0.9, 0, 0, 0.5]],
-  ]),
-  ...[-0.84, 0.84].flatMap((a) => [-0.33, 0.33].map((b): Part => [slab(0.06, 1.35, 0.06, a, 0.67, b, 0.01), EDGE])),
+/** One for whoever is tired. The pillow is at the end towards the lockers. */
+const bed = (): Part[] => [
+  [slab(1.7, 0.12, 0.72, 0, 0.24, 0, 0.03), EDGE], [slab(1.6, 0.14, 0.64, 0, 0.35, 0, 0.06), ['#2f4a52', 0.9, 0, 0, 0.9]], [slab(0.62, 0.03, 0.67, 0.44, 0.415, 0, 0.012), CLOTH],
+  [slab(0.32, 0.11, 0.48, -0.6, 0.45, 0, 0.05), ['#b9b4a4', 0.9, 0, 0, 0.5]], ...[-0.8, 0.8].flatMap((a) => [-0.3, 0.3].map((b): Part => [slab(0.07, 0.24, 0.07, a, 0.12, b, 0.01), EDGE])),
+  [slab(0.06, 0.5, 0.7, -0.86, 0.42, 0, 0.02), PANEL], [slab(0.06, 0.34, 0.7, 0.86, 0.34, 0, 0.02), PANEL], [plain(0.02, 0.03, 0.4, -0.825, 0.62, 0), glow('#ffd9a0', 3)],
 ];
 const lockers = (n: number): Part[] => Array.from({ length: n }, (_, i): Part[] => {
   const x = (i - (n - 1) / 2) * 0.6;
@@ -194,6 +196,54 @@ const console_ = (): Part[] => [
   [slab(2.0, 0.6, 0.45, 0, 0.3, 0, 0.05), PANEL], [slab(1.9, 0.06, 0.5, 0, 0.64, 0.02, 0.02), DARK], ...[-0.6, 0, 0.6].map((a): Part => [plain(0.45, 0.02, 0.26, a, 0.68, 0.04), glow('#4fd8ff', 1.6)]),
   ...[-0.5, 0.5].flatMap((a): Part[] => [[slab(0.46, 0.14, 0.44, a, 0.36, 0.85, 0.05), LEATHER], [slab(0.46, 0.62, 0.12, a, 0.7, 1.08, 0.05), LEATHER], [taper(V(a, 0, 0.85), V(a, 0.3, 0.85), 0.12, 0.06), EDGE]]),
 ];
+const WHITE: Stuff = ['#e9edee', 0.55, 0.05, 0.3, 0.12];
+const PALE: Stuff = ['#c3cbce', 0.5, 0.15, 0.2, 0.2];
+/** A suit on its hook, empty: arms hanging, boots under it, the helmet on top. Faces +z. */
+const spareSuit = (cloth: string, trim: string): Part[] => {
+  const [suit, band]: [Stuff, Stuff] = [[cloth, 0.95, 0, 0.03, 1.6], [trim, 0.6, 0.15, 0.03, 0.8]];
+  const visor: Stuff = ['#6b4a1c', 0.08, 0.95, 0.02, 0];
+  return [
+    // Hung up by the shoulders, so it sags: chest, waist, belt and a pack on the chest with two hoses.
+    [ball(0.19, 0, 0.96, 0.14, [0.92, 0.95, 0.62]), suit], [ball(0.17, 0, 0.8, 0.14, [0.9, 0.8, 0.62]), suit], [at(torus(0.135, 0.022, 'y', 28).scale(1, 1, 0.72), 0, 0.72, 0.14), band], [slab(0.17, 0.13, 0.05, 0, 0.94, 0.255, 0.015), GUNMETAL], [ball(0.012, -0.05, 0.97, 0.283), glow('#7dffb0', 3)], [plain(0.06, 0.03, 0.006, 0.03, 0.965, 0.282), glow('#7fe9ff', 1.5)],
+    ...[-1, 1].flatMap((s): Part[] => [
+      [ball(0.078, 0.165 * s, 1.05, 0.14, [1.05, 0.8, 1]), band], [limb(V(0.17 * s, 1.03, 0.14), V(0.225 * s, 0.82, 0.15), 0.054), suit], [at(torus(0.05, 0.012, 'y', 18), 0.225 * s, 0.81, 0.15), band], [limb(V(0.225 * s, 0.8, 0.15), V(0.215 * s, 0.62, 0.19), 0.047), suit],
+      [at(torus(0.047, 0.016, 'y', 18), 0.213 * s, 0.59, 0.195), STEEL], [limb(V(0.212 * s, 0.56, 0.2), V(0.205 * s, 0.5, 0.215), 0.036), RUBBER],
+      [limb(V(0.08 * s, 0.7, 0.14), V(0.088 * s, 0.46, 0.15), 0.07), suit], [ball(0.062, 0.088 * s, 0.44, 0.175, [1, 1.1, 0.7]), band], [limb(V(0.088 * s, 0.42, 0.15), V(0.085 * s, 0.2, 0.14), 0.058), suit],
+      [taper(V(0.085 * s, 0.1, 0.145), V(0.085 * s, 0.2, 0.14), 0.066, 0.062, 18), RUBBER], [slab(0.115, 0.08, 0.23, 0.085 * s, 0.075, 0.185, 0.035), RUBBER],
+      [limb(V(0.06 * s, 0.9, 0.27), V(0.1 * s, 1.08, 0.22), 0.011), RUBBER], [limb(V(0.1 * s, 1.08, 0.22), V(0.09 * s, 1.14, 0.12), 0.011), RUBBER],
+    ]),
+    // The helmet, with a collar, a gold visor in a frame, and a lamp on one side.
+    [at(torus(0.1, 0.022, 'y', 28), 0, 1.11, 0.14), STEEL], [ball(0.142, 0, 1.24, 0.14, [1, 1.02, 1]), [cloth, 0.35, 0.05, 0.03, 0.3]], [ball(0.118, 0, 1.235, 0.187, [1.02, 0.82, 0.9]), RUBBER], [ball(0.112, 0, 1.235, 0.2, [1.0, 0.76, 0.86]), visor], [slab(0.04, 0.045, 0.08, 0.142, 1.3, 0.16, 0.012), GUNMETAL], [ball(0.016, 0.142, 1.3, 0.2), glow('#fff2cf', 1.5)],
+    [slab(0.3, 0.02, 0.02, 0, 1.12, 0.03, 0.006), STEEL], [taper(V(0, 1.36, 0), V(0, 1.36, 0.12), 0.012, 0.012, 8), STEEL], [taper(V(0, 1.12, 0.03), V(0, 1.36, 0.03), 0.008, 0.008, 6), STEEL],
+  ];
+};
+const oxygen = (x: number, z: number, h: number, colour: string): Part[] => [
+  [taper(V(x, 0.05, z), V(x, h, z), 0.085, 0.085, 20), [colour, 0.35, 0.3, 0.12, 0.25]], [ball(0.085, x, h, z, [1, 0.7, 1]), [colour, 0.35, 0.3, 0.12, 0.25]], [taper(V(x, h, z), V(x, h + 0.11, z), 0.025, 0.025, 10), STEEL],
+  [at(torus(0.035, 0.01, 'y', 14), x, h + 0.12, z), ['#b3261e', 0.5, 0.2, 0.1, 0]], [taper(V(x, h * 0.62, z), V(x, h * 0.72, z), 0.087, 0.087, 20), WHITE],
+];
+/** Behind the door: all white, with the way out at the far end. From the door, so x goes in, and z = 0 is its middle. */
+export const lockRoom = (): Part[] => {
+  const [long, half, high] = [2.36, 1.07, 1.58];
+  const mid = long / 2;
+  return [
+    [slab(long, 0.04, half * 2, mid, 0.0, 0, 0.005), PALE], [slab(long, 0.06, half * 2 + 0.1, mid, high + 0.03, 0, 0.01), WHITE], ...[-1, 1].map((s): Part => [slab(long, high, 0.08, mid, high / 2, s * (half + 0.03), 0.01), WHITE]), [slab(0.08, high, half * 2 + 0.1, long, high / 2, 0, 0.01), WHITE],
+    // Seams, a grating to walk on, and light along the top on both sides.
+    ...[0.02, 0.8, 1.58].flatMap((x): Part[] => [...[-1, 1].map((s): Part => [slab(0.07, high, 0.05, x + 0.03, high / 2, s * (half - 0.02), 0.012), PALE]), [slab(0.07, 0.05, half * 2, x + 0.03, high - 0.01, 0, 0.012), PALE]]),
+    ...Array.from({ length: 11 }, (_, i): Part => [slab(0.03, 0.02, 0.8, 0.15 + i * 0.2, 0.03, 0, 0.006), EDGE]), ...[-0.42, 0.42].map((z): Part => [plain(long - 0.1, 0.012, 0.03, mid, 0.03, z), glow('#7fe9ff', 2)]),
+    ...[-1, 1].map((s): Part => [plain(long - 0.15, 0.03, 0.1, mid, high - 0.03, s * (half - 0.2)), glow('#f4fbff', 5)]),
+    // The hatch outside: a ring, a wheel, a window, and lamps that say it is shut.
+    ...put([[at(torus(0.62, 0.09, 'x'), 0, 0, 0), PALE], [at(drum(0.56, 0.56, 0.07, 40), 0, 0, 0), ['#d5dadb', 0.45, 0.3, 0.15, 0.2]], [at(torus(0.47, 0.015, 'x'), -0.05, 0, 0), ORANGE], [at(torus(0.17, 0.022, 'x', 24), -0.13, -0.14, 0), STEEL],
+      ...[0, 1, 2].map((i): Part => [taper(V(-0.13, -0.14 - 0.17 * Math.cos((i * Math.PI) / 3), -0.17 * Math.sin((i * Math.PI) / 3)), V(-0.13, -0.14 + 0.17 * Math.cos((i * Math.PI) / 3), 0.17 * Math.sin((i * Math.PI) / 3)), 0.014, 0.014, 8), STEEL]),
+      [at(torus(0.13, 0.025, 'x', 24), -0.05, 0.26, 0), STEEL], [at(drum(0.12, 0.12, 0.05, 24), -0.02, 0.26, 0), ['#101a24', 0.1, 0.5, 0.05, 0]],
+      ...Array.from({ length: 8 }, (_, i): Part => [ball(0.022, -0.07, 0.62 * Math.sin((i * Math.PI) / 4 + 0.39), 0.62 * Math.cos((i * Math.PI) / 4 + 0.39)), STEEL])], long - 0.06, 0.8, 0),
+    ...[-1, 1].flatMap((s): Part[] => [[slab(0.05, 0.3, 0.16, long - 0.06, 0.95, s * 0.88, 0.015), GUNMETAL], [ball(0.03, long - 0.1, 1.03, s * 0.88), glow(s < 0 ? '#ff5a3c' : '#7dffb0', 4)], [plain(0.02, 0.05, 0.1, long - 0.09, 0.9, s * 0.88), glow('#4aa8ff', 1.5)]]),
+    // Suits along one side, tanks and a hose along the other.
+    [taper(V(0.15, 1.36, -half + 0.03), V(2.2, 1.36, -half + 0.03), 0.016, 0.016, 8), STEEL], ...put(spareSuit('#d9dad4', '#8c4524'), 0.42, 0, -half + 0.01), ...put(spareSuit('#8c4524', '#d9dad4'), 1.2, 0, -half + 0.01), ...put(spareSuit('#d9dad4', '#2f5f7a'), 1.93, 0, -half + 0.01),
+    ...[['#dfe4e4', 0.72], ['#3f7fa0', 0.72], ['#dfe4e4', 0.66], ['#3f7fa0', 0.74]].flatMap(([c, h], i) => oxygen(0.3 + i * 0.21, half - 0.13, h as number, c as string)), ...[0.3, 0.58].map((y): Part => [slab(0.86, 0.035, 0.03, 0.61, y, half - 0.24, 0.01), ORANGE]),
+    [slab(0.85, 0.08, 0.3, 1.72, 0.36, half - 0.17, 0.03), PALE], ...[1.36, 2.08].map((x): Part => [slab(0.06, 0.34, 0.24, x, 0.17, half - 0.17, 0.01), PALE]), [ball(0.13, 1.55, 0.52, half - 0.18), ['#d9dad4', 0.5, 0.1, 0.12, 0.3]], [ball(0.1, 1.55, 0.52, half - 0.23, [1, 0.8, 0.9]), ['#0b0f12', 0.12, 0.6, 0, 0]],
+    [at(torus(0.17, 0.022, 'z', 28), 1.25, 1.05, half - 0.05), RUBBER], [at(torus(0.13, 0.022, 'z', 28), 1.25, 1.03, half - 0.08), RUBBER], [slab(0.5, 0.28, 0.03, 1.85, 1.08, half - 0.02, 0.01), GUNMETAL], ...[0, 1, 2].map((i): Part => [plain(0.36 - i * 0.07, 0.025, 0.01, 1.85, 1.16 - i * 0.07, half - 0.04), glow('#7fe9ff', 2)]),
+  ];
+};
 /** Where the run starts: a floor of its own, striped round the edge, with a place for each of four. */
 const readyFloor = (w: number, d: number): Part[] => {
   const parts: Part[] = [[slab(w, 0.05, d, 0, 0.005, 0, 0.01), ['#2a2c2c', 0.85, 0.4, 0, 1.2]]];
@@ -225,21 +275,21 @@ export function shipShape(): Part[] {
     // The hull. A way through is left open behind the door.
     ...body([[-9, -2.6], [4, -2.6], [8.6, -1.5], [9.6, 0], [8.6, 1.5], [4, 2.6], [-9, 2.6]], A, 0.9),
     ...body([[-9, -2.5], [-3.95, -2.5], [-3.95, 2.5], [-9, 2.5]], L, 0.8),
-    ...put([...body([[4.1, -2.5], [8.6, -1.5], [9.6, 0], [8.6, 1.5], [4.1, 2.5]], 0, 0.1)], 0, C, 0),
+    ...put([...body([[4.1, -2.5], [8.6, -1.5], [9.6, 0], [8.6, 1.5], [4.1, 2.5]], 0, 0.04, true)], 0, C, 0),
     // The face of the cockpit deck, on both sides of the door.
     ...[[-1.47, 2.06], [2.38, 0.36]].map(([z, w]): Part => [slab(0.16, C - A - 0.1, w!, 4.0, (A + C) / 2 - 0.05, z!, 0.02), PANEL]), [slab(0.24, 0.12, 5, 4.0, C - 0.12, 0, 0.03), ORANGE],
-    [slab(0.12, C - A, 5, 6.2, (A + C) / 2 - 0.05, 0, 0.02), DARK], ...[-0.35, 2.25].map((z): Part => [slab(2.1, C - A, 0.12, 5.15, (A + C) / 2 - 0.05, z, 0.02), PANEL]), ...[4.5, 5.2, 5.9].map((x): Part => [plain(0.04, 0.03, 2.4, x, C - 0.14, 0.95), glow('#ffb35a', 3)]),
+    [slab(0.12, C - A, 5, 6.2, (A + C) / 2 - 0.05, 0, 0.02), DARK], ...[-0.35, 2.25].map((z): Part => [slab(2.1, C - A, 0.12, 5.15, (A + C) / 2 - 0.05, z, 0.02), PANEL]),
     under(-9, -2.5, 5, 5, L), under(-4, -2.5, 8, 5, A),
     ...wall(-9, -2.5, -4, -2.5, L, { kinds: [1, 0] }), ...wall(-9, 2.5, -9, -2.5, L, { lit: '', pipes: false, bend: 0 }), ...ledge(-9, 2.5, -4, 2.5, L, 0.25),
     ...wall(-4, -2.5, 4, -2.5, A, { kinds: [0, 1, 2, 0], bend: 0, lit: '' }), ...wall(-4, -2.5, 4, -2.5, A + 1.5, { kinds: [0, 2, 1, 0], bend: 0.9 }),
     ...windows(4, -2.5, 8.6, -1.5, C), ...windows(8.6, -1.5, 9.6, 0, C), ...windows(9.6, 0, 8.6, 1.5, C), ...ledge(4, 2.5, 8.6, 1.5, C, 0.2),
     ...STAIRS.flatMap(stairs), ...RAILS.flatMap((r) => rail(...r)),
     // The lounge.
-    ...put(airlock(), -8.95, L, 0.4), ...put(sofa(1.7), -7.75, L, -2.0), ...put(table(), -8.2, L, -0.95), ...put(bunks(), -7.75, L, 2.02, Math.PI), ...put(lockers(2), -6.15, L, 2.1, Math.PI),
+    ...put(airlock(), -8.95, L, 0.4), ...put(sofa(1.7), -7.75, L, -2.0), ...put(table(), -8.2, L, -0.95), ...put(bed(), -7.75, L, 2.02, Math.PI), ...put(lockers(2), -6.15, L, 2.1, Math.PI),
     ...put([[slab(2.6, 0.02, 1.7, 0, 0.018, 0, 0.005), ['#4b2f2a', 0.98, 0, 0, 1]], [slab(2.3, 0.02, 1.4, 0, 0.022, 0, 0.005), ['#6b4a35', 0.98, 0, 0, 1]]], -7.4, L, -0.85),
     ...put(bar(), -5.25, L, -1.35), ...put(behindBar(), -5.25, L, -2.5),
     // The armoury.
-    ...put(weaponWall(3), -2.1, A, -2.3), ...put(platform(), -2.1, A, -1.05), ...put(bench(2, [-0.4, 0.45]), 0.4, A, -2.02),
+    ...put(weaponWall(3), -2.1, A, -2.3), ...put(platform(), -2.1, A, -1.05), ...put(bench(1.8, [-0.3, 0.4]), 0.3, A, -2.02),
     ...put(PROPS.crate(), 1.45, A, 2.02, 0.1), ...put(PROPS.crate(), -3.2, A, -0.55, 0.25),
     ...put(readyFloor(1.7, 2.3), 2.7, A, 0.95), ...put(doorFrame(), DOOR.x + 0.02, A, DOOR.z),
     // The cockpit.

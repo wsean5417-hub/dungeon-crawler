@@ -44,10 +44,15 @@ export const FURNITURE: Record<string, [x: number, z: number, w: number, d: numb
   robot: [-5.25, -2.05, 0.95, 0.35],
   sofa: [-7.75, -1.98, 0.85, 0.32],
   table: [-8.2, -0.95, 0.36, 0.36],
-  bunks: [-7.75, 2.02, 0.88, 0.36],
+  bed: [-7.75, 2.02, 0.88, 0.36],
   lockers: [-6.15, 2.1, 0.6, 0.24],
   guns: [-2.1, -2.3, 1.5, 0.15],
-  bench: [0.4, -2.05, 1.0, 0.4],
+  bench: [0.3, -2.05, 0.9, 0.4],
+  stools: [-5.25, -0.73, 0.16, 0.16],
+  stool2: [-4.55, -0.73, 0.16, 0.16],
+  stool3: [-5.95, -0.73, 0.16, 0.16],
+  stool4: [0, -1.22, 0.16, 0.16],
+  stool5: [0.7, -1.22, 0.16, 0.16],
   crate: [1.45, 2.02, 0.38, 0.38],
   crates: [-3.2, -0.55, 0.38, 0.38],
   radio: [6.35, 0.8, 0.52, 0.52],
@@ -64,8 +69,14 @@ interface Place extends Spot {
   yaw: number | null;
   /** Where one can go straight on to. */
   to: string[];
+  /** What there is to sit on, one step away, and how high it is. */
+  seat?: Seat;
+}
+export interface Seat extends Spot {
+  high: number;
 }
 const at = (x: number, z: number, yaw: number | null, ...to: string[]): Place => ({ x, z, yaw, to });
+const seat = (place: Place, x: number, z: number, high: number): Place => ({ ...place, seat: { x, z, high } });
 /** The names with a number are the same place for a second, third and fourth player. */
 export const PLACES = {
   tail: at(-7.6, 0.4, null, 'middle', 'airlock'),
@@ -74,8 +85,8 @@ export const PLACES = {
   foot: at(-2.2, 1.5, null, 'floor'),
   floor: at(-1.3, 0.6, null, 'hall'),
   hall: at(1.05, 0.55, null, 'below', 'ready'),
-  below: at(1.5, -0.95, null, 'step'),
-  step: at(1.62, -1.62, null, 'landing'),
+  below: at(1.55, -0.9, null, 'step'),
+  step: at(1.58, -1.62, null, 'landing'),
   landing: at(4.5, -1.62, null, 'deck'),
   deck: at(5.1, -0.75, null),
   ready: at(2.3, 0.95, 0),
@@ -89,14 +100,14 @@ export const PLACES = {
   weapons2: at(-1.05, -1.3, NORTH, 'floor'),
   weapons3: at(-3.05, -1.45, NORTH, 'weapons'),
   weapons4: at(-0.75, -0.75, 2.2, 'floor'),
-  bench: at(0.0, -1.2, NORTH, 'floor', 'hall'),
-  bench2: at(0.85, -1.2, NORTH, 'hall', 'below'),
+  bench: seat(at(0.35, -1.12, NORTH, 'behind'), 0, -1.22, 0.48),
+  bench2: seat(at(1.06, -1.12, NORTH, 'hall', 'below'), 0.7, -1.22, 0.48),
   bench3: at(-0.6, -1.3, NORTH, 'floor'),
   bench4: at(1.55, -0.6, 2.2, 'hall'),
-  bar: at(-5.25, -0.62, NORTH, 'middle'),
-  bar2: at(-4.55, -0.62, NORTH, 'middle'),
-  bar3: at(-5.95, -0.62, NORTH, 'middle'),
-  bar4: at(-4.6, 0.05, NORTH, 'middle', 'bar2'),
+  bar: seat(at(-4.9, -0.66, NORTH, 'aisle'), -5.25, -0.73, 0.53),
+  bar2: seat(at(-4.2, -0.66, NORTH, 'aisle2'), -4.55, -0.73, 0.53),
+  bar3: seat(at(-6.3, -0.66, NORTH, 'aisle3'), -5.95, -0.73, 0.53),
+  bar4: at(-4.6, 0.05, NORTH, 'middle'),
   radio: at(5.5, 0.8, 0, 'deck'),
   radio2: at(6.35, 1.55, NORTH, 'aft'),
   radio3: at(6.35, 0.05, SOUTH, 'deck'),
@@ -107,14 +118,20 @@ export const PLACES = {
   panel3: at(6.75, -1.1, 2.4, 'deck'),
   panel4: at(5.35, -0.55, 0.6, 'deck'),
 
+  // Up to a seat from behind, as the next one is close by.
+  aisle: at(-4.9, -0.2, null, 'middle'),
+  aisle2: at(-4.2, -0.2, null, 'middle'),
+  aisle3: at(-6.3, -0.2, null, 'middle'),
+  behind: at(0.35, -0.7, null, 'floor', 'hall'),
+
   // Only for passing the time.
-  sofa: at(-7.75, -1.45, SOUTH, 'couch'),
+  sofa: seat(at(-7.75, -1.42, SOUTH, 'couch'), -7.75, -1.78, 0.38),
   couch: at(-6.75, -0.75, null, 'middle', 'tail', 'sofa'),
-  crate: at(1.45, 1.5, NORTH, 'hall'),
+  crate: seat(at(1.45, 1.4, NORTH, 'hall'), 1.45, 1.84, 0.64),
   window: at(4.75, 1.75, SOUTH, 'aft'),
   admire: at(-1.35, -0.55, 2.1, 'floor'),
   outside: at(-4.7, 0.95, -0.35, 'middle', 'top'),
-  bunk: at(-7.2, 1.05, SOUTH, 'tail', 'middle'),
+  bunk: seat(at(-7.75, 1.4, NORTH, 'tail', 'middle'), -7.75, 1.84, 0.42),
 } satisfies Record<string, Place>;
 export type PlaceId = keyof typeof PLACES;
 export const placeOf = (id: PlaceId): Place => PLACES[id];
@@ -169,7 +186,7 @@ const FOR: Record<Exclude<Errand, 'waiting'>, PlaceId[]> = {
   door: ['door', 'door2', 'door3', 'door4'],
   gone: ['airlock'],
 };
-export const IDLE: PlaceId[] = ['sofa', 'crate', 'window', 'admire', 'outside', 'floor', 'hall', 'bar', 'bunk', 'middle'];
+export const IDLE: PlaceId[] = ['sofa', 'crate', 'window', 'admire', 'outside', 'floor', 'hall', 'bar', 'bunk', 'middle', 'weapons', 'bench'];
 /** Where to go for that: the first place nobody else has. */
 export function placeFor(errand: Errand, taken: ReadonlySet<PlaceId>, dice: () => number, not?: PlaceId): PlaceId {
   if (errand !== 'waiting') return FOR[errand].find((p) => !taken.has(p)) ?? FOR[errand][0]!;

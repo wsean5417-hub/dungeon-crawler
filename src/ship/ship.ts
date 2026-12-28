@@ -14,7 +14,7 @@ import { type Kit, puzzleFor } from './acts';
 import { Armoury, type Piece } from './arms';
 import { Mate } from './mate';
 import { DECKS, type Errand, floorAt, type PlaceId } from './plan';
-import { DOOR, doorShape, FLOORS, GLASS, glove, KIT_PARTS, PADS, padShape, robot, shipShape } from './set';
+import { DOOR, doorShape, FLOORS, GLASS, glove, KIT_PARTS, lockRoom, PADS, padShape, robot, shipShape } from './set';
 import { ORBS, Sky } from './sky';
 
 type P = [x: number, y: number, z: number];
@@ -39,7 +39,7 @@ const SHOTS: Record<Scene_, Shot> = {
   settings: { from: [4.7, C + 1.7, 1.6], to: [6.05, C + 0.85, -1.6], fov: 42, aim: [-0.5, 0], tall: [0, -0.4], back: 0.6 },
   stats: { from: [-3.5, L + 1.65, 1.2], to: [-5.2, L + 0.95, -1.9], fov: 44, aim: [-0.4, 0], tall: [0, -0.45], back: 0.7 },
   door: { from: [0.35, A + 1.75, 3.5], to: [3.2, A + 0.7, 0.95], fov: 42, aim: [0, 0], tall: [0, -0.05], back: 0.8 },
-  through: { from: [4.4, A + 1.1, 0.95], to: [6.6, A + 1.0, 0.95], fov: 60 },
+  through: { from: [4.5, A + 1.12, 0.95], to: [6.6, A + 0.86, 0.95], fov: 60 },
 };
 const white = new Color(0xffffff);
 
@@ -57,6 +57,8 @@ export class Ship {
   private readonly sun = new DirectionalLight(0xffffff, 1.9);
   private readonly lamps: { light: PointLight; base: number; own: string | null }[] = [];
   private readonly door: Mesh;
+  /** What is behind it. Only drawn when it may open, as it has a lot of detail. */
+  private readonly lock: Mesh;
   private readonly doorGlow: PointLight;
   private readonly pads: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   private readonly flames: Sprite[] = [];
@@ -72,6 +74,8 @@ export class Ship {
   private size = { w: 1, h: 1 };
   private cut = true;
   private open = 0;
+  /** The arms are busy with somebody who only looks around. */
+  private muddled = false;
   private clock = 0;
   private waits: { left: number; done: () => void }[] = [];
   private seed = Math.floor(Math.random() * 1e9);
@@ -107,6 +111,11 @@ export class Ship {
     this.door.position.set(DOOR.x, A, DOOR.z);
     this.door.receiveShadow = true;
     scene.add(this.doorGlow, this.door);
+    this.lock = new Mesh(forge(lockRoom()), solid);
+    this.lock.position.set(DOOR.x + 0.12, A, DOOR.z);
+    this.lock.receiveShadow = true;
+    this.lock.visible = false;
+    scene.add(this.lock);
     const pad = forge(padShape());
     for (const [x, z] of PADS) {
       const m = new Mesh(pad, realMaterial({ color: 0x4a3a22 }));
@@ -323,6 +332,10 @@ export class Ship {
     this.me.body.visible = this.me.shadow.visible = !inside;
     this.desk.all.visible = inside;
     if (inside) this.tickDesk(dt);
+    const muddled = all.map((m) => m.doing('muddle')).find((t) => t !== null) ?? null;
+    if (muddled !== null) this.armoury.muddle(muddled);
+    else if (this.muddled) this.armoury.offer(this.shot === 'armoury' && !this.me.walking);
+    this.muddled = muddled !== null;
     const moving = this.armoury.tick(this.clock, dt);
     this.tickKeeper(dt);
     this.sky.tick(now / 1000);
@@ -330,6 +343,7 @@ export class Ship {
     if (this.open && this.open < 1) this.open = Math.min(1, this.open + dt * 3.2);
     this.door.position.y = A - this.open * this.open * (DOOR_TALL * 1.12 + 0.03);
     const going = this.shot === 'door' || this.shot === 'through';
+    this.lock.visible = going || this.open > 0;
     this.doorGlow.intensity += ((going ? 15 : 7) - this.doorGlow.intensity) * Math.min(1, dt * 5);
     this.pads.forEach((pad, i) => {
       const [x, z] = PADS[i]!;

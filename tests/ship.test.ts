@@ -97,3 +97,30 @@ it('gets everywhere, also when already standing on the first point of the way', 
     expect([errand, mate.walking]).toEqual([errand, false]);
   }
 });
+
+const board = (seed: number) => {
+  const roll = dice(seed);
+  return new Mate({ melee: 'sword', gun: 'handgun' } as Kit, new MeshBasicMaterial(), new BufferGeometry(), () => roll(1000) / 1000, false);
+};
+it('sits down on every seat, and gets up again from it at any moment', () => {
+  for (const place of ALL.filter((p) => placeOf(p).seat)) for (const after of [0.2, 1, 3, 9, 16]) {
+    const mate = board(3);
+    Object.assign(mate, { place });
+    mate.arrive();
+    for (let t = 0; t < after; t += 0.05) mate.tick(0.05, []);
+    const { seat } = placeOf(place);
+    if (after === 1) expect([place, mate.body.position.x, mate.body.position.z].map((v) => (typeof v === 'number' ? +v.toFixed(2) : v))).toEqual([place, seat!.x, seat!.z]);
+    void mate.send('door', new Set());
+    for (let i = 0; i < 800 && mate.walking; i++) mate.tick(0.05, []);
+    expect([place, after, mate.walking, +mate.body.position.x.toFixed(2)]).toEqual([place, after, false, placeOf('door').x]);
+  }
+});
+it('keeps every seat within one step, and clear of whoever stands beside it', () => {
+  for (const p of ALL) {
+    const { seat, x, z } = placeOf(p);
+    if (!seat) continue;
+    const far = Math.hypot(seat.x - x, seat.z - z);
+    expect(far, p).toBeGreaterThan(0.3);
+    expect(far, p).toBeLessThan(0.5);
+  }
+});

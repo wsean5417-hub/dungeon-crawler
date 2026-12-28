@@ -174,6 +174,25 @@ export class Armoury {
     this.busy = 0;
     this.offer(true);
   }
+  /** Somebody stands there who wants nothing. The arms come down, look them over, look at each other, and give up. */
+  muddle(t: number): void {
+    if (this.busy) return;
+    const { x, z } = placeOf('weapons');
+    const floor = DECKS.armoury;
+    for (const arm of this.arms) {
+      const { side: s, goal } = arm;
+      arm.take(null);
+      const bob = Math.sin(t * 5 + s) * 0.03;
+      // Beside the head, then nose to nose above it, then one of them taps the helmet.
+      if (t < 1 || t > 11.4) goal.copy(arm.home);
+      else if (t < 5) goal.set(x + s * 0.62, floor + 1.3 + bob, z - 0.02);
+      else if (t < 6.6) goal.set(x + s * 0.2, floor + 1.72 + Math.abs(bob), z + 0.05);
+      else if (t < 7.9 && s > 0) goal.set(x + (t > 6.95 && t < 7.45 ? 0.13 : 0.42), floor + (t > 6.95 && t < 7.45 ? 1.47 : 1.66), z);
+      else if (t < 9) goal.set(x + s * 0.75, floor + 1.5, z - 0.1);
+      // A shrug, as far as an arm without shoulders can.
+      else goal.set(x + s * 0.68, floor + 1.25 + (t > 9.5 && t < 10.3 ? 0.2 : 0), z - 0.02);
+    }
+  }
   /** Whatever they were at is done. */
   stop(): void {
     this.busy = 0;
