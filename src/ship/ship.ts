@@ -48,6 +48,9 @@ const white = new Color(0xffffff);
 /** What an upgrade is fitted to, on the bench. */
 export type Work = Piece | keyof typeof KIT_PARTS;
 
+/** Where something to read lies over the lower part of a tall screen. It starts at this much of the height, or of the width if that is less: see aboard.css. */
+const OPEN = new Set<Scene_>(['armoury', 'bench', 'friends', 'settings', 'stats']);
+const SEEN = { most: 0.46, wide: 0.6, fits: 0.6 };
 /** So much taller than a door in a room, so that nobody has to duck. */
 const DOOR_TALL = 1.44;
 
@@ -480,8 +483,15 @@ export class Ship {
       if (tall && shot.back) goal.sub(look).multiplyScalar(1 + shot.back).add(look);
       if (!this.still) goal.add(drift.set(Math.sin(this.clock * 0.3) * 0.03, Math.sin(this.clock * 0.41) * 0.02, 0));
     }
-    const fov = tall ? shot.fov + 6 : shot.fov;
-    const [ax, ay] = (tall ? shot.tall : shot.aim) ?? [0, 0];
+    let fov = tall ? shot.fov + 6 : shot.fov;
+    let [ax, ay] = (tall ? shot.tall : shot.aim) ?? [0, 0];
+    if (tall && OPEN.has(this.shot)) {
+      // The narrower the screen, the higher whatever is open starts. The ship moves up with it, and gets smaller to fit in above it.
+      const less = Math.max(1, SEEN.fits / wide);
+      fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * less) * 360) / Math.PI;
+      const above = SEEN.most - (0.5 + ay / 2);
+      ay = 2 * (Math.min(SEEN.most, SEEN.wide * wide) - above / less) - 1;
+    }
     const k = this.cut ? 1 : 1 - Math.exp(-dt * (this.shot === 'through' ? 7 : 3.4));
     this.cut = false;
     const far = eye.distanceTo(goal);

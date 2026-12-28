@@ -303,6 +303,10 @@
       linear-gradient(180deg, #02090ce0, #02090c00 34%),
       linear-gradient(0deg, #02090cf2 12%, #02090c00 48%);
   }
+  /* Nothing to read over the ship once something is open. */
+  #aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before {
+    background: linear-gradient(0deg, #02090cf2 12%, #02090c00 48%);
+  }
   #ab-title {
     left: 7vw;
     right: 7vw;
@@ -332,7 +336,8 @@
   }
   #overlay.aboard :is(#shop, #stats),
   #ab-side {
-    top: 46vh;
+    /* Leaves as much of the ship as is worth seeing, and the rest to read. `SEEN` in ship.ts is the same. */
+    top: min(46vh, 60vw);
     left: 4vw;
     right: 4vw;
     bottom: max(3.5vh, env(safe-area-inset-bottom) + 8px);
