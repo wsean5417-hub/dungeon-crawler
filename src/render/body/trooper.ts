@@ -47,8 +47,8 @@ interface Dress {
   shoulder: Side;
   knee: Side;
 }
-const OLIVE = { uniform: '#474a38', plate: '#6f7560', vest: '#555a45', webbing: '#64573b', mark: '#7a2124', light: '#ff4a3c' };
-const NAVY = { uniform: '#2f343d', plate: '#43546a', vest: '#3a4759', webbing: '#57523f', mark: '#c79a2c', light: '#ffb43a' };
+const OLIVE = { uniform: '#535741', plate: '#7a8069', vest: '#555a45', webbing: '#64573b', mark: '#7a2124', light: '#ff4a3c' };
+const NAVY = { uniform: '#3d4657', plate: '#50657f', vest: '#435268', webbing: '#57523f', mark: '#c79a2c', light: '#ffb43a' };
 const DRESS: Record<Duty, Dress[]> = {
   marksman: [
     { ...OLIVE, spare: '#9b9a90', spare2: '#3c4a58', helmet: 'cover', eyes: 'band', breath: 'hoses', number: '07', back: 'roll', shoulder: 'L', knee: 'R' },
