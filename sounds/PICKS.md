@@ -287,7 +287,7 @@ Now only the sword does this, and only in two versions (armoured or not). Every 
 
 ## PICKS FROM THE TESTING AREA (the user, 28 December)
 
-Word for word. Where these differ from what stands above, these are newer and win. 122 are still to be picked. Those marked (+) came later the same day.
+Word for word. Where these differ from what stands above, these are newer and win. 116 are still to be picked. Those marked (+) came later the same day.
 
 - Footsteps: none of these (note: Needs to be boots on metal)
 - Sword hits flesh: Wet chop
@@ -383,6 +383,14 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - (+) Warden hurt: Deep huh
 - (+) Warden at half health: none of these
 - (+) Warden dies: none of these (note: similar to brute)
+- (+) The Twins arrive: Question and answer
+- (+) A Twin punches: none of these
+- (+) One Twin throws the other: Cannon throw (note: needs a bigger thud on landing)
+- (+) Twin hurt: none of these
+- (+) One Twin is left: Calls then screams (note: not sure whhy it echos)
+- (+) The last Twin dies: Tumbles and lands
+
+With the Twins' picks: "But would like to add some more gremlin sounding versions of ones I've picked, like higher pitched"
 - Bouncer attacks: Heave you over
 
 Later the same day: "wheres the trooper walking sound, that should be the player walking sound". So "Storm trooper" is the player's step on metal too, and there are no separate footsteps for the player any more.
