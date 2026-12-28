@@ -34,7 +34,7 @@ async function played(scene: Scene, moves: Moves): Promise<{ noises: Heard[]; sh
     body.add(model);
     body.rotation.y = u.kind === 'player' ? 0 : Math.PI;
     body.position.set(u.x + 0.5, 0, u.y + 0.5);
-    units.set(u.id, { id: u.id, kind: u.kind, body, model, shape: own === null ? '' : `${u.kind} ${own}`, material: pose.material, shadow: new Mesh(), burning: false, raging: false, pose, height: geometry.boundingBox!.max.y,
+    units.set(u.id, { id: u.id, kind: u.kind, body, model, shape: u.kind === 'player' ? '' : `${u.kind} ${lookOf(u as Enemy)}`, material: pose.material, shadow: new Mesh(), burning: false, raging: false, pose, height: geometry.boundingBox!.max.y,
       label: { classList: { toggle() {}, add() {}, remove() {} } }, ...(u.kind === 'player' && { kit: { melee: u.melee, gun: u.gun } }) } as unknown as UnitView);
   }
   const from = View.prototype as unknown as Record<string, unknown>;
@@ -135,6 +135,11 @@ test('a Twin that was thrown is heard once, as it comes down', async () => {
     expect(times(noises, 'twin')).toHaveLength(1);
     if (moves === MOVES) expect(times(shown, 'shake 1.40')).toContain(at);
   }
+});
+test('shots that hit nobody are heard in the floor', async () => {
+  const { noises, shown } = await played(SCENES['trooper-hip']!(), MOVES);
+  expect(times(noises, 'stray').length).toBeGreaterThan(0);
+  for (const at of times(noises, 'stray')) expect(times(shown, 'spray spark')).toContain(at);
 });
 test('whatever can come is fetched beforehand', () => {
   const all: [string, string[]][] = [

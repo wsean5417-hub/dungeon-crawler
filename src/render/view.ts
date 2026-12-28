@@ -90,9 +90,10 @@ type Range = Weapon | 'threat' | 'aim' | 'blast' | null;
 
 /**
  * What is heard at a moment of its own, apart from anybody being hit: an egg comes out, a shell can be heard falling and then lands,
- * the Warden's shield meets a wall, or comes down on its edge and then flat when he dies, a grenade reaches the floor, a Twin comes down.
+ * the Warden's shield meets a wall, or comes down on its edge and then flat when he dies, a grenade reaches the floor, a Twin comes down,
+ * crates break, or a shot hits nobody and goes into the floor or a wall.
  */
-export type Noise = 'egg' | 'whistle' | 'shell' | 'ricochet' | 'edge' | 'flat' | 'grenade' | 'twin';
+export type Noise = 'egg' | 'whistle' | 'shell' | 'ricochet' | 'edge' | 'flat' | 'grenade' | 'twin' | 'crate' | 'stray';
 export interface UnitView {
   id: string;
   kind: Player['kind'] | Enemy['kind'];
@@ -1433,11 +1434,14 @@ void main() {
 
   /** Shows the crates as they are now. Whatever is not as it was flies apart. */
   breakCrates({ crates, wrecks }: { crates: Crate[]; wrecks: Vec[] }): void {
+    let broke = false;
     for (const c of this.crateList) {
       const now = crates.find((b) => b.x === c.x && b.y === c.y);
       if (now && now.tall === c.tall) continue;
       this.effects.splinter(c.x, c.y, now ? 0.7 : 0);
+      broke = true;
     }
+    if (broke) this.noise?.('crate');
     this.setCrates(crates, wrecks);
     this.renderer.shadowMap.needsUpdate = true;
   }

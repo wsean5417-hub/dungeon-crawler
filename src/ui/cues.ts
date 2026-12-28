@@ -1,5 +1,5 @@
 /** Which sounds go with what happens, and when. Used by the testing area, until there is sound in the game itself. */
-import type { GameEvent, Hit, Trick, WorldId } from '../engine/types';
+import type { EnemyKind, GameEvent, Hit, Trick, WorldId } from '../engine/types';
 import { SOUNDS } from './soundlist';
 import type { Scene } from '../../animations/scenes';
 import type { Noise } from '../render/view';
@@ -10,10 +10,30 @@ const LIKE: Partial<Record<string, string>> = { twin: 'twins', mummy: 'ghost', s
 const nameOf = (kind: string) => LIKE[kind] ?? kind;
 const there = (...ids: string[]) => ids.filter((id) => id in SOUNDS);
 export const voiced = (kind: string) => kind === 'player' || `${nameOf(kind)}-hurt` in SOUNDS;
-const ARMOURED = new Set(['trooper', 'knight', 'armour', 'warden', 'drone', 'statue']);
+/** What a blow lands on. Each has a sound `on-...`, which is played together with that of the weapon. */
+export type Stuff = 'shell' | 'armour' | 'hollow' | 'flesh' | 'hide' | 'machine' | 'stone' | 'ember' | 'bandage' | 'leaf' | 'eggshell' | 'ghost' | 'suit' | 'plates' | 'wood' | 'steel';
+export const MADE_OF: Record<EnemyKind, Stuff> = {
+  crawler: 'shell', spitter: 'shell', queen: 'shell', crab: 'shell', beetle: 'shell', wasp: 'shell', scarabs: 'shell',
+  trooper: 'armour', knight: 'armour', warden: 'armour', armour: 'hollow',
+  pirate: 'flesh', cannoneer: 'flesh', miner: 'flesh', stoker: 'flesh', hammerer: 'flesh', thug: 'flesh', bouncer: 'flesh', commander: 'flesh', foreman: 'flesh',
+  brute: 'hide', yeti: 'hide', burrower: 'hide',
+  drone: 'machine', statue: 'stone', cinder: 'ember', mummy: 'bandage', snapper: 'leaf', twin: 'eggshell', ghost: 'ghost',
+};
+/** Nothing here bleeds, so a blade does not sound wet in it. */
+const DRY = new Set<Stuff>(['hollow', 'machine', 'stone', 'ember', 'bandage', 'leaf', 'ghost']);
+/** Crates are something else in every world, and so are the walls and the barrels. */
+export const CRATES: Record<WorldId, Stuff> = { station: 'steel', pirate: 'wood', mine: 'wood', castle: 'wood', jungle: 'stone', volcano: 'steel', neon: 'wood', tomb: 'stone' };
+export const WALLS: Record<WorldId, Stuff> = { station: 'steel', pirate: 'wood', mine: 'stone', castle: 'stone', jungle: 'stone', volcano: 'stone', neon: 'steel', tomb: 'stone' };
+export const BARRELS: Record<WorldId, string> = { station: 'barrel-hit', pirate: 'on-wood', mine: 'barrel-hit', castle: 'on-wood', jungle: 'on-clay', volcano: 'barrel-hit', neon: 'barrel-hit', tomb: 'on-clay' };
+/** Those of the two layers, for the testing area. */
+export const HITS = Object.keys(SOUNDS).filter((id) => /^on-/.test(id) || id === 'bullet-hit' || id === 'blade-dry');
+const VARIED = new Set([...HITS, 'sword-hit', 'sword-hit-trooper', 'dagger-hit', 'axe-hit', 'shotgun-impact', 'gun-cover', 'barrel-hit', 'warden-shield', 'warden-bounce']);
+/** How much faster and louder to play it this time, so that the same hit never sounds the same twice: within a semitone, and 2 dB. */
+export const vary = (id: string, chance: () => number = Math.random): { rate: number; gain: number } =>
+  VARIED.has(id) ? { rate: 2 ** ((chance() * 2 - 1) / 12), gain: 10 ** (-(chance() * 2) / 20) } : { rate: 1, gain: 1 };
 const WORLDLY = /-(floor|door|air)$/;
 /** Everything that is named after these. */
-export const soundsOf = (kinds: string | string[]) => [kinds].flat().flatMap((kind) => Object.keys(SOUNDS).filter((id) => (id === kind || id.startsWith(`${nameOf(kind)}-`)) && !WORLDLY.test(id) && !id.endsWith('-theme')));
+export const soundsOf = (kinds: string | string[]) => [kinds].flat().flatMap((kind) => Object.keys(SOUNDS).filter((id) => (id === kind || id.startsWith(`${nameOf(kind)}-`)) && !WORLDLY.test(id) && !id.endsWith('-theme')).concat(there(`on-${MADE_OF[kind as EnemyKind]}`)));
 export const WORLD_SOUNDS = Object.keys(SOUNDS).filter((id) => WORLDLY.test(id));
 export const THEMES = Object.keys(SOUNDS).filter((id) => id.endsWith('-theme'));
 
@@ -31,8 +51,8 @@ const FLINGS: Partial<Record<string, string>> = { 'foreman knock': 'foreman-shou
 const ATTACKS: Partial<Record<string, string>> = { 'pirate gun': 'pirate-shot', 'thug throw': 'thug-bottle', 'queen bite': 'queen-sting', 'commander sword': 'commander-sabre', 'crawler throw': 'spit' };
 /** For the test: all of these have to be there. */
 export const NAMED = [STRIKES, WINDUPS, FLINGS, ATTACKS].flatMap((o) => Object.values(o) as string[]).filter(Boolean);
-/** What is heard at a moment of its own. */
-const NOISES: Record<Noise, string> = {
+/** What is heard at a moment of its own, where the world makes no difference. */
+const NOISES: Partial<Record<Noise, string>> = {
   egg: 'queen-egg', whistle: 'commander-whistle', shell: 'commander-barrage', ricochet: 'warden-bounce', edge: 'warden-edge', flat: 'warden-flat', grenade: 'frag-bounce', twin: 'twins-land',
 };
 /** What a grenade bounces on. Metal is the usual one. */
@@ -67,6 +87,13 @@ export class Score {
     const kind = this.kind(id);
     return there(own[`${kind} ${what}`] ?? (FIRST.has(kind) || own === WINDUPS ? '' : `${nameOf(kind)}-attack`));
   }
+  /** What somebody is shoved into: the crate behind them, or else the wall. */
+  private solid(id: string): string[] {
+    const { state, look } = this.scene;
+    const [me, u] = [state.players[0]!, state.enemies.find((e) => e.id === id)];
+    const crate = u && state.crates.some((c) => c.x === u.x + Math.sign(u.x - me.x) && c.y === u.y + Math.sign(u.y - me.y));
+    return there(`on-${(crate ? CRATES : WALLS)[look.world]}`);
+  }
   /** As it begins. */
   begins(e: GameEvent): string[] {
     switch (e.type) {
@@ -84,11 +111,11 @@ export class Score {
       case 'charge': return this.kind(e.id) === 'brute' ? ['brute-charge'] : [];
       case 'aim': return this.scene.weapon ? [] : ['aim'];
       case 'reload': return [this.gun === 'shotgun' ? 'shotgun-reload' : 'reload'];
-      case 'shove': return this.kind(e.id) === 'player' ? ['shove', ...(e.solid ? ['shove-wall'] : [])] : [];
+      case 'shove': return this.kind(e.id) === 'player' ? ['shove', ...(e.solid ? ['shove-wall', ...this.solid(e.target)] : [])] : [];
       case 'stunned': return ['stunned'];
       case 'burning': return [e.on ? 'catch-fire' : 'fire-out'];
       case 'burn': return ['burn'];
-      case 'blast': return ['barrel-hit', `blast-${this.scene.state.barrels.find((b) => b.x === e.x && b.y === e.y)?.leaves ?? 'fire'}`];
+      case 'blast': return [BARRELS[this.scene.look.world], `blast-${this.scene.state.barrels.find((b) => b.x === e.x && b.y === e.y)?.leaves ?? 'fire'}`];
       case 'heal': return ['heal'];
       default: return [];
     }
@@ -105,10 +132,16 @@ export class Score {
   /** Something lands, bounces or falls. */
   noise(what: Noise): string[] {
     const floor = FLOORS[this.scene.look.world];
-    return there(what === 'grenade' && floor !== 'metal' ? `frag-bounce-${floor}` : NOISES[what]);
+    const { world } = this.scene.look;
+    if (what === 'crate') return there(`on-${CRATES[world]}`);
+    if (what === 'stray') return there(`on-${WALLS[world]}`);
+    return there(what === 'grenade' && floor !== 'metal' ? `frag-bounce-${floor}` : NOISES[what] ?? '');
   }
   /** Those that can come, so that they are there in time. */
   private noises(e: GameEvent): string[] {
+    return [...this.others(e), ...('broken' in e && e.broken ? this.noise('crate') : []), ...((e.type === 'attack' && e.hip) || (e.type === 'spray' && !e.hits.length) ? this.noise('stray') : [])];
+  }
+  private others(e: GameEvent): string[] {
     const kind = 'id' in e ? this.kind(e.id) : '';
     const of = (...all: Noise[]) => all.flatMap((what) => this.noise(what));
     if (e.type === 'throw' && kind === 'player') return of('grenade');
@@ -119,25 +152,44 @@ export class Score {
     const hits = 'hit' in e ? [e.hit] : 'hits' in e ? e.hits : [];
     return hits.some((h) => h.hp <= 0 && this.kind(h.target) === 'warden') ? of('edge', 'flat') : [];
   }
-  /** Somebody, or a barrel, is hit. */
+  /** What somebody is made of, or what they wear. */
+  private stuff(id: string): Stuff | undefined {
+    const kind = this.kind(id);
+    if (kind === 'player') return (this.scene.state.players.find((p) => p.id === id)?.plates ?? 0) > 0 ? 'plates' : 'suit';
+    return MADE_OF[kind as EnemyKind];
+  }
+  /** Somebody, or a barrel, is hit: what the weapon does, what it lands on, and the voice of whoever feels it. */
   lands(h: Hit): string[] {
     const e = this.scene.events.find((o) => ('hit' in o && o.hit === h) || ('hits' in o && o.hits.includes(h)));
     const kind = this.kind(h.target);
+    if (kind === 'barrel') return there(BARRELS[this.scene.look.world]);
+    const voice = kind === 'player' ? [h.parried ? 'on-parry' : h.hp <= 0 ? 'down' : h.defended || !h.damage ? 'block' : 'hurt'] : there(`${nameOf(kind)}-${h.hp <= 0 ? 'death' : 'hurt'}`);
+    // Nobody lands these.
+    if (!e || e.type === 'burn' || e.type === 'sink') return voice;
+    if (h.parried) return there(...voice);
+    // Off the Warden's shield, which has its own.
+    const shield = kind === 'warden' && !h.damage;
+    const stuff = this.stuff(h.target)!;
+    const dry = shield || DRY.has(stuff);
     const by: string[] = [];
-    if (e?.type === 'sweep' || (e?.type === 'attack' && e.style === 'sword' && this.kind(e.id) === 'player')) {
-      if (this.scene.weapon) { /* Not made yet. */ }
-      else if (this.melee !== 'sword') by.push(`${this.melee}-${h.hp <= 0 && kind !== 'barrel' ? 'finish' : 'hit'}`);
-      else by.push(ARMOURED.has(kind) ? 'sword-hit-trooper' : 'sword-hit');
-    } else if (e?.type === 'attack' && e.style === 'sword') by.push(ARMOURED.has(kind) ? 'sword-hit-trooper' : 'sword-hit');
-    else if (e?.type === 'attack' && e.style === 'bite' && this.kind(e.id) === 'crawler') by.push('bite');
-    else if (e?.type === 'attack' && e.style === 'throw' && ['crawler', 'queen'].includes(this.kind(e.id))) by.push('acid-land');
-    else if (e?.type === 'spray') by.push('shotgun-impact');
-    else if (e?.type === 'smash' && this.kind(e.id) === 'brute') by.push('brute-smash');
-    if (h.cover) by.push('gun-cover');
-    if (kind === 'barrel') return [...by.filter((s) => !/^(sword|dagger|axe)/.test(s)), 'barrel-hit'];
-    if (e?.type === 'burn') return by;
-    if (kind === 'player') return [...by, h.hp <= 0 ? 'down' : h.defended || !h.damage ? 'block' : 'hurt'];
-    return [...by, ...there(...(kind === 'warden' && !h.damage ? ['warden-shield'] : []), `${nameOf(kind)}-${h.hp <= 0 ? 'death' : 'hurt'}`)];
+    const mine = 'id' in e && this.kind(e.id) === 'player';
+    if (e.type === 'sweep' || (e.type === 'attack' && e.style === 'sword')) {
+      if (mine && this.scene.weapon) { /* Not made yet. */ }
+      else if (dry) by.push('blade-dry');
+      else if (mine && this.melee !== 'sword') by.push(`${this.melee}-${h.hp <= 0 ? 'finish' : 'hit'}`);
+      else by.push(stuff === 'armour' || stuff === 'plates' ? 'sword-hit-trooper' : 'sword-hit');
+    } else if (e.type === 'attack' && e.style === 'bite' && this.kind(e.id) === 'crawler') by.push('bite');
+    else if (e.type === 'attack' && e.style === 'throw' && ['crawler', 'queen'].includes(this.kind(e.id))) by.push('acid-land');
+    else if ((e.type === 'attack' && e.style === 'gun') || e.type === 'snap') {
+      // The crate in between takes some of it.
+      if (h.cover) by.push('gun-cover', `on-${CRATES[this.scene.look.world]}`);
+      else by.push('bullet-hit');
+    } else if (e.type === 'spray') by.push(dry ? 'bullet-hit' : 'shotgun-impact');
+    else if (e.type === 'smash' && this.kind(e.id) === 'brute') by.push('brute-smash');
+    // Nothing gets hold of a ghost.
+    if (stuff === 'ghost') return there('on-ghost', ...voice);
+    // The same as any other hit, only heavier.
+    return there(...by, shield ? 'warden-shield' : `on-${stuff}`, ...(h.hp <= 0 ? ['on-finish'] : []), ...voice);
   }
   /** All of them, in the order they come. */
   all(): string[] {
