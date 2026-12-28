@@ -14,6 +14,7 @@ import { type Kit, puzzledBy } from './acts';
 import { Armoury, type Piece } from './arms';
 import { Mate } from './mate';
 import { DECKS, type Errand, floorAt, type PlaceId } from './plan';
+import { type Mark, Marks } from './marks';
 import { benchArm, DOOR, doorShape, FLOORS, GLASS, glove, KIT_PARTS, lockRoom, PADS, padShape, robot, shipShape } from './set';
 import { ORBS, Sky } from './sky';
 
@@ -70,6 +71,8 @@ export class Ship {
   /** What is behind it. Only drawn when it may open, as it has a lot of detail. */
   private readonly lock: Mesh;
   private readonly doorGlow: PointLight;
+  /** What can be pressed, from the menu's own view of the ship. */
+  readonly marks = new Marks();
   private readonly pads: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   private readonly flames: Sprite[] = [];
   private readonly armoury: Armoury;
@@ -138,6 +141,7 @@ export class Ship {
       this.pads.push(m);
       scene.add(m);
     }
+    scene.add(this.marks.all);
     const flare = spot('rgba(255,255,255,1)');
     for (const [y, z] of [[0.9, -1.4], [-0.1, 1.6]] as const) {
       const s = new Sprite(new SpriteMaterial({ map: flare, color: 0x6fd0ff, blending: AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6 }));
@@ -392,6 +396,10 @@ export class Ship {
     return new Promise((done) => this.waits.push({ left: ms / 1000, done }));
   }
 
+  /** What there is to press at a place in the picture, in pixels from its top left corner. */
+  under(x: number, y: number): Mark | null {
+    return this.marks.pick((x / this.size.w) * 2 - 1, 1 - (y / this.size.h) * 2, this.camera);
+  }
   resize(w: number, h: number): void {
     // A room that is made ready behind the ship asks for this as well.
     if (w === this.size.w && h === this.size.h) return;
@@ -428,6 +436,7 @@ export class Ship {
     else if (this.muddled) this.armoury.offer(this.shot === 'armoury' && !this.me.walking);
     this.muddled = muddled !== null;
     const moving = this.armoury.tick(this.clock, dt);
+    this.marks.tick(dt, this.still);
     this.tickKeeper(dt);
     this.sky.tick(now / 1000);
     this.flames.forEach((s, i) => s.scale.setScalar(1).multiply(new Vector3(4 + Math.sin(this.clock * 31 + i) * 0.25, 2 + Math.sin(this.clock * 23 + i) * 0.12, 1)));

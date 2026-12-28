@@ -67,6 +67,26 @@ export class Home {
     $('ab-more').append($('howto'), $('progress'), $('for-testing'));
     shop.look = (what) => ship.work(workOf(what));
     shop.turn = (part) => void this.visit(part === 'weapons' ? 'armoury' : 'bench');
+    // The places themselves can be pressed too. Only where nothing of the menu is.
+    const at = $('aboard');
+    const spot = (e: MouseEvent) => {
+      if (e.target !== at) return null;
+      const { left, top } = at.getBoundingClientRect();
+      return ship.under(e.clientX - left, e.clientY - top);
+    };
+    const look = (e: PointerEvent, on = true) => {
+      ship.marks.over = on ? spot(e) : null;
+      at.style.cursor = ship.marks.over && e.pointerType !== 'touch' ? 'pointer' : '';
+    };
+    at.addEventListener('pointermove', (e) => look(e));
+    at.addEventListener('pointerdown', (e) => look(e));
+    at.addEventListener('pointerup', (e) => e.pointerType === 'touch' && look(e, false));
+    at.addEventListener('pointercancel', (e) => look(e, false));
+    at.addEventListener('pointerleave', (e) => look(e, false));
+    at.addEventListener('click', (e) => {
+      const place = spot(e);
+      if (place) void (place === 'door' ? this.run() : this.visit(place));
+    });
     // Left and right go along the choices, as in any film menu.
     $('ab-choices').addEventListener('keydown', (e) => {
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -109,7 +129,13 @@ export class Home {
     $('panel').hidden = true;
     $('overlay').classList.add('aboard');
     $('aboard').classList.toggle('arriving', !!greeting.returning);
-    if (greeting.returning) void this.ship.enter().then(() => $('aboard').classList.remove('arriving'));
+    this.ship.marks.without = new Set(p.tally ? [] : ['stats']);
+    if (greeting.returning) {
+      void this.ship.enter().then(() => {
+        $('aboard').classList.remove('arriving');
+        this.markUp();
+      });
+    }
     else if (first) this.ship.back();
     // The light that runs along it starts again after exactly one length.
     $('ab-pulse').style.setProperty('--long', `${$('ab-pulse').clientWidth || $('ab-title').clientWidth}px`);
@@ -130,8 +156,18 @@ export class Home {
       this.talk = setTimeout(() => this.say(gossip()), 450);
     }, 11000);
   }
+  /** The lines round the places show while there is nothing else to look at. */
+  private markUp(): void {
+    const { marks } = this.ship;
+    marks.on = this.open && this.page === 'home' && !$('aboard').classList.contains('arriving');
+    if (!marks.on) {
+      marks.over = null;
+      $('aboard').style.cursor = '';
+    }
+  }
   hide(): void {
     this.open = false;
+    this.ship.marks.on = false;
     clearTimeout(this.talk);
     this.going = false;
     this.page = 'home';
@@ -161,6 +197,7 @@ export class Home {
     if (g && (page === 'armoury' || page === 'bench')) this.shop.open(g.profile, page === 'armoury' ? 'weapons' : 'upgrades', g.shut);
     if (page === 'stats') this.calls.stats();
     if (side) $('ab-back').focus({ preventScroll: true });
+    this.markUp();
   }
 
   /** Walks there and opens it. Pressed again on the way, it is there at once. */
@@ -175,6 +212,7 @@ export class Home {
     this.turn('home');
     this.page = page;
     $('aboard').dataset.page = 'way';
+    this.markUp();
     const id = page === 'bench' ? 'ab-armoury' : `ab-${page}`;
     for (const b of $('ab-choices').querySelectorAll('button')) b.setAttribute('aria-current', String(b.id === id));
     await this.ship.go(page);

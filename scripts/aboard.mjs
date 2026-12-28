@@ -108,6 +108,21 @@ async function go([name, options]) {
   await shot('friends');
   await press('#ab-back');
 
+  // The ship itself can be pressed, wherever the menu does not lie over it.
+  await steps(40);
+  const place = await page.evaluate(() => {
+    for (let y = 2; y < innerHeight; y += 6) for (let x = 2; x < innerWidth; x += 6)
+      if (document.elementFromPoint(x, y)?.id === 'aboard' && ['armoury', 'bench'].includes(window.__game.ship.under(x, y))) return [x, y, window.__game.ship.under(x, y)];
+    return null;
+  });
+  if (place) {
+    await (options.hasTouch ? page.touchscreen.tap(place[0], place[1]) : page.mouse.click(place[0], place[1]));
+    await until(place[2]);
+    need(!(await page.evaluate(() => window.__game.ship.marks.on)), 'Lines behind the armoury');
+    await page.keyboard.press('Escape');
+    await at('home');
+  } else if (!options.hasTouch) errors.push('Nothing aboard can be pressed');
+
   // Another choice on the way there.
   if (!options.hasTouch) {
     await page.focus('#ab-run');

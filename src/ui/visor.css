@@ -206,7 +206,7 @@
     display: flex;
     gap: 22px;
     width: max-content;
-    max-width: 34vw;
+    max-width: 30vw;
     transform: translateX(-50%);
     font-size: 15px;
     line-height: 1.15;
@@ -590,6 +590,12 @@
     & :is(#status, #actions, .bosses, .news, .pulse) {
       zoom: 1.22;
     }
+    & .bosses {
+      max-width: 26vw;
+    }
+    & .boss-bar:not(:only-child) .hp {
+      --step: calc(140px / var(--max)) !important;
+    }
     & .info {
       max-width: 330px;
       font-size: 16px;
@@ -645,6 +651,21 @@
     }
     & .pulse {
       bottom: calc(var(--safe-b) + 84px);
+    }
+  }
+
+  /* A boss does not fit between the faces and whose turn it is, so it gets a line of its own under both. */
+  @media (max-width: 1280px) and (orientation: landscape) and (min-height: 521px) {
+    &.boss {
+      --top: calc(var(--safe-t) + 122px);
+    }
+    & .bosses {
+      top: calc(var(--safe-t) + 72px);
+      left: 50%;
+      max-width: calc(100vw - 260px);
+    }
+    & .boss-bar > b {
+      -webkit-line-clamp: 1;
     }
   }
 
@@ -1054,6 +1075,16 @@
     & .bosses {
       left: calc(50% - 56px);
       max-width: calc(100vw - 410px);
+    }
+  }
+
+  @media (max-width: 660px) and (max-height: 520px) and (orientation: landscape) {
+    & .bosses {
+      left: calc(50% + 14px);
+      max-width: 34vw;
+    }
+    & .boss-bar .hp {
+      --step: calc(96px / var(--max)) !important;
     }
   }
 
