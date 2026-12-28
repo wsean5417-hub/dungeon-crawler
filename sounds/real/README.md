@@ -41,3 +41,5 @@ python3 -I sounds/real/settle.py /tmp/snd/new <folder with all older mp3 files> 
 ```
 
 Two things to know about recordings of guns: near the muzzle out of doors a shot is one spike of a few milliseconds, so making it "as loud as it goes" leaves it quieter than a sword. `squash` brings up what follows the spike. And small steel parts are nearly all above 4 kHz, which is why they sounded like insects: `part` plays them lower and puts something with weight behind them.
+
+`struck.py` has what a weapon lands on (`on-shell`, `on-armour` and so on), one sound for each material and none for each pair of weapon and enemy. They are played together with the weapon's own sound, are 2 dB quieter than it, and hold no blade, bullet or voice. `src/ui/cues.ts` in the game says who is made of what.

@@ -79,6 +79,7 @@ Only from the sources above; nothing new was downloaded. `real/CREDITS.md` names
 |---|---|
 | Guns | Firearms `Prepared SFX` (one shot a file): `A_34P`, `A_42P` (.45), `V_22P`, `V_27P` (.44 revolver), `C_28P`, `C_31P` (rifle), `X_31P`, `X_39P` (9 mm), `H_16P`, `H_21P`, `K_22P`, `N_26P`, `N_30P`, `O_17P`, `O_21P` (12 gauge), under them indoor shots from FSD50K |
 | Queen's eggs, Commander's shells, the shield's clangs, what grenades bounce on | Game packs (CC0) for metal, wood and stone, `foleyset` and Meta for the wet ones and the weight |
+| What is hit | `foleyset` (CC BY): bones, ice, ceramic, cans and cloth breaking; Kenney impacts and other game packs (CC0); FSD50K embers and wind |
 | Twins | Goblin voices from the game packs (CC0), made higher and scratchier |
 | Foreman | VCSL anvil and bells, FSD50K school bell, siren and steam, Meta ogre and troll voices |
 

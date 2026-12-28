@@ -6,7 +6,7 @@ import base64, json, re, sys
 from pathlib import Path
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here))
-import missing, themes, places, worlds, music, night  # noqa: F401  the first ones fill the list that night.py changes
+import missing, themes, places, worlds, music, night, struck  # noqa: F401  the first ones fill the list that night.py changes
 
 made, older, listed, served = map(Path, sys.argv[1:5])
 q = lambda t: json.dumps(t, ensure_ascii=False)
