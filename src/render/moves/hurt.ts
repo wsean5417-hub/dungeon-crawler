@@ -144,11 +144,11 @@ const offFeet: Move = async (a) => {
   await act(a.view, a.u, [
     { at: 0, hip: [f * 0.08, -0.02, r * 0.08], lean: f * 0.4, side: r * 0.4, nod: 0.4 },
     { at: 2, ...star(0.6), go: f * 0.12, aside: r * 0.12, up: 0.3, hip: [0, 0, 0], lean: 0, side: 0, twist: 0, nod: 0.3, fall: lie(0.5), ease: 'out' },
-    { at: 4, ...star(1), go: f * 0.1, aside: r * 0.1, up: 0.17, fall: lie(1), nod: -0.1, ease: 'in' },
+    { at: 4, ...star(1), go: f * 0.1, aside: r * 0.1, up: 0.13, fall: lie(1), nod: -0.1, ease: 'in' },
     // All of him bounces once, arms and legs last.
     { at: 5, ...star(0.92), up: 0.25, fall: lie(0.97) },
-    { at: 6, ...star(1), up: 0.16, fall: lie(1), tilt: 0.25, ease: 'in' },
-    { at: 7, up: 0.18 }, { at: 8, up: 0.16 },
+    { at: 6, ...star(1), up: 0.12, fall: lie(1), tilt: 0.25, ease: 'in' },
+    { at: 7, up: 0.14 }, { at: 8, up: 0.12 },
     { at: 10 },
   ], { keep: true, lies: true, on: { 4: () => thud(a, 0.9, 0.7), 6: () => thud(a, 0.3, 0) } });
 };

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { SCENES } from '../animations/scenes';
 import { trooperSteps } from '../src/render/body';
 import { DRESSES } from '../src/render/body/trooper';
-import { heldShape, rig, skeletonOf } from '../src/render/rig';
+import { barrelOf } from '../src/render/moves/act';
+import { picked } from '../src/render/moves/catalog';
+import { heldShape, jointsOf, rig, skeletonOf } from '../src/render/rig';
 import { atOnce } from '../src/render/steps';
+import { played } from './played';
 
 rig.on = true;
 const ALL = (['marksman', 'hunter'] as const).flatMap((duty) => Array.from({ length: DRESSES }, (_, i) => [duty, i] as const));
@@ -30,5 +34,22 @@ describe("the troopers' model", () => {
   it('is made once for each look', () => {
     expect(atOnce(trooperSteps('hunter', 1))).toBe(atOnce(trooperSteps('hunter', 1 + DRESSES)));
     expect(atOnce(trooperSteps('hunter', 1))).not.toBe(atOnce(trooperSteps('hunter', 2)));
+  });
+  // Whichever of the three he wears, by the number beside his name.
+  it.each(['trooper-aimed', 'trooper-hip', 'trooper-hunter', 'trooper-walk', 'stunned-people'].flatMap((id) => [0, 2, 4].map((number) => [id, number] as const)))('%s, number %i: no wrist is bent, and every shot leaves along the barrel', async (id, number) => {
+    const scene = SCENES[id]!();
+    for (const e of scene.state.enemies) e.number = number;
+    let bent = 0;
+    const off: number[] = [];
+    await played(scene, picked(), {
+      each: (units) => {
+        const u = units.get('enemy:0')!;
+        if (u.pose.held) for (const j of Object.values(jointsOf(u.pose.rig!, skeletonOf(u.model.geometry)!))) bent = Math.max(bent, j.bend);
+      },
+      bullet: (from, at, units) => off.push((barrelOf(units.get('enemy:0')!).angleTo(at.clone().sub(from)) * 180) / Math.PI),
+    });
+    expect(bent).toBeGreaterThan(0);
+    expect(bent).toBeLessThan(45);
+    for (const degrees of off) expect(degrees).toBeLessThan(6);
   });
 });

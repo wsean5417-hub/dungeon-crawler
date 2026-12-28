@@ -1,6 +1,6 @@
 /** The space trooper with the rifle: the aimed shot, the shot from the hip while he goes round your cover, and how he carries the gun. */
 import type { Stance } from '../rig';
-import { act, faceTo, type Key } from './act';
+import { act, faceTo, type Key, onTarget } from './act';
 import { bodyOf, gash, shoot, wayTo } from './hits';
 import { stride } from './stride';
 import type { Move } from './types';
@@ -18,7 +18,7 @@ const heavy: Move = async ({ view, u, target, to, land }) => {
     { at: 1, hip: [0, -0.05, 0], turn: 0.3, footL: [0.14, 0.07, 0.05], R: { p: [0.3, 1.0, 0.155], way: [1, -0.18, 0], free: true } },
     { at: 2, ...wide, ease: 'out' },
     { at: 4, ...wide, hip: [0.02, -0.115, 0] },
-    { at: 5, ...wide, hip: [-0.1, -0.09, 0], go: -0.03, lean: -0.2, twist: 0.42, nod: -0.1, R: { p: [0.14, 1.12, 0.19], way: [1, 0.4, 0.05], free: true }, footR: [-0.24, 0.05, -0.02, 0.3], ease: 'line' },
+    { at: 5, ...wide, hip: [-0.1, -0.09, 0], go: -0.03, lean: -0.15, twist: 0.3, nod: -0.1, R: { p: [0.165, 1.11, 0.19], way: [1, 0.2, 0.15], free: true }, elbowR: [-0.6, -0.8, 0.3], footR: [-0.24, 0.05, -0.02, 0.3], ease: 'line' },
     { at: 6, ...wide, hip: [-0.1, -0.12, 0], go: -0.1, lean: -0.06, nod: -0.05, tilt: 0.05, footR: [-0.4, 0, -0.02], footL: [0.16, 0, 0.1, 0.25], R: { p: [0.19, 1.07, 0.185], way: [1, 0.17, 0.02], free: true } },
     { at: 8, ...wide, go: -0.06, footR: [-0.36, 0, -0.02], footL: [0.1, 0, 0.06] },
     { at: 10, rest: true },
@@ -29,7 +29,7 @@ const heavy: Move = async ({ view, u, target, to, land }) => {
 /** Rifle at the waist, elbow tucked in, muzzle a little up. */
 const LOW: Stance = {
   hip: [0, -0.08, 0], tip: 0.05, lean: 0.2, twist: 0.1,
-  R: { p: [0.13, 0.83, 0.25], way: [1, 0.1, -0.13], edge: [0, 1, 0], free: true }, elbowR: [-0.9, 0.1, 0.45], elbowL: [0.1, -0.8, -0.6],
+  R: { p: [0.2, 0.86, 0.25], way: [1, 0.1, -0.06], edge: [0, 1, 0], free: true }, elbowR: [-0.9, 0.1, 0.45], elbowL: [0.1, -0.8, -0.6],
 };
 const kicked = (s: Stance, by: number): Stance => {
   const [x, y, z] = s.R!.p!;
@@ -49,26 +49,30 @@ const spray: Move = async ({ view, u, target, to, path, land }) => {
   const shots = [0.95, 0.6, 0.25].map((k) => Math.max(0.1, far - k));
   const fired: number[] = [];
   let shot: Promise<unknown> | undefined;
+  // The first two go into the floor by your feet and never past you: somebody else may be standing there.
+  const mark = (i: number) => {
+    const at = bodyOf(target, to);
+    if (i >= shots.length - 1) return at;
+    const back = wayTo(u, to);
+    const side = i ? -0.3 : 0.3;
+    return at.set(to.x + 0.5 - back.x * 0.55 - back.z * side, 0.02, to.y + 0.5 - back.z * 0.55 + back.x * side);
+  };
   await stride(view, u, path, {
     pace, watch: far > 2 ? undefined : to, out: 0.01, long: 1.05, lift: 0.1,
     stance: (k, f) => {
-      if (k * far > far - 1.1) faceTo(u, to);
+      const near = k * far > far - 1.1;
+      if (near) faceTo(u, to);
       const since = f - (fired.at(-1) ?? -9);
       // Held low and shaking: only the last one is any good.
-      const wild: Stance = { ...LOW, hip: [0, -0.12, 0], lean: 0.1, R: { p: [0.12, 0.8, 0.265], way: [1, 0.05, -0.12 + (fired.length % 2 ? 0.05 : -0.05)], edge: [0, 1, 0.1], free: true } };
-      return since < 1 ? kicked(wild, 1.1) : wild;
+      const wild: Stance = { ...LOW, hip: [0, -0.12, 0], lean: 0.1, R: { p: [0.18, 0.83, 0.265], way: [1, 0.05, -0.12], edge: [0, 1, 0.1], free: true } };
+      if (since < 1) return kicked(onTarget(u, wild, mark(fired.length - 1)), 0.7);
+      return near ? onTarget(u, wild, mark(fired.length)) : wild;
     },
     on: shots.map((far_, i) => [far_, () => {
       faceTo(u, to);
       fired.push(Math.floor(((far_ * pace) / 1000) * 12));
-      const at = bodyOf(target, to);
+      const at = mark(i);
       const last = i === shots.length - 1;
-      if (!last) {
-        // Into the floor by your feet and never past you: somebody else may be standing there.
-        const back = wayTo(u, to);
-        const side = i ? -0.3 : 0.3;
-        at.set(to.x + 0.5 - back.x * 0.55 - back.z * side, 0.02, to.y + 0.5 - back.z * 0.55 + back.x * side);
-      }
       const flying = shoot(view, u, 'R', at, { size: 0.95, long: 0.7, smoke: 0.45, ms: 60 });
       if (last) shot = flying.then(() => land());
       else void flying.then(() => { view.noise?.('stray'); view.effects.spray('spark', 12, at.x, 0.05, at.z, 0, 1.6, 0, 1.2, 0.3); view.effects.puff(at.x, 0.08, at.z, 0.16, 0.5, 0); });

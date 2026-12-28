@@ -4,9 +4,9 @@ import type { Scene } from '../animations/scenes';
 import type { Enemy } from '../src/engine/types';
 import { buildOf, FOE_KINDS, lookOf, realFoe } from '../src/render/foes';
 import { playEvents } from '../src/render/playback';
-import { PLAYER_BUILD } from '../src/render/body';
+import { PLAYER_BUILD, TROOPER_BUILD } from '../src/render/body';
 import { Pose } from '../src/render/pose';
-import { realUnit } from '../src/render/real';
+import { foeUnit, realUnit } from '../src/render/real';
 import type { Moves } from '../src/render/moves/types';
 import { type Noise, type UnitView, View } from '../src/render/view';
 
@@ -23,9 +23,9 @@ export async function played(scene: Scene, moves: Moves, { bullet = () => {}, re
   const units = new Map<string, UnitView>();
   for (const u of [...scene.state.players, ...scene.state.enemies]) {
     const own = FOE_KINDS.includes(u.kind) ? lookOf(u as Enemy) : null;
-    const geometry = own !== null ? realFoe(u.kind, own) : u.kind === 'player' ? realUnit('player', u.melee, u.gun) : realUnit((u as Enemy).nature);
+    const geometry = own !== null ? realFoe(u.kind, own) : u.kind === 'player' ? realUnit('player', u.melee, u.gun) : foeUnit((u as Enemy).nature, (u as Enemy).number);
     geometry.computeBoundingBox();
-    const pose = new Pose(own !== null ? buildOf(u.kind, own) : u.kind === 'player' ? PLAYER_BUILD : u.kind === 'crawler' || u.kind === 'brute' ? u.kind : 'person');
+    const pose = new Pose(own !== null ? buildOf(u.kind, own) : u.kind === 'player' ? PLAYER_BUILD : u.kind === 'crawler' || u.kind === 'brute' ? u.kind : TROOPER_BUILD);
     const [body, model] = [new Object3D(), new Mesh(geometry, pose.material)];
     body.add(model);
     body.rotation.y = u.kind === 'player' ? 0 : Math.PI;
