@@ -299,14 +299,37 @@ export class Ship {
   async leave(): Promise<void> {
     this.keeper.nod = 1;
     this.shot = 'door';
+    this.shut = false;
     this.open = 0.001;
     if (this.still) return;
     await this.wait(420);
     this.shot = 'through';
     await this.wait(560);
   }
+  /** Back from a run: `leave` the other way round. Done when the camera is on its way home. */
+  async enter(): Promise<void> {
+    this.back();
+    if (this.still) return;
+    this.open = 1;
+    this.shot = 'through';
+    this.cut = true;
+    void this.me.enter(DOOR.x + 1.95, DOOR.z);
+    // Whoever picks something in the meantime is taken there instead.
+    const on = (shot: Scene_) => this.shot === shot;
+    // The camera goes first, or he would walk through it.
+    await this.wait(150);
+    if (on('through')) this.shot = 'door';
+    await this.wait(2100);
+    this.shut = true;
+    if (!on('door')) return;
+    await this.wait(350);
+    if (on('door')) this.shot = 'home';
+  }
+  /** The door is on its way up again. */
+  private shut = false;
   /** Back aboard, with the door shut. */
   back(): void {
+    this.shut = false;
     this.open = 0;
     this.shot = 'home';
     this.cut = true;
@@ -356,7 +379,8 @@ export class Ship {
     this.tickKeeper(dt);
     this.sky.tick(now / 1000);
     this.flames.forEach((s, i) => s.scale.setScalar(1).multiply(new Vector3(4 + Math.sin(this.clock * 31 + i) * 0.25, 2 + Math.sin(this.clock * 23 + i) * 0.12, 1)));
-    if (this.open && this.open < 1) this.open = Math.min(1, this.open + dt * 3.2);
+    if (this.shut) this.shut = (this.open = Math.max(0, this.open - dt * 2.6)) > 0;
+    else if (this.open && this.open < 1) this.open = Math.min(1, this.open + dt * 3.2);
     this.door.position.y = A - this.open * this.open * (DOOR_TALL * 1.12 + 0.03);
     const going = this.shot === 'door' || this.shot === 'through';
     this.lock.visible = going || this.open > 0;

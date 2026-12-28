@@ -30,9 +30,10 @@ import type { WorldId } from '../engine/worlds';
 import { Effects } from './effects';
 import { Backdrop } from './outside';
 import { Beams } from './beams';
-import { clearTop, haloMaterial, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
+import { clearTop, haloMaterial, kept, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
 import { type Drawn, groundSteps, lay, type Plan, leaner, spread } from './ground';
 import { atOnce, type Steps } from './steps';
+import { lockHall } from '../ship/set';
 import { HALL, lampsOf, LEFT, type Look, moodOf, propOf, realHall, RIGHT, roomSteps, SECTION, sectionsOf, THEMES } from './theme';
 import { furnish, type Job, middleOf, shining, WHEELS, wheelOf } from './works';
 
@@ -47,6 +48,8 @@ export interface Exhibit extends Vec {
 }
 const isWeapon = (what: Exhibit['what']): what is MeleeKind | GunKind | 'grenade' => ['sword', 'dagger', 'axe', 'handgun', 'shotgun', 'grenade'].includes(what);
 
+const lockOf = (out: boolean): BufferGeometry => kept(`airlock ${out}`, () => lockHall(HALL, out));
+const groundKey = (look: Look, plan: Plan) => JSON.stringify([{ ...look, ship: undefined }, plan]);
 const roomKey = (look: Look, { w, h, doors, entry }: Plan, job: Job | null) => JSON.stringify([look.world, look.wall, look.light, w, h, doors, entry, job]);
 
 const WHITE = new Color(1, 1, 1);
@@ -83,6 +86,8 @@ export class StageSet {
   private readonly exhibits = new Group();
   /** The ways in and out, what closes them at the far end, and the door that shut behind the players. */
   private readonly halls = this.many(new BufferGeometry(), this.solid, 3);
+  /** Where the ship is moored: the way in from it, and the way out to it. */
+  private readonly locks = [this.many(new BufferGeometry(), this.solid, 1), this.many(new BufferGeometry(), this.solid, 1)] as const;
   private readonly ends = this.many(new BufferGeometry(), this.solid, 3);
   readonly gate = new Mesh(new BufferGeometry(), this.solid);
   /** In puzzle rooms: what lights up and what turns once it is solved. */
@@ -114,8 +119,8 @@ export class StageSet {
     this.contacts.renderOrder = 1;
     this.halo.renderOrder = 5;
     this.shafts.renderOrder = 6;
-    this.group.add(this.backdrop.mesh, this.contacts, this.halo, this.effects.group, this.shafts, this.beams.mesh, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits, this.halls, this.ends, this.gate, this.glows, this.wheels);
-    for (const m of [this.halls, this.ends, this.gate]) m.castShadow = m.receiveShadow = true;
+    this.group.add(...this.locks, this.backdrop.mesh, this.contacts, this.halo, this.effects.group, this.shafts, this.beams.mesh, ...this.lamps, ...this.flares, this.sun, this.sun.target, this.rim, this.rim.target, this.exhibits, this.halls, this.ends, this.gate, this.glows, this.wheels);
+    for (const m of [this.halls, this.ends, this.gate, ...this.locks]) m.castShadow = m.receiveShadow = true;
     scene.add(this.group);
     scene.environment = this.environment.texture;
   }
@@ -161,7 +166,7 @@ export class StageSet {
   /** Builds a room without showing it, bit by bit. */
   *foresee(renderer: WebGLRenderer, look: Look, w: number, h: number, doors: number[], entry: number, job: Job | null): Steps {
     const plan = { w, h, doors, entry };
-    const ground = JSON.stringify([look, plan]);
+    const ground = groundKey(look, plan);
     if (!this.laid.has(ground)) {
       const drawn = yield* this.draw(look, plan);
       this.laid.set(ground, drawn);
@@ -170,6 +175,8 @@ export class StageSet {
         renderer.initTexture(t);
       }
     }
+    yield;
+    if (look.ship?.to) lockOf(true);
     yield;
     const key = roomKey(look, plan, job);
     if (!this.built.has(key)) this.built.set(key, yield* this.build(look, plan, job));
@@ -214,8 +221,17 @@ export class StageSet {
 
     this.halls.geometry = realHall(look.world);
     this.ends.geometry = this.gate.geometry = propOf(look.world, 'door');
-    this.halls.count = this.ends.count = 0;
+    this.halls.count = this.ends.count = this.locks[0].count = this.locks[1].count = 0;
     const hall = (x: number, z: number, end: number) => {
+      const out = end > 0;
+      if (look.ship?.[out ? 'to' : 'from']) {
+        const lock = this.locks[out ? 1 : 0];
+        lock.geometry = lockOf(out);
+        lock.count = 1;
+        lock.setMatrixAt(0, matrix.makeTranslation(x, 0, z));
+        lock.instanceMatrix.needsUpdate = true;
+        return;
+      }
       this.halls.setMatrixAt(this.halls.count++, matrix.makeTranslation(x, 0, z));
       this.ends.setMatrixAt(this.ends.count++, matrix.makeTranslation(end, 0, z));
     };
@@ -309,7 +325,7 @@ export class StageSet {
     const halls = StageSet.copy(this.halls);
     const ends = StageSet.copy(this.ends);
     for (const m of [halls, ends]) m.setMatrixAt(exit, matrix.makeScale(0, 0, 0));
-    old.add(halls, ends, ...[this.contacts, this.shafts, this.glows, this.wheels, ...this.effects.marks()].filter((m) => m.count).map(StageSet.copy));
+    old.add(halls, ends, ...[...this.locks, this.contacts, this.shafts, this.glows, this.wheels, ...this.effects.marks()].filter((m) => m.count).map(StageSet.copy));
     for (const f of this.flares) if (f.visible) old.add(f.clone());
     for (const m of [this.room, this.ground]) if (m) old.add(m);
     this.room = this.ground = null;

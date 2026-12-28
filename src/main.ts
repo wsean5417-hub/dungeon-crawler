@@ -507,7 +507,11 @@ function foresee() {
     return next.status === 'playing' ? { state: enterRoom(next), look: roomLook(next) } : null;
   }));
 }
-const roomLook = (now: Run) => lookFor(now.world ?? 'station', now.seed, now.room, now.path[now.room]!);
+const roomLook = (now: Run): Look => ({
+  ...lookFor(now.world ?? 'station', now.seed, now.room, now.path[now.room]!),
+  // The ship is moored to the first room and to the last. The extras begin in the room with the two doors.
+  ship: { from: !now.room && (!now.extra || now.extra.mode === 'pick' || now.extra.round > 1), to: now.extra?.mode !== 'pick' && now.room === lastRoom(now) },
+});
 
 /** Goes on with the run where it was, on to the next world, or starts afresh. */
 function play() {
@@ -539,6 +543,8 @@ function ashore() {
   view.board(null);
 }
 let warmed = false;
+/** Straight from a room, so you come in through the airlock. */
+let returning = false;
 /** The ship, with these words on the visor. */
 function aboard(kicker: string, says: string) {
   const now = saved.run;
@@ -565,7 +571,7 @@ function aboard(kicker: string, says: string) {
   if (!warmed) void view.prepare();
   warmed = true;
   home!.show({
-    kicker, says, world, profile,
+    kicker, says, world, profile, returning,
     run: !now ? 'New run' : now.status === 'playing' ? 'Continue' : now.extra ? 'Next round' : 'Next world',
     going: !!now,
     health: hp === null ? 1 : Math.max(0, Math.min(1, hp / most)),
@@ -1021,7 +1027,22 @@ async function moveOn(fight: FightState) {
   }
   const gained = xpFor(run, fight);
   run = settled!;
-  if (run.status === 'cleared') return showCleared(run);
+  if (run.status === 'cleared') {
+    // Back to the ship, through its airlock.
+    const [now, aboard] = [run, !!home && !isWon(run)];
+    busy = true;
+    $('app').classList.toggle('dark', aboard);
+    try {
+      await view.walkOut();
+    } finally {
+      busy = false;
+      $('app').classList.remove('dark');
+    }
+    returning = aboard;
+    if (run === now) showCleared(now);
+    returning = false;
+    return;
+  }
   const healed = run.players[0]!.hp - me(fight).hp;
   const next = enterRoom(run);
   const tile = me(fight);
@@ -1560,6 +1581,13 @@ if (import.meta.env.MODE === 'e2e') {
       leave: (door = 0) => {
         run = nextRoom(run!, { ...state!, status: 'left', players: state!.players.map((p) => ({ ...p, leaving: state!.exits[door]!.id })) });
         return begin(enterRoom(run), door);
+      },
+      /** Everyone beaten, and out through this door as in a real game. */
+      win: (door = 0) => {
+        const { x, y } = state!.exits[door]!.tiles[0]!;
+        state = { ...state!, status: 'left', enemies: [], players: state!.players.map((p) => ({ ...p, x, y, leaving: state!.exits[door]!.id })) };
+        settled = nextRoom(run!, state);
+        return moveOn(state);
       },
       /** From this room into another just like it. */
       travel: () => begin(structuredClone(state!), 0),

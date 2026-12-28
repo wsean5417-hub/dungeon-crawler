@@ -221,6 +221,11 @@ const oxygen = (x: number, z: number, h: number, colour: string): Part[] => [
   [taper(V(x, 0.05, z), V(x, h, z), 0.085, 0.085, 20), [colour, 0.35, 0.3, 0.12, 0.25]], [ball(0.085, x, h, z, [1, 0.7, 1]), [colour, 0.35, 0.3, 0.12, 0.25]], [taper(V(x, h, z), V(x, h + 0.11, z), 0.025, 0.025, 10), STEEL],
   [at(torus(0.035, 0.01, 'y', 14), x, h + 0.12, z), ['#b3261e', 0.5, 0.2, 0.1, 0]], [taper(V(x, h * 0.62, z), V(x, h * 0.72, z), 0.087, 0.087, 20), WHITE],
 ];
+/** The round way out of it, with its wheel, seen from the inside. */
+const hatch = (): Part[] => [[at(torus(0.62, 0.09, 'x'), 0, 0, 0), PALE], [at(drum(0.56, 0.56, 0.07, 40), 0, 0, 0), ['#d5dadb', 0.45, 0.3, 0.15, 0.2]], [at(torus(0.47, 0.015, 'x'), -0.05, 0, 0), ORANGE], [at(torus(0.17, 0.022, 'x', 24), -0.13, -0.14, 0), STEEL],
+  ...[0, 1, 2].map((i): Part => [taper(V(-0.13, -0.14 - 0.17 * Math.cos((i * Math.PI) / 3), -0.17 * Math.sin((i * Math.PI) / 3)), V(-0.13, -0.14 + 0.17 * Math.cos((i * Math.PI) / 3), 0.17 * Math.sin((i * Math.PI) / 3)), 0.014, 0.014, 8), STEEL]),
+  [at(torus(0.13, 0.025, 'x', 24), -0.05, 0.26, 0), STEEL], [at(drum(0.12, 0.12, 0.05, 24), -0.02, 0.26, 0), ['#101a24', 0.1, 0.5, 0.05, 0]],
+  ...Array.from({ length: 8 }, (_, i): Part => [ball(0.022, -0.07, 0.62 * Math.sin((i * Math.PI) / 4 + 0.39), 0.62 * Math.cos((i * Math.PI) / 4 + 0.39)), STEEL])];
 /** Behind the door: all white, with the way out at the far end. From the door, so x goes in, and z = 0 is its middle. */
 export const lockRoom = (): Part[] => {
   const [long, half, high] = [2.36, 1.07, 1.58];
@@ -232,16 +237,36 @@ export const lockRoom = (): Part[] => {
     ...Array.from({ length: 11 }, (_, i): Part => [slab(0.03, 0.02, 0.8, 0.15 + i * 0.2, 0.03, 0, 0.006), EDGE]), ...[-0.42, 0.42].map((z): Part => [plain(long - 0.1, 0.012, 0.03, mid, 0.03, z), glow('#7fe9ff', 2)]),
     ...[-1, 1].map((s): Part => [plain(long - 0.15, 0.03, 0.1, mid, high - 0.03, s * (half - 0.2)), glow('#f4fbff', 5)]),
     // The hatch outside: a ring, a wheel, a window, and lamps that say it is shut.
-    ...put([[at(torus(0.62, 0.09, 'x'), 0, 0, 0), PALE], [at(drum(0.56, 0.56, 0.07, 40), 0, 0, 0), ['#d5dadb', 0.45, 0.3, 0.15, 0.2]], [at(torus(0.47, 0.015, 'x'), -0.05, 0, 0), ORANGE], [at(torus(0.17, 0.022, 'x', 24), -0.13, -0.14, 0), STEEL],
-      ...[0, 1, 2].map((i): Part => [taper(V(-0.13, -0.14 - 0.17 * Math.cos((i * Math.PI) / 3), -0.17 * Math.sin((i * Math.PI) / 3)), V(-0.13, -0.14 + 0.17 * Math.cos((i * Math.PI) / 3), 0.17 * Math.sin((i * Math.PI) / 3)), 0.014, 0.014, 8), STEEL]),
-      [at(torus(0.13, 0.025, 'x', 24), -0.05, 0.26, 0), STEEL], [at(drum(0.12, 0.12, 0.05, 24), -0.02, 0.26, 0), ['#101a24', 0.1, 0.5, 0.05, 0]],
-      ...Array.from({ length: 8 }, (_, i): Part => [ball(0.022, -0.07, 0.62 * Math.sin((i * Math.PI) / 4 + 0.39), 0.62 * Math.cos((i * Math.PI) / 4 + 0.39)), STEEL])], long - 0.06, 0.8, 0),
+    ...put(hatch(), long - 0.06, 0.8, 0),
     ...[-1, 1].flatMap((s): Part[] => [[slab(0.05, 0.3, 0.16, long - 0.06, 0.95, s * 0.88, 0.015), GUNMETAL], [ball(0.03, long - 0.1, 1.03, s * 0.88), glow(s < 0 ? '#ff5a3c' : '#7dffb0', 4)], [plain(0.02, 0.05, 0.1, long - 0.09, 0.9, s * 0.88), glow('#4aa8ff', 1.5)]]),
     // Suits along one side, tanks and a hose along the other.
     [taper(V(0.15, 1.36, -half + 0.03), V(2.2, 1.36, -half + 0.03), 0.016, 0.016, 8), STEEL], ...put(spareSuit('#d9dad4', '#8c4524'), 0.42, 0, -half + 0.01), ...put(spareSuit('#8c4524', '#d9dad4'), 1.2, 0, -half + 0.01), ...put(spareSuit('#d9dad4', '#2f5f7a'), 1.93, 0, -half + 0.01),
     ...[['#dfe4e4', 0.72], ['#3f7fa0', 0.72], ['#dfe4e4', 0.66], ['#3f7fa0', 0.74]].flatMap(([c, h], i) => oxygen(0.3 + i * 0.21, half - 0.13, h as number, c as string)), ...[0.3, 0.58].map((y): Part => [slab(0.86, 0.035, 0.03, 0.61, y, half - 0.24, 0.01), ORANGE]),
     [slab(0.85, 0.08, 0.3, 1.72, 0.36, half - 0.17, 0.03), PALE], ...[1.36, 2.08].map((x): Part => [slab(0.06, 0.34, 0.24, x, 0.17, half - 0.17, 0.01), PALE]), [ball(0.13, 1.55, 0.52, half - 0.18), ['#d9dad4', 0.5, 0.1, 0.12, 0.3]], [ball(0.1, 1.55, 0.52, half - 0.23, [1, 0.8, 0.9]), ['#0b0f12', 0.12, 0.6, 0, 0]],
     [at(torus(0.17, 0.022, 'z', 28), 1.25, 1.05, half - 0.05), RUBBER], [at(torus(0.13, 0.022, 'z', 28), 1.25, 1.03, half - 0.08), RUBBER], [slab(0.5, 0.28, 0.03, 1.85, 1.08, half - 0.02, 0.01), GUNMETAL], ...[0, 1, 2].map((i): Part => [plain(0.36 - i * 0.07, 0.025, 0.01, 1.85, 1.16 - i * 0.07, half - 0.04), glow('#7fe9ff', 2)]),
+  ];
+};
+/** Dimmer than aboard, or it would be the brightest thing on the screen, with words in front of it. */
+const [LINING, FRAME]: [Stuff, Stuff] = [['#5f696d', 0.6, 0.2, 0, 0.6], ['#444d51', 0.55, 0.3, 0, 0.6]];
+/** The same place as a way in or out of a room, along x from 0 to `long`, cut open towards the camera. The ship is at the far end, or at the near one. */
+export const lockHall = (long: number, far: boolean): Part[] => {
+  const [back, front, high, mid] = [-1.12, 1.22, 1.5, long / 2];
+  const [end, turn] = far ? [long - 0.02, 0] : [0.02, Math.PI];
+  const x = (n: number) => (far ? n : long - n);
+  return [
+    [plain(long, 0.4, 2.7, mid, -0.26, 0), DARK], [slab(long, 0.08, 2.3, mid, -0.044, 0, 0.01), FRAME], [slab(long, high, 0.1, mid, high / 2, back - 0.04, 0.01), LINING],
+    [slab(long, 0.14, 0.5, mid, high + 0.04, back - 0.2, 0.04), FRAME], [slab(long, 0.34, 0.24, mid, 0.05, front, 0.05), FRAME], [plain(long - 0.2, 0.05, 0.03, mid, high - 0.09, back + 0.03), glow('#f4fbff', 2.2)],
+    // A grating with a line of light along both sides of it.
+    ...Array.from({ length: Math.round(long / 0.2) - 1 }, (_, i): Part => [slab(0.03, 0.02, 0.84, 0.2 + i * 0.2, 0.004, 0, 0.006), EDGE]), ...[-0.45, 0.45].map((z): Part => [plain(long - 0.1, 0.012, 0.03, mid, 0.004, z), glow('#7fe9ff', 2)]),
+    // Frames all the way round, so that it is a tube.
+    ...[0.12, long / 2, long - 0.12].flatMap((n): Part[] => [[slab(0.14, high, 0.12, n, high / 2, back + 0.05, 0.02), FRAME], [slab(0.14, high - 0.08, 0.14, n, 0.7, front, 0.03), FRAME], [slab(0.16, 0.12, 2.5, n, high - 0.06, 0.05, 0.03), FRAME], [plain(0.06, 0.02, 1.7, n, high - 0.13, 0), glow('#f4fbff', 2.2)]]),
+    // The way aboard, with a lamp on either side.
+    [slab(0.12, high, 2.44, far ? long + 0.04 : -0.04, high / 2, 0.04, 0.02), LINING], ...put(hatch(), end, 0.74, 0, turn),
+    ...put([[slab(0.05, 0.26, 0.15, 0, 0.95, 0.86, 0.015), GUNMETAL], [ball(0.03, -0.05, 1.02, 0.86), glow('#7dffb0', 4)], [plain(0.02, 0.05, 0.1, -0.03, 0.9, 0.86), glow('#4aa8ff', 1.5)]], end, 0, 0, turn),
+    // Suits on the wall on this side of the middle, tanks and a screen beyond it.
+    [taper(V(x(0.3), 1.3, back + 0.08), V(x(1.75), 1.3, back + 0.08), 0.014, 0.014, 8), STEEL], ...put(spareSuit('#d9dad4', '#8c4524'), x(0.65), -0.06, back + 0.06), ...put(spareSuit('#8c4524', '#d9dad4'), x(1.35), -0.06, back + 0.06),
+    ...[['#dfe4e4', 0.7], ['#3f7fa0', 0.7], ['#dfe4e4', 0.64]].flatMap(([c, h], i) => oxygen(x(2.35 + i * 0.2), back + 0.16, h as number, c as string)),
+    [slab(0.5, 0.28, 0.03, x(3.25), 1.05, back + 0.03, 0.01), GUNMETAL], ...[0, 1, 2].map((i): Part => [plain(0.36 - i * 0.07, 0.025, 0.01, x(3.25), 1.13 - i * 0.07, back + 0.05), glow('#7fe9ff', 2)]),
   ];
 };
 /** Where the run starts: a floor of its own, striped round the edge, with a place for each of four. */

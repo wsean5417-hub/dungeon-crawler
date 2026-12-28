@@ -42,6 +42,15 @@
   transition: opacity 0.18s;
   pointer-events: none;
 }
+/* The words come once you are through the airlock. */
+/* Weak, so that whatever moves in its own way still does. */
+:where(#aboard) > * {
+  transition: opacity 0.6s;
+}
+#aboard.arriving > *,
+#aboard.arriving::before {
+  opacity: 0;
+}
 #aboard.dark::after {
   opacity: 1;
 }
@@ -380,4 +389,19 @@
   #ab-choices button::after {
     transition: none;
   }
+}
+/* Into the airlock and out of it again on the ship. */
+#app::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #010304;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+#app.dark::after {
+  opacity: 1;
+  transition: opacity 0.35s 0.75s ease-in;
 }

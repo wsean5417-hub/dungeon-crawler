@@ -876,6 +876,31 @@ void main() {
     }
   }
 
+  /** On through the open door they stand in, with the camera close behind. */
+  async walkOut(): Promise<void> {
+    const players = [...this.units.values()].filter((u) => u.kind === 'player');
+    if (this.reducedMotion || !players.length) return;
+    const from = players.map((u) => u.body.position.clone());
+    const { camera } = this;
+    let t = 0;
+    this.pan = () => {
+      camera.position.x += t * t * 2.2;
+      camera.updateMatrixWorld();
+    };
+    try {
+      await this.tween(1150, (k) => {
+        t = k;
+        players.forEach((u, i) => {
+          u.body.rotation.y = 0;
+          this.place(u, from[i]!.x + 2.3 * k - 0.5, from[i]!.z - 0.5);
+        });
+        this.frameUp();
+      });
+    } finally {
+      this.pan = null;
+    }
+  }
+
   /** Clears the last fight and sets up a new one. */
   load(state: FightState, look: Look, exhibits: Exhibit[] = []): void {
     for (const id of [...this.units.keys()]) this.remove(id);

@@ -26,6 +26,8 @@ export interface Look {
   seed?: number;
   /** A bold floor to lay into it, by number, for rooms that always have one. */
   also?: number;
+  /** The ship is moored here: you come from it, or go back to it. */
+  ship?: { from: boolean; to: boolean };
 }
 
 export interface Wall {

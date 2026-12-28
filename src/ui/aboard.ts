@@ -15,6 +15,8 @@ type Page = 'home' | 'armoury' | 'bench' | 'friends' | 'settings' | 'stats' | 'd
 export interface Greeting {
   kicker: string;
   says: string;
+  /** Straight from a room, in through the airlock. */
+  returning: boolean;
   /** What the first choice is called. */
   run: string;
   /** Whether there is a run to end. */
@@ -105,7 +107,9 @@ export class Home {
     $('aboard').hidden = false;
     $('panel').hidden = true;
     $('overlay').classList.add('aboard');
-    if (first) this.ship.back();
+    $('aboard').classList.toggle('arriving', !!greeting.returning);
+    if (greeting.returning) void this.ship.enter().then(() => $('aboard').classList.remove('arriving'));
+    else if (first) this.ship.back();
     // The light that runs along it starts again after exactly one length.
     $('ab-pulse').style.setProperty('--long', `${$('ab-pulse').clientWidth || $('ab-title').clientWidth}px`);
     this.turn('home');
@@ -117,7 +121,7 @@ export class Home {
     this.going = false;
     this.page = 'home';
     $('aboard').hidden = true;
-    $('aboard').classList.remove('dark');
+    $('aboard').classList.remove('dark', 'arriving');
     $('overlay').classList.remove('aboard');
   }
 

@@ -6,7 +6,7 @@ import { realUnit, realWeapon } from '../render/real';
 import { between, emptied, fistOf, gone, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
 import { type Act, ARMED, ARMS_OUT, BACK_L, BACK_R, type Beat, BUSY, carried, draw, DROPPED, EASY, FLIP, type Hands, HOLSTER, idles, type Kit, layDown, leansAt, leant, longOnes, pickUp, pull, putBack, SEATS, SHOWS, watch } from './acts';
 import { holster, HUNG } from './set';
-import { type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, type Spot, curved, stairsAt, wayTo } from './plan';
+import { DECKS, type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, type Spot, curved, stairsAt, wayTo } from './plan';
 
 /** Tiles a second, just strolling. */
 const STROLL = 1.25;
@@ -157,11 +157,42 @@ export class Mate {
     if (!this.path.length) return Promise.resolve();
     return new Promise((done) => this.there.push(done));
   }
+  /** In through the airlock, which starts there, and on to wherever they like. */
+  enter(x: number, z: number): Promise<void> {
+    const errand = this.errand;
+    this.errand = 'gone';
+    Object.assign(this, { x, z, yaw: Math.PI });
+    this.below = true;
+    this.high = this.floor(x, z);
+    this.chair = null;
+    this.sat = 0;
+    this.move = this.ahead = this.act = null;
+    this.full = [false, false];
+    this.load = 'slung';
+    for (const f of this.feet) f.at = f.to = null;
+    this.place = 'door';
+    this.path = [];
+    const there = this.send(errand === 'gone' ? 'waiting' : errand, new Set(), false);
+    // Straight in first, whatever is next to the door or above it.
+    this.path = [{ x: 3.1, z }, ...curved({ x: 3.1, z }, Math.PI, wayTo({ x: 3.1, z }, this.place), placeOf(this.place).yaw)];
+    this.speed = 1.5;
+    this.pace = 0.2;
+    return there;
+  }
+  /** In the airlock, which is under the cockpit. */
+  private below = false;
+  private floor(x: number, z: number): number {
+    return this.below && x > 3 ? DECKS.armoury : floorAt(x, z);
+  }
+  private step(x: number, z: number, down = false): { x: number; y: number } {
+    return this.below && x > 3 ? { x, y: DECKS.armoury } : footing(x, z, down);
+  }
   /** There at once. */
   arrive(): void {
     const { x, z, yaw } = placeOf(this.place);
     Object.assign(this, { x, z, yaw: yaw ?? this.yaw });
     this.path = [];
+    this.below = false;
     this.high = floorAt(x, z);
     this.chair = null;
     this.settle();
@@ -310,7 +341,8 @@ export class Mate {
     }
     // On the way up the legs push one higher than the slope of the stairs.
     const s = this.path.length ? stairsAt(this.x, this.z) : undefined;
-    const goal = floorAt(this.x, this.z) + (s && Math.cos(this.yaw) * (s.x1 - s.x0) > 0 ? 0.14 * this.steep : 0);
+    if (this.x < 3) this.below = false;
+    const goal = this.floor(this.x, this.z) + (s && Math.cos(this.yaw) * (s.x1 - s.x0) > 0 ? 0.14 * this.steep : 0);
     this.high += (goal - this.high) * (1 - Math.exp(-dt * 16));
     this.put();
     this.show(dt);
@@ -426,7 +458,7 @@ export class Mate {
     this.body.position.set(x, this.high, z);
     this.body.rotation.y = this.yaw;
     // Small enough on the stairs to lie on one step.
-    this.shadow.position.set(x, footing(x, z).y + 0.02, z);
+    this.shadow.position.set(x, this.step(x, z).y + 0.02, z);
     this.shadow.scale.setScalar(stairsAt(this.x, this.z) ? 0.55 : 1);
   }
 
@@ -459,7 +491,7 @@ export class Mate {
         // Nothing is put down where they look while they still turn round.
         const ahead = Math.max(0, Math.min(1, 1.7 * Math.cos(Math.atan2(dz, dx) + this.yaw) - 0.5));
         const [x, z] = [this.x + dx * ahead, this.z + dz * ahead];
-        const on = footing(x, z, down);
+        const on = this.step(x, z, down);
         if (up) this.early = Math.abs(on.x - x) < 0.3 ? (on.x - x) * fx : 0;
         return { ...on, z };
       };
