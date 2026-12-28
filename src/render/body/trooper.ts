@@ -134,7 +134,7 @@ const ringAt = (y: number) => {
 };
 const BOXY = 2.5;
 /** On the trunk: 0 is the front, and a quarter turn its right side. */
-const trunk = (y: number, turn: number, out = 0): Vector3 => {
+export const trunk = (y: number, turn: number, out = 0): Vector3 => {
   const { wide, deep, x } = ringAt(y);
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   const r = (Math.abs(c / deep) ** BOXY + Math.abs(s / wide) ** BOXY) ** (-1 / BOXY) + out;
@@ -286,7 +286,7 @@ function rounds(rows: { at: (a: number) => Vector3; edge: number }[], turns: num
 
 // The head. `a` goes round it: 0 is ahead, and a quarter turn his right ear.
 const FACE: [y: number, x: number, z: number, at: number][] = [[1.2, 0.084, 0.082, 0.002], [1.235, 0.104, 0.092, 0.008], [1.275, 0.12, 0.101, 0.014], [1.32, 0.124, 0.106, 0.014], [1.37, 0.12, 0.107, 0.01], [1.41, 0.1, 0.095, 0.006]];
-const faceAt = (a: number, y: number, more = 0): Vector3 => {
+export const faceAt = (a: number, y: number, more = 0): Vector3 => {
   let i = 1;
   while (i < FACE.length - 1 && FACE[i]![0] < y) i++;
   const [p, q] = [FACE[i - 1]!, FACE[i]!];
@@ -741,7 +741,7 @@ const sizeOf = ({ p }: Shape) => {
 };
 
 /** All that does not depend on what he wears: how he stands, and his gun in his hands. */
-function frameOf(duty: Duty) {
+export function frameOf(duty: Duty) {
   const stand = STAND[duty];
   const bent = bending(stand);
   const far = duty === 'marksman' ? { R: [0.262, 0.272], L: [0.3, 0.3] } : { R: [0.255, 0.255], L: [0.29, 0.29] };
