@@ -284,3 +284,69 @@ Now only the sword does this, and only in two versions (armoured or not). Every 
 - **Things as well:** wood or steel crates by world, barrels, the Warden's shield, walls, a parry, and a shot that misses and hits the wall behind.
 - A finishing blow is the same material, only heavier. The user's picks above for each weapon still hold for the weapon's own layer.
 - Fits in one table in `src/ui/cues.ts` (`ARMOURED` becomes the material of each kind), with a test that every kind has one.
+
+## PICKS FROM THE TESTING AREA (the user, 28 December)
+
+Word for word. Where these differ from what stands above, these are newer and win. 156 are still to be picked.
+
+- Footsteps: none of these (note: Needs to be boots on metal)
+- Sword hits flesh: Wet chop
+- Sword hits armour: none of these
+- Handgun and rifle shot: none of these (note: not real enough)
+- Reload: Full reload
+- Defend: Short huh
+- Hit blocked: none of these (note: just a grunt, nothign too cartooney)
+- Aim: none of these
+- You are hit: none of these
+- You go down: Choked scream and collapse
+- Someone catches fire: none of these
+- Burning hurts: Searing skin
+- Crawler steps: Claws on metal
+- Crawler bite: Wet chomp
+- Crawler hurt: Angry hiss
+- Crawler dies: Big splat
+- Trooper hurt: none of these
+- Stunned enemy loses its turn: Ears ringing
+- Hitting a barrel: none of these
+- Fuel barrel explodes: Fireball
+- Coolant barrel explodes: Blast then freeze
+- Water barrel explodes: Mostly water (note: close but not quite)
+- Fire burning: Quiet embers
+- Fire goes out: none of these (note: close but not quite - needs to be a sizzle like fire going out)
+- Stepping on ice: Ice cracks under you
+- Stepping in water: Slow slosh
+- Door opens: none of these
+- Sword swing: not picked (note: needs to be beefier than the sword one)
+- Shove: not picked (note: include a small amount of steps sounds in there)
+- They notice you: Low brass and drum
+- Crawler, unaware: Clicking to itself
+- Undo: Backwards blips
+- End turn asks again: Two dull knocks
+- Menu: Signal in the dark
+- Fighting: Breakout
+- Calm exploring: Late night lounge
+- Sneaking: none of these
+- Boss fight: Cathedral organ
+- Your turn: none of these
+- Enemy turn: Drum and low strings
+- Button press: Lower soft blip
+- Not allowed: Lowest buzz
+- Bonus action: Just the whoosh
+- Room cleared: Deep relief, no beat
+- Run starts: none of these
+- Life lost: none of these
+- Run over: none of these
+- Run won: none of these
+- Battle axe swing: Heave and swing
+- Battle axe hit: Cleaver bite
+- Battle axe finishing blow: Through and down
+- Shotgun shot: Charles Daly then pump (note: I like the pump, but the shot is no where near beefy enough or real enough)
+- Shotgun hits: Spray into flesh
+- Shotgun reload: Three shells and pump (note: close but the shells sound more like bug noises)
+- Shotgun empty: Two clicks (note: needs to be a bit beefier clicks)
+- Grenade thrown: Pin and whoosh
+- Grenade bounces: none of these (note: should deopend on what its hitting)
+- Grenade goes off: Bang and flame
+- Acid lands: Heavy splat
+- Acid sizzling: Spitting embers
+- Bouncer attacks: Heave you over
