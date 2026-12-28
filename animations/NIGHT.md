@@ -284,4 +284,10 @@ In this order, with helpers wherever a job stands on its own. Test link only.
    - Code: `src/ship/acts.ts` (`HOLSTER`, `BACK_R`, `BACK_L`, `take`, `stow`, `pull`, `putBack`), `src/ship/mate.ts` (`worn`, `shift`, `show`), `src/render/rig.ts`. Rules: `animations/BRIEF.md`. `tests/arms.test.ts`, `tests/clear.test.ts` and `tests/ship.test.ts` have to pass.
    - Done only when somebody who did not build it has looked at the sheets of every weapon and finds nothing odd.
 
+6. **Legs on the stairs, by the same new agent.** The user: "look at the stairs cuz legs still sometimes buckle weirdly especially the first step going up the bar stairs". Reported three times now, so find out why instead of adjusting numbers.
+   - "Sometimes": it depends on which foot arrives first and where in the stride he is. Go up and down both flights from many starting points in the stride (at least 16), at both speeds, from every place that leads there, also setting off or arriving right beside the stairs and turning on to them.
+   - Measure it, every frame: how the knee bends (forwards only, no sudden change, never folded right up or locked straight), how far the hip drops, and whether a foot on a step slides or is out of reach. Make that a test that fails on what the user sees now, and then fix it.
+   - Look at the worst cases as frame-by-frame sheets from the side, close to the legs, before and after.
+   - Code: `gait`, `walk`, `early` and `steep` in `src/ship/mate.ts`, `footing` and `stairsAt` in `src/ship/plan.ts`. A step planned beforehand (last step on the floor, which foot goes first, one foot per tread) may work better than correcting the stride on the way.
+
 **For stage 4:** every player gets a suit of a different colour ("note different colours of suit for the multiplayer mode").
