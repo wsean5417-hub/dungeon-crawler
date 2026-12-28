@@ -71,6 +71,17 @@ Numbers are Freesound ids in `field`, or in `foleyset` where it says so.
 | Volcano | 352904 bubbling mud with steam; 415893 boiling cauldron |
 | Neon club | The two HoliznaCC0 tracks above; 397034 bar crowd |
 
+## Made again on 28 December
+
+Only from the sources above; nothing new was downloaded. `real/CREDITS.md` names every recording with its author, page and licence, and the sounds it is in.
+
+| Pick | From |
+|---|---|
+| Guns | Firearms `Prepared SFX` (one shot a file): `A_34P`, `A_42P` (.45), `V_22P`, `V_27P` (.44 revolver), `C_28P`, `C_31P` (rifle), `X_31P`, `X_39P` (9 mm), `H_16P`, `H_21P`, `K_22P`, `N_26P`, `N_30P`, `O_17P`, `O_21P` (12 gauge), under them indoor shots from FSD50K |
+| Queen's eggs, Commander's shells, the shield's clangs, what grenades bounce on | Game packs (CC0) for metal, wood and stone, `foleyset` and Meta for the wet ones and the weight |
+| Twins | Goblin voices from the game packs (CC0), made higher and scratchier |
+| Foreman | VCSL anvil and bells, FSD50K school bell, siren and steam, Meta ogre and troll voices |
+
 ## Still needs a source
 
 Not found, or not looked for yet when work paused:

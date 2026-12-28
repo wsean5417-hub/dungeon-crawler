@@ -20,7 +20,7 @@ for line in (here.parent / 'PICKS.md').read_text().split('## PICKS FROM THE TEST
     m = re.match(r'- (?:\(\+\) )?(.+?): (.+?)(?: \(note: (.*)\))?$', line)
     if m: picked[m[1]] = m[2]
 by_name = {s['name']: i for i, s in was.items()}
-picked = {by_name.get(n, {'Footsteps': None, 'Trooper steps': 'trooper-step'}.get(n, n)): v for n, v in picked.items()}
+picked = {by_name.get(n, {'Footsteps': None, 'Trooper steps': 'trooper-step', 'Grenade bounces': 'frag-bounce'}.get(n, n)): v for n, v in picked.items()}
 picked.pop(None, None)
 assert not [i for i in picked if i not in was], [i for i in picked if i not in was]
 
@@ -70,3 +70,13 @@ for s in was.values():
         else: (served / f'{n}.mp3').write_bytes(f.read_bytes())
 for p, files in packs.items(): (served / f'{p}.json').write_text(json.dumps(files, separators=(',', ':')))
 print(len(was), 'sounds,', sum(s['settled'] for s in was.values()), 'settled,', sum(bool(s['fresh']) for s in was.values()), 'with new versions;', len(list(served.iterdir())), 'files,', sum(f.stat().st_size for f in served.iterdir()) // 1024, 'kB; not in the credits before:', missing_)
+
+# The same recordings with their licences in CREDITS.md, beside those of everything made before.
+log = Path(__file__).resolve().parent / 'CREDITS.md'
+lines = log.read_text().splitlines(); first = next(i for i, l in enumerate(lines) if l.startswith('|---')) + 1
+table = {l.split('`')[1]: l for l in lines[first:]}
+for r, c in used['credits'].items():
+    assert c['page'] and c['licence'] in ('CC0', 'CC BY 4.0'), (r, c)
+    where = {s['id'] for s in used['sounds'] for v in s['versions'] if r in v['used']} | (set(table[r].rstrip(' |').split(' | ')[-1].split(', ')) if r in table else set())
+    table[r] = f"| `{r}` {c['title']} | {c['author']} | {c['licence']} | {c['page']} | {', '.join(sorted(where))} |"
+log.write_text('\n'.join(lines[:first] + [table[r] for r in sorted(table)]) + '\n')
