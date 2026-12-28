@@ -345,6 +345,11 @@ In this order, with helpers wherever a job stands on its own. Test link only.
    - **All picks and notes so far must still be there** (the same `dungeon-crawler-sounds` in the browser, the same text when copied). Check with their real list of 28 December put in, before and after.
    - A check in the browser that no two sounds ever overlap: press ten in quick succession, leave the tab, close the panel, start an animation.
 
+14. **Three more bosses.** The user, 28 December: "Do we need 3 more bosses now too so we avoid repeats", and to the ideas: "Show me pictures first". The pictures are being made in `/home/user/dungeon-bosses` (branch `bosses`). Do not build any rules until they have chosen.
+   - The Captain (pirate ship): an anchor on a chain that hooks you and drags you in; the ship outside fires along whole rows, in red first; the chain round a crate holds him for a turn.
+   - The Headliner (neon rooftops): a robot DJ whose dance floor lights up in patterns on the beat; smash the speakers to weaken it.
+   - Old Mother Root (jungle temple): a huge plant that never moves; vines come out of the floor; cut them to open its heart. Weak to fire.
+
 **Not tonight: once the user is happy with drawing and putting away (job 5), the same in battles.** The user: "if this is the new model with the weapons on the sides and pulled out whenever we choose, this should be whats done in the battles, weapons on the back or hip or thigh and pulled out when chosen as an attack. put that as a job for once we are happy with the animations for it all".
    - In a fight every weapon hangs in its holder (back, thigh, belt) and comes out when that attack is chosen. Choosing another one puts the first away. So job 5 has to build it so that the fight can use it: in `src/render`, not only aboard the ship.
    - It must never hold up the game: choosing stays instant, and drawing runs alongside it, quicker than aboard. Fire straight after choosing has to work too.
