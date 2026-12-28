@@ -263,3 +263,24 @@ Word for word, from the listening page. Sound work is paused until the game is m
 
 - Chosen for the current game: 63 of 63
 - Chosen from the ideas: 146 of 146
+
+## WHAT IS HIT (the user, 28 December)
+
+"all of the sounds need to depend on what they are hitting too, like a sword hitting a bug should be different to it hitting a trooper"
+
+Now only the sword does this, and only in two versions (armoured or not). Every weapon, yours and theirs, has to.
+
+- **How:** two layers played together, so that it does not take a recording for every weapon on every enemy. One is the weapon (blade, stab, heavy chop, bullet, pellets, fists, blast), the other is what it lands on. A few small changes of pitch and strength each time, so that the same hit never sounds the same twice.
+- **What they are made of:**
+  - Shell, a crack and something wet: crawler, spitter, Hive Queen, crab, beetle, wasp, scarabs.
+  - Armour, a clang and a grunt under it: trooper, knight, Warden. Empty armour rings hollow.
+  - Cloth and flesh, a dull thud or a slice: pirate, cannoneer, miner, stoker, hammerer, thug, bouncer, Commander, Foreman.
+  - Thick hide, deep and heavy: brute, yeti, burrower.
+  - Machine, sheet metal and sparks: drone.
+  - Stone, a chip and grit: statue. Hot rock and embers: cinder.
+  - Dry bandages and dust: mummy. Stalks and leaves: snapper. Eggshell: the twins.
+  - Ghost: hardly anything lands, only cold air.
+  - You: the suit, and the armour plates while there are any.
+- **Things as well:** wood or steel crates by world, barrels, the Warden's shield, walls, a parry, and a shot that misses and hits the wall behind.
+- A finishing blow is the same material, only heavier. The user's picks above for each weapon still hold for the weapon's own layer.
+- Fits in one table in `src/ui/cues.ts` (`ARMOURED` becomes the material of each kind), with a test that every kind has one.
