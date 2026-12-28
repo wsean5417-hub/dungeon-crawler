@@ -274,4 +274,11 @@ In this order, with helpers wherever a job stands on its own. Test link only.
    - Go over every text that says so (`src/engine/worlds.ts`, `src/engine/foes.ts`, `notes/`), test it, and simulate the haunted rooms before and after: they should be as hard as they were.
 4. **Mock-ups of a 7 for realism.** "we started at a 1 for graphical realism, id say we are now at a 4, would like to see some mock ups for a 7 on the realism scale for everything." A private page of pictures to look at; nothing goes into the game before the user has picked.
 
+5. **Holster and unholster, by a new agent with fresh eyes.** The user, after two rounds of fixes on 28 December: "the holster and unholster is still bad, give it to a new agent tonight and see what they can do to solve it".
+   - Covers every weapon, taken out and put away, standing, walking off, sitting down, at the armoury and at the run door: pistol on the thigh, shotgun, sword, axe and dagger on the back, grenades on the belt.
+   - The user did not say what exactly looks bad. So the agent first makes close frame-by-frame sheets (every 0.05 s, from the front, the side and behind) and writes down everything a person would not do, before changing anything.
+   - Not bound to how it works now. Free to change where weapons hang, how they are held on, which hand, the timing, or to write a proper reach, grip, draw and settle movement of the whole upper body instead of a few poses. Known weak spots: only the arm moves while the body stays stiff; the hand goes in a straight line between a few poses; the weapon changes from back to hand in one moment; the reach over the shoulder is at the limit of the arm; everything takes the same time whatever it weighs.
+   - Code: `src/ship/acts.ts` (`HOLSTER`, `BACK_R`, `BACK_L`, `take`, `stow`, `pull`, `putBack`), `src/ship/mate.ts` (`worn`, `shift`, `show`), `src/render/rig.ts`. Rules: `animations/BRIEF.md`. `tests/arms.test.ts`, `tests/clear.test.ts` and `tests/ship.test.ts` have to pass.
+   - Done only when somebody who did not build it has looked at the sheets of every weapon and finds nothing odd.
+
 **For stage 4:** every player gets a suit of a different colour ("note different colours of suit for the multiplayer mode").
