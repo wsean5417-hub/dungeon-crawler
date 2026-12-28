@@ -358,6 +358,8 @@ In this order, with helpers wherever a job stands on its own. Test link only.
 
 **Left over from this night.** Nobody has heard new sounds for the Captain, the Headliner and Old Mother Root: they borrow. She may be a little easy in worlds 3 and 4 (`BOSS.root` in `src/engine/balance.ts`). CMU's credit line (`notes/motion.md`) still needs a place in the game. An empty hand going up looks like a fist, as the fingers do not open.
 
+**Realism.** The user, after the pictures of a 7: "I like 7, other than the brute and crawler, they look odd, would love to see what you can do for a 10 before I make a decision though". So the brute and the crawler get new models whatever is picked: `lab/real10/beasts.py` has them as sculpts. Pictures of a 10 are on the same private page. No decision yet.
+
 **For 29 December: mock-ups for the menus.** The user, after seeing the painted plates: "note for tomorrow, creat some mock ups for menus cuz that one in now is bad too". So two styles are out: the glass with bright corners and thin lines, and the painted plates in rust and dark steel. Pictures first, on a private page, of several styles that really differ from each other and from those two, each with the shop, the bench and the start of a run, on a computer and on a phone. Nothing goes into the game before the user has picked.
 
 **Not tonight: once the user is happy with drawing and putting away (job 5), the same in battles.** The user: "if this is the new model with the weapons on the sides and pulled out whenever we choose, this should be whats done in the battles, weapons on the back or hip or thigh and pulled out when chosen as an attack. put that as a job for once we are happy with the animations for it all".
