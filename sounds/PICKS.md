@@ -287,7 +287,7 @@ Now only the sword does this, and only in two versions (armoured or not). Every 
 
 ## PICKS FROM THE TESTING AREA (the user, 28 December)
 
-Word for word. Where these differ from what stands above, these are newer and win. 147 are still to be picked. Those marked (+) came later the same day.
+Word for word. Where these differ from what stands above, these are newer and win. 139 are still to be picked. Those marked (+) came later the same day.
 
 - Footsteps: none of these (note: Needs to be boots on metal)
 - Sword hits flesh: Wet chop
@@ -358,6 +358,14 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - Grenade goes off: Bang and flame
 - Acid lands: Heavy splat
 - Acid sizzling: Spitting embers
+- (+) Hive Queen arrives: none of these
+- (+) Hive Queen spits acid: Great gob (note: neds to be differnt from the spitting one, and one sound per egg)
+- (+) Hive Queen stings: Chitin jab
+- (+) Hive Queen dives: Body slam
+- (+) Hive Queen lays eggs: Wet clutch
+- (+) Hive Queen hurt: Shriek
+- (+) Hive Queen at half health: Furious
+- (+) Hive Queen dies: Long collapse
 - Bouncer attacks: Heave you over
 
 Later the same day: "wheres the trooper walking sound, that should be the player walking sound". So "Storm trooper" is the player's step on metal too, and there are no separate footsteps for the player any more.
