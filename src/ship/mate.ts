@@ -154,7 +154,8 @@ export class Mate {
     while (go > 0 && this.path.length) {
       const p = this.path[0]!;
       const d = Math.hypot(p.x - this.x, p.z - this.z);
-      const k = Math.min(1, go / (d || 1));
+      // Already there counts as having got there, or this would never end.
+      const k = d ? Math.min(1, go / d) : 1;
       this.x += (p.x - this.x) * k;
       this.z += (p.z - this.z) * k;
       this.stepped += Math.min(go, d);

@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { BufferGeometry, MeshBasicMaterial } from 'three';
+import { dice } from '../src/engine/random';
+import type { Kit } from '../src/ship/acts';
+import { Mate } from '../src/ship/mate';
 import { allWays, DECKS, FURNITURE, floorAt, IDLE, lengthOf, placeFor, placeOf, type PlaceId, PLACES, wayTo } from '../src/ship/plan';
 
 const ALL = Object.keys(PLACES) as PlaceId[];
@@ -51,4 +55,16 @@ describe('aboard the ship', () => {
     }
     expect(IDLE).not.toContain(placeFor('door', new Set(), Math.random));
   });
+});
+
+it('gets everywhere, also when already standing on the first point of the way', () => {
+  const roll = dice(7);
+  const mate = new Mate({ melee: 'sword', gun: 'handgun' } as Kit, new MeshBasicMaterial(), new BufferGeometry(), () => roll(1000) / 1000, false);
+  for (const errand of ['armoury', 'door', 'waiting', 'bench', 'door', 'waiting'] as const) {
+    void mate.send(errand, new Set(), true);
+    const path = (mate as unknown as { path: { x: number; z: number }[] }).path;
+    path.unshift({ x: mate.x, z: mate.z });
+    for (let i = 0; i < 400 && mate.walking; i++) mate.tick(0.05, []);
+    expect([errand, mate.walking]).toEqual([errand, false]);
+  }
 });

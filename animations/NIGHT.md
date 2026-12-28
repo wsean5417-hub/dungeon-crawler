@@ -16,7 +16,7 @@ Kept up to date while the work goes on. Started 27 December, 21:45 UTC. Main gam
 - [x] Animations page and sounds page updated.
 - [x] Desert tomb: the eighth world, merged. Left for later: its own sounds (it borrows the ghost's, the beetle's and the castle armour's), a softer edge to the dust under a mummy's remains, a bandage throw that is more than a straight strip, and about 30% more triangles than the castle.
 
-Found on the way: quicksand could finish somebody off without clearing them away, scarabs shot on their way over a crate stayed on it, and a mummy counted as a kill every time it fell. All fixed. `boxedIn` in `src/engine/puzzle.ts` lets whoever a solved puzzle has walled in climb out.
+Found on the way: quicksand could finish somebody off without clearing them away, scarabs shot on their way over a crate stayed on it, and a mummy counted as a kill every time it fell. All fixed. The ship could also freeze the page for good when a run started: `walk` in `src/ship/mate.ts` never ended for somebody already on the first point of their way (about one start in three on a slow machine). `boxedIn` in `src/engine/puzzle.ts` lets whoever a solved puzzle has walled in climb out.
 
 # Tonight, in this order
 
