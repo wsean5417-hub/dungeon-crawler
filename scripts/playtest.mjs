@@ -107,7 +107,9 @@ async function playOn([name, options]) {
     window.__game.practise('standard');
     hint.style.height = '';
     await shown();
-    return Math.abs(view.height / view.width - stage.clientHeight / stage.clientWidth) > 0.01;
+    // Whole pixels, so on a small canvas it can be off by one either way.
+    const shape = stage.clientHeight / stage.clientWidth;
+    return Math.abs(view.height - view.width * shape) > 1 + shape;
   });
   if (stretched) errors.push('The picture is stretched after entering a room');
   // Only turning the device turns the room. A long hint can also change its shape, which must not.

@@ -1,0 +1,1017 @@
+/*
+ * The fight screen as the inside of a helmet: see visor.ts. The room fills the window, and everything else lies over
+ * it. `--top`, `--right`, `--bottom` and `--left` are what the room keeps clear of. They depend on the shape of the
+ * window alone, never on any text.
+ */
+#app.testing > .gauges,
+.testing :is(.glass, .place, .bracket) {
+  display: none;
+}
+
+#app.visor:not(.testing) {
+  --teal: #7ff0d8;
+  --pale: #e2fdf7;
+  --dark: 2 18 20;
+  --red: #ff7a5c;
+  --own: var(--teal);
+  --back: rgb(var(--dark) / 0.74);
+  --safe-t: env(safe-area-inset-top);
+  --safe-r: env(safe-area-inset-right);
+  --safe-b: env(safe-area-inset-bottom);
+  --safe-l: env(safe-area-inset-left);
+  --top: 78px;
+  --right: 118px;
+  --bottom: 122px;
+  --left: 118px;
+  --face: min(54px, calc(46vw / var(--n, 4) - 8px));
+  position: relative;
+  isolation: isolate;
+  display: block;
+  color: var(--pale);
+  text-shadow: 0 0 10px rgb(31 195 170 / 0.55), 0 1px 3px #000, 0 0 2px #000;
+
+  &[data-level='2'] {
+    --own: #ffc65c;
+  }
+  &:is([data-level='3'], [data-level='4']) {
+    --own: var(--red);
+  }
+
+  /* The room, with the marks on units, the damage and the glass over it. */
+  & #stage {
+    position: absolute;
+    inset: 0;
+  }
+  & .place {
+    position: absolute;
+    inset: var(--top) var(--right) var(--bottom) var(--left);
+    visibility: hidden;
+  }
+  & .glass {
+    z-index: 1;
+  }
+  & #labels {
+    text-shadow: none;
+  }
+  & .unit .row {
+    display: none;
+  }
+  & .unit .status {
+    background: rgb(var(--dark) / 0.86);
+    border-bottom: 2px solid #ffd166;
+    border-radius: 3px;
+    color: #fff;
+  }
+  & .unit.player .status {
+    border-color: var(--teal);
+  }
+  & .unit .status.unaware {
+    background: var(--pale);
+    border-color: #14282c;
+    color: #14282c;
+  }
+  & .bracket {
+    --corner: linear-gradient(var(--red) 0 0);
+    --arm: clamp(7px, 24%, 18px);
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      var(--corner) 0 0 / var(--arm) 3px, var(--corner) 0 0 / 3px var(--arm),
+      var(--corner) 100% 0 / var(--arm) 3px, var(--corner) 100% 0 / 3px var(--arm),
+      var(--corner) 0 100% / var(--arm) 3px, var(--corner) 0 100% / 3px var(--arm),
+      var(--corner) 100% 100% / var(--arm) 3px, var(--corner) 100% 100% / 3px var(--arm);
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 0 1px #000);
+  }
+  & .bracket.acting {
+    --corner: linear-gradient(#ffd166 0 0);
+  }
+  & .bracket.own {
+    --corner: linear-gradient(var(--teal) 0 0);
+    opacity: 0.6;
+  }
+  & #banner {
+    top: calc(var(--top) + 2%);
+    z-index: 3;
+    padding-inline: 12%;
+  }
+  & #banner.phase {
+    top: auto;
+    bottom: calc(var(--bottom) + 3%);
+  }
+
+  /* Health and shots along the edges. */
+  & .gauges {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  & svg.bars {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  & .bars path {
+    fill: none;
+    stroke: rgb(214 240 238 / 0.24);
+  }
+  & .bars .own.on {
+    stroke: var(--own);
+  }
+  & .bars .shots.on {
+    stroke: var(--teal);
+  }
+  & .bars .armour {
+    stroke: rgb(255 255 255 / 0.2);
+  }
+  & .bars .armour.on {
+    stroke: #fff;
+  }
+  & .gauge {
+    position: absolute;
+    top: 50%;
+    display: grid;
+    gap: 2px;
+    transform: translateY(-50%);
+    line-height: 1;
+    font-size: clamp(13px, 2.2vh, 18px);
+  }
+  & .gauge b {
+    font-size: clamp(38px, 8.6vh, 84px);
+    line-height: 0.86;
+  }
+  & .gauge.own {
+    left: calc(var(--safe-l) + max(34px, 9.8vh));
+  }
+  & .gauge.shots {
+    right: calc(var(--safe-r) + max(34px, 9.8vh));
+    text-align: right;
+  }
+  &:is([data-level='3'], [data-level='4']) .gauge.own {
+    color: #ffd6cc;
+  }
+
+  /* A quiet line that beats when there is little health left. */
+  & .pulse {
+    position: absolute;
+    left: calc(var(--safe-l) + 30px);
+    bottom: calc(var(--safe-b) + 24px);
+    width: 118px;
+    height: 34px;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  & .pulse > div {
+    width: 200%;
+    height: 100%;
+  }
+  & .pulse svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    stroke: #ff9a84;
+  }
+  &:is([data-level='3'], [data-level='4']) .pulse {
+    opacity: 0.8;
+  }
+  &:is([data-level='3'], [data-level='4']) .pulse > div {
+    animation: beat 2.2s linear infinite;
+  }
+  &[data-level='4'] .pulse > div {
+    animation-duration: 1.35s;
+  }
+
+  /* Bosses: one bar for each phase, always in sight. */
+  & .bosses {
+    position: absolute;
+    top: calc(var(--safe-t) + 12px);
+    left: 50%;
+    display: flex;
+    gap: 22px;
+    width: max-content;
+    max-width: 34vw;
+    transform: translateX(-50%);
+    font-size: 15px;
+    line-height: 1.15;
+  }
+  & .boss-bar {
+    display: grid;
+    gap: 5px;
+    justify-items: center;
+    align-content: end;
+    text-align: center;
+  }
+  & .boss-bar > b {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  & .gauges .hp {
+    --step: clamp(3px, calc(230px / var(--max)), 8px) !important;
+    position: relative;
+    display: block;
+    width: calc(var(--max) * var(--step));
+    height: 11px;
+    overflow: hidden;
+    background: rgb(255 255 255 / 0.2);
+  }
+  & .gauges .hp i {
+    position: absolute;
+    inset: 0;
+    background: var(--red);
+    transform-origin: left;
+  }
+  & .gauges .hp.second i {
+    background: #ffb03d;
+  }
+  & .gauges .hp::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(to right, transparent 0 calc(var(--step) - 1.4px), rgb(var(--dark)) calc(var(--step) - 1.4px) var(--step));
+  }
+  & .gauges .hp.spent {
+    animation: shatter 0.7s ease-in forwards;
+  }
+
+  /* Who is being pointed at. */
+  & .info {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: grid;
+    gap: 5px;
+    max-width: 270px;
+    padding: 7px 13px 8px;
+    border-left: 4px solid var(--red);
+    background: rgb(var(--dark) / 0.88);
+    font-size: 13px;
+    line-height: 1.15;
+  }
+  & .info > b {
+    font-size: 18px;
+  }
+
+  /* What just happened, in the corner. */
+  & .news {
+    position: absolute;
+    right: calc(var(--safe-r) + 26px);
+    bottom: calc(var(--safe-b) + 22px);
+    display: grid;
+    justify-items: end;
+    gap: 3px;
+    max-width: 210px;
+    text-align: right;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  & .news p {
+    margin: 0;
+    padding: 3px 9px;
+    background: var(--back);
+    animation: news 9s ease-in forwards;
+  }
+
+  /* Faces in turn order at the top left. The room and the menu are at the top right. */
+  & #status {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 3;
+    display: grid;
+    grid-template: auto auto / minmax(0, 1fr) auto auto auto;
+    gap: 1px 14px;
+    align-items: center;
+    justify-items: end;
+    padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 62px) 0 calc(var(--safe-l) + 80px);
+    font-size: 16px;
+    line-height: 1.2;
+    pointer-events: none;
+  }
+  & #status button {
+    pointer-events: auto;
+  }
+  /* The bars along the edges show these, and the numbers beside them. */
+  & .stat:has(#hp-text, #ammo) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  & .stat:has(#room) {
+    grid-area: 2 / 2 / auto / span 2;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  & .label {
+    flex-basis: auto;
+    color: var(--pale);
+    font-size: 14px;
+  }
+  & .pips i {
+    border-color: var(--teal);
+  }
+  & .pips i.on {
+    background: var(--teal);
+  }
+  & #turn {
+    grid-area: 1 / 2 / auto / span 2;
+    margin: 0;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  &.theirs #turn {
+    padding: 2px 10px;
+    background: #ffd166;
+    color: #14282c;
+    text-shadow: none;
+  }
+  & #turn.unnoticed {
+    padding: 2px 10px;
+    border-radius: 3px;
+    background: var(--pale);
+    color: #14282c;
+    text-shadow: none;
+  }
+  & #goal {
+    grid-area: 3 / 2 / auto / span 3;
+    padding: 1px 8px;
+    background: var(--back);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  & #menu {
+    grid-area: 1 / 4 / span 2 / auto;
+    gap: 4px;
+  }
+  & #menu button {
+    min-height: 44px;
+    margin: 0;
+    padding: 0 8px;
+    background: none;
+    color: var(--pale);
+    font-size: 15px;
+  }
+  & #order {
+    grid-area: 1 / 1 / span 2 / auto;
+    justify-self: start;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  & .face {
+    --ring: var(--red);
+    --second: #ffb03d;
+    --gone: rgb(255 255 255 / 0.2);
+    position: relative;
+    width: var(--face);
+    height: var(--face);
+    flex: none;
+    border-radius: 50%;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  & .face.player {
+    --ring: var(--own);
+    width: calc(var(--face) * 1.12);
+    height: calc(var(--face) * 1.12);
+  }
+  & .face * {
+    pointer-events: none;
+  }
+  & .ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-color: rgb(var(--dark) / 0.85);
+  }
+  & .picture {
+    position: absolute;
+    inset: 11%;
+    border-radius: 50%;
+    background: #0b2a2c center / cover;
+    box-shadow: 0 0 0 2px rgb(var(--dark));
+  }
+  & .number {
+    position: absolute;
+    right: -4px;
+    bottom: -3px;
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 3px;
+    border: 2px solid var(--ring);
+    border-radius: 11px;
+    background: rgb(var(--dark));
+    font-size: 13px;
+    line-height: 1;
+    text-shadow: none;
+  }
+  & .face:is(.acting, .lit) {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 3px #ffd166;
+  }
+  & .face.lit {
+    box-shadow: 0 0 0 3px #fff;
+  }
+  & .face.player.acting {
+    box-shadow: 0 0 0 2px var(--pale);
+    transform: none;
+  }
+  & .face.gone {
+    opacity: 0.25;
+  }
+  & #order.idle {
+    visibility: visible;
+  }
+
+  /* Everything to press, in a row at the bottom, with the hint above it. */
+  & #actions {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 3;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 0 160px calc(var(--safe-b) + 16px);
+    pointer-events: none;
+  }
+  & #actions button {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 0;
+    border-bottom: 3px solid rgb(127 240 216 / 0.55);
+    border-radius: 3px 3px 0 0;
+    background: var(--back);
+    color: var(--pale);
+    line-height: 1.1;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+  & #actions button:hover:not(:disabled) {
+    border-color: #fff;
+    background: rgb(20 66 66 / 0.9);
+  }
+  & #actions button:disabled {
+    opacity: 1;
+    border-color: transparent;
+    color: rgb(226 253 247 / 0.5);
+    text-shadow: none;
+  }
+  & #actions :is(button.primary:not(:disabled), [aria-pressed='true']) {
+    border-color: #fff;
+    background: var(--teal);
+    color: #061311;
+    text-shadow: none;
+  }
+  & #actions [aria-pressed='true'],
+  & #actions button.sure {
+    background: #ffd166;
+    color: #14282c;
+    text-shadow: none;
+  }
+  & #actions button.primary:hover:not(:disabled) {
+    background: #a8f7e6;
+  }
+  & #actions kbd {
+    border: 1.5px solid currentcolor;
+    background: none;
+    color: inherit;
+    opacity: 0.8;
+  }
+  /* Nothing but the way out matters once the room is clear, and some things not at all in a puzzle. */
+  & #actions:not(.puzzle) #moves.idle ~ button:not(#end),
+  & #moves.idle,
+  & .puzzle :is(#defend, #aim) {
+    display: none;
+  }
+  & #hint {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--safe-b) + 70px);
+    width: max-content;
+    max-width: min(940px, 100vw - 330px);
+    min-height: 0;
+    padding: 2px 12px 3px;
+    overflow: visible;
+    transform: translateX(-50%);
+    background: var(--back);
+    color: var(--pale);
+    font-size: 15px;
+    line-height: 1.3;
+    text-align: center;
+    text-wrap: balance;
+  }
+  & #hint:empty {
+    visibility: hidden;
+  }
+  & #moves {
+    flex: none;
+    justify-content: flex-end;
+    min-width: 0;
+    min-height: 0;
+    margin-right: 8px;
+    font-size: 18px;
+    line-height: 1.1;
+  }
+  & #moves .pips i {
+    width: 18px;
+    height: 18px;
+  }
+  & #moves.bonus {
+    color: #ffd166;
+  }
+  &.theirs #moves {
+    visibility: hidden;
+  }
+
+  /* Weapons, beside whoever was chosen. */
+  & #target {
+    z-index: 4;
+    border: 0;
+    border-left: 4px solid var(--red);
+    border-radius: 3px;
+    background: rgb(var(--dark) / 0.94);
+  }
+  & #target button {
+    border: 1px solid rgb(127 240 216 / 0.45);
+    border-radius: 3px;
+    background: rgb(20 66 66 / 0.6);
+    color: var(--pale);
+  }
+  & #target button:hover:not(:disabled) {
+    border-color: #fff;
+  }
+  & #target kbd {
+    border: 1px solid currentcolor;
+    background: none;
+    color: inherit;
+  }
+  & :is(#actions, #status, #target) button:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 1px;
+  }
+
+  /* A large screen, looked at from as far away as a small one. */
+  @media (min-width: 1500px) and (min-height: 820px) {
+    --top: 96px;
+    --right: 140px;
+    --bottom: 150px;
+    --left: 140px;
+    & :is(#status, #actions, .bosses, .news, .pulse) {
+      zoom: 1.22;
+    }
+    & .info {
+      max-width: 330px;
+      font-size: 16px;
+    }
+    & .info > b {
+      font-size: 22px;
+    }
+  }
+
+  /* Not wide enough for how many actions are left beside the buttons, so that goes above them. */
+  @media (max-width: 1120px) and (orientation: landscape) and (min-height: 521px) {
+    --bottom: 146px;
+    --face: min(44px, calc(36vw / var(--n, 4) - 8px));
+    & #actions {
+      padding-inline: 20px;
+      gap: 7px;
+    }
+    & #actions button {
+      padding: 0 10px;
+      font-size: 15px;
+    }
+    & #menu kbd {
+      display: none;
+    }
+    & #moves {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(var(--safe-b) + 68px);
+      justify-content: center;
+      margin: 0;
+      font-size: 16px;
+    }
+    & #hint {
+      bottom: calc(var(--safe-b) + 92px);
+      max-width: calc(100vw - 250px);
+      font-size: 14px;
+    }
+    & .bosses {
+      left: 51%;
+      gap: 10px;
+      max-width: 23vw;
+      font-size: 13px;
+    }
+    & .gauges .hp {
+      --step: clamp(2px, calc(150px / var(--max)), 6px) !important;
+    }
+    & .boss-bar:not(:only-child) .hp {
+      --step: calc(100px / var(--max)) !important;
+    }
+    & .news {
+      display: none;
+    }
+    & .pulse {
+      bottom: calc(var(--safe-b) + 84px);
+    }
+  }
+
+  /* Held upright: the room is as wide as the window, so everything goes above and below it. */
+  @media (orientation: portrait) {
+    --top: calc(var(--safe-t) + 214px);
+    --right: 6px;
+    --bottom: calc(var(--safe-b) + 182px);
+    --left: 6px;
+    --face: min(50px, calc((100vw - 30px) / (var(--n, 4) + 0.2) - 7px));
+
+    & #status {
+      grid-template: 22px 22px 58px 24px / minmax(0, 1fr) auto;
+      justify-items: start;
+      gap: 0 8px;
+      padding: calc(var(--safe-t) + 6px) 12px 0;
+      font-size: 15px;
+    }
+    & #turn {
+      grid-area: 1 / 1;
+      order: 0;
+      font-size: 15px;
+    }
+    & .stat:has(#room) {
+      grid-area: 2 / 1;
+    }
+    & #menu {
+      grid-area: 1 / 2 / span 2 / auto;
+    }
+    & #order {
+      grid-area: 3 / 1 / auto / span 2;
+      justify-self: center;
+      flex-basis: auto;
+      order: 0;
+    }
+    & #goal {
+      grid-area: 4 / 1 / auto / span 2;
+      justify-self: center;
+      font-size: 14px;
+    }
+    & .number {
+      min-width: 18px;
+      height: 18px;
+      font-size: 12px;
+    }
+    & .bosses {
+      top: calc(var(--safe-t) + 111px);
+      max-width: 94vw;
+      font-size: 12px;
+      line-height: 1;
+    }
+    & .boss-bar {
+      gap: 2px;
+    }
+    & .boss-bar > b {
+      -webkit-line-clamp: 1;
+    }
+    & .boss-bar .bars {
+      display: flex;
+    }
+    & .gauges .hp {
+      --step: calc(max(150px, 24vw) / var(--max)) !important;
+      height: 9px;
+    }
+    & .info {
+      max-width: 230px;
+    }
+    & .info > b {
+      font-size: 15px;
+    }
+    & .info .hp {
+      --step: clamp(2px, calc(170px / var(--max)), 7px) !important;
+    }
+    & #hint {
+      top: calc(var(--safe-t) + 138px);
+      bottom: auto;
+      width: max-content;
+      max-width: calc(100vw - 16px);
+      padding: 2px 8px;
+      font-size: 14px;
+      line-height: 1.24;
+    }
+    & .gauge {
+      top: auto;
+      bottom: calc(var(--safe-b) + 122px);
+      transform: none;
+      font-size: 12px;
+    }
+    & .gauge b {
+      font-size: 42px;
+    }
+    & .gauge.own {
+      left: 14px;
+    }
+    & .gauge.shots {
+      right: 14px;
+    }
+    & .pulse {
+      top: calc(var(--safe-t) + 14px);
+      bottom: auto;
+      left: auto;
+      right: 140px;
+      width: 66px;
+      height: 26px;
+    }
+    & #actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: 48px 48px;
+      gap: 7px;
+      padding: 0 12px calc(var(--safe-b) + 12px);
+    }
+    & #actions button {
+      width: 100%;
+      min-height: 48px;
+      padding: 0 4px;
+      font-size: 15px;
+    }
+    /* Where your thumb expects it, whatever else there is. */
+    & #end {
+      grid-area: 2 / 3;
+    }
+    & #moves {
+      position: absolute;
+      left: 88px;
+      right: 78px;
+      bottom: calc(var(--safe-b) + 121px);
+      justify-content: center;
+      gap: 7px;
+      margin: 0;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    & #moves .pips i {
+      width: 14px;
+      height: 14px;
+    }
+    & #target {
+      right: 8px;
+      bottom: calc(8px + var(--safe-b));
+      background: rgb(var(--dark));
+    }
+    & .news {
+      display: none;
+    }
+    & #banner {
+      font-size: 30px;
+      padding-inline: 4%;
+    }
+  }
+  @media (orientation: portrait) and (max-width: 380px) {
+    & #moves {
+      gap: 5px;
+      font-size: 12.5px;
+    }
+  }
+  /* Short as well: the hint lies over the far wall, or the floor would be too small to press. */
+  @media (orientation: portrait) and (max-height: 760px) {
+    --top: calc(var(--safe-t) + 172px);
+    & #hint {
+      font-size: 11.5px;
+      line-height: 1.18;
+    }
+  }
+  @media (orientation: portrait) and (min-width: 700px) {
+    --bottom: calc(var(--safe-b) + 196px);
+    & #actions {
+      padding-inline: 16vw;
+    }
+  }
+
+  /* A phone held sideways: buttons under one thumb, faces above the other, and the room gets the height. */
+  @media (max-height: 520px) and (orientation: landscape) {
+    --top: calc(var(--safe-t) + 5px);
+    --right: calc(var(--safe-r) + 104px);
+    --bottom: calc(var(--safe-b) + 46px);
+    --left: calc(var(--safe-l) + 96px);
+    --face: 42px;
+
+    & #status {
+      display: block;
+      inset: 0;
+      padding: calc(var(--safe-t) + 6px) 0 0 calc(var(--safe-l) + 12px);
+      font-size: 12px;
+    }
+    & #order {
+      flex-wrap: wrap;
+      gap: 5px;
+      width: 124px;
+    }
+    & .face.player {
+      width: var(--face);
+      height: var(--face);
+    }
+    & .number {
+      min-width: 17px;
+      height: 17px;
+      font-size: 11px;
+    }
+    & #turn {
+      position: absolute;
+      left: calc(var(--safe-l) + 40px);
+      bottom: calc(var(--safe-b) + 84px);
+      order: 0;
+      max-width: 84px;
+      font-size: 12px;
+      line-height: 1.1;
+      white-space: normal;
+    }
+    & .stat:has(#room) {
+      position: absolute;
+      left: calc(var(--safe-l) + 16px);
+      bottom: calc(var(--safe-b) + 50px);
+      flex-wrap: wrap;
+      gap: 3px 6px;
+      width: 92px;
+      line-height: 1;
+    }
+    & .label {
+      font-size: 12px;
+    }
+    & .pips.lives i {
+      width: 10px;
+      height: 10px;
+      border-width: 1.5px;
+    }
+    & #goal {
+      position: absolute;
+      top: 6px;
+      left: 50vw;
+      right: auto;
+      transform: translateX(-50%);
+      font-size: 12px;
+    }
+    & #menu {
+      position: absolute;
+      left: calc(var(--safe-l) + 12px);
+      bottom: calc(var(--safe-b) + 3px);
+      gap: 4px;
+    }
+    & #menu button {
+      padding: 0 4px;
+      font-size: 13px;
+    }
+    & .gauge.own {
+      top: 50%;
+      left: calc(var(--safe-l) + 40px);
+    }
+    & .gauge b {
+      font-size: 32px;
+    }
+    & .gauge {
+      font-size: 12px;
+      max-width: 70px;
+    }
+    & .gauge.shots {
+      top: calc(var(--safe-t) + 8px);
+      right: calc(var(--safe-r) + 30px);
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      max-width: none;
+      transform: none;
+    }
+    & .pulse {
+      left: calc(var(--safe-l) + 40px);
+      bottom: auto;
+      top: calc(50% - 46px);
+      width: 54px;
+      height: 20px;
+    }
+    & .bosses {
+      top: calc(var(--safe-t) + 4px);
+      gap: 12px;
+      max-width: 50vw;
+      padding: 1px 8px 3px;
+      font-size: 11px;
+      line-height: 1;
+    }
+    & .boss-bar {
+      gap: 2px;
+    }
+    & .boss-bar > b {
+      -webkit-line-clamp: 1;
+    }
+    & .boss-bar .bars {
+      display: flex;
+    }
+    & .gauges .hp {
+      --step: calc(120px / var(--max)) !important;
+      height: 7px;
+    }
+    & .info {
+      max-width: 210px;
+      font-size: 12px;
+    }
+    & .info > b {
+      font-size: 14px;
+    }
+    & #actions {
+      inset: 0 0 0 auto;
+      flex-flow: column nowrap;
+      align-items: stretch;
+      justify-content: flex-end;
+      gap: 4px;
+      width: calc(var(--safe-r) + 122px);
+      padding: 0 calc(var(--safe-r) + 26px) calc(var(--safe-b) + 6px) 0;
+    }
+    & #actions button {
+      min-height: 44px;
+      padding: 0 6px;
+      font-size: 14px;
+      white-space: normal;
+    }
+    & #moves {
+      position: absolute;
+      top: calc(var(--safe-t) + 42px);
+      right: calc(var(--safe-r) + 26px);
+      gap: 6px;
+      margin: 0;
+      font-size: 12px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    & #moves.bonus #moves-text {
+      max-width: 86px;
+      white-space: normal;
+    }
+    & #moves .pips i {
+      width: 13px;
+      height: 13px;
+    }
+    & #hint {
+      left: calc(50% - (var(--safe-r) - var(--safe-l)) / 2 - 7px);
+      bottom: calc(var(--safe-b) + 2px);
+      max-width: calc(100vw - var(--safe-l) - var(--safe-r) - 254px);
+      padding: 1px 8px;
+      font-size: 12px;
+      line-height: 1.16;
+    }
+    & #target {
+      right: calc(var(--safe-r) + 6px);
+      width: 132px;
+      background: rgb(var(--dark));
+    }
+    & .news {
+      display: none;
+    }
+    & #banner {
+      top: 12%;
+      font-size: 24px;
+    }
+    & #banner.phase {
+      top: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & .pulse > div,
+    & .gauges .hp.spent {
+      animation: none;
+    }
+    & .gauges .hp.spent {
+      visibility: hidden;
+    }
+    & .face {
+      transition: none;
+    }
+    & .news p {
+      animation-timing-function: step-end;
+    }
+  }
+}
+@keyframes beat {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes news {
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

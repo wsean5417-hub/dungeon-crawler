@@ -1,0 +1,79 @@
+/* The glass of the helmet. Everything here is still, except for a slow glow when it is nearly broken. */
+.glass {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.glass > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.glass .shade {
+  background: radial-gradient(ellipse 74% 78% at 50% 48%, transparent 66%, rgb(2 18 20 / 0.5) 88%, rgb(2 18 20 / 0.92) 104%);
+}
+.glass .rim {
+  fill: rgb(2 14 16 / 0.9);
+}
+.glass :is(.line, .glow) {
+  fill: none;
+  stroke: #7ff0d8;
+  stroke-width: 1.5;
+  opacity: 0.42;
+}
+.glass .glow {
+  stroke-width: 9;
+  opacity: 0.07;
+}
+.glass .crack {
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+/* It breaks at once, and closes slowly. */
+.glass .crack.on {
+  opacity: 1;
+  transition-duration: 0.05s;
+}
+.glass :is(.heat, .steam) {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.glass .heat {
+  background: radial-gradient(ellipse 70% 74% at 50% 48%, transparent 60%, rgb(150 18 8 / 0.62) 88%, rgb(70 2 2 / 0.95) 106%);
+}
+.glass .steam {
+  background:
+    radial-gradient(ellipse 42% 20% at 50% 103%, rgb(222 240 240 / 0.5), transparent),
+    radial-gradient(ellipse 20% 34% at 0% 100%, rgb(222 240 240 / 0.42), transparent),
+    radial-gradient(ellipse 20% 34% at 100% 100%, rgb(222 240 240 / 0.42), transparent),
+    radial-gradient(ellipse 26% 13% at 88% 0%, rgb(222 240 240 / 0.34), transparent);
+}
+.glass:is([data-level='3'], [data-level='4']) .line {
+  stroke: #ff8a6c;
+}
+.glass[data-level='3'] .heat {
+  opacity: 0.55;
+}
+.glass[data-level='3'] .steam {
+  opacity: 0.4;
+}
+.glass[data-level='4'] .heat {
+  opacity: 1;
+  animation: heat 1.25s ease-in-out infinite alternate;
+}
+.glass[data-level='4'] .steam {
+  opacity: 1;
+}
+@keyframes heat {
+  to {
+    opacity: 0.72;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

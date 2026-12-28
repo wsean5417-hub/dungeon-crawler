@@ -21,6 +21,7 @@ npm run dev
 | `npm run playtest` | Plays the built game in Chromium on four screen shapes (needs Playwright) |
 | `npm run playtest:puzzles` | Solves a puzzle room of every kind on the same screens |
 | `npm run playtest:testing` | The same for the testing area, with the new weapons and look |
+| `npm run playtest:screen` | Points at every enemy and boss on eight screen shapes: nothing may move, be cut off or hide a tile |
 
 ## How it fits together
 
@@ -86,6 +87,7 @@ npm run dev
 - **The players' ship, still to build:** the passage they come out of at the start of each world becomes a ship or some other vessel, the one they travel from world to world in. The way out of the boss room leads back into it. Until then both are an ordinary passage.
 - **Eyes and attack range, for stage 5:** the user wants a new look for the eyes that show where you would be noticed, and for the attack range of players and enemies, in the way the movement range became an outline. The "Unaware" tag over enemies might become a closed eye, to say that they have not seen the player yet.
 - **Enemies notice when the blow lands.** They stay unaware, on screen too, until the first hit reaches them. Eyes behind a crate show through it faintly.
+- **Fight screen.** The inside of a helmet (`src/ui/visor.ts`, with the glass and its cracks by themselves in `src/ui/glass.ts`). The room fills the window, and the camera keeps clear of what lies over it by `--top`, `--right`, `--bottom` and `--left` in `visor.css`, which go by the shape of the window and never by any text. The old screen is behind "Fight screen" under "For testing". Once the user agrees, take out the switch, `#order`'s old chips in `main.ts`, and what only the old screen uses in `style.css`.
 - **Attack animations, for stage 5:** the user's picks (`animations/PICKS.md`) are made and in this branch, behind "New animations" under "For testing" (`src/render/moves/chosen.ts`), off at first. Enemy turns take about a third longer with them on. Once the user agrees, put what they accept in `CHOSEN` and take the switch out. See `animations/STATUS.md`.
 - **How fast upgrades come** (the user, 27 December): a long run felt a little light on XP, but as upgrades are kept it makes sense, and nobody should finish the game on their first run. Left as it is.
 - **Endless mode, for later:** once you have beaten every world you can choose endless. Enemies are then drawn at random from all of them, so any enemy can turn up in any world. With boss rush beside it, behind a second door, after a screen that says the game is won. Planned in `animations/NIGHT.md`.
