@@ -292,4 +292,10 @@ In this order, with helpers wherever a job stands on its own. Test link only.
    - Look at the worst cases as frame-by-frame sheets from the side, close to the legs, before and after.
    - Code: `gait`, `walk`, `early` and `steep` in `src/ship/mate.ts`, `footing` and `stairsAt` in `src/ship/plan.ts`. A step planned beforehand (last step on the floor, which foot goes first, one foot per tread) may work better than correcting the stride on the way.
 
+**Not tonight: once the user is happy with drawing and putting away (job 5), the same in battles.** The user: "if this is the new model with the weapons on the sides and pulled out whenever we choose, this should be whats done in the battles, weapons on the back or hip or thigh and pulled out when chosen as an attack. put that as a job for once we are happy with the animations for it all".
+   - In a fight every weapon hangs in its holder (back, thigh, belt) and comes out when that attack is chosen. Choosing another one puts the first away. So job 5 has to build it so that the fight can use it: in `src/render`, not only aboard the ship.
+   - It must never hold up the game: choosing stays instant, and drawing runs alongside it, quicker than aboard. Fire straight after choosing has to work too.
+   - To settle with the user then: whether the weapon stays out after the attack or goes back, what is in the hands while walking and on the enemies' turn (Ready shot and Parry need a weapon out), and whether it goes together with "New animations".
+   - Every attack animation starts from the weapon in the hand; check all of them again (`animations/probe.mjs`).
+
 **For stage 4:** every player gets a suit of a different colour ("note different colours of suit for the multiplayer mode").
