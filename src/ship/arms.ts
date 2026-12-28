@@ -109,7 +109,9 @@ export class Armoury {
   private readonly dark: MeshStandardMaterial;
   private kit: Kit = { melee: 'sword', gun: 'handgun', grenades: false };
   private owned: ReadonlySet<Piece> = new Set();
+  /** Which of all the things they were ever asked for they are at, or 0. */
   private busy = 0;
+  private turns = 0;
 
   constructor(private readonly solid: MeshStandardMaterial) {
     this.dark = solid.clone();
@@ -153,16 +155,12 @@ export class Armoury {
     return new Vector3(x + side * 0.46, DECKS.armoury + 1.18, z + 0.3);
   }
 
-  /** While somebody is there, the arms offer what they own and do not carry. */
+  /** The arms wait up there with empty claws, and everything that is not carried hangs on the wall. They fetch it when it is asked for. `on` is for somebody being there: then they look on from a little nearer. */
   offer(on: boolean): void {
     if (this.busy) return;
-    const spare = (['axe', 'dagger', 'sword', 'shotgun', 'handgun'] as const).filter((p) => this.owned.has(p) && p !== this.kit.melee && p !== this.kit.gun);
-    const melee = spare.find((p) => SLOTS[p][0]![1] > 0.8);
-    const gun = spare.find((p) => SLOTS[p][0]![1] < 0.8);
-    this.arms.forEach((a, i) => {
-      const what = on ? (i ? melee : gun) : undefined;
-      a.take(what ?? null);
-      a.goal.copy(on && what ? new Vector3(WALL.x + a.side * 1.0, DECKS.armoury + 1.42, WALL.z + 1.35) : a.home);
+    this.arms.forEach((a) => {
+      a.take(null);
+      a.goal.copy(on ? new Vector3(WALL.x + a.side * 1.0, DECKS.armoury + 1.42, WALL.z + 1.35) : a.home);
     });
     this.stock(this.kit, this.owned);
   }
@@ -170,7 +168,7 @@ export class Armoury {
   /** Brings it to the hand it goes in. `swap` is called as it arrives, and what was there goes back to the wall. */
   async bring(what: Piece, wait: (ms: number) => Promise<unknown>, takes: (side: 'R' | 'L') => void, swap: () => void): Promise<void> {
     if (what === 'grenade') return this.hang(wait, swap);
-    const mine = ++this.busy;
+    const mine = (this.busy = ++this.turns);
     const old = SLOTS[what][0]![1] > 0.8 ? this.kit.melee : this.kit.gun;
     // The gun is in the right hand.
     const side = what === 'handgun' || what === 'shotgun' ? -1 : 1;
@@ -226,7 +224,7 @@ export class Armoury {
   }
   /** Grenades: each arm fetches one, hangs it on that side of the belt, and gives it a pat. */
   private async hang(wait: (ms: number) => Promise<unknown>, swap: () => void): Promise<void> {
-    const mine = ++this.busy;
+    const mine = (this.busy = ++this.turns);
     const late = () => mine !== this.busy;
     const { x, z } = placeOf('weapons');
     const hip = (a: RobotArm, out = 0, up = 0) => a.goal.set(x + a.side * (0.27 + out), DECKS.armoury + 0.86 + up, z - 0.1);

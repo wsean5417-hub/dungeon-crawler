@@ -68,7 +68,7 @@ export class Ship {
   private readonly crew = new Map<string, Mate>();
   private readonly me: Mate;
   private readonly keeper = { all: new Object3D(), head: new Object3D(), left: new Object3D(), right: new Object3D(), nod: 0, look: 0 };
-  private readonly desk = { all: new Object3D(), hands: [] as Mesh[], thing: new Mesh<BufferGeometry, Material>(), what: '' as Work | '', shown: 0, flash: null as PointLight | null, lit: 0 };
+  private readonly desk = { all: new Object3D(), hands: [] as Mesh[], thing: new Mesh<BufferGeometry, Material>(), what: '' as Work | '', shown: 0, flash: null as PointLight | null, lit: 0, tops: [0.035, 0.035] as [number, number] };
   private shot: Scene_ = 'home';
   private readonly eye = new Vector3();
   private readonly target = new Vector3();
@@ -268,12 +268,16 @@ export class Ship {
       desk.shown = 0;
       const weapon = !(what in KIT_PARTS);
       desk.thing.geometry = weapon ? realWeapon(what as Piece) : kits(what as keyof typeof KIT_PARTS);
-      // On its side, except what stands by itself.
-      desk.thing.rotation.set(weapon && what !== 'grenade' ? -Math.PI / 2 : 0, 0, 0);
+      // On its side, except what stands by itself, and the blade of an axe away from you.
+      desk.thing.rotation.set(!weapon || what === 'grenade' ? 0 : what === 'axe' ? Math.PI / 2 : -Math.PI / 2, 0, 0);
       desk.thing.geometry.computeBoundingBox();
       const { min, max } = desk.thing.geometry.boundingBox!;
       desk.thing.userData.middle = weapon ? -(min.x + max.x) / 2 : 0;
       desk.thing.userData.size = weapon ? Math.min(1, 0.92 / (max.x - min.x)) : 1;
+      this.desk.thing.scale.setScalar(desk.thing.userData.size as number);
+      desk.thing.position.set((desk.thing.userData.middle as number) * (desk.thing.userData.size as number), 0.03, (desk.thing.userData.size as number) * (max.x - min.x) > 0.7 ? 0.09 : 0.02);
+      desk.thing.updateMatrix();
+      desk.tops = [0.21, -0.24].map((x) => Math.max(0.007, topOf(desk.thing, x)) + 0.03) as [number, number];
     }
     if (fitted) desk.lit = 1;
   }
@@ -389,18 +393,15 @@ export class Ship {
     desk.shown += dt;
     desk.lit = Math.max(0, desk.lit - dt * 0.8);
     const t = this.still ? 0 : this.clock;
-    const { middle = 0, size = 1 } = desk.thing.userData as { middle?: number; size?: number };
     const drop = Math.max(0, 1 - desk.shown * 4);
     const busy = desk.lit > 0 ? 1 : 0;
     // Every now and then one hand runs along it. Nothing leaves the bench.
     const k = this.still || busy ? 0 : Math.max(0, Math.sin(t * 0.55)) ** 4;
-    desk.thing.scale.setScalar(size);
-    desk.thing.position.set(middle * size, 0.03 + drop * 0.25, size * (desk.thing.geometry.boundingBox!.max.x - desk.thing.geometry.boundingBox!.min.x) > 0.7 ? 0.09 : 0.02);
-    desk.thing.rotation.z = 0;
+    desk.thing.position.y = 0.03 + drop * 0.25;
     const [right, left] = desk.hands as [Mesh, Mesh];
-    right.position.set(0.24 - busy * 0.08 - k * 0.09, 0.035 + Math.abs(Math.sin(t * 22)) * 0.02 * busy, 0.14);
+    right.position.set(0.24 - busy * 0.08 - k * 0.09, desk.tops[0] + drop * 0.12 + Math.abs(Math.sin(t * 22)) * 0.02 * busy, 0.14);
     right.rotation.set(0, 0.35 + Math.sin(t * 1.7) * 0.04 + busy * Math.sin(t * 22) * 0.15 + k * 0.25, 0);
-    left.position.set(-0.24, 0.035, 0.15);
+    left.position.set(-0.24, desk.tops[1] + drop * 0.12, 0.15);
     left.rotation.set(0, -0.35 + Math.sin(t * 1.3 + 1) * 0.04, 0);
     desk.flash!.intensity = busy ? (0.4 + 0.6 * Math.abs(Math.sin(t * 40))) * 5 * desk.lit : 0;
   }
@@ -449,3 +450,18 @@ const [goal, look, drift] = [new Vector3(), new Vector3(), new Vector3()];
 const dim = new Color(0x4a3a22);
 const made = new Map<string, BufferGeometry>();
 const kits = (what: keyof typeof KIT_PARTS): BufferGeometry => made.get(what) ?? made.set(what, forge(KIT_PARTS[what]())).get(what)!;
+/** How high something on the bench is where a hand rests at `x`, so that the hand lies on it and not in it. */
+function topOf(thing: Mesh<BufferGeometry, Material>, x: number): number {
+  const [at, order] = [thing.geometry.getAttribute('position'), thing.geometry.index];
+  const [a, b, c, v] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  let top = 0;
+  for (let i = 0; i < (order ?? at).count; i += 3) {
+    [a, b, c].forEach((p, k) => p.fromBufferAttribute(at, order ? order.getX(i + k) : i + k).applyMatrix4(thing.matrix));
+    // Barrels are long and have corners only at their ends, so all along their sides.
+    for (let j = 0; j <= 8; j++) for (let k = 0; k <= 8 - j; k++) {
+      v.set(0, 0, 0).addScaledVector(a, j / 8).addScaledVector(b, k / 8).addScaledVector(c, 1 - (j + k) / 8);
+      if (v.y > top && Math.abs(v.x - x) < 0.1 && v.z > 0.01 && v.z < 0.24) top = v.y;
+    }
+  }
+  return top;
+}
