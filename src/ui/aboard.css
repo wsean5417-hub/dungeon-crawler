@@ -102,6 +102,10 @@
   margin: 8px 0 0;
   color: #cdeef2;
   font-size: clamp(15px, 1.35vw, 19px);
+  transition: opacity 0.4s;
+}
+#ab-says.gone {
+  opacity: 0;
 }
 #ab-pulse {
   display: block;

@@ -4,6 +4,7 @@ import { UPGRADES, type UpgradeId } from '../engine/upgrades';
 import type { WorldId } from '../engine/worlds';
 import type { Piece } from '../ship/arms';
 import type { Ship, Work } from '../ship/ship';
+import { gossip } from './gossip';
 import { beatPath } from './pulse';
 import type { Shop } from './shop';
 import { GUN_NAMES, MELEE_NAMES } from './testing';
@@ -14,6 +15,7 @@ type Page = 'home' | 'armoury' | 'bench' | 'friends' | 'settings' | 'stats' | 'd
 /** What stands on the visor: all of it is worked out by the game. */
 export interface Greeting {
   kicker: string;
+  /** Empty for whatever is being said on the ship. */
   says: string;
   /** Straight from a room, in through the airlock. */
   returning: boolean;
@@ -50,6 +52,7 @@ export class Home {
   private going = false;
   private greeting: Greeting | null = null;
   private seen: Profile | null = null;
+  private talk?: ReturnType<typeof setTimeout>;
   open = false;
 
   constructor(
@@ -88,7 +91,7 @@ export class Home {
     const { profile: p } = greeting;
     $('ab-kicker').textContent = greeting.kicker;
     $('ab-kicker').hidden = !greeting.kicker;
-    $('ab-says').textContent = greeting.says;
+    this.say(greeting.says || (greeting.going ? '' : gossip()));
     $('ab-run').textContent = greeting.run;
     $('ab-end').hidden = !greeting.going;
     $('ab-stats').hidden = !p.tally;
@@ -116,8 +119,22 @@ export class Home {
     this.seen = p;
     this.ship.equip(kitFor(p), piecesOf(p));
   }
+  /** Puts a line under the pulse. With no run to talk about, another comes along every now and then. */
+  private say(line: string): void {
+    clearTimeout(this.talk);
+    $('ab-says').textContent = line;
+    $('ab-says').classList.remove('gone');
+    if (this.greeting?.going) return;
+    this.talk = setTimeout(() => {
+      // Not while something else is open or nobody is looking: it would be wasted.
+      if (this.page !== 'home' || document.hidden) return this.say(line);
+      $('ab-says').classList.add('gone');
+      this.talk = setTimeout(() => this.say(gossip()), 450);
+    }, 11000);
+  }
   hide(): void {
     this.open = false;
+    clearTimeout(this.talk);
     this.going = false;
     this.page = 'home';
     $('aboard').hidden = true;

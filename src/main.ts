@@ -597,7 +597,7 @@ function showMenu() {
   if (now?.extra) showPanel('Welcome back', `${now.extra.mode === 'pick' ? 'You won. Two doors are waiting, just for fun' : `${now.extra.mode === 'rush' ? `Boss rush, ${count(now.extra.done, 'boss', 'bosses')} beaten` : `Endless, ${count(now.extra.done, 'room', 'rooms')} cleared`}, with ${count(now.lives, 'life', 'lives')} left`}.`, 'menu');
   else if (now) showPanel('Welcome back', `${WORLDS[now.world ?? 'station'].name}, ${now.room < ROOMS ? `room ${now.room + 1} of ${ROOMS}` : 'the boss'}, with ${count(now.lives, 'life', 'lives')} left.`, 'menu');
   else if (!saved.profile.earned) showPanel('Clear the ship', home ? 'Somebody has to go down there. Six rooms and a boss, three lives.' : 'Six rooms and a boss, three lives, and no two runs the same. You get two actions a turn. Tap a lit tile to move, or an enemy to attack it. The rest you learn on the way.', 'menu');
-  else showPanel('Clear the ship', `Every run starts on the space station. You have ${xp} XP to spend.`, 'menu');
+  else showPanel('Clear the ship', home ? '' : `Every run starts on the space station. You have ${xp} XP to spend.`, 'menu');
 }
 
 /** After a boss, with the shop open before the next world. */
