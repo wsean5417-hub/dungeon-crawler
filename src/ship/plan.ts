@@ -140,7 +140,7 @@ export const PLACES = {
   // Only for passing the time.
   sofa: seat(at(-7.75, -1.42, SOUTH, 'couch'), -7.75, -1.78, 0.38),
   couch: at(-6.85, -0.6, null, 'tail', 'sofa', 'aisle3'),
-  crate: seat(at(1.45, 1.26, NORTH, 'hall'), 1.45, 1.7, 0.64),
+  crate: seat(at(1.45, 1.22, NORTH, 'hall'), 1.45, 1.7, 0.64),
   window: at(4.75, 1.66, SOUTH, 'aft'),
   spar: at(-0.6, 0.7, -1.2, 'floor', 'hall'),
   admire: at(-1.35, -0.55, 2.1, 'floor'),
@@ -178,6 +178,8 @@ export function behind(x: number, z: number, yaw: number): boolean {
     return Math.abs(pz) < 2.25 && px > -8.75 && px < 8.4 && !TALL.some(([mx, mz, w, d]) => Math.abs(px - mx) < w && Math.abs(pz - mz) < d);
   }));
 }
+/** Whether they are past the bar and the workbench, which the end of an axe would hit on its way round. */
+export const past = (x: number, z: number): boolean => (['bar', 'bench'] as const).every((id) => { const [mx, mz, w, d] = FURNITURE[id]!; return Math.hypot(Math.max(0, Math.abs(x - mx) - w), Math.max(0, Math.abs(z - mz) - d)) > 0.95; });
 /** Whether somebody can go straight from one to the other without brushing against anything. Stairs are for walking up the middle of. */
 export function direct(a: Spot, b: Spot): boolean {
   const long = far(a, b);

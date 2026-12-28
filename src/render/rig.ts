@@ -669,6 +669,10 @@ export function lead(n: Numbers, s: Side, to: Matrix4, elbow: Vector3, k: number
   was.lerp(elbow, k).toArray(n, e);
   n[e + 3] = Math.max(n[e + 3]!, k);
 }
+/** Moves a hand that far from where it is. */
+export function nudge(n: Numbers, s: Side, by: P3): void {
+  for (const [c, v] of by.entries()) n[AT[s] + c]! += v;
+}
 /** Adds this to how the trunk and the head are, and takes the hands along. */
 export function sway(sk: Skeleton, n: Numbers, by: Partial<Record<'twist' | 'lean' | 'side' | 'nod' | 'look' | 'tilt' | 'low', number>>): Numbers {
   const s: Stance = { hip: [n[AT.hip]!, n[AT.hip + 1]! - (by.low ?? 0), n[AT.hip + 2]!] };
