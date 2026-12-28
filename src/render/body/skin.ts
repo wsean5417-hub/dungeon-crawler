@@ -21,6 +21,12 @@ if (vSurface.z == 0.) {
   vec3 w = abs(normalize(vRest));
   // Laid out along the two directions the surface runs in.
   vec2 flatly = w.x > w.y && w.x > w.z ? vSpot.zy : w.y > w.z ? vSpot.xz : vSpot.xy;
+  if (kind == ${KIND.camo}.) {
+    // Printed in patches of a darker and a paler tone, washed out by now.
+    float blot = noise3(vSpot * vec3(15., 21., 15.) + 5.) * .7 + noise3(vSpot * vec3(37., 45., 37.)) * .3;
+    diffuseColor.rgb *= mix(1., .6, smoothstep(.54, .57, blot)) * mix(1., 1.35, smoothstep(.41, .38, blot));
+    kind = ${KIND.cloth}.;
+  }
   float speck = noise3(vSpot * 58.) * .62 + noise3(vSpot * 131. + 9.) * .38;
   if (painted) {
     float much = edge * .41 + dirt * .4 + speck * .62 - 1.;

@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [out, ask, quality = '85'] = process.argv.slice(2);
-const server = await createServer({ server: { port: 4311, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { entries: ['lab/models.html'] } });
+const server = await createServer({ server: { port: Number(process.env.PORT ?? 4311), host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { entries: ['lab/models.html'] } });
 await server.listen();
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });

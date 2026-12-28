@@ -76,7 +76,7 @@ const forearms: Move = async (a) => {
   await act(a.view, a.u, [{ at: 0, ...s }, { at: 1, ...s, go: f * 0.08, hip: [-0.07, -0.2, 0], lean: 0.14 }, { at: 3, ...s, go: f * 0.06 }, { at: 6, rest: true }]);
 };
 const KNEELS: Stance = { hip: [-0.06, -0.33, 0.02], lean: 0.34, twist: 0.15, nod: 0.5, footL: [0.18, 0, 0], footR: [-0.3, 0.02, 0.05, 1.1], R: { p: [0.2, 0.52, 0.24], way: [0.7, -0.6, 0.2], free: true }, L: { p: [0.3, 0.72, -0.2], way: [0.55, -0.75, -0.1], free: true } };
-const oneKnee = dazed(
+const kneel = (KNEELS: Stance) => dazed(
   [{ at: 2, ...KNEELS, ease: 'in' }, { at: 4, ...KNEELS, side: 0.08, tilt: 0.2 }],
   [
     { at: 5, side: -0.05, tilt: -0.18, lean: 0.38, nod: 0.55, ease: 'soft' },
@@ -87,6 +87,9 @@ const oneKnee = dazed(
   [{ at: 2, ...KNEELS, look: 0, nod: 0.1, lean: 0.2 }, { at: 6, rest: true }],
   (a) => thud(a, 0.2, 0),
 );
+const [anyone, rifleman] = [kneel(KNEELS), kneel({ ...KNEELS, R: { p: [0.3, 0.56, 0.27], way: [0.8, -0.5, -0.25], free: true } })];
+/** Whoever holds a long gun keeps the end of it out of his belly. */
+const oneKnee: Move = (a) => (a.u.kind === 'trooper' ? rifleman : anyone)(a);
 const LIMP: Stance = { nod: 0.5, tilt: 0.3, R: { way: [0.5, -0.8, 0.3] }, L: { way: [0.5, -0.8, -0.3] } };
 /** To his knees, and over on his side. What he held drops out of his hands before he lands on it. */
 const kneesFirst: Move = async (a) => {
@@ -141,11 +144,11 @@ const offFeet: Move = async (a) => {
   await act(a.view, a.u, [
     { at: 0, hip: [f * 0.08, -0.02, r * 0.08], lean: f * 0.4, side: r * 0.4, nod: 0.4 },
     { at: 2, ...star(0.6), go: f * 0.12, aside: r * 0.12, up: 0.3, hip: [0, 0, 0], lean: 0, side: 0, twist: 0, nod: 0.3, fall: lie(0.5), ease: 'out' },
-    { at: 4, ...star(1), go: f * 0.1, aside: r * 0.1, up: 0.17, fall: lie(1), nod: -0.1, ease: 'in' },
+    { at: 4, ...star(1), go: f * 0.1, aside: r * 0.1, up: 0.13, fall: lie(1), nod: -0.1, ease: 'in' },
     // All of him bounces once, arms and legs last.
     { at: 5, ...star(0.92), up: 0.25, fall: lie(0.97) },
-    { at: 6, ...star(1), up: 0.16, fall: lie(1), tilt: 0.25, ease: 'in' },
-    { at: 7, up: 0.18 }, { at: 8, up: 0.16 },
+    { at: 6, ...star(1), up: 0.12, fall: lie(1), tilt: 0.25, ease: 'in' },
+    { at: 7, up: 0.14 }, { at: 8, up: 0.12 },
     { at: 10 },
   ], { keep: true, lies: true, on: { 4: () => thud(a, 0.9, 0.7), 6: () => thud(a, 0.3, 0) } });
 };

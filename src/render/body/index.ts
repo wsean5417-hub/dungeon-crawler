@@ -1,11 +1,13 @@
 /** The player's new model. Importing this puts it in place of the old one everywhere, unless the old one is chosen: see `chosen.ts`. */
-import { type BufferGeometry, Color } from 'three';
+import { BufferAttribute, BufferGeometry, Color } from 'three';
 import type { GunKind, MeleeKind } from '../../engine/types';
 import type { Build } from '../pose';
 import { armsOf, newer } from '../real';
+import type { Steps } from '../steps';
 import { body } from './chosen';
-import { build, type Piece, RUST } from './kit';
+import { build, building, type Piece, RUST } from './kit';
 import { knucklesOf, suit } from './suit';
+import { DRESSES, type Duty, jointsOf as jointsOfTrooper, trooper } from './trooper';
 import { WEAPONS } from './weapons';
 import { grain, V } from './mesh';
 import { bind, rig, type Skeleton } from '../rig';
@@ -47,9 +49,30 @@ export const playerWeapon = (kind: MeleeKind | GunKind | 'grenade', detail: Deta
   return build(WEAPONS[kind](FINE[detail]));
 });
 
+/** A trooper, one of `DRESSES` for each nature. A little at a time, so that it can be made while somebody plays. */
+export function* trooperSteps(duty: Duty, which = 0, detail: Detail = 'room'): Steps<BufferGeometry> {
+  const key = `${duty} ${which % DRESSES} ${detail}`;
+  const known = cache.get(key);
+  if (known) return known;
+  const parts = yield* trooper(duty, which, FINE[detail]);
+  yield;
+  const g = yield* building(parts);
+  if (rig.on) {
+    const nobody = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
+    bind([[nobody, null]], 'person', 1);
+    g.userData.skeleton = jointsOfTrooper(duty, g, nobody.userData.skeleton as Skeleton);
+  }
+  cache.set(key, g);
+  return g;
+}
+
 /** How the player moves and what their surface is made of. Goes with whichever model is chosen. */
 export const PLAYER_BUILD: Build = body() === 'new' ? 'hero' : 'person';
 if (body() === 'new') Object.assign(newer, { unit: playerModel, weapon: playerWeapon });
+/** The same for troopers. */
+export const TROOPER_BUILD: Build = body('trooper') === 'new' ? 'hero' : 'person';
+// Two of a kind are never one after the other in a room, so that two next to each other in the list count as one.
+if (body('trooper') === 'new') newer.trooper = (duty, number) => trooperSteps(duty, number >> 1);
 
 /** What `Pose.team` has to be for a suit of this colour. */
 export const paintOf = (color: string | number): Color => {

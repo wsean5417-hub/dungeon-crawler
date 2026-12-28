@@ -265,6 +265,19 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
       })),
     ),
     group(
+      'Trooper model',
+      row(...([['new', 'New'], ['old', 'Old']] as [Body, string][]).map(([which, text]) => {
+        const b = button(text, () => {
+          if (which === body('trooper')) return;
+          if (wear(which, 'trooper')) location.reload();
+          else b.textContent = 'This browser keeps nothing';
+        });
+        b.id = `troopers-${which}`;
+        b.setAttribute('aria-pressed', String(which === body('trooper')));
+        return b;
+      })),
+    ),
+    group(
       'Weapons',
       choice('melee', Object.entries(MELEE_NAMES) as [MeleeKind, string][], setup.melee, (v) => (setup.melee = v), 'kit'),
       note(ABOUT[setup.melee]),

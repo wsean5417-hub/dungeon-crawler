@@ -35,17 +35,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID_H, GRID_W, PASSAGE } from '../engine/balance';
 import { litOf, trace } from '../engine/puzzle';
 import { doorsOpen } from '../engine/fight';
-import type { Barrel, Crate, Enemy, EnemyKind, FightState, FloorKind, FloorTile, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
+import type { Barrel, Crate, Enemy, EnemyKind, FightState, FloorKind, FloorTile, Nature, Pickup, Player, Puzzle, Stance, Vec, Weapon } from '../engine/types';
+import { NATURES } from '../engine/scenarios';
 import type { Moves } from './moves/types';
 import { faceOf } from './faces';
 import { Outline } from './outline';
-import { PLAYER_BUILD } from './body';
+import { PLAYER_BUILD, TROOPER_BUILD } from './body';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId, WORLDS } from '../engine/worlds';
 import { followChain, heldBy, loseChain } from './haul';
 import { buildOf, bulkOf, FOE_KINDS, foeSteps, lookOf, looksOf, realFoe, realMound, realShield } from './foes';
 import type { Steps } from './steps';
-import { type Prop, realUnit, realWeapon, sizeAbove, unitSteps } from './real';
+import { type Prop, foeUnit, realUnit, realWeapon, sizeAbove, unitSteps } from './real';
 import { type Exhibit, StageSet } from './set';
 import { coverIn, coverSteps, HALL, LEFT, type Look, propOf, RIGHT, type Style } from './theme';
 import { complete, jobOf } from './works';
@@ -981,6 +982,7 @@ void main() {
   private foreseeing = 0;
   private *building(rooms: (() => { state: FightState; look: Look } | null)[]): Steps {
     const later: [string, number][] = [];
+    const called: Nature[] = [];
     // Whatever is in every room but not shown in this one, such as what lights up in a puzzle.
     void this.prepare();
     for (const room of rooms) {
@@ -990,10 +992,11 @@ void main() {
       const { state, look } = next;
       yield;
       for (const e of state.enemies) {
-        if (!FOE_KINDS.includes(e.kind)) yield* unitSteps(e.nature);
+        if (!FOE_KINDS.includes(e.kind)) yield* unitSteps(e.nature, e.number);
         else yield* this.meet(e.kind, lookOf(e));
         // Some look different later on, and bosses call others.
         if (['warden', 'captain', 'armour', 'mummy', 'statue', 'miner'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
+        if (isBoss(e.kind) && WORLDS[look.world].kinds.includes('trooper')) called.push(...NATURES.trooper);
         if (isBoss(e.kind)) for (const kind of WORLDS[look.world].kinds) if (FOE_KINDS.includes(kind)) for (let i = 0; i < looksOf(kind); i++) later.push([kind, i]);
       }
       const cover = coverIn(look);
@@ -1004,6 +1007,7 @@ void main() {
       yield* this.set.foresee(this.renderer, look, state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1), state.entry, jobOf(state.puzzle, state.puzzle?.start.crates ?? [], state.floor));
     }
     for (const [kind, variant] of later) yield* this.meet(kind, variant);
+    for (const nature of called) for (let i = 0; i < 6; i += 2) yield* unitSteps(nature, i);
   }
   /** Gets somebody ready who is not here yet: the model, what draws it, and the picture beside its name. */
   private *meet(kind: string, variant: number): Steps {
@@ -1032,9 +1036,9 @@ void main() {
   private add(u: Player | Enemy): void {
     const own = FOE_KINDS.includes(u.kind);
     const variant = u.kind === 'player' ? 0 : lookOf(u);
-    const old = u.kind === 'crawler' || u.kind === 'brute' ? u.kind : 'person';
+    const old = u.kind === 'crawler' || u.kind === 'brute' ? u.kind : TROOPER_BUILD;
     // Those without a model yet are never put in a room.
-    const geometry = own ? realFoe(u.kind, variant) : u.kind === 'player' ? realUnit('player', u.melee, u.gun) : realUnit(u.nature);
+    const geometry = own ? realFoe(u.kind, variant) : u.kind === 'player' ? realUnit('player', u.melee, u.gun) : foeUnit(u.nature, u.number);
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     const height = geometry.boundingBox!.max.y;
     const pose = this.poseFor(own ? buildOf(u.kind, variant) : u.kind === 'player' ? PLAYER_BUILD : old);
@@ -1116,10 +1120,10 @@ void main() {
       u.shape = shape;
       this.spare.push(u.pose);
       const { color } = u.material;
-      const pose = this.poseFor(e.burrowed ? 'statue' : FOE_KINDS.includes(e.kind) ? buildOf(e.kind, lookOf(e)) : e.kind === 'crawler' || e.kind === 'brute' ? e.kind : 'person');
+      const pose = this.poseFor(e.burrowed ? 'statue' : FOE_KINDS.includes(e.kind) ? buildOf(e.kind, lookOf(e)) : e.kind === 'crawler' || e.kind === 'brute' ? e.kind : TROOPER_BUILD);
       pose.reset();
       pose.material.color.copy(color);
-      u.model.geometry = e.burrowed ? realMound() : FOE_KINDS.includes(e.kind) ? realFoe(e.kind, lookOf(e)) : realUnit(e.nature);
+      u.model.geometry = e.burrowed ? realMound() : FOE_KINDS.includes(e.kind) ? realFoe(e.kind, lookOf(e)) : foeUnit(e.nature, e.number);
       Object.assign(u, { pose, material: (u.model.material = pose.material) });
       if (pose.depth) u.model.customDepthMaterial = pose.depth;
       this.renderer.shadowMap.needsUpdate = true;

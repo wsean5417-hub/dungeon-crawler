@@ -43,7 +43,7 @@ export const GROUPS: Group[] = [
     id: 'trooper', name: 'Trooper', entries: [
       entry('trooper-aimed', 'Rifle shot', 'He stands still and shoots.', 'trooper 0/gun', 'Heavy rifle. Side on, and the shot shoves him back a step', trooper.heavy),
       entry('trooper-hip', 'Shot from the hip', 'You hit him in the open, so he comes round your cover and fires on the way.', 'trooper 0/hip', 'Three wild shots. The first two hit the floor by your feet', trooper.spray),
-      entry('trooper-hunter', 'The orange trooper shoots', 'He has a short gun and comes closer than the other one.', 'trooper 1/gun', 'Two quick shots. You jerk at both, the damage shows at the end', trooper.twice),
+      entry('trooper-hunter', 'The trooper with the short gun shoots', 'He comes closer than the other one.', 'trooper 1/gun', 'Two quick shots. You jerk at both, the damage shows at the end', trooper.twice),
       entry('trooper-walk', 'Carrying the gun', 'He walks, then brings the gun up when he stops.', 'trooper 0/walk', 'Muzzle down, then up to the shoulder', trooper.lowReady),
     ],
   },

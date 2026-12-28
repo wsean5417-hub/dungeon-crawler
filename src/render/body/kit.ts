@@ -1,9 +1,10 @@
 /** Puts shapes together into one model, with what each point is made of, how worn its edge is and how much dirt sits in the corner it is in. */
 import { BufferAttribute, BufferGeometry, Color, type Matrix4, type Vector3 } from 'three';
+import { atOnce, type Steps } from '../steps';
 import { clamp, type Shape, V } from './mesh';
 
 /** What a surface is made of, for `skin.ts`. */
-export const KIND = { plain: 0, paint: 1, cloth: 2, rubber: 3, glass: 4, metal: 5, wood: 6, suit: 7 } as const;
+export const KIND = { plain: 0, paint: 1, cloth: 2, rubber: 3, glass: 4, metal: 5, wood: 6, suit: 7, camo: 8 } as const;
 export interface Look { color: string; rough: number; metal: number; glow?: number; bump?: number; kind: number }
 /** `suit` is the paint that differs between players. Its colour here is the first player's. */
 export const RUST: Look = { color: '#8c4524', rough: 0.46, metal: 0.3, bump: 0.18, kind: KIND.suit };
@@ -22,24 +23,29 @@ export const lit = (color: string, much = 3): Look => ({ color, rough: 0.4, meta
 export const but = (look: Look, more: Partial<Look>): Look => ({ ...look, ...more });
 
 export type Bound = [a: number, b: number, much: number];
-export type Where = Bound | ((v: Vector3) => Bound);
+/** `i` says which of its points it is. */
+export type Where = Bound | ((v: Vector3, i: number) => Bound);
 export interface Piece {
   shape: Shape;
   look: Look;
   /** Which bones it goes along with. */
   bone?: Where;
   /** Solid things go along with this point when a body breathes and walks: see `pose.ts`. */
-  about?: Vector3;
+  about?: Vector3 | ((v: Vector3, i: number) => Vector3);
 }
-export const piece = (shape: Shape, look: Look, bone?: Where, about?: Vector3): Piece => ({ shape, look, ...(bone && { bone }), ...(about && { about }) });
+export const piece = (shape: Shape, look: Look, bone?: Where, about?: Piece['about']): Piece => ({ shape, look, ...(bone && { bone }), ...(about && { about }) });
 export const moved = (parts: Piece[], how: Matrix4): Piece[] => parts.map((p) => ({ ...p, shape: p.shape.move(how) }));
 
 /** How much of the sky each point sees within a short distance: 1 is all of it. */
-function open(parts: Piece[], far = 0.075, cell = 0.0125): Float32Array[] {
+function* open(parts: Piece[], far = 0.075, cell = 0.0125): Steps<Float32Array[]> {
   const seen = new Set<number>();
   const key = (x: number, y: number, z: number) => (Math.floor(x / cell) + 512) * 1048576 + (Math.floor(y / cell) + 512) * 1024 + Math.floor(z / cell) + 512;
   const [a, b, c, p, n, u, w, d] = Array.from({ length: 8 }, () => V(0, 0, 0)) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
+  let work = 0;
+  /** Puts it down after every so many points. */
+  const pause = (much: number) => (work += much) > 700 && ((work = 0), true);
   for (const { shape: s } of parts) for (let t = 0; t < s.i.length; t += 3) {
+    if (pause(1)) yield;
     s.at(s.i[t]!, a); s.at(s.i[t + 1]!, b); s.at(s.i[t + 2]!, c);
     const m = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / cell));
     for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) {
@@ -51,9 +57,11 @@ function open(parts: Piece[], far = 0.075, cell = 0.0125): Float32Array[] {
   // Straight up, and two rings of rays that lean out.
   const rays: [number, number, number][] = [[1, 0, 0], ...[0, 1, 2, 3].map((k): [number, number, number] => [0.8, 0.6 * Math.cos((k * Math.PI) / 2), 0.6 * Math.sin((k * Math.PI) / 2)]), ...[0, 1, 2, 3, 4].map((k): [number, number, number] => [0.42, 0.9 * Math.cos(k * 1.2566 + 0.5), 0.9 * Math.sin(k * 1.2566 + 0.5)])];
   const whole = rays.reduce((t, r) => t + r[0], 0);
-  return parts.map(({ shape: s }) => {
+  const all: Float32Array[] = [];
+  for (const { shape: s } of parts) {
     const out = new Float32Array(s.count);
     for (let i = 0; i < s.count; i++) {
+      if (pause(2)) yield;
       s.at(i, p);
       n.fromArray(s.n, i * 3);
       u.set(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).addScaledVector(n, -(Math.abs(n.y) > 0.9 ? n.x : n.y)).normalize();
@@ -67,8 +75,9 @@ function open(parts: Piece[], far = 0.075, cell = 0.0125): Float32Array[] {
       }
       out[i] = sky / whole;
     }
-    return out;
-  });
+    all.push(out);
+  }
+  return all;
 }
 
 const soft = (v: Vector3): [number, number, number] => {
@@ -77,8 +86,10 @@ const soft = (v: Vector3): [number, number, number] => {
   return [v.x, v.y, own];
 };
 /** Joins everything into one model that costs one draw call. */
-export function build(parts: Piece[]): BufferGeometry {
-  const sky = open(parts);
+export const build = (parts: Piece[]): BufferGeometry => atOnce(building(parts));
+export function* building(parts: Piece[]): Steps<BufferGeometry> {
+  const sky = yield* open(parts);
+  yield;
   const n = parts.reduce((t, p) => t + p.shape.count, 0);
   const [position, normal, about, bone] = [3, 3, 3, 3].map((k) => new Float32Array(n * k)) as [Float32Array, Float32Array, Float32Array, Float32Array];
   const color = new Float32Array(n * 3);
@@ -87,7 +98,12 @@ export function build(parts: Piece[]): BufferGeometry {
   const index = new (n > 65535 ? Uint32Array : Uint16Array)(parts.reduce((t, p) => t + p.shape.i.length, 0));
   const [paint, v] = [new Color(), V(0, 0, 0)];
   let [at, to] = [0, 0];
-  parts.forEach(({ shape: s, look, bone: where, about: middle }, k) => {
+  let since = 0;
+  for (const [k, { shape: s, look, bone: where, about: middle }] of parts.entries()) {
+    if ((since += s.count) > 1500) {
+      since = 0;
+      yield;
+    }
     paint.set(look.color);
     position.set(s.p, at * 3);
     normal.set(s.n, at * 3);
@@ -100,10 +116,10 @@ export function build(parts: Piece[]): BufferGeometry {
       color.set([paint.r * shade, paint.g * shade, paint.b * shade], at * 3);
       surface.set([look.rough, look.metal, look.glow ?? 0, look.bump ?? 0], at * 4);
       detail.set([look.kind * 16, Math.round(clamp(s.e[i]!) * 255), Math.round((1 - open) * 255), 0], at * 4);
-      about.set(middle ? middle.toArray() : soft(v), at * 3);
-      if (where) bone.set(typeof where === 'function' ? where(v) : where, at * 3);
+      about.set(typeof middle === 'function' ? middle(v, i).toArray() : middle ? middle.toArray() : soft(v), at * 3);
+      if (where) bone.set(typeof where === 'function' ? where(v, i) : where, at * 3);
     }
-  });
+  }
   const g = new BufferGeometry();
   const put = (name: string, a: BufferAttribute) => g.setAttribute(name, a);
   put('position', new BufferAttribute(position, 3));
