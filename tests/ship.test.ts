@@ -129,7 +129,7 @@ it('takes weapons off the back once on the way to a seat or the armoury, and put
   const kit = { melee: 'axe', gun: 'shotgun', grenades: true } as Kit;
   for (const [errand, place] of [['waiting', 'sofa'], ['waiting', 'crate'], ['armoury', 'weapons']] as const) for (const from of ['floor', 'middle', 'window', 'bar'] as PlaceId[]) for (const speed of [1.25, 2.6]) {
     const m = new Mate(kit, new MeshBasicMaterial(), new BufferGeometry(), () => 0.5, false);
-    const inside = m as unknown as { place: PlaceId; path: { x: number; z: number }[]; speed: number; load: string; arrive(): void; waits: number };
+    const inside = m as unknown as { place: PlaceId; path: { x: number; z: number }[]; speed: number; arrive(): void; waits: number };
     inside.place = from;
     inside.arrive();
     inside.waits = 99;
@@ -137,18 +137,18 @@ it('takes weapons off the back once on the way to a seat or the armoury, and put
     inside.place = place;
     inside.path = wayTo(placeOf(from), place);
     inside.speed = speed;
-    const loads = [inside.load];
+    const loads: string[] = [m.gear.where.R];
     const live = (seconds: number) => {
       for (let t = 0; t < seconds; t += 0.05) {
         m.tick(0.05, []);
-        if (inside.load !== loads.at(-1)) loads.push(inside.load);
+        if (m.gear.where.R !== loads.at(-1)) loads.push(m.gear.where.R);
       }
     };
     live(25);
-    expect(loads, `${from} to ${place}`).toEqual(errand === 'armoury' ? ['slung', 'held'] : ['slung', 'held', 'laid']);
-    loads.splice(0, 9, inside.load);
-    void m.send('door', new Set());
-    live(8);
-    expect(loads, `away from ${place}`).toEqual(errand === 'armoury' ? ['held', 'slung'] : ['laid', 'held', 'slung']);
+    expect(loads, `${from} to ${place}`).toEqual(errand === 'armoury' ? ['slung', 'held'] : ['slung', 'held', 'aside']);
+    loads.splice(0, 9, m.gear.where.R);
+    void m.send('waiting', { has: (p: PlaceId) => p !== 'window' } as unknown as ReadonlySet<PlaceId>);
+    live(20);
+    expect(loads, `away from ${place}`).toEqual(errand === 'armoury' ? ['held', 'slung'] : ['aside', 'held', 'slung']);
   }
 });

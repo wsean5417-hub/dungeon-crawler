@@ -1,8 +1,8 @@
 /** What the ship is made of: every piece of it as parts, which `ship.ts` makes into a few large shapes. Sizes are in tiles. */
 import { type BufferGeometry, CylinderGeometry, ExtrudeGeometry, Matrix4, Shape, TorusGeometry, Vector2 } from 'three';
-import { at, ball, EDGE, forge, glow, GUNMETAL, LEATHER, limb, move, type Part, plain, PROPS, RUBBER, slab, STEEL, type Stuff, taper, V } from '../render/real';
+import { at, ball, EDGE, glow, GUNMETAL, LEATHER, limb, move, type Part, plain, PROPS, RUBBER, slab, STEEL, type Stuff, taper, V } from '../render/real';
 import { THEMES } from '../render/theme';
-import { DECKS, RAILS, type Stairs, STAIRS } from './plan';
+import { DECKS, RACK, RAILS, type Stairs, STAIRS } from './plan';
 
 const PANEL: Stuff = ['#59646a', 0.5, 0.65, 0, 0.7];
 const DARK: Stuff = ['#1d2326', 0.6, 0.6, 0, 0.5];
@@ -121,6 +121,14 @@ const bed = (): Part[] => [
   [slab(1.7, 0.12, 0.72, 0, 0.24, 0, 0.03), EDGE], [slab(1.6, 0.14, 0.64, 0, 0.35, 0, 0.06), ['#2f4a52', 0.9, 0, 0, 0.9]], [slab(0.62, 0.03, 0.67, 0.44, 0.415, 0, 0.012), CLOTH],
   [slab(0.32, 0.11, 0.48, -0.6, 0.45, 0, 0.05), ['#b9b4a4', 0.9, 0, 0, 0.5]], ...[-0.8, 0.8].flatMap((a) => [-0.3, 0.3].map((b): Part => [slab(0.07, 0.24, 0.07, a, 0.12, b, 0.01), EDGE])),
   [slab(0.06, 0.5, 0.7, -0.86, 0.42, 0, 0.02), PANEL], [slab(0.06, 0.34, 0.7, 0.86, 0.34, 0, 0.02), PANEL], [plain(0.02, 0.03, 0.4, -0.825, 0.62, 0), glow('#ffd9a0', 3)],
+];
+/** For everything that whoever goes to bed takes off: a shelf with a stop in front, a bar with a notch on either side, and a hook. Seen from -z. */
+const rack = (): Part[] => [
+  ...[-1, 1].flatMap((s): Part[] => [[slab(0.05, 1.3, 0.05, s * 0.28, 0.65, 0.05, 0.01), EDGE], [slab(0.06, 0.05, 0.22, s * 0.28, 0.025, 0.03, 0.01), DARK]]),
+  [slab(0.56, 0.03, 0.15, 0, RACK.shelf - 0.015, 0, 0.008), WOOD], [slab(0.56, 0.035, 0.015, 0, RACK.shelf + 0.012, -0.07, 0.005), EDGE], [slab(0.56, 0.05, 0.03, 0, 1.24, 0.06, 0.01), EDGE],
+  // Two fingers for each, round whatever stands there.
+  ...[-1, 1].flatMap((s) => [-1, 1].map((k): Part => [slab(0.014, 0.03, 0.1, s * RACK.aside + k * 0.05, 1.24, 0.005, 0.005), LEATHER])),
+  [taper(V(0, 1.235, 0.05), V(0, 1.2, -0.085), 0.011, 0.011, 8), STEEL], [taper(V(0, 1.2, -0.085), V(0, 1.235, -0.1), 0.011, 0.009, 8), STEEL],
 ];
 const lockers = (n: number): Part[] => Array.from({ length: n }, (_, i): Part[] => {
   const x = (i - (n - 1) / 2) * 0.6;
@@ -310,7 +318,7 @@ export function shipShape(): Part[] {
     ...windows(4, -2.5, 8.6, -1.5, C), ...windows(8.6, -1.5, 9.6, 0, C), ...windows(9.6, 0, 8.6, 1.5, C), ...ledge(4, 2.5, 8.6, 1.5, C, 0.2),
     ...STAIRS.flatMap(stairs), ...RAILS.flatMap((r) => rail(...r)),
     // The lounge.
-    ...put(airlock(), -8.95, L, 0.4), ...put(sofa(1.7), -7.75, L, -2.0), ...put(table(), -8.2, L, -0.95), ...put(bed(), -7.75, L, 2.02, Math.PI), ...put(lockers(2), -6.15, L, 2.1, Math.PI),
+    ...put(airlock(), -8.95, L, 0.4), ...put(sofa(1.7), -7.75, L, -2.0), ...put(table(), -8.2, L, -0.95), ...put(bed(), -7.75, L, 2.02, Math.PI), ...put(lockers(2), -5.5, L, 2.1, Math.PI), ...put(rack(), -6.55, L, 1.94),
     ...put([[slab(2.6, 0.02, 1.7, 0, 0.018, 0, 0.005), ['#4b2f2a', 0.98, 0, 0, 1]], [slab(2.3, 0.02, 1.4, 0, 0.022, 0, 0.005), ['#6b4a35', 0.98, 0, 0, 1]]], -7.4, L, -0.85),
     ...put(bar(), -5.25, L, -1.35), ...put(behindBar(), -5.25, L, -2.5),
     // The armoury.
@@ -388,11 +396,3 @@ export const KIT_PARTS: Record<'plate' | 'boot' | 'injector' | 'book', () => Par
   injector: () => [[slab(0.34, 0.05, 0.2, 0, 0.025, 0, 0.02), ['#d9dcd6', 0.45, 0.1, 0, 0.4]], ...[-0.09, 0, 0.09].flatMap((x): Part[] => [[taper(V(x, 0.075, -0.06), V(x, 0.075, 0.05), 0.022, 0.022, 14), ['#4fd07a', 0.15, 0.1, 0.35, 0]], [taper(V(x, 0.075, 0.05), V(x, 0.075, 0.085), 0.014, 0.003, 8), STEEL]])],
   book: () => [[slab(0.3, 0.03, 0.22, 0, 0.02, 0, 0.01), LEATHER], [slab(0.28, 0.02, 0.2, 0, 0.04, 0, 0.004), ['#d8d2c0', 0.85, 0, 0, 0.2]], ...[0, 1, 2, 3].map((i): Part => [plain(0.1, 0.002, 0.006, i % 2 ? 0.07 : -0.07, 0.051, -0.05 + Math.floor(i / 2) * 0.05), DARK])],
 };
-/** Around the barrel of a handgun, with a strap about the thigh and one up to the belt. On the right leg, as it hangs. */
-export const holster = (): BufferGeometry => (sheath ??= forge([
-  [slab(0.135, 0.19, 0.075, 0.11, 0.465, 0.243, 0.02), LEATHER], [slab(0.15, 0.025, 0.085, 0.11, 0.548, 0.243, 0.008), DARK],
-  [taper(V(0.032, 0.44, 0.115), V(0.032, 0.465, 0.115), 0.097, 0.097, 18), LEATHER], [slab(0.045, 0.2, 0.02, 0.075, 0.63, 0.205, 0.006), LEATHER], [slab(0.05, 0.03, 0.025, 0.075, 0.6, 0.212, 0.005), STEEL],
-]));
-/** Where grenades hang: one on either side of the belt, towards the back, and so much smaller than on a table. */
-export const HUNG = { size: 0.72, x: -0.1, y: 0.62, z: 0.225 };
-let sheath: BufferGeometry | undefined;

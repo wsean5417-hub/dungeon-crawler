@@ -56,7 +56,8 @@ export const FURNITURE: Record<string, [x: number, z: number, w: number, d: numb
   sofa: [-7.75, -1.98, 0.85, 0.32],
   table: [-8.2, -0.95, 0.36, 0.36],
   bed: [-7.75, 2.02, 0.88, 0.36],
-  lockers: [-6.15, 2.1, 0.6, 0.24],
+  rack: [-6.55, 1.96, 0.28, 0.08],
+  lockers: [-5.5, 2.1, 0.6, 0.24],
   guns: [-2.1, -2.3, 1.5, 0.15],
   bench: [0.3, -2.05, 0.9, 0.4],
   stools: [-5.4, -0.73, 0.16, 0.16],
@@ -144,9 +145,13 @@ export const PLACES = {
   spar: at(-0.6, 0.7, -1.2, 'floor', 'hall'),
   admire: at(-1.35, -0.55, 2.1, 'floor'),
   outside: at(-4.7, 0.95, -0.35, 'middle', 'top'),
-  bunk: seat(at(-7.75, 1.4, NORTH, 'tail', 'middle'), -7.75, 1.84, 0.42),
+  bunk: seat(at(-7.75, 1.4, NORTH, 'tail', 'middle', 'rack'), -7.75, 1.84, 0.42),
+  /** At the head of the bed, for whatever nobody lies down with. */
+  rack: at(-6.55, 1.41, SOUTH, 'middle', 'bunk'),
 } satisfies Record<string, Place>;
 export type PlaceId = keyof typeof PLACES;
+/** How high the shelf of the rack is that things stand on, how far from the middle on either side, and the hook between them. From where one stands at it. */
+export const RACK = { shelf: 0.5, ahead: 0.53, aside: 0.17, hook: [0.46, 1.2, 0] as [number, number, number] };
 export const placeOf = (id: PlaceId): Place => PLACES[id];
 
 const ways = new Map<PlaceId, Set<PlaceId>>();
@@ -163,6 +168,15 @@ export function room(x: number, z: number): number {
     near = Math.min(near, Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t) - 0.42);
   }
   return near;
+}
+/** What is as high as somebody's shoulders. */
+const TALL = ['robot', 'rack', 'lockers', 'guns', 'radio', 'console'].map((id) => FURNITURE[id]!);
+/** Whether there is room behind somebody for what they swing over their shoulder. */
+export function behind(x: number, z: number, yaw: number): boolean {
+  return [0.5, 0.75, 1].every((far) => [-0.3, 0, 0.3].every((aside) => {
+    const [px, pz] = [x - Math.cos(yaw) * far + Math.sin(yaw) * aside, z + Math.sin(yaw) * far + Math.cos(yaw) * aside];
+    return Math.abs(pz) < 2.25 && px > -8.75 && px < 8.4 && !TALL.some(([mx, mz, w, d]) => Math.abs(px - mx) < w && Math.abs(pz - mz) < d);
+  }));
 }
 /** Whether somebody can go straight from one to the other without brushing against anything. Stairs are for walking up the middle of. */
 export function direct(a: Spot, b: Spot): boolean {
