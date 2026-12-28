@@ -675,6 +675,8 @@ function* armParts(s: Side, limb: Limb, duty: Duty, grip: Matrix4, d: Dress, fin
   const down = elbow.clone().sub(from).normalize();
   const o = V(0, 0.32, m).addScaledVector(down, -V(0, 0.32, m).dot(down)).normalize();
   const across = V(0, 0, 0).crossVectors(down, o).normalize();
+  // The middle of the sleeve, which begins nearer to the neck than the joint does: see `uniformField`.
+  const sleeve = from.clone().add(V(0, -0.004, -0.045 * m));
   const top = from.clone().add(V(0, 0.012, -0.03 * m));
   const cape = (more: number, t0: number, t1: number, wide: number, bow = 1) => (u: number, v: number) => {
     const t = mix(t1, t0, (v + 1) / 2);
@@ -701,12 +703,12 @@ function* armParts(s: Side, limb: Limb, duty: Duty, grip: Matrix4, d: Dress, fin
       add(bar, mark, onUpper);
     }
     for (const a of [-0.7, 0.7]) for (const v of [0.72, -0.8]) { const p = cape(0.018, -0.105, 0.105, 1)(a, v); add(stud(p, p.clone().sub(cape(-0.05, -0.105, 0.105, 1)(a, v)), 0.0072, 0.005), STEEL, onUpper); }
-    add(tied(from, elbow, 0.6, 0.0625, 0.02, 0.005, sides), web, onUpper);
+    add(tied(sleeve, elbow, 0.6, 0.0605, 0.02, 0.005, sides), web, onUpper);
   } else {
     // Something smaller, off another suit.
     add(plating(cape(0.003, -0.095, 0.062, 0.72), { nu: k(6), nv: k(7), thick: 0.012, bevel: 0.007, round: 0.42, out: o, back: true }), painted(d.spare), onUpper);
     add(plating(cape(0.0145, -0.012, 0.012, 0.52), { nu: k(5), nv: 1, thick: 0.004, bevel: 0.003, round: 0.05, out: o }), TAPE, onUpper);
-    add(tied(from, elbow, 0.62, 0.0615, 0.036, 0.004, sides), mark, onUpper);
+    add(tied(sleeve, elbow, 0.62, 0.06, 0.036, 0.004, sides), mark, onUpper);
   }
 
   yield;
