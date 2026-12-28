@@ -1,10 +1,11 @@
-/** What the five bosses do. */
+/** What the bosses do. */
 import { Vector3 } from 'three';
 import type { Vec } from '../../engine/types';
 import { type Pose4, skeletonOf } from '../rig';
 import type { UnitView } from '../view';
 import { act, sternOf, comesRound, faceTo, facing, farTo, handOf, type Key, mouthOf, strike, tipOf } from './act';
 import { does, dustAt, dustOn, goes, spits, stretch, waits, wounds } from './foes';
+import { castAnchor, tearsFree, volley } from '../haul';
 import { bodyOf, shoot } from './hits';
 import { goesLimp } from './hurt';
 import { hurled } from './shared';
@@ -423,6 +424,108 @@ const push: Move = (a) => does(a, stretch(a, [
   { at: 5, go: 0.04, hip: [0.12, -0.12, 0], turn: 0.25, twist: 0.45, lean: 0.24, footL: [0.32, 0, 0], footR: [-0.08, 0, 0, 0.5], L: { p: [0.6, 1.02, -0.12], way: [0.1, -1, -0.15], free: true }, elbowL: [0, -0.3, -1], ease: 'line' },
   { at: 7 }, { at: 9, hip: [0, -0.06, 0], twist: 0, turn: 0, lean: 0.08, L: { p: [0.2, 0.8, -0.44], way: [-0.6, -0.7, -0.3], free: true } }, { at: 13, rest: true },
 ], 5), 5, { on: { 5: () => { void a.view.shake(0.8); wounds(a, 0.4, 0.4); dustAt(a, 0.3); } } });
+// The Captain. The boom with the anchor is on the right arm, and the axe in the left hand.
+
+/** The boom always lies level, so that the anchor can hang. */
+const CRANE = (x: number, y: number, z: number, up = 0): NonNullable<Key['R']> => ({ p: [x, y, z], way: [Math.cos(up), Math.sin(up), 0], edge: [-Math.sin(up), Math.cos(up), 0], free: true });
+/** The handle points along `way`, and `back` is where the blade does not. */
+const AXE = (p: [number, number, number], way: [number, number, number], back: [number, number, number]): NonNullable<Key['L']> => ({ p, way, edge: back, free: true });
+const LOW_AXE = AXE([0.12, 0.62, -0.54], [0.25, 0.96, -0.05], [-0.96, 0.25, 0]);
+const HIGH_AXE = AXE([0.12, 1.24, -0.46], [0, 1, -0.1], [-1, 0, 0]);
+/** Behind the boom, which points at you. */
+const TAKES_AIM: Key = { at: 0, hip: [-0.08, -0.1, 0], turn: 0.1, twist: 0.12, lean: 0.12, nod: 0.02, footL: [0.16, 0, 0], footR: [-0.12, 0, 0.03, 0.15], R: CRANE(0.15, 0.8, 0.43), L: LOW_AXE, elbowR: [-0.7, 0.2, 1] };
+const cranks = (from: number, times: number): Key[] => Array.from({ length: times * 2 }, (_, i): Key => ({ at: from + i, R: CRANE(0.14 + (i % 2 ? 0 : 0.02), 0.8 - (i % 2 ? 0 : 0.025), 0.43) }));
+const readies = (keys: Key[]): Move => async (a) => {
+  await comesRound(a.view, a.u, a.to, 4);
+  await act(a.view, a.u, keys, { keep: true });
+};
+const throwsAnchor = {
+  'windup anchor': readies([{ ...TAKES_AIM, at: 4, ease: 'out' }, ...cranks(5, 2), { at: 9 }]),
+  'windup salvo': readies([{ ...TAKES_AIM, at: 3, ease: 'out' }, { at: 5, L: HIGH_AXE, elbowL: [0, 0, -1] }, ...cranks(6, 1), { at: 8 }]),
+  anchor: (async (a) => {
+    const { view, u, tiles, hits, hook, stuck } = a;
+    await comesRound(view, u, stuck ?? tiles.at(-1) ?? a.to, 3);
+    const gone = { empty: [1, 0] as [number, number] };
+    // Draws back, and lets go with all of him behind it.
+    await act(view, u, [{ ...TAKES_AIM, at: 1 }, { at: 3, hip: [-0.16, -0.14, 0], lean: 0, twist: 0.22, R: CRANE(0.04, 0.88, 0.42, 0.1) }, { at: 4, hip: [0.04, -0.12, 0], lean: 0.24, twist: -0.05, R: CRANE(0.26, 0.86, 0.38, 0.04), ease: 'line' }], { keep: true });
+    let hauled: Promise<unknown> = Promise.resolve();
+    let there = false;
+    const flight = castAnchor(view, u, { tiles, hits, ...(hook && { hook }), ...(stuck && { stuck }) }, {
+      free: () => { hauled = act(view, u, [{ at: 0, ...gone }, { at: 1, hip: [-0.02, -0.12, 0], lean: 0.14, R: CRANE(0.18, 0.88, 0.4, 0.08) }, { at: 2 }], { keep: true }); },
+      back: () => { there = true; }, land: a.land,
+    }).then(() => { there = true; });
+    await hauled;
+    // Hauls, for as long as it takes.
+    while (!there) await act(view, u, [
+      { at: 2, hip: [-0.14, -0.15, 0], lean: -0.1, twist: 0.25, R: CRANE(0.03, 0.84, 0.44), ease: 'out' },
+      { at: 4, hip: [-0.05, -0.12, 0], lean: 0.1, twist: 0.05, R: CRANE(0.16, 0.86, 0.4) },
+    ], { keep: true });
+    await flight;
+    if (!stuck) return act(view, u, [{ at: 0, empty: [0, 0] }, { at: 1, hip: [-0.1, -0.12, 0], lean: 0, R: CRANE(0.06, 0.84, 0.44) }, { at: 5, rest: true }]);
+    await act(view, u, [{ at: 4, rest: true, ...gone }], { keep: true });
+    return undefined;
+  }) as Move,
+  /** Two pulls, and at the second one the crate gives before his feet do. */
+  yank: (async (a) => {
+    const { view, u, to, broken } = a;
+    await comesRound(view, u, to, 3);
+    const pull = (at: number, k: number): Key => ({ at, hip: [-0.1 * k, -0.12 - 0.05 * k, 0], lean: -0.1 * k, twist: 0.28 * k, nod: 0.12, footL: [0.2, 0, 0], footR: [-0.16, 0, 0.03], R: CRANE(0.04, 0.8, 0.44), L: LOW_AXE, ease: 'out' });
+    let home: Promise<unknown> | undefined;
+    await act(view, u, [
+      { at: 2, hip: [0.02, -0.08, 0], lean: 0.16, footL: [0.2, 0, 0], footR: [-0.16, 0, 0.03], R: CRANE(0.2, 0.82, 0.42), L: LOW_AXE },
+      pull(4, 1), { at: 6, hip: [0, -0.1, 0], lean: 0.14, twist: 0, R: CRANE(0.2, 0.82, 0.42) }, { ...pull(9, 1.35), ease: 'in' },
+      // Off it comes, and he nearly sits down.
+      { at: 10, go: -0.08, hip: [-0.16, -0.16, 0], lean: -0.22, footL: [0.16, 0.1, 0], R: CRANE(-0.02, 0.86, 0.46, 0.15), ease: 'line' }, { at: 12, go: -0.06, hip: [-0.06, -0.14, 0], lean: 0.12, footL: [0.05, 0, 0], footR: [-0.2, 0, 0.03], R: CRANE(0.1, 0.8, 0.45) }, { at: 13 },
+    ], { keep: true, on: { 4: () => dustAt(a, 0.25, -0.3), 9: () => { dustAt(a, 0.35, -0.3); }, 10: () => { void view.shake(1.2); if (broken) view.breakCrates(broken); home = tearsFree(view, u, () => {}); } } });
+    await home;
+    // The rest of him first, as the arm with the anchor is drawn anew.
+    await act(view, u, [{ at: 4, rest: true }], { keep: false });
+    view.stance(u.id, 'fetched');
+    await a.land();
+  }) as Move,
+};
+/** Up goes the axe, and out there they are waiting for it to come down. */
+const signals = {
+  'windup broadside': readies([{ at: 3, hip: [0, -0.08, 0], lean: 0.1, twist: 0.1, L: LOW_AXE, footL: [0.1, 0, 0], footR: [-0.06, 0, 0.02] }, { at: 6, hip: [0, 0, 0], lean: -0.1, twist: -0.15, nod: -0.05, L: HIGH_AXE, elbowL: [0, 0, -1], ease: 'out' }, { at: 7, L: { ...HIGH_AXE, p: [0.12, 1.28, -0.46] } }, { at: 9, L: HIGH_AXE }]),
+  broadside: (async (a) => {
+    const { view, u, tiles, hits, broken } = a;
+    let fired: Promise<unknown> | undefined;
+    await act(view, u, [
+      { at: 1, lean: -0.14, L: { ...HIGH_AXE, p: [0.08, 1.3, -0.46] }, elbowL: [0, 0, -1] },
+      { at: 3, hip: [0.04, -0.1, 0], lean: 0.2, twist: 0.2, L: AXE([0.4, 0.92, -0.36], [0.95, 0.25, 0], [-0.25, 0.95, 0]), ease: 'in' }, { at: 6 }, { at: 10, rest: true },
+    ], { on: { 3: () => { fired = volley(view, { tiles, hits, ...(broken && { broken }) }, a.hurt ?? (() => a.land())); } } });
+    await fired;
+    await a.land();
+  }) as Move,
+};
+const chops: Move = (a) => does(a, stretch(a, [
+  { at: 3, hip: [-0.06, -0.06, 0], turn: -0.15, twist: -0.35, lean: -0.08, footL: [0.12, 0, 0], footR: [-0.1, 0, 0.03], L: AXE([0.02, 1.2, -0.48], [-0.45, 0.88, -0.1], [-0.88, -0.45, 0]), elbowL: [0, 0, -1], R: CRANE(0.08, 0.76, 0.5), ease: 'out' },
+  { at: 4 },
+  { at: 6, go: 0.02, hip: [0.08, -0.14, 0], turn: 0.15, twist: 0.3, lean: 0.3, nod: -0.1, footL: [0.28, 0, 0], footR: [-0.1, 0, 0.03, 0.4], L: AXE([0.46, 0.72, -0.26], [0.95, -0.22, 0.12], [0.22, 0.95, 0]), ease: 'in' },
+  { at: 7, L: AXE([0.45, 0.68, -0.25], [0.93, -0.3, 0.12], [0.3, 0.93, 0]) }, { at: 9 }, { at: 14, rest: true },
+], 6), 6, { trail: [{ side: 'L', from: 4, to: 6.4, root: 0.5 }], on: { 6: () => { void a.view.shake(0.9); wounds(a, 1.4, 0.3); } } });
+/** The boom out of the way, in front of his belly. */
+const ACROSS: NonNullable<Key['R']> = { p: [0.36, 0.74, 0.3], way: [0.15, 0, -1], edge: [0, 1, 0], free: true };
+/** The axe goes all the way round, and so does he. */
+const wholeTurn = {
+  'windup cleave': waits([
+    { at: 4, hip: [-0.02, -0.12, 0], turn: -0.3, twist: -0.45, lean: 0.1, nod: 0, footL: [0.1, 0, -0.03], footR: [-0.1, 0, 0.03], L: AXE([-0.12, 0.84, -0.56], [-0.72, 0.12, -0.68], [-0.68, 0.1, 0.72]), elbowL: [-0.3, 0, -1], R: ACROSS, elbowR: [0, 0.2, 1], ease: 'out' },
+    { at: 6, twist: -0.52 }, { at: 8, twist: -0.45 },
+  ]),
+  cleave: (async (a) => {
+    const { view, u } = a;
+    let landing: Promise<unknown> | undefined;
+    const out = AXE([0.3, 0.84, -0.5], [0.82, -0.02, -0.57], [-0.57, 0, -0.82]);
+    const spin = (at: number, k: number, more: Key = { at }): Key => ({ ...more, at, fall: [0, 0, k * Math.PI * 2], ease: 'line' });
+    await act(view, u, [
+      { at: 1, twist: -0.55, hip: [-0.03, -0.14, 0] },
+      spin(3, 0.12, { at: 3, turn: 0, twist: 0.1, lean: 0.14, hip: [0, -0.14, 0], L: out, elbowL: [0, 0, -1], footL: [0.08, 0.05, 0], R: ACROSS, elbowR: [0, 0.2, 1] }),
+      spin(5, 0.42, { at: 5, footL: [0, 0, 0], footR: [0, 0.05, 0] }), spin(7, 0.74, { at: 7, footL: [0.08, 0.05, 0], footR: [0, 0, 0] }), spin(9, 1, { at: 9, footL: [0.1, 0, 0] }),
+      { at: 11, twist: 0.35, hip: [0.02, -0.14, 0] }, { at: 12, fall: [0, 0, Math.PI * 2] }, { at: 17, rest: true, fall: [0, 0, Math.PI * 2] },
+    ], { trail: [{ side: 'L', from: 2, to: 9.5, root: 0.45 }], on: { 5: () => { void view.shake(1); wounds(a, 1.4, 0.4); landing = a.land(); }, 3: () => dustAt(a, 0.4), 7: () => dustAt(a, 0.4) } });
+    await landing;
+  }) as Move,
+};
 // How the two that nobody else is built like go down.
 
 const legsGive: Move = async (a) => {
@@ -455,5 +558,5 @@ const machineTopples: Move = async (a) => {
 
 export const bosses = {
   royalSpit, layOne: layEggs('one'), layQuick: layEggs('quick'), layRing: layEggs('ring'), layFlick: layEggs('flick'), dive, legsGive,
-  wholeSide, kneels, conducts, lunge, tantrum, machineTopples, punch, quake, ram, discus, bellyFlop, heaves: partner, roundhouse, hurlsKeg, push,
+  wholeSide, kneels, conducts, lunge, tantrum, machineTopples, punch, quake, ram, discus, bellyFlop, heaves: partner, roundhouse, hurlsKeg, push, throwsAnchor, signals, chops, wholeTurn,
 };

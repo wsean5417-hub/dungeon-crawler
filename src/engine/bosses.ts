@@ -1,15 +1,16 @@
 import { takeTurn } from './ai';
 import { ENEMY } from './balance';
-import { clearFallen } from './damage';
+import { clearFallen, hurt } from './damage';
 import { best, closeIn, flight, hit, inReach, inSight } from './foes';
-import { blockedTiles, cratesOnly, distance, inCover, inRoom, sees, tileIndex } from './grid';
+import { blockedTiles, cratesOnly, distance, inCover, inRoom, pinched, sees, tileIndex } from './grid';
+import { flushOut, smash, touchFloor } from './hazards';
 import { makeEnemy } from './scenarios';
 import { ricochet } from './ricochet';
-import { ahead, allTiles, area, calmDown, cross, face, fling, go, has, hitPlayer, hurtAll, land, landing, prey, reaches, ready, rings, same, spread, stance, standing, towards, type Turn, walkTo, ways } from './tricks';
+import { ahead, allTiles, area, calmDown, cross, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, towards, type Turn, walkTo, ways, wound } from './tricks';
 import type { BossKind, Enemy, EnemyKind, FightState, GameEvent, Hit, Player, Vec } from './types';
 import { isBoss, WORLDS } from './worlds';
 
-/** The five bosses. They hunt from the start, change halfway, and never call for help without end. */
+/** The bosses. They hunt from the start, change halfway, and never call for help without end. */
 export const BOSS = {
   /** Eggs she can lay and helpers he can call in a fight: for one player, and for each one more. His are recruits, with less health than usual. */
   brood: { solo: 4, more: 2, wait: 4 },
@@ -19,6 +20,7 @@ export const BOSS = {
   warden: { bash: 8, quake: 7, thrown: 8, far: 6, rest: 1 },
   twin: { fastball: 7, pincer: 2, rage: 3, rest: 2, run: 2 },
   foreman: { hammer: 8, shoulder: 5, fuse: 2 },
+  captain: { anchor: 5, guns: 6 },
 } as const;
 
 const statsOf = (kind: BossKind) => ({ ...ENEMY[kind], range: ENEMY[kind].range ?? 0 });
@@ -420,10 +422,135 @@ function foreman(turn: Turn): void {
   if (rings(me, target) === 1) ready(turn, 'smash', area(state, me));
 }
 
+// ---- The Captain ----
+
+/** Fires his anchor down a line, a turn after pointing it, and hauls in whoever it catches. His ship, somewhere outside, fires along whole rows. Beside somebody he has an axe, and shows a wide swing of it ahead where his ship cannot help. Counter: the anchor goes on until it catches something, so stand where there is a crate behind you and step aside: his chain gets caught, and he has to tear it loose. A crate also stops a cannonball, once. Halfway, the ship fires along two rows, or along one as the anchor flies. */
+function captain(turn: Turn): void {
+  const { state, me } = turn;
+  const { damage, range } = statsOf('captain');
+  const angry = halfway(turn);
+  const move = statsOf('captain').move + (angry ? 1 : 0);
+  me.clock = (me.clock ?? 0) + 1;
+  if (me.windup) {
+    const { line, rows } = me;
+    if (rows?.length) broadside(turn, rows);
+    const caught = line && me.hp > 0 && standing(state).length > 0 && drops(turn, line);
+    if (me.hp <= 0 || me.stunned || !standing(state).length) return;
+    // With both hands on the chain he cannot swing his axe as well.
+    if (caught) me.wary = true;
+    if (me.trick === 'cleave') {
+      land(turn, damage);
+      me.wary = true;
+      if (!standing(state).length) return;
+    }
+  }
+  const near = inReach(turn, prey(turn));
+  // The axe takes both hands, so on the turn after it he only gets something bigger ready. Badly hurt, he does both.
+  const chops = near && !me.wary;
+  if (chops) {
+    me.wary = true;
+    hit(turn, near, damage, 'sword');
+  } else delete me.wary;
+  if (me.stunned || !standing(state).length || (chops && !angry)) return;
+  const target = near && near.hp > 0 ? near : prey(turn);
+  const lined = (t: Vec) => rings(t, target) > 1 && has(cast(state, t, towards(t, target), range), target);
+  if (!near && !walkTo(turn, ways(turn, target, move), (t, left) => (lined(t) ? 60 : 0) - left * 10)) return;
+  // Between his ship and whoever is beside him, he swings all the way round instead.
+  if (near && target.y === me.y && target.x < me.x) return ready(turn, 'cleave', area(state, me));
+  // One and then the other, so that nobody can stand where only one of them matters.
+  const throws = lined(me) && me.clock % 2 === 1;
+  const line = throws ? cast(state, me, towards(me, target), range) : undefined;
+  const rows = throws && !angry ? [] : aimed(turn, target, (angry && !throws && !near ? 2 : 1) + (state.players.length > 2 ? 1 : 0), !!line);
+  if (!line && !rows.length) return;
+  const tiles = [...(line ?? []), ...rows.flatMap((y) => row(state, me, y)).filter((t) => !has(line, t))];
+  ready(turn, line && rows.length ? 'salvo' : line ? 'anchor' : 'broadside', tiles);
+  if (line) me.line = line;
+  if (rows.length) me.rows = rows;
+}
+/** Where the anchor goes: on until something solid is in the way, and never between two crates that touch at the corner. */
+function cast(state: FightState, from: Vec, dir: Vec, far: number): Vec[] {
+  const crates = cratesOnly(state);
+  const tiles = straight(state, from, dir, far);
+  const stop = tiles.findIndex((t, i) => pinched(crates, tiles[i - 1] ?? from, t));
+  return stop < 0 ? tiles : tiles.slice(0, stop);
+}
+/** From the ship's side, as far as the first crate, or himself. */
+const row = (state: FightState, me: Enemy, y: number) => straight(state, { x: state.w, y }, { x: -1, y: 0 }, state.w - (me.y === y ? me.x + 1 : 0));
+/** Rows to fire along: the ones closest to whoever he is after, then to the others. His own only for somebody on the ship's side of him, and with an anchor on its way beside it rather than where it already goes. */
+function aimed({ state, me }: Turn, target: Player, count: number, beside: boolean): number[] {
+  const all = Array.from({ length: state.h }, (_, y) => y).filter((y) => (y !== me.y || target.x > me.x) && !(beside && y === target.y));
+  const found: number[] = [];
+  const after = [target, ...standing(state).filter((p) => p !== target)];
+  while (found.length < count) {
+    const p = after[found.length % after.length]!;
+    const y = best(all.filter((o) => !found.includes(o)).map((o) => ({ x: 0, y: o })), (o) => -Math.abs(o.y - p.y) + ((o.y + me.clock!) % 2) / 4)?.y;
+    if (y === undefined) break;
+    found.push(y);
+  }
+  return found;
+}
+/** Each ball goes on until it hits a crate, which breaks. */
+function broadside(turn: Turn, rows: number[]): void {
+  const { state, me } = turn;
+  const line = me.line;
+  me.windup = me.windup!.filter((t) => rows.includes(t.y));
+  me.trick = 'broadside';
+  const tiles = rows.flatMap((y) => row(state, me, y));
+  me.windup = tiles.filter((t) => has(me.windup, t) || has(line, t));
+  const breaks = rows.map((y) => ({ x: Math.min(state.w, ...me.windup!.filter((t) => t.y === y).map((t) => t.x)) - 1, y }));
+  land(turn, BOSS.captain.guns, { breaks });
+}
+/** Lets the anchor go. Returns true if it caught somebody. */
+function drops(turn: Turn, line: Vec[]): boolean {
+  const { state, me, events } = turn;
+  calmDown(me);
+  const units = [...state.players, ...state.enemies.filter((e) => !e.inside && !e.burrowed)].filter((u) => u.hp > 0 && u !== me);
+  const at = line.findIndex((t) => has(units, t) || has(state.barrels, t));
+  const player = state.players.find((p) => p.hp > 0 && same(p, line[at] ?? me));
+  const enemy = !player && state.enemies.find((e) => e !== me && units.includes(e) && same(e, line[at] ?? me));
+  const event = { type: 'strike', id: me.id, trick: 'anchor', tiles: at < 0 ? line : line.slice(0, at + 1), to: { x: me.x, y: me.y }, floor: state.floor } as const;
+  if (player) {
+    const hits = [wound(me, player, BOSS.captain.anchor, false, 'shot')];
+    letGo(state, player, events);
+    // Somebody may be lying in the way.
+    const taken = blockedTiles(state, player);
+    const near = line.findIndex((t) => taken[tileIndex(t.x, t.y)] !== 1);
+    Object.assign(player, { x: line[near]!.x, y: line[near]!.y });
+    events.push({ ...event, hits, hook: { target: player.id, to: { x: player.x, y: player.y } } });
+    touchFloor(state, player, line.slice(near, at).reverse(), events);
+    clearFallen(state, events);
+    return true;
+  }
+  if (at >= 0) {
+    events.push({ ...event, hits: enemy ? [hurt(enemy, BOSS.captain.anchor + (me.might ?? 0), false)] : [] });
+    setOffAll(state, [line[at]!], events);
+    clearFallen(state, events);
+    return false;
+  }
+  // Nobody, so on it goes.
+  const [last, dir] = [line.at(-1) ?? me, towards(me, line[0] ?? me)];
+  const next = { x: last.x + dir.x, y: last.y + dir.y };
+  const crate = line.length > 0 && line.length < (ENEMY.captain.range ?? 0) && state.crates.find((c) => same(c, next));
+  events.push({ ...event, hits: [], ...(crate && { stuck: next }) });
+  if (!crate) return false;
+  me.stuck = next;
+  me.stunned = true;
+  stance(turn, 'stuck');
+  return false;
+}
+/** Pulls until the crate gives, which takes his turn. */
+export function tearLoose({ state, me, events }: Turn): void {
+  const crate = me.stuck!;
+  delete me.stuck;
+  const broken = smash(state, (c) => same(c, crate));
+  events.push({ type: 'strike', id: me.id, trick: 'yank', tiles: [crate], hits: [], to: { x: me.x, y: me.y }, floor: state.floor, ...(broken && { broken: { crates: state.crates, wrecks: state.wrecks } }) });
+  if (broken) flushOut(state, events);
+}
+
 // ---- Hooks ----
 
 export function BOSSES_ACT(): Record<BossKind, (turn: Turn) => void> {
-  return { queen, commander, warden, twin, foreman };
+  return { queen, commander, warden, twin, foreman, captain };
 }
 
 /** What a boss's fall does to those left. */
@@ -447,6 +574,8 @@ export interface Reach {
 export function bossReach(me: Enemy, { walk, melee, mark }: Reach): boolean {
   const { move, range = 0 } = ENEMY[me.kind];
   if (!isBoss(me.kind)) return false;
+  // His ship reaches every row there is.
+  if (me.kind === 'captain') return mark(() => true), true;
   if (me.kind === 'warden') {
     melee([me]);
     const from = walk(move);

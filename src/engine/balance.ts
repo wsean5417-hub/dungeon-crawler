@@ -94,6 +94,7 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   warden: { hp: 32, move: 3, damage: 9, range: 5, weapon: 'fists', heavy: true, boss: true },
   twin: { hp: 25, move: 2, damage: 3, range: 5, weapon: 'fists', heavy: true, boss: true },
   foreman: { hp: 56, move: 2, damage: 6, range: 5, weapon: 'fists', heavy: true, boss: true, fireproof: true },
+  captain: { hp: 48, move: 2, damage: 7, range: 6, weapon: 'fists', heavy: true, boss: true },
 };
 
 /** Damage of a shot fired when ready. More than a normal shot, as the reward for guessing right: it kills a healthy crawler. */

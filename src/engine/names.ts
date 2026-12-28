@@ -89,6 +89,13 @@ const NAMES: Record<EnemyKind, { title: string; names: string[] }> = {
     'Barrelthrower Bert, Banned from Six Forges',
     'Iron Maureen, Health and Safety’s Worst Nightmare',
   ),
+  captain: absurd(
+    'Captain Barnacle Bob, Twice Drowned',
+    'Admiral Soggybottom of the Sunken Fleet',
+    'Captain Edwina Bilge, Terror of the Bathtub',
+    'Commodore Kelp, Who Went Down with the Ship and Kept It',
+    'Captain Halibut the Unsinkable, Sunk Last Tuesday',
+  ),
 };
 
 /** `nth` counts enemies through the whole fight, so names do not repeat within it. */

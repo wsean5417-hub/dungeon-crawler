@@ -10,7 +10,7 @@ import type { UnitView, View } from './view';
 
 const STANCES: Partial<Record<Stance, string>> = {
   burrow: 'Digs in', wake: 'Wakes up', sleep: 'Dozes off', angry: 'Angry!', calm: 'Calms down', flip: 'On its back', aside: 'Shield aside', hide: 'Hides', draw: 'Draws a blade', fetched: 'Got it back', reload: 'Reloading',
-  down: 'In pieces', stir: 'Stirs', rise: 'Gets up', crumble: 'Crumbles',
+  down: 'In pieces', stir: 'Stirs', rise: 'Gets up', crumble: 'Crumbles', stuck: 'Chain caught!',
 };
 const ORDERS = { fire: 'Fire!', advance: 'Advance!', help: 'Fall in!' } as const;
 
@@ -249,12 +249,12 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         const trick = chosen(view, u, e.trick);
         if (trick) {
           const left = new Set(e.hits);
-          await perform(trick, { view, u, ...(e.bounces && { bounces: e.bounces }), hurt: (h) => { left.delete(h); return wound([h], view.units.get(e.id)); }, to: e.trick === 'leap' || e.trick === 'dive' || e.trick === 'fastball' || e.trick === 'burst' || e.trick === 'roll' || e.trick === 'lunge' ? e.to : e.tiles[0] ?? e.to, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits, tiles: e.tiles, path: [e.to] }, async () => {
+          await perform(trick, { view, u, ...(e.bounces && { bounces: e.bounces }), ...(e.hook && { hook: e.hook }), ...(e.stuck && { stuck: e.stuck }), ...(e.broken && { broken: e.broken }), hurt: (h) => { left.delete(h); return wound([h], view.units.get(e.id)); }, to: e.trick === 'leap' || e.trick === 'dive' || e.trick === 'fastball' || e.trick === 'burst' || e.trick === 'roll' || e.trick === 'lunge' ? e.to : e.tiles[0] ?? e.to, target: view.units.get(e.hits[0]?.target ?? ''), hits: e.hits, tiles: e.tiles, path: [e.to] }, async () => {
             view.setFloor(e.floor);
             if (e.broken) view.breakCrates(e.broken);
             if (e.hits.length) return wound([...left], view.units.get(e.id));
             // It was after the crate, not after you.
-            if (e.broken && u.kind === 'statue') return undefined;
+            if (e.stuck || e.trick === 'yank' || (e.broken && u.kind === 'statue')) return undefined;
             view.floatText(e.id, 'Miss', '#f3efe2');
             return view.wait(250);
           });

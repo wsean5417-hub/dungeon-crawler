@@ -65,10 +65,12 @@ function unshown(before: FightState, events: GameEvent[]): string | null {
   const struck = new Set<string>();
   for (const e of events) {
     if (e.type !== 'strike' && e.type !== 'smash') continue;
-    // A statue walks through crates without a warning, but that hurts nobody.
-    if (e.type === 'strike' && !e.hits.length && before.enemies.find((o) => o.id === e.id)?.kind === 'statue') continue;
-    if (struck.has(e.id) || !before.enemies.find((o) => o.id === e.id)?.windup) return `${e.id} never showed its hit`;
-    struck.add(e.id);
+    // A statue walks through crates without a warning, and the Captain tears one apart, but that hurts nobody.
+    if (e.type === 'strike' && !e.hits.length && (e.trick === 'yank' || before.enemies.find((o) => o.id === e.id)?.kind === 'statue')) continue;
+    // His ship and his anchor can come at once.
+    const once = `${e.id} ${e.type === 'strike' && e.trick === 'broadside'}`;
+    if (struck.has(once) || !before.enemies.find((o) => o.id === e.id)?.windup) return `${e.id} never showed its hit`;
+    struck.add(once);
   }
   return null;
 }

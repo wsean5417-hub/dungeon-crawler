@@ -38,13 +38,14 @@ What each one is, what it does to you, and what you can do about it. The numbers
 
 ## Bosses
 
-All five hunt you from the start, change at half health and never call for help without end.
+They hunt you from the start, change at half health and never call for help without end.
 
 - **Hive Queen** (46 health). A furious mother. Stings for 5, spits acid, dives onto 9 red tiles for 6, and lays 4 eggs in all when you are alone (2 more per extra player). *Counter:* a dive that misses leaves her stuck for a turn. Standing on an egg squashes it. *Second half:* no longer gets stuck, dives leave acid, and she stings straight after.
 - **Commander** (30 health). Has others do the work and keeps his uniform clean. Calls 3 helpers in all (2 more per extra player), sends one of them an extra time, calls guns onto a big red area, and shoots for 5. *Counter:* go for him, as he only backs away every other turn. *Second half, or once he is alone:* draws his sabre (6) and lunges along a red line (7).
 - **Warden** (32 health). A wall with a spear. Nothing hurts him from the front. He always stands square on to the room, never at an angle, and turns a quarter of a circle at a time, which costs him that turn's attack. Bashes for 8, thrusts and charges along red tiles for 9, stamps when someone is behind him. *Counter:* get behind him, shove the shield aside, or step out of a thrust, which leaves him open for a turn. *Second half:* throws his shield (8), only at someone in front of him, and never over his shoulder. It bounces off walls and crates, so cover does not help, and it is back on his arm in the same turn. The red tiles show the whole flight a turn ahead, and while he aims nothing covers him.
 - **The Twins** (25 health each). Two enormous eggs in circus coats, one boiling over and one frozen solid. Punch for 3, or 5 with both beside you. Walk 2, or run 4 at someone far away, without punching that turn: before, walking away and shooting kept them off (`lab/dodge.ts`: beside you after 24% of rounds, now 44%, for the same wins). If they stand close together, one throws the other at you (9 red tiles, 7). *Counter:* keep them apart, and wear both down evenly. *When one falls:* the other does 3 more, is faster and leaps by himself.
 - **The Foreman** (56 health). Throws two barrels beside you that go off a turn later, shoulders you aside for 5 and swings a hammer over red tiles for 8. *Counter:* set the barrels off early while he is beside them. They hurt him double. *Second half:* one more barrel, and faster.
+- **The Captain** (48 health). A drowned captain wearing the bow, the mast and what is left of the sail. Fires his anchor along a red line, up to 6 tiles: whoever is on it takes 5 and is hauled in beside him. His ship, somewhere out there, fires along whole rows for 6, from the right-hand side as far as the first crate, which breaks. Up close he swings a boarding axe for 7, every other turn, or all the way round if you are between him and his ship. *Counter:* step off the line when there is a crate behind you. The chain goes round it, and he loses his next turn tearing it loose. A crate also stops a cannonball, once. *Second half:* faster, and two rows, or a row and the anchor, at the same time.
 
 ## Numbers
 
@@ -92,7 +93,7 @@ Never leaving the door tile was tried earlier and came out about the same.
 ## Still to watch
 
 - **Jungle, volcano and mine are easier than the station**, most of all the jungle. Part of that is that simulated players never overlook red tiles, and people do.
-- **The dagger with the handgun does best against four of the five bosses.** Not by a mile, but it may be too good.
+- **The dagger with the handgun does best against four of the first five bosses.** Not by a mile, but it may be too good.
 - **The shotgun does worst against the Twins and the Foreman.** Both punish standing close.
 - **The Twins are too kind to someone who just stands there and fights**: 45% won.
 - **Only a sword is hard, only a gun mostly works.** In an early test, a handgun alone beat the Foreman every time, as shooting his barrels is the trick. A blade alone won 13 to 19%.

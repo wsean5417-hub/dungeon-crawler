@@ -42,6 +42,7 @@ import { Outline } from './outline';
 import { PLAYER_BUILD } from './body';
 import { type Build, Pose } from './pose';
 import { isBoss, type WorldId, WORLDS } from '../engine/worlds';
+import { followChain, heldBy, loseChain } from './haul';
 import { buildOf, bulkOf, FOE_KINDS, foeSteps, lookOf, looksOf, realFoe, realMound, realShield } from './foes';
 import type { Steps } from './steps';
 import { type Prop, realUnit, realWeapon, sizeAbove, unitSteps } from './real';
@@ -621,6 +622,7 @@ void main() {
         t.done();
       }
     }
+    followChain(this);
     if (this.aboard) {
       const since = this.lastFrame ? now - this.lastFrame : 0;
       const busy = this.aboard.tick(now, Math.min(0.1, since / 1000)) || this.tweens.size > 0;
@@ -905,6 +907,7 @@ void main() {
   load(state: FightState, look: Look, exhibits: Exhibit[] = []): void {
     for (const id of [...this.units.keys()]) this.remove(id);
     this.clearFallen();
+    loseChain(this);
     if (!exhibits.length) {
       this.orbit = null;
       this.pin([]);
@@ -985,7 +988,7 @@ void main() {
         if (!FOE_KINDS.includes(e.kind)) yield* unitSteps(e.nature);
         else yield* this.meet(e.kind, lookOf(e));
         // Some look different later on, and bosses call others.
-        if (['warden', 'armour', 'mummy', 'statue', 'miner'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
+        if (['warden', 'captain', 'armour', 'mummy', 'statue', 'miner'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
         if (isBoss(e.kind)) for (const kind of WORLDS[look.world].kinds) if (FOE_KINDS.includes(kind)) for (let i = 0; i < looksOf(kind); i++) later.push([kind, i]);
       }
       yield* this.set.foresee(this.renderer, look, state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1), state.entry, jobOf(state.puzzle, state.puzzle?.start.crates ?? [], state.floor));
@@ -1119,6 +1122,7 @@ void main() {
     u.model.rotation.x = over ? Math.PI : 0;
     u.model.position.y = over ? u.height * 0.8 : -this.sunk(u);
     u.pose.rattle = e.down === 1 ? 1 : 0;
+    if (e.kind === 'captain' && (e.stuck || e.armed !== false)) heldBy(this, u, e.stuck);
     if (e.angry && isBoss(e.kind) && !u.raging) this.rage(u);
     // While the Warden aims his shield he looks along its flight.
     const aim = e.trick === 'shield' ? e.bounces?.[0] : undefined;
@@ -1137,19 +1141,21 @@ void main() {
   /** The same as `update`, for a change in the middle of a turn. */
   stance(id: string, now: Stance): void {
     const e = this.known.get(id);
-    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false }, dropped: { armed: false }, fetched: { armed: true }, down: { down: 2 }, stir: { down: 1 }, rise: { down: 0 } };
+    const change: Partial<Record<Stance, Partial<Enemy>>> = { burrow: { burrowed: true }, surface: { burrowed: false }, wake: { asleep: false }, sleep: { asleep: true }, flip: { exposed: true }, ready: { exposed: false }, hide: { inside: true }, appear: { inside: false }, dropped: { armed: false }, fetched: { armed: true }, stuck: { armed: false }, down: { down: 2 }, stir: { down: 1 }, rise: { down: 0 } };
     const u = this.units.get(id);
     // Only statues show it in their shape. For the others `rage` does.
     if (u?.kind === 'statue') Object.assign(change, { angry: { angry: true }, calm: { angry: false } });
     if (!e || !u || !change[now]) return;
     const { y } = u.body.rotation;
-    this.update({ ...e, ...change[now] });
+    const { stuck, ...free } = e;
+    this.update({ ...(now === 'fetched' ? free : e), ...change[now] });
     u.body.rotation.y = y;
   }
 
   remove(id: string): void {
     const u = this.units.get(id);
     if (!u) return;
+    if (u.kind === 'captain') loseChain(this);
     this.scene.remove(u.body, u.shadow);
     u.pose.reset();
     this.spare.push(u.pose);

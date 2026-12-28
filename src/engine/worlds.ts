@@ -23,6 +23,7 @@ export const BOSSES: { kind: BossKind; name: string; count: number; home: WorldI
   { kind: 'warden', name: 'Warden', count: 1, home: 'tomb' },
   { kind: 'twin', name: 'The Twins', count: 2, home: 'castle' },
   { kind: 'foreman', name: 'The Foreman', count: 1, home: 'volcano' },
+  { kind: 'captain', name: 'The Captain', count: 1, home: 'pirate' },
 ];
 
 export const isHeavy = (kind: EnemyKind) => ENEMY[kind].heavy === true;
@@ -60,4 +61,5 @@ export const ABOUT: Record<EnemyKind, string> = {
   warden: 'His shield blocks all damage from the front, and turns slowly. Get round him or shove it aside. An attack that hits nobody leaves him open for a turn.',
   twin: 'One throws the other at you if they stand close together, so keep them apart. They run if you are far away, but cannot punch on the turn they do.',
   foreman: 'Throws barrels with burning fuses. Set them off early, while he stands beside them. Any still burning explode when he dies.',
+  captain: 'Fires his anchor along the red line and hauls in whoever it catches. If it catches a crate instead, he is stunned until he tears loose. His ship fires along whole rows, as far as the first crate.',
 };

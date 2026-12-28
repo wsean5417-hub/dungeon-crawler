@@ -165,7 +165,7 @@ button:disabled {
 .tag:is(.brute, .cannoneer, .yeti, .armour, .snapper, .hammerer, .bouncer, .statue) {
   background: #f08ab8;
 }
-.tag:is(.queen, .commander, .warden, .twin, .foreman) {
+.tag:is(.queen, .commander, .warden, .twin, .foreman, .captain) {
   background: #ff7a5c;
 }
 .row {

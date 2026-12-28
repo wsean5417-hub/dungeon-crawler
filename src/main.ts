@@ -286,7 +286,7 @@ function init() {
     play();
   };
   /** As if the last boss had just been beaten, with some numbers to look at if there are none. */
-  const won = (): Run => ({ ...startCampaign(newSeed(), team(saved.profile)), room: ROOMS, path: [...Array<RoomKind>(ROOMS).fill('plain'), 'boss'], level: WORLD_IDS.length, world: WORLD_IDS.at(-1)!, past: WORLD_IDS.slice(0, -1), bosses: ['queen', 'commander', 'warden', 'twin', 'foreman', 'warden'], earned: 1450, tally: saved.profile.tally ?? SAMPLE, status: 'cleared' });
+  const won = (): Run => ({ ...startCampaign(newSeed(), team(saved.profile)), room: ROOMS, path: [...Array<RoomKind>(ROOMS).fill('plain'), 'boss'], level: WORLD_IDS.length, world: WORLD_IDS.at(-1)!, past: WORLD_IDS.slice(0, -1), bosses: ['queen', 'captain', 'commander', 'twin', 'foreman', 'warden'], earned: 1450, tally: saved.profile.tally ?? SAMPLE, status: 'cleared' });
   button('test-win').onclick = () => {
     keep({ run: won(), fight: null });
     showCleared(saved.run!);
@@ -1099,6 +1099,7 @@ const PHASES: Record<BossKind, string> = {
   warden: 'The Warden has had enough',
   twin: 'The last twin wants revenge',
   foreman: 'The Foreman has lost his temper',
+  captain: 'The Captain wants all guns firing',
 };
 
 function showPhase(id: string) {
@@ -1524,6 +1525,7 @@ function showPanel(title: string, text: string, kind: 'menu' | 'practice' | 'ret
 if (import.meta.env.MODE === 'e2e') {
   const { botPlan } = await import('../tests/bot');
   const { nextStep } = await import('../tests/solver');
+  const { SCENES } = await import('../animations/scenes');
   Object.assign(window, {
     ACTS: acts.MOVES,
     WAY: (a: PlaceId, b: PlaceId) => wayTo(placeOf(a), b),
@@ -1581,6 +1583,15 @@ if (import.meta.env.MODE === 'e2e') {
         run = null;
         look = lookFor(world, 1, 1, 'plain');
         begin(makeTest('plain', kinds, 3, { id: ME, name: 'You' }, { world, ...(boss && { boss }) }));
+      },
+      /** Sets up one of the scenes that the testing area plays. What this returns plays it, for pictures of every pose. */
+      act: (id: string) => {
+        closeTesting();
+        run = null;
+        const s = SCENES[id]!();
+        look = s.look;
+        void begin(s.state);
+        return () => playEvents(view, s.events, s.state.pickups, new Map([...s.state.players, ...s.state.enemies].map((u) => [u.id, u.maxHp])), { hit() {}, turn() {}, mark() {}, bonus() {}, snap() {}, goal() {}, phase() {} });
       },
       tour: () => tour,
       /** As if the room had been entered just now. */

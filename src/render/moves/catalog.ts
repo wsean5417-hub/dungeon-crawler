@@ -35,7 +35,7 @@ const entry = (id: string, name: string, when: string, keys: string | string[], 
 
 const all = (what: string, ...kinds: string[]) => kinds.map((k) => `${k}/${what}`);
 const PEOPLE = ['trooper', 'pirate', 'miner', 'stoker', 'thug'];
-const BROAD = ['brute', 'yeti', 'hammerer', 'cannoneer', 'bouncer', 'warden', 'foreman', 'statue'];
+const BROAD = ['brute', 'yeti', 'hammerer', 'cannoneer', 'bouncer', 'warden', 'foreman', 'captain', 'statue'];
 const CRAWLING = ['crawler', 'spitter', 'crab', 'burrower', 'beetle', 'cinder'];
 
 export const GROUPS: Group[] = [
@@ -175,11 +175,19 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    id: 'captain', name: 'The Captain', entries: [
+      entry('captain-anchor', 'He throws the anchor', 'He points it on one turn, and it flies on the next.', ['captain/windup anchor', 'captain/windup salvo', 'captain/anchor', 'captain/yank'], 'Off the end of the boom, and hauled back in', bosses.throwsAnchor),
+      entry('captain-guns', 'His ship fires', 'He raises the axe on one turn, and lets it drop on the next.', ['captain/windup broadside', 'captain/broadside'], 'On a wave of his axe', bosses.signals),
+      entry('captain-axe', 'He swings the axe', 'You are next to him.', 'captain/sword', 'Down from the shoulder', bosses.chops),
+      entry('captain-round', 'The axe goes all the way round', 'You are between him and his ship. He draws back on one turn and swings on the next.', ['captain/windup cleave', 'captain/cleave'], 'All of him goes round with it', bosses.wholeTurn),
+    ],
+  },
+  {
     id: 'hit', name: 'Being hit', entries: [
       entry('hurt-you', 'You are hurt', 'Somebody hits you.', 'player/hurt', 'Stagger', hurt.stagger),
       entry('blocked', 'You block it', 'You were defending, or it did nothing.', 'player/blocked', 'On the forearms', hurt.forearms),
       entry('hurt-people', 'A person is hurt', 'Troopers, pirates, miners, stokers, thugs, knights and mummies.', all('hurt', ...PEOPLE, 'mummy', 'knight', 'armour'), 'Stagger', hurt.stagger),
-      entry('hurt-broad', 'A big one is hurt', 'Brutes, yetis, hammerers, cannoneers, bouncers, statues, the Warden and the Foreman.', all('hurt', ...BROAD), 'Hardly notices', hurt.hardlyNoticed),
+      entry('hurt-broad', 'A big one is hurt', 'Brutes, yetis, hammerers, cannoneers, bouncers, statues, the Warden, the Foreman and the Captain.', all('hurt', ...BROAD), 'Hardly notices', hurt.hardlyNoticed),
       entry('hurt-crawling', 'A crawling one is hurt', 'Crawlers, spitters, crabs, diggers, beetles, cinders, the plant and the Hive Queen.', all('hurt', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'), 'Recoils', hurt.recoil),
       entry('stunned-people', 'A person is stunned', 'You shoved them into something.', all('stunned', 'player', ...PEOPLE, 'mummy', 'knight', 'armour', ...BROAD), 'Down on one knee until it is over', hurt.oneKnee),
       entry('stunned-crawling', 'A crawling one is stunned', 'You shoved it into something.', all('stunned', ...CRAWLING, 'wasp', 'drone', 'ghost', 'snapper', 'twin', 'queen', 'commander'), 'Wobbles and shakes its head until it is over', hurt.wobble),
@@ -189,7 +197,7 @@ export const GROUPS: Group[] = [
     id: 'dying', name: 'Going down', entries: [
       entry('die-you', 'You go down', 'Your health is gone.', 'player/die', 'Knees first', hurt.kneesFirst),
       entry('die-people', 'A person dies', 'Troopers, pirates, miners, stokers and thugs.', all('die', ...PEOPLE), 'Off their feet, flat out like a starfish', hurt.offFeet),
-      entry('die-broad', 'A big one dies', 'Brutes, yetis, hammerers, cannoneers, bouncers, statues, the Warden and the Foreman.', all('die', ...BROAD), 'Like a tree', hurt.tree),
+      entry('die-broad', 'A big one dies', 'Brutes, yetis, hammerers, cannoneers, bouncers, statues, the Warden, the Foreman and the Captain.', all('die', ...BROAD), 'Like a tree', hurt.tree),
       entry('die-armour', 'A knight falls apart', 'Knights, walking armour and mummies.', all('die', 'knight', 'armour', 'mummy'), 'Falls apart standing', hurt.heap),
       entry('die-crawling', 'A crawling one dies', 'Crawlers, spitters, crabs, diggers, beetles and cinders.', all('die', ...CRAWLING), 'Splat, and it stays the same size', hurt.splat),
       entry('die-flying', 'A flying one dies', 'Wasps and drones.', all('die', 'wasp', 'drone'), 'Like a stone, and the blades fly off', hurt.likeAStone),

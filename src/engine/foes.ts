@@ -1,5 +1,5 @@
 import { ACID, ENEMY, FIRE_ROUNDS, GRID_H, GRID_W } from './balance';
-import { bossReach, BOSSES_ACT, bossFallen, bossStrikes } from './bosses';
+import { bossReach, BOSSES_ACT, bossFallen, bossStrikes, tearLoose } from './bosses';
 import { clearFallen } from './damage';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, inRoom, pathTo, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { ahead, allTiles, area, blast, calmDown, closeHit, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, stick, throwOff, towards, type Turn, walkTo, ways, wound } from './tricks';
@@ -113,6 +113,7 @@ export function foeTurn(turn: Turn): void {
       stance(turn, 'ready');
     }
     if (me.windup && me.trick !== 'selfdestruct' && me.trick !== 'dynamite') calmDown(me);
+    if (me.stuck) tearLoose(turn);
     if (!me.windup) return;
   }
   (FOES[me.kind] ?? (() => {}))(turn);

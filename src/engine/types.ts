@@ -121,7 +121,7 @@ export interface Barrel extends Vec {
 }
 
 export type WorldId = 'station' | 'pirate' | 'mine' | 'castle' | 'jungle' | 'volcano' | 'neon' | 'tomb';
-export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman';
+export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman' | 'captain';
 /** Everyone who fights the players, by world. What each does is in foes.ts and bosses.ts. */
 export type EnemyKind =
   | ('crawler' | 'trooper' | 'brute' | 'spitter')
@@ -181,7 +181,7 @@ export type Nature =
   /** Statues: walks half as far as you do, or breaks through crates as well. */
   | ('marcher' | 'breaker')
   /** Bosses. The Twins are heads and tails, to tell their clothes apart. */
-  | ('mother' | 'officer' | 'guardian' | 'heads' | 'tails' | 'gaffer');
+  | ('mother' | 'officer' | 'guardian' | 'heads' | 'tails' | 'gaffer' | 'skipper');
 /** What an enemy with a wind-up is about to do to those tiles. Without one, it is a brute's smash or charge. */
 export type Trick =
   /** Something lands there from afar: a cannonball, dynamite, or the Commander's guns. */
@@ -203,7 +203,9 @@ export type Trick =
   | 'eggs'
   /** A shield that bounces along those tiles and comes back. */
   | 'shield'
-  | 'lunge';
+  | 'lunge'
+  /** The Captain's anchor along a line, his ship's guns along whole rows, both at once, and tearing his chain loose from a crate. */
+  | ('anchor' | 'broadside' | 'salvo' | 'yank');
 /** Which hand: the weapon for up close, or the one that shoots. What it is depends on the player. */
 export type Weapon = 'sword' | 'gun';
 export type MeleeKind = 'sword' | 'dagger' | 'axe';
@@ -328,12 +330,17 @@ export interface Enemy extends Unit {
   dropped?: Vec;
   /** Where the shield it is about to throw will bounce. */
   bounces?: Vec[];
+  /** The way the Captain's anchor is about to go, and the rows his ship is about to fire along. */
+  line?: Vec[];
+  rows?: number[];
+  /** The crate his chain is wrapped round. */
+  stuck?: Vec;
   /** The player it is holding, and the health it had when it took hold. */
   holding?: string;
   grip?: number;
   /** Turns since it last did its trick. */
   clock?: number;
-  /** The Warden spent his last turn turning, so he will not fall for it twice running. */
+  /** The Warden spent his last turn turning, so he will not fall for it twice running. The Captain has just swung his axe. */
   wary?: true;
   /** How many more helpers it can call. */
   calls?: number;
@@ -428,7 +435,7 @@ export interface Hit {
 }
 
 /** How an enemy just changed. `aside` is a shield knocked away, `flip` a crab on its back, and `ready` either of them back to normal. */
-export type Stance = 'turn' | 'burrow' | 'surface' | 'wake' | 'sleep' | 'angry' | 'calm' | 'flip' | 'aside' | 'ready' | 'hide' | 'appear' | 'draw' | 'dropped' | 'fetched' | 'dizzy' | 'reload' | 'down' | 'stir' | 'rise' | 'crumble';
+export type Stance = 'turn' | 'burrow' | 'surface' | 'wake' | 'sleep' | 'angry' | 'calm' | 'flip' | 'aside' | 'ready' | 'hide' | 'appear' | 'draw' | 'dropped' | 'fetched' | 'dizzy' | 'reload' | 'down' | 'stir' | 'rise' | 'crumble' | 'stuck';
 
 /** What happened, in order. The renderer plays these back; it never works out rules itself. */
 export type GameEvent =
@@ -471,8 +478,8 @@ export type GameEvent =
   | { type: 'smash'; id: string; tiles: Vec[]; hits: Hit[] }
   /** `done` is false for the part before a shot interrupts it. */
   | { type: 'charge'; id: string; path: Vec[]; hits: Hit[]; done: boolean }
-  /** A wind-up of one of the newer kinds lands on those tiles. `to` is where the enemy ends up, and `floor` and `broken` the whole room's afterwards. */
-  | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: Vec[] }; bounces?: Vec[] }
+  /** A wind-up of one of the newer kinds lands on those tiles. `to` is where the enemy ends up, and `floor` and `broken` the whole room's afterwards. `hook` is whom an anchor caught and where they end up, and `stuck` the crate it caught instead. */
+  | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: Vec[] }; bounces?: Vec[]; hook?: { target: string; to: Vec }; stuck?: Vec }
   /** An enemy looks different from now on. `facing` is always the way it faces now, if it has one. `at` is where something of theirs landed. */
   | { type: 'stance'; id: string; now: Stance; facing?: Vec; at?: Vec }
   /** Someone is thrown, or pulled, to `to`. `hits` has what it did to them and anyone they landed against. */

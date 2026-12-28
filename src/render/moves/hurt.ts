@@ -1,5 +1,6 @@
 /** Being hit, dazed, and going down, for every shape of body. */
-import type { Pose4, Stance } from '../rig';
+import { Vector3 } from 'three';
+import { heldShape, type Pose4, type Side, type Stance } from '../rig';
 import { act, dropsShield, facing, FPS, type Key, turnOf } from './act';
 import { bodyOf, gash, wayTo } from './hits';
 import type { Act, Move } from './types';
@@ -178,11 +179,17 @@ const tree: Move = async (a) => {
   // Falls the way it was pushed.
   const way = (k: number): [number, number, number] => [f * k, r * k, 0];
   let shield: Promise<unknown> | undefined;
-  const drops = () => { if (a.u.kind === 'warden') shield = besideHim(a, f, r); };
+  const drops = () => {
+    if (a.u.kind === 'warden') shield = besideHim(a, f, r);
+    if (a.u.kind === 'captain') shield = Promise.all([
+      besideHim(a, f, r, 'L', new Vector3(1, 0.1, 0), new Vector3(-0.1, 1, 0)),
+      ...(heldShape(a.u.model.geometry, 'R')!.getAttribute('position').count > 200 ? [besideHim(a, f, r, 'R', new Vector3(1, 0, 0))] : []),
+    ]);
+  };
   await act(a.view, a.u, [
     { at: 0, hip: [f * 0.05, -0.03, r * 0.05], lean: f * 0.2, nod: -0.2 },
     { at: 2, hip: [-f * 0.05, -0.05, 0], lean: -f * 0.12, side: 0.08, nod: 0.3 },
-    { at: 4, ...LIMP, hip: [f * 0.04, -0.06, 0], lean: f * 0.08, side: -0.06, fall: way(0.08), ...(a.u.kind === 'warden' && { empty: [1, 0] as [number, number] }) },
+    { at: 4, ...LIMP, hip: [f * 0.04, -0.06, 0], lean: f * 0.08, side: -0.06, fall: way(0.08), ...(a.u.kind === 'warden' && { empty: [1, 0] as [number, number] }), ...(a.u.kind === 'captain' && { empty: [1, 1] as [number, number] }) },
     // Over the heels or the toes, which stay on the floor.
     { at: 6, fall: way(0.35), up: 0.07, ease: 'in' },
     { at: 8, fall: way(1.42), up: broad, go: -f * 0.2, aside: -r * 0.2, hip: [0, 0, 0], lean: 0, side: 0, footL: [0, 0, 0, 0.5], footR: [0, 0, 0, 0.5], ease: 'in' },
@@ -192,18 +199,18 @@ const tree: Move = async (a) => {
   ], { keep: true, on: { 4: drops, 8: () => { thud(a, 1.4, 1.5); along(a, f, r); } } });
   await shield;
 };
-/** The Warden's shield, out of his hand and flat on the floor next to where he lies. */
-const besideHim = ({ view, u }: Act, f: number, r: number) => {
+/** The Warden's shield, out of his hand and flat on the floor next to where he lies. The Captain has an axe and an anchor to lose. */
+const besideHim = ({ view, u }: Act, f: number, r: number, side: Side = 'R', front?: Vector3, top?: Vector3) => {
   const [way, at] = [facing(u), u.body.position];
   const over = { x: way.x * f - way.z * r, z: way.z * f + way.x * r };
   // On the side he carried it, if there is room.
-  const hand = -over.z * -way.z + over.x * way.x >= 0 ? 1 : -1;
+  const hand = (-over.z * -way.z + over.x * way.x >= 0 ? 1 : -1) * (side === 'R' ? 1 : -1);
   const spots = [hand, -hand].flatMap((s) => [0.7, 0.3, 1.1].map((k) => ({ x: at.x + over.x * k - over.z * s * 1.3, z: at.z + over.z * k + over.x * s * 1.3 })));
   return dropsShield(view, u, over, spots, (p, much) => {
     view.effects.dust(p.x - 0.5, p.z - 0.5, 0.3 * much);
     view.effects.spray('spark', 6, p.x, 0.08, p.z, 0, 0.8, 0, 1.4, 0.3);
     void view.shake(0.5 * much);
-  });
+  }, side, front, top);
 };
 /** Dust all along where it lies. */
 const along = ({ view, u }: Act, f: number, r: number) => {
