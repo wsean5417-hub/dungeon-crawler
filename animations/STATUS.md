@@ -27,3 +27,8 @@ Every pick was looked at frame by frame, and `probe.mjs` ran over all of them.
 - `probe.mjs` still finds small things that do not show: a hilt a few hundredths inside a chest (sword, energy sword, sentinel), the foreman's hammer handle against his side as he throws the keg, a rifle butt by the trooper's cheek.
 - The models in `animations/armoury.ts` (energy sword, machine gun, laser rifle, acid gun) are rough and only on the page.
 - Not tried on a real phone or a computer with a graphics card.
+
+## All attacks checked (28 December)
+
+Every attack passes `CHECK=1 node animations/probe.mjs`. The skeleton now stops wrists where real ones stop, elbows no longer
+flip up, and empty hands hang straight. See "What has to be checked before the user sees anything" in `BRIEF.md`.

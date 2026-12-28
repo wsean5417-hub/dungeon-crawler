@@ -769,6 +769,36 @@ function rollOf(arm: Arm, lower: Matrix4, hand: Matrix4): number {
   const roll = 2 * Math.atan2(V(by.x, by.y, by.z).dot(axis), by.w);
   return Math.atan2(Math.sin(roll), Math.cos(roll));
 }
+/**
+ * No wrist bends or rolls further than a real one, whatever an animation asks for. Turns the hand about the end of the
+ * arm, and says how, so that what it holds can come along. The limits are where it starts to look broken. `more` is
+ * how many degrees further it may go, to keep something heavy out of the floor.
+ */
+function limit(arm: Arm, hand: Matrix4, lower: Matrix4, more = 0): Matrix4 | null {
+  const at = V(0, 0, 0).copy(arm.to).applyMatrix4(hand);
+  const all = new Matrix4();
+  let any = false;
+  const about = (axis: Vector3, by: number) => {
+    const m = new Matrix4().makeRotationAxis(axis, by);
+    const v = at.clone().applyMatrix4(m);
+    m.setPosition(at.x - v.x, at.y - v.y, at.z - v.z);
+    hand.premultiply(m);
+    all.premultiply(m);
+    any = true;
+  };
+  const fore = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize().transformDirection(lower);
+  const roll = rollOf(arm, lower, hand);
+  const most = (92 + more) * DEG;
+  // A round handle can be held either way round. Nearly upside down there is no telling which way is shorter: less of it there, or it would jump.
+  if (Math.abs(roll) > most && !isRound(arm)) about(fore, -Math.sign(roll) * (Math.abs(roll) - most) * (1 - smooth(2.75, 3.1, Math.abs(roll))));
+  const want = straightOf(arm).transformDirection(hand);
+  const off = Math.acos(Math.max(-1, Math.min(1, want.dot(fore)))) / DEG;
+  if (off > 74 + more) {
+    const axis = V(0, 0, 0).crossVectors(want, fore);
+    if (axis.lengthSq() > 1e-6) about(axis.normalize(), (off - 74 - more) * DEG);
+  }
+  return any ? all : null;
+}
 /** Half of a roll happens in the forearm, all the way from the elbow. */
 function twist(arm: Arm, lower: Matrix4, hand: Matrix4): void {
   const roll = rollOf(arm, lower, hand);
@@ -992,6 +1022,18 @@ export class Rig {
         const at = V(0, 0, 0).copy(arm.to).applyMatrix4(hand);
         hand.setPosition(got.x - at.x, got.y - at.y, got.z - at.z);
       }
+      const eased = limit(arm, hand, lower);
+      if (eased && arm.grip) {
+        item.premultiply(eased);
+        // Out of the floor again, as far as the wrist allows.
+        if (stands && !loose) {
+          rest(arm, item, floor, this.near, hand);
+          const again = limit(arm, hand, lower, 18);
+          if (again) item.premultiply(again);
+        }
+        this.holds[s].multiplyMatrices(item, arm.grip);
+        if (s === which[0]) this.led.copy(item);
+      }
       const left = n[AT.empty + (s === 'R' ? 0 : 1)]!;
       if (left === 2) item.copy(chest);
       else if (!arm.grip) item.copy(hand);
@@ -1151,13 +1193,15 @@ export class Rig {
       const fore = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize().transformDirection(lower);
       const shoulder = V(0, 0, 0).copy(arm.from).applyMatrix4(this.all[CHEST]!);
       const elbow = V(0, 0, 0).copy(arm.elbow).applyMatrix4(this.all[ARM[s]]!);
+      const wrist = V(0, 0, 0).copy(arm.to).applyMatrix4(lower);
       const v = elbow.clone().lerp(shoulder, 0.25).applyMatrix4(this.all[CHEST]!.clone().invert());
       const deep = v.y > sk.waist.y && v.y < sk.neck.y ? (1 - Math.hypot((v.x + 0.02) / 0.13, v.z / (Math.abs(arm.from.z) * 0.72))) * 0.13 : 0;
         out[s] = {
         bend: Math.acos(Math.max(-1, Math.min(1, fore.dot(straightOf(arm).transformDirection(hand))))) / DEG,
         // A handle can be held either way round.
         roll: ((r) => (isRound(arm) ? Math.min(r, 180 - r) : r))(Math.abs(rollOf(arm, lower, hand)) / DEG),
-        high: elbow.y - shoulder.y, inside: deep,
+        // An arm that reaches up may have its elbow up too.
+        high: wrist.y > elbow.y + 0.02 ? Math.min(0, elbow.y - shoulder.y) : elbow.y - shoulder.y, inside: deep,
         gap: V(0, 0, 0).copy(arm.to).applyMatrix4(lower).distanceTo(V(0, 0, 0).copy(arm.to).applyMatrix4(hand)),
       };
     }

@@ -122,8 +122,8 @@ export class Stage {
       for (const [side, j] of Object.entries(jointsOf(rig, sk))) {
         // As parts of a tile, so that everything can be told by one measure: 10 degrees too far are 0.1.
         add(`${who}: hand ${side} off its arm`, j.gap * 5);
-        add(`${who}: wrist ${side} bent`, (j.bend - 75) / 100);
-        add(`${who}: wrist ${side} rolled`, (j.roll - 95) / 100);
+        add(`${who}: wrist ${side} bent`, (j.bend - 93) / 100);
+        add(`${who}: wrist ${side} rolled`, (j.roll - 111) / 100);
         add(`${who}: elbow ${side} above the shoulder`, (j.high - 0.14) * (sk.neck.y / 1.4));
         add(`${who}: elbow ${side} in the chest`, j.inside - 0.03);
       }

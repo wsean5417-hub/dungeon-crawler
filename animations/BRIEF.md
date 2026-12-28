@@ -38,3 +38,25 @@ Fewer, better ones beat a long list. One version is always "as it is now", to co
 - Respect "less motion" as the game does. Every attack must stay readable from the game's own camera, both landscape
   and upright phone, not just close up.
 - Steam-safe: only things made here, or free for commercial use with the source and licence noted in `animations/SOURCES.md`.
+
+## What has to be checked before the user sees anything
+
+The user found the same faults over and over and does not want to have to look for them. Every new or changed move goes
+through all of this first, and nothing is shown until it passes:
+
+1. `CHECK=1 node animations/probe.mjs` (three at a time with `PART=0/3` and so on) ends in "All good", for every attack.
+   It looks at every frame for: a hand that comes off its arm, a wrist bent or rolled further than a real one, an elbow
+   inside the chest or above the shoulder, and weapons in the owner, the floor, a wall or a crate.
+2. `npx vitest run tests/arms.test.ts tests/clear.test.ts` for everything done aboard the ship: the same for arms, and
+   every point of the body against every solid piece of the ship, on every way somebody can walk.
+3. Look at the pictures (`animations/sheet.mjs`) from the front, from behind and close by, also just after a weapon is put
+   away and on the way back to standing. The user notices these: arms that are odd only after something was put away, and
+   stretches, sitting and reaching that are not natural.
+
+Rules that follow from it:
+
+- The skeleton itself keeps wrists within limits (`limit` in `rig.ts`). If a move needs more, move the elbow or the body.
+- An empty hand is `loose`: straight on from the forearm, not as if it still held the weapon.
+- A raised hand has its elbow below or beside it, not behind.
+- Who sits, sits on something, steps up to it, and has their arms on top of the table.
+- Never let a body walk closer to a post, railing or corner than its arms swing.
