@@ -1161,6 +1161,12 @@ void main() {
 
   /** Those who have gone down lie where they fell until you leave the room. They are only for show. */
   private readonly fallen: { u: UnitView; since: number }[] = [];
+  /** Whether something this far across can lie there without going into a wall, a crate, a barrel or somebody else. */
+  roomFor(x: number, z: number, far: number, but: UnitView): boolean {
+    if (Math.min(x, z, this.w - x, this.h - z) < far) return false;
+    if ([...this.crateList, ...this.barrelList].some((c) => Math.hypot(c.x + 0.5 - x, c.y + 0.5 - z) < far + 0.4)) return false;
+    return [...this.units.values()].every((u) => u === but || Math.hypot(u.body.position.x - x, u.body.position.z - z) > far + 0.2);
+  }
   /** From now on it is a body. */
   bury(id: string): void {
     const u = this.units.get(id);

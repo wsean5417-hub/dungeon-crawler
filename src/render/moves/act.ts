@@ -1,5 +1,5 @@
 /** Acts out a list of stances, twelve poses a second, like clay figures that are filmed frame by frame. */
-import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, DynamicDrawUsage, Mesh, AdditiveBlending, ShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, DynamicDrawUsage, Mesh, Quaternion, AdditiveBlending, ShaderMaterial, Vector3 } from 'three';
 import { NOISE } from '../real';
 import type { Vec } from '../../engine/types';
 import { between, gone, heldShape, type Numbers, restOf, type Side, type Side3, skeletonOf, stand, type Stance } from '../rig';
@@ -283,6 +283,76 @@ export function carries(view: View, u: UnitView, side: Side, shape: BufferGeomet
     },
     hide: () => { m.visible = false; },
   };
+}
+/**
+ * Lets go of a shield, which lands on its edge, topples and lies there for as long as the body does.
+ * `way` is where it topples to, `spots` are the places its middle may come to lie, the best first.
+ */
+export async function dropsShield(view: View, u: UnitView, way: { x: number; z: number }, spots: { x: number; z: number }[], lands: (at: Vector3, much: number) => void): Promise<void> {
+  const shape = heldShape(u.model.geometry, 'R');
+  const [grip, rig] = [skeletonOf(u.model.geometry)?.arms.R?.grip, u.pose.rig];
+  if (!shape || !grip || !rig?.rigged.value) return;
+  const at = new Matrix4().copy(world(u)).multiply(rig.holds.R).setPosition(handOf(u, 'R'));
+  const m = new Mesh(shape, view.solid);
+  m.castShadow = m.receiveShadow = true;
+  at.decompose(m.position, m.quaternion, m.scale);
+  // Its front and its top, the way it was modelled, and how far it reaches along them.
+  const back = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(grip)).invert();
+  const front = new Vector3(Math.cos(0.2), 0, -Math.sin(0.2)).applyQuaternion(back);
+  const top = new Vector3(0, 1, 0).applyQuaternion(back);
+  const side = new Vector3().crossVectors(top, front);
+  const point = new Vector3();
+  const corners = shape.getAttribute('position');
+  const reach = [front, top, side].map((axis) => {
+    let [low, high] = [Infinity, -Infinity];
+    for (let i = 0; i < corners.count; i++) {
+      const k = point.fromBufferAttribute(corners, i).dot(axis);
+      low = Math.min(low, k);
+      high = Math.max(high, k);
+    }
+    return { half: ((high - low) / 2) * m.scale.x, mid: (high + low) / 2 };
+  });
+  const middle = new Vector3().addScaledVector(front, reach[0]!.mid).addScaledVector(top, reach[1]!.mid).addScaledVector(side, reach[2]!.mid).multiplyScalar(m.scale.x);
+  const over = new Vector3(way.x, 0, way.z).normalize();
+  const up = new Vector3(0, 1, 0);
+  // Onto its back, unless that would mean turning right round in the air.
+  const faces = over.clone().multiplyScalar(front.clone().applyQuaternion(m.quaternion).dot(over) > 0.4 ? 1 : -1);
+  const own = new Matrix4().makeBasis(front, top, side).invert();
+  const stands = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(faces, up, new Vector3().crossVectors(up, faces)).multiply(own));
+  const axis = new Vector3().crossVectors(up, over);
+  const [thick, half] = [reach[0]!.half, reach[1]!.half];
+  const spot = spots.find((s) => view.roomFor(s.x, s.z, half * 0.8, u)) ?? spots[0]!;
+  const edge = new Vector3(spot.x, 0, spot.z).addScaledVector(over, -half);
+  const from = { p: m.position.clone().add(middle.clone().applyQuaternion(m.quaternion)), q: m.quaternion.clone() };
+  const centre = new Vector3();
+  const put = () => m.position.copy(centre).sub(point.copy(middle).applyQuaternion(m.quaternion));
+  view.stageProp(m);
+  m.visible = true;
+  // It goes when the body goes.
+  u.body.attach(m);
+  const home = u.body.matrixWorld.clone().invert();
+  const [p, q, s] = [new Vector3(), new Quaternion(), new Vector3()];
+  const size = at.getMaxScaleOnAxis();
+  const show = () => new Matrix4().compose(m.position, m.quaternion, s.setScalar(size)).premultiply(home).decompose(m.position, m.quaternion, m.scale);
+  await view.tween(300, (t) => {
+    m.quaternion.slerpQuaternions(from.q, stands, t * t * (3 - 2 * t));
+    centre.lerpVectors(from.p, p.copy(edge).setY(half), t).setY(from.p.y + (half - from.p.y) * t * t);
+    put();
+    show();
+  });
+  lands(edge, 0.5);
+  const tips = (angle: number) => {
+    m.quaternion.copy(q.setFromAxisAngle(axis, angle)).multiply(stands);
+    // On its lower edge all the way, and flat on the floor at the end.
+    centre.copy(edge).addScaledVector(over, Math.sin(angle) * half).setY(Math.cos(angle) * half + Math.sin(angle) * thick);
+    put();
+    show();
+  };
+  const flat = Math.PI / 2;
+  await view.tween(420, (t) => tips(flat * t * t));
+  lands(new Vector3(spot.x, 0, spot.z), 1);
+  await view.tween(150, (t) => tips(flat - 0.13 * Math.sin(t * Math.PI)));
+  await view.tween(100, (t) => tips(flat - 0.04 * Math.sin(t * Math.PI)));
 }
 const inHand = new WeakMap<View, Mesh>();
 /** Where it bites or spits. */
