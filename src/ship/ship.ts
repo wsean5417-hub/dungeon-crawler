@@ -51,6 +51,11 @@ export type Work = Piece | keyof typeof KIT_PARTS;
 /** So much taller than a door in a room, so that nobody has to duck. */
 const DOOR_TALL = 1.44;
 
+/** The one behind the bar: where the glass sits in his left hand, and how he holds each arm. */
+const GLASS_AT: [number, number, number] = [-0.03, -0.195, 0.455];
+const HOLDS: [number, number, number] = [-0.12, -0.5, 0];
+const WIPES: [number, number, number] = [-0.27, 0.6, 0];
+
 export class Ship {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(42, 1, 0.08, 400);
@@ -191,12 +196,20 @@ export class Ship {
     part(left, robot.left());
     part(right, robot.right());
     // A glass in one hand, a rag in the other.
-    part(left, robot.glass()).position.set(-0.03, -0.17, 0.42);
-    part(right, robot.rag()).position.set(0, -0.15, 0.46);
+    part(left, robot.glass()).position.set(...GLASS_AT);
     head.position.set(0.01, 1.24, 0.01);
     left.position.set(0.27, 1.08, 0);
     right.position.set(-0.27, 1.08, 0);
     all.add(head, left, right);
+    // The cloth goes round the glass, on the side the hand with it comes from.
+    left.rotation.set(...HOLDS);
+    right.rotation.set(...WIPES);
+    all.updateMatrixWorld(true);
+    const rag = part(all, robot.rag());
+    left.localToWorld(rag.position.set(GLASS_AT[0], GLASS_AT[1] + 0.082, GLASS_AT[2]));
+    const tips = right.localToWorld(new Vector3(0, -0.16, 0.43)).sub(rag.position);
+    rag.rotation.set(HOLDS[0], Math.atan2(-tips.x, -tips.z), 0);
+    right.attach(rag);
     all.position.set(-5.35, L, -1.98);
     this.scene.add(all);
   }
@@ -412,8 +425,10 @@ export class Ship {
     k.head.rotation.set(near ? 0.04 : 0.3, k.look, 0.03 + Math.sin(t * 0.6) * 0.03);
     if (k.nod > 0) k.head.rotation.x += Math.max(0, Math.sin((1 - k.nod) * Math.PI * 3)) * 0.35;
     const wipe = this.still || Math.sin(t * 0.31) < -0.55 ? 0 : 1;
-    k.right.rotation.set(-0.05 + Math.sin(t * 5) * 0.05 * wipe, 0.55 + Math.cos(t * 5) * 0.06 * wipe, 0);
-    k.left.rotation.set(-0.12 + Math.sin(t * 0.8) * 0.03, -0.5, 0);
+    // Small rounds, so that the cloth stays on the glass. Both arms sway as one.
+    const sway = Math.sin(t * 0.8) * 0.03;
+    k.right.rotation.set(WIPES[0] + sway + Math.sin(t * 5) * 0.018 * wipe, WIPES[1] + Math.cos(t * 5) * 0.022 * wipe, 0);
+    k.left.rotation.set(HOLDS[0] + sway, HOLDS[1], 0);
     k.all.position.y = L + (this.still ? 0 : Math.sin(t * 1.1) * 0.006);
     k.all.rotation.y = k.look * 0.25;
   }
