@@ -1,62 +1,60 @@
-/* The testing area on the glass of the menus: its tabs, and the lists of sounds and animations to choose from. Only for testing. */
+/* The testing area on the plates of the menus (`menus.css` has the colours): its tabs, and the lists of sounds and animations to choose from. Only for testing. */
 #testing {
-  --ink: #e4f7fa;
-  --dim: #9cc7ce;
-  --line: #56c9dc38;
-  --light: #9df3ff;
-  --gold: #ffd166;
-  --warm: #ffa26f;
   container-type: inline-size;
   color: var(--ink);
-  background: linear-gradient(180deg, #03141a, #041a20);
-  box-shadow: inset 1px 0 #56c9dc2e;
-  scrollbar-width: thin;
-  scrollbar-color: #56c9dc88 transparent;
+  background: var(--steel);
 }
 #testing button,
 #testing select {
   min-height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: #0a2a33;
+  border: 0;
+  border-radius: 5px;
+  background: var(--raised);
   color: var(--ink);
   font: inherit;
   font-size: 15px;
+  box-shadow: inset 0 -3px #0005;
 }
-#testing button:hover:enabled {
-  border-color: #56c9dc99;
+@media (hover: hover) {
+  #testing button:hover:enabled {
+    background: #566068;
+  }
+}
+#testing button:focus-visible {
+  outline: 3px solid var(--gold);
 }
 #testing button:disabled {
-  opacity: 0.45;
+  background: var(--well);
+  color: #a19f97;
+  opacity: 1;
+  box-shadow: none;
 }
 #testing button[aria-pressed='true'] {
-  border-color: var(--gold);
-  color: var(--gold);
+  background: var(--ink);
+  color: #1b1e21;
 }
-#testing .primary {
-  border-color: transparent;
-  background: linear-gradient(180deg, #ff9d70, #f07a4d);
-  color: #1c0c05;
+#testing button.primary {
+  background: var(--warm);
+  color: #1d0d05;
   font-weight: 700;
 }
 #testing-tabs {
   display: flex;
+  gap: 4px;
   margin: 0 16px 10px;
-  border-bottom: 1px solid var(--line);
 }
 #testing #testing-tabs button {
   flex: 1 0 auto;
   padding: 0 6px;
   min-height: 44px;
-  border: 0;
-  border-radius: 0;
-  background: none;
+  background: var(--well);
   color: var(--dim);
   font-weight: 700;
+  box-shadow: none;
 }
 #testing #testing-tabs button[aria-pressed='true'] {
+  background: var(--rust);
   color: var(--ink);
-  box-shadow: inset 0 -3px var(--warm);
 }
 #testing:not([data-tab='room']) #testing-fight {
   display: none;
@@ -95,7 +93,7 @@
 }
 .picker-foot {
   padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
+  background: var(--well);
 }
 #testing select {
   min-width: 0;
@@ -127,8 +125,9 @@
   width: 100%;
   min-height: 110px;
   padding: 6px 10px;
-  border: 1px solid var(--line);
-  background: #03141a;
+  border: 0;
+  border-radius: 5px;
+  background: var(--well);
   color: inherit;
   font: inherit;
   font-size: 16px;
@@ -147,19 +146,18 @@
   z-index: 1;
   margin: 0 0 6px;
   padding: 8px 0 6px;
-  background: #03171d;
-  border-bottom: 1px solid var(--line);
-  color: var(--light);
-  font-size: 16px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  background: var(--steel);
+  color: var(--ink);
+  font-size: 18px;
 }
 .picker-list section {
   padding-bottom: 14px;
 }
 .choice {
-  padding: 10px 0 12px;
-  border-bottom: 1px solid #56c9dc22;
+  margin-bottom: 6px;
+  padding: 9px 12px 8px;
+  border-radius: 5px;
+  background: var(--plate);
   scroll-margin-top: 44px;
 }
 .choice h4 {
@@ -218,13 +216,12 @@
   border-right: 0;
 }
 #testing .play.on {
-  border-color: var(--light);
-  background: #11505f;
+  background: #23573f;
 }
 .play.on::before {
   width: 9px;
   height: 11px;
-  border: solid var(--light);
+  border: solid #d9f5e4;
   border-width: 0 3px;
 }
 #testing .version .pick {
@@ -245,8 +242,8 @@
 #testing .choice-more button {
   min-height: 36px;
   padding: 0 10px 0 0;
-  border-color: transparent;
   background: none;
+  box-shadow: none;
   color: var(--dim);
   font-size: 14px;
   text-decoration: underline;
@@ -260,9 +257,9 @@
   min-height: 42px;
   margin-top: 6px;
   padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: #03141a;
+  border: 0;
+  border-radius: 5px;
+  background: var(--well);
   color: inherit;
   font: inherit;
   font-size: 16px;
@@ -310,6 +307,14 @@
   }
 }
 @container (max-width: 340px) {
+  .picker-foot {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  #testing .picker-foot > button {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
   #testing :is(.picker-foot button, #testing-tabs button, #testing-back) {
     padding: 0 7px;
     font-size: 14px;

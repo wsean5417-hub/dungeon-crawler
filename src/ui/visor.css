@@ -1029,6 +1029,12 @@
       font-size: 12px;
       line-height: 1.16;
     }
+    /* With a mouse there are key names beside the buttons, which take room of their own. */
+    @media (hover: hover) {
+      & #hint {
+        max-width: calc(100vw - var(--safe-l) - var(--safe-r) - 300px);
+      }
+    }
     & #target {
       right: calc(var(--safe-r) + 6px);
       width: 132px;
