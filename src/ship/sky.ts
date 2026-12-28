@@ -16,12 +16,14 @@ interface Orb {
   glow: string;
   /** How much of it is covered in long dunes. */
   dunes?: number;
+  /** Seas, coasts, green and dry land, and weather, like the one we know. */
+  earth?: number;
   /** The light of it aboard: from outside, and the lamps. */
   sun: string;
   lamp: string;
 }
 export const ORBS: Record<WorldId, Orb> = {
-  station: { low: '#0c1826', high: '#33485c', cloud: '#9fb8d0', air: '#6fb4ff', much: [0.35, 0, 0.5, 0], glow: '#ffd9a0', sun: '#dfe9ff', lamp: '#ffd6a0' },
+  station: { low: '#04163a', high: '#1c6f8e', cloud: '#f4f8ff', air: '#6fb4ff', much: [0.9, 0, 0.3, 0], earth: 1, glow: '#ffd9a0', sun: '#dfe9ff', lamp: '#ffd6a0' },
   pirate: { low: '#03202c', high: '#0f6472', cloud: '#dfeef0', air: '#58d6e6', much: [0.7, 0, 0, 1], glow: '#ffffff', sun: '#d6fbff', lamp: '#ffcf8a' },
   mine: { low: '#1f1a16', high: '#6a5a48', cloud: '#8a7a66', air: '#8fc4d8', much: [0.12, 0.35, 0, 0], glow: '#35c8e8', sun: '#ffe6c4', lamp: '#ffb866' },
   castle: { low: '#10141c', high: '#3c4438', cloud: '#a9b0c4', air: '#a78fe0', much: [0.75, 0, 0.12, 0], glow: '#ffb45a', sun: '#c9cdf4', lamp: '#ffb070' },
@@ -59,14 +61,21 @@ void main() {
     // Last, so that nothing is worked out for what the ship covers anyway.
     stars.renderOrder = 3;
     this.orb = new Mesh(new SphereGeometry(1, 96, 64), new ShaderMaterial({
-      uniforms: { time: this.time, low: { value: new Color() }, high: { value: new Color() }, cloud: { value: new Color() }, air: { value: new Color() }, glow: { value: new Color() }, much: { value: [0, 0, 0, 0] }, dunes: { value: 0 } },
+      uniforms: { time: this.time, low: { value: new Color() }, high: { value: new Color() }, cloud: { value: new Color() }, air: { value: new Color() }, glow: { value: new Color() }, much: { value: [0, 0, 0, 0] }, dunes: { value: 0 }, earth: { value: 0 } },
       vertexShader: 'varying vec3 at, out_, see; void main() { at = position; out_ = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); see = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform float time, dunes; uniform vec3 low, high, cloud, air, glow; uniform vec4 much; varying vec3 at, out_, see; ${NOISE}
+      fragmentShader: `uniform float time, dunes, earth; uniform vec3 low, high, cloud, air, glow; uniform vec4 much; varying vec3 at, out_, see; ${NOISE}
 float rough(vec3 p) { return noise3(p) * .5 + noise3(p * 2.1 + 5.) * .25 + noise3(p * 4.3 + 11.) * .13 + noise3(p * 8.7 + 2.) * .08 + noise3(p * 17. + 7.) * .04; }
+// Clouds in bands and swirls: the weather is pulled about by slower weather.
+vec3 pulled(vec3 p) {
+  p += vec3(time * .006, 0., 0.);
+  return (p + (vec3(noise3(p * 1.6), noise3(p * 1.6 + 7.), noise3(p * 1.6 + 13.)) - .5) * 1.5) * vec3(1., 1., 1.7);
+}
+float plain(vec3 p) { return noise3(p) * .54 + noise3(p * 2.1 + 5.) * .28 + noise3(p * 4.3 + 11.) * .18; }
 void main() {
   vec3 n = normalize(out_);
   float day = smoothstep(-.25, .75, dot(n, normalize(vec3(-.35, .75, .55))));
-  float land = rough(at * 7.);
+  float land = earth > 0. ? .5 : rough(at * 7.);
+  float over = 0.;
   vec3 c = mix(low, high, smoothstep(.32, .68, land));
   if (dunes > 0.) {
     vec3 q = at + (vec3(noise3(at * 4.), noise3(at * 4. + 5.), noise3(at * 4. + 9.)) - .5) * .5;
@@ -76,16 +85,47 @@ void main() {
     float bare = smoothstep(.62, .5, land);
     c *= mix(1., .45 + .8 * ridge + .16 * fine, bare * dunes);
   }
+  float sea = 0.;
+  if (earth > 0.) {
+    // Continents first, and a ragged coast on them. How far north is measured sideways, so that no ice is in the middle of the picture.
+    float ground = noise3(at * 3.1 + 1.7) * .6 + rough(at * 9.) * .4 + (noise3(at * 75.) - .5) * .035;
+    float coast = .53;
+    sea = smoothstep(coast + .004, coast - .004, ground);
+    float deep = smoothstep(coast - .1, coast, ground);
+    vec3 water = mix(low, high, deep * deep * deep);
+    c = water;
+    if (sea < 1.) {
+      float hill = rough(at * 26. + 3.);
+      float dry = smoothstep(.44, .64, noise3(at * 4.6 + 31.) + (hill - .5) * .3);
+      vec3 soil = mix(mix(vec3(.018, .06, .014), vec3(.07, .13, .03), hill), mix(vec3(.26, .165, .075), vec3(.36, .27, .15), hill), dry);
+      soil = mix(soil, vec3(.13, .1, .075), smoothstep(.56, .68, hill) * .75);
+      float cold = smoothstep(.62, .74, abs(at.x) + (hill - .5) * .25);
+      soil = mix(soil, vec3(.75, .8, .86), max(cold, smoothstep(.72, .78, hill) * .7));
+      // Lit from the side, so that mountains stand up a little.
+      soil *= .97 + clamp((hill - plain((at + vec3(-.0035, .002, .002)) * 26. + 3.)) * 5., -.3, .4);
+      c = mix(soil, water, sea);
+    }
+    c = mix(c, vec3(.7, .78, .86), sea * smoothstep(.76, .8, abs(at.x)));
+    // Clouds, and the shadow under them.
+    vec3 q = pulled(at * 5.);
+    float big = noise3(at * 2.7 + 4.) * .22;
+    c *= 1. - .45 * smoothstep(.5, .66, plain(q + vec3(-.03, .02, .03)) * .82 + big);
+    over = smoothstep(.51, .69, rough(q) * .75 + noise3(q * 34.) * .07 + big) * much.x;
+  }
   c += much.w * high * .5 * smoothstep(.72, .9, noise3(at * 90. + vec3(time * .3, 0., time * .2)));
   c *= .16 + .95 * day;
+  // The sun on the sea.
+  c += earth * sea * vec3(1., .93, .8) * .16 * pow(max(0., dot(reflect(-normalize(vec3(-.35, .75, .55)), n), normalize(see))), 240.);
+  if (much.y > 0.) {
   float vein = abs(noise3(at * 13. + 3.) - .5) + abs(noise3(at * 31. + 1.) - .5) * .45;
   c += glow * much.y * pow(max(0., 1. - vein * 7.), 3.) * (1.4 + .3 * sin(time * .6 + land * 20.));
+  }
   // Cities: thick in places, with streets between.
   float town = smoothstep(.52, .7, noise3(at * 9. + 21.));
   vec3 grid = at * 420.;
   float near_ = smoothstep(.5, .08, length(fract(grid) - .5)) * step(.62, hash31(floor(grid))) + .10 * noise3(at * 60.);
-  c += much.z * town * near_ * mix(glow, vec3(.35, .75, 1.), step(.6, hash31(floor(at * 40.)))) * (1.15 - day * .5);
-  float over = smoothstep(.5, .72, rough(at * 5. + vec3(time * .006, 0., 0.)) + much.x * .1) * much.x * .85;
+  c += (1. - sea) * much.z * town * near_ * mix(glow, vec3(.35, .75, 1.), step(.6, hash31(floor(at * 40.)))) * (1.15 - day * .5);
+  if (earth == 0.) over = smoothstep(.5, .72, rough(at * 5. + vec3(time * .006, 0., 0.)) + much.x * .1) * much.x * .85;
   c = mix(c, cloud * (.05 + .62 * day), over);
   float edge = 1. - max(0., dot(n, normalize(see)));
   c = mix(c, air * (.25 + .9 * day), pow(edge, 4.5) * .9);
@@ -113,6 +153,7 @@ void main() {
     for (const key of ['low', 'high', 'cloud', 'air', 'glow'] as const) (uniforms[key]!.value as Color).set(orb[key]);
     uniforms.much!.value = [...orb.much];
     uniforms.dunes!.value = orb.dunes ?? 0;
+    uniforms.earth!.value = orb.earth ?? 0;
   }
   tick(now: number): void {
     if (this.still) return;
