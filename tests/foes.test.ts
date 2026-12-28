@@ -728,13 +728,15 @@ describe('scarabs', () => {
 });
 
 describe('statues', () => {
-  it('come one tile closer for every tile you walk, and by themselves once you stand still for too long', () => {
+  it('come one tile closer for every tile you walk, up to two, and by themselves once you stand still for too long', () => {
     const s = room([['statue', 11, 4, 'marcher']]);
     expect(foe(end(s).state).x).toBe(11);
+    const one = foe(end(ok(s, { type: 'move', x: 4, y: 5 }).state).state);
+    expect(Math.abs(one.x - 11) + Math.abs(one.y - 4)).toBe(1);
     const walked = ok(s, { type: 'move', x: 4, y: 7 }).state;
     expect(walked.players[0]!.walked).toBe(3);
     const at = foe(end(walked).state);
-    expect(Math.abs(at.x - 11) + Math.abs(at.y - 4)).toBe(3);
+    expect(Math.abs(at.x - 11) + Math.abs(at.y - 4)).toBe(2);
     // Taking it back takes the steps back as well.
     expect(ok(walked, { type: 'undo' }).state.players[0]!.walked).toBeUndefined();
     let still = s;

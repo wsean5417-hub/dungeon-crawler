@@ -88,7 +88,7 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   bouncer: { hp: 22, move: 2, damage: 3, weapon: 'fists', heavy: true, loot: true },
   mummy: { hp: 10, move: 2, damage: 5, range: 4, weapon: 'claws', loot: true, weak: 'ice' },
   scarabs: { hp: 9, move: 4, damage: 4, weapon: 'claws', loot: true, weak: 'ice' },
-  statue: { hp: 24, move: 2, damage: 7, weapon: 'fists', heavy: true, loot: true, fireproof: true, weak: 'ice' },
+  statue: { hp: 24, move: 2, damage: 6, weapon: 'fists', heavy: true, loot: true, fireproof: true, weak: 'ice' },
   queen: { hp: 46, move: 3, damage: 5, range: 5, weapon: 'claws', heavy: true, boss: true, flies: true },
   commander: { hp: 30, move: 2, damage: 5, range: 6, weapon: 'gun', heavy: true, boss: true },
   warden: { hp: 32, move: 3, damage: 9, range: 5, weapon: 'fists', heavy: true, boss: true },

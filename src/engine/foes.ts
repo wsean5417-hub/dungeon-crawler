@@ -37,7 +37,7 @@ export const FOE = {
   /** Turns in pieces, turns between two bandages, and what one does. */
   mummy: { rests: 2, winds: 2, wrap: 2 },
   /** How many turns without a step before a statue comes anyway, and the most tiles it can. */
-  statue: { patience: 2, most: 5 },
+  statue: { patience: 2, most: 2 },
   fire: { cinder: FIRE_ROUNDS, trail: FIRE_ROUNDS, stoker: 2 },
 } as const;
 
@@ -764,7 +764,7 @@ function scarabs(turn: Turn): void {
   for (const p of standing(state)) if (me.hp > 0 && reaches(state, me, p)) hit(turn, p, swarm(me));
 }
 
-/** How far a statue comes: as far as whoever walked most. */
+/** How far a statue comes: as far as whoever walked most, up to a limit, or nobody would ever get away from it in a room this size. */
 const strides = (state: FightState, me: Enemy) => Math.min(FOE.statue.most, Math.max(me.angry ? stats(me).move : 0, ...state.players.map((p) => p.walked ?? 0)));
 /** Takes a step for every step you take. Counter: get your hits in from where you are, or let it come and step round it. Its eyes light up before it comes by itself, so nobody wins by never moving. */
 function statue(turn: Turn): void {
