@@ -33,6 +33,7 @@ import { endStance, flow } from './render/moves/act';
 import { playEvents } from './render/playback';
 import { type Spot, View } from './render/view';
 import * as acts from './ship/acts';
+import { type PlaceId, placeOf, wayTo } from './ship/plan';
 import { Ship } from './ship/ship';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -423,6 +424,7 @@ function init() {
   if (!old) {
     ship = new Ship(view.reducedMotion, ...view.shade);
     home = new Home(ship, shop, { run: play, ready: getReady, stats: openStats });
+    for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(kind, () => ship?.awake(), { passive: true });
     button('ab-end').onclick = () => {
       if (sure('ab-end', 'Lose this run?')) return;
       keep({ run: null, fight: null });
@@ -1484,6 +1486,8 @@ if (import.meta.env.MODE === 'e2e') {
   const { botPlan } = await import('../tests/bot');
   const { nextStep } = await import('../tests/solver');
   Object.assign(window, {
+    ACTS: acts.MOVES,
+    WAY: (a: PlaceId, b: PlaceId) => wayTo(placeOf(a), b),
     __game: {
       get state() {
         return state;

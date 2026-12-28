@@ -30,6 +30,8 @@ interface Shot {
   back?: number;
 }
 const [L, A, C] = [DECKS.lounge, DECKS.armoury, DECKS.cockpit];
+/** Seconds without a tap, a key or a move of the mouse before they look at their watch. After that it takes twice as long. */
+const WAITS = 25;
 type Scene_ = Exclude<Errand, 'waiting' | 'gone'> | 'home' | 'through';
 const SHOTS: Record<Scene_, Shot> = {
   home: { from: [-4.6, 5.4, 11.6], to: [-0.1, -0.2, -0.4], fov: 42, aim: [0.03, 0.13], tall: [0, -0.1] },
@@ -223,7 +225,13 @@ export class Ship {
   private taken(but: Mate): Set<PlaceId> {
     return new Set([...this.crew.values()].filter((m) => m !== but).map((m) => m.place));
   }
+  /** How long nobody has touched anything. */
+  private quiet = 0;
+  awake(): void {
+    this.quiet = 0;
+  }
   send(id: string, errand: Errand, quick = false): Promise<void> {
+    this.awake();
     const mate = this.crew.get(id);
     return mate ? mate.send(errand, this.taken(mate), quick) : Promise.resolve();
   }
@@ -327,6 +335,8 @@ export class Ship {
         void m.send('waiting', this.taken(m));
       }
     }
+    this.quiet += dt;
+    if (this.quiet > WAITS && !this.still && this.shot === 'home' && this.me.wait()) this.quiet = -WAITS;
     // Your own hands are at the bench, and the rest of you would be in the way.
     const inside = this.shot === 'bench' && !this.me.walking;
     this.me.body.visible = this.me.shadow.visible = !inside;

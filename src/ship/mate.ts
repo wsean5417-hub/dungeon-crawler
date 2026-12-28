@@ -3,8 +3,8 @@ import { type BufferGeometry, Mesh, Object3D, type Material } from 'three';
 import { PLAYER_BUILD } from '../render/body';
 import { Pose } from '../render/pose';
 import { realUnit, realWeapon } from '../render/real';
-import { between, gone, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
-import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, EASY, idles, type Kit, SEATS } from './acts';
+import { between, emptied, gone, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
+import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, EASY, idles, type Kit, SEATS, watch } from './acts';
 import { type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, type Spot, stairsAt, wayTo } from './plan';
 
 /** Tiles a second, just strolling. */
@@ -96,6 +96,8 @@ export class Mate {
     if (errand === this.errand && errand !== 'waiting' && !this.walking) return Promise.resolve();
     this.errand = errand;
     this.place = placeFor(errand, taken, this.dice, this.place);
+    // Off with one foot, and small steps at first.
+    if (!this.path.length) [this.stride, this.long] = [0, 0.5];
     this.path = wayTo(this, this.place);
     const long = lengthOf(this, this.path);
     this.speed = quick ? Math.max(2.4, long / 2) : STROLL;
@@ -130,6 +132,12 @@ export class Mate {
   play(act: Act): void {
     this.next = act;
   }
+  /** Looks at their watch, if they are not in the middle of something. */
+  wait(): boolean {
+    if (this.errand !== 'waiting' || this.walking || this.act || (this.chair && this.sat < 1)) return false;
+    this.play(watch(SEATS[this.place] ?? {}));
+    return true;
+  }
   private low = false;
   private begin(act: Act | null): void {
     this.low = !!this.act && !act && this.shown !== null && this.lying;
@@ -158,15 +166,20 @@ export class Mate {
         if (yaw === null || Math.cos(yaw - this.yaw) > 0.97) this.sat = Math.min(1, this.sat + dt * 1.5);
       } else this.pass(dt);
     }
-    const goal = floorAt(this.x, this.z);
+    // On the way up the legs push one higher than the slope of the stairs.
+    const s = this.path.length ? stairsAt(this.x, this.z) : undefined;
+    const goal = floorAt(this.x, this.z) + (s && Math.cos(this.yaw) * (s.x1 - s.x0) > 0 ? 0.14 : 0);
     this.high += (goal - this.high) * (1 - Math.exp(-dt * 16));
     this.put();
-    this.show();
+    this.show(dt);
     this.pose.update(this.clock * 1000, dt, this.x, this.z, this.yaw);
   }
 
   private walk(dt: number, others: Mate[]): void {
-    const stairs = stairsAt(this.x, this.z);
+    const next = this.path[0]!;
+    const off = Math.hypot(next.x - this.x, next.z - this.z) || 1;
+    // Shorter steps already just before them.
+    const stairs = stairsAt(this.x, this.z) ?? stairsAt(this.x + ((next.x - this.x) / off) * 0.45, this.z + ((next.z - this.z) / off) * 0.45);
     // One step of the stairs at a time, and no running there.
     const long = stairs ? (Math.abs(stairs.x1 - stairs.x0) / (stairs.ups - 1)) * 2 : this.speed > 1.8 ? 1.5 : 1.05;
     this.long += (long - this.long) * (1 - Math.exp(-dt * 12));
@@ -184,6 +197,8 @@ export class Mate {
       return;
     }
     if (!blocked) this.held = Math.max(0, this.held - dt);
+    // Turns round first and then goes, rather than backwards into what is behind.
+    go *= Math.max(0.1, Math.min(1, Math.cos(-heading - this.yaw) * 1.3 + 0.1));
     while (go > 0 && this.path.length) {
       const p = this.path[0]!;
       const d = Math.hypot(p.x - this.x, p.z - this.z);
@@ -259,27 +274,38 @@ export class Mate {
   private gait(): Stance {
     const { long } = this;
     const [fx, fz] = [Math.cos(this.yaw), -Math.sin(this.yaw)];
+    const stairs = stairsAt(this.x, this.z);
+    const down = !!stairs && fx * (stairs.x1 - stairs.x0) < 0;
+    const left = lengthOf(this, this.path);
+    // Nothing is put down where they look while they still turn round.
+    const next = this.path[0];
+    const ahead = next ? Math.max(0, Math.min(1, 1.2 * Math.cos(Math.atan2(next.z - this.z, next.x - this.x) + this.yaw))) : 1;
     const step = (i: 0 | 1): [number, number, number, number] => {
       const foot = this.feet[i];
       const p = (this.stride + i / 2) % 1;
       const up = p >= 0.5;
-      const land = (far: number): Print => {
+      const land = (much: number): Print => {
+        // Not past where they are going to stand.
+        const far = Math.min(much, left) * ahead;
         const z = this.z + fz * far;
-        return { ...footing(this.x + fx * far, z), z };
+        return { ...footing(this.x + fx * far, z, down), z };
       };
-      if (!foot.at) foot.at = foot.to = land((up ? -0.25 : 0.25 - p) * long);
+      // Sets off from where they stand.
+      if (!foot.at) foot.at = foot.to = land(0);
       if (up) {
         if (!foot.up) foot.at = foot.to!;
         foot.to = land((1.25 - p) * long);
       }
       foot.up = up;
       const [k, a, b] = [up ? (p - 0.5) * 2 : 1, foot.at, foot.to!];
-      const [x, z] = [a.x + (b.x - a.x) * k - this.x, a.z + (b.z - a.z) * k - this.z];
+      // Up and then forward to a higher step, and the other way round to a lower one.
+      const on = !stairs || Math.abs(b.y - a.y) < 0.05 ? k : b.y > a.y ? soft(Math.max(0, (k - 0.35) / 0.65)) : soft(Math.min(1, k / 0.7));
+      const [x, z] = [a.x + (b.x - a.x) * on - this.x, a.z + (b.z - a.z) * on - this.z];
       // Up first and then over the edge of the step, or over the edge and then down.
-      const climb = soft(Math.max(0, Math.min(1, b.y > a.y ? k * 1.8 : k * 1.8 - 0.8)));
-      const y = a.y + (b.y - a.y) * climb - this.high + (up ? Math.sin(k * Math.PI) * 0.13 : 0);
-      const much = 0.32 * long;
-      return [Math.max(-much, Math.min(much, x * fx + z * fz)), Math.max(-0.2, Math.min(0.36, y)), Math.max(-0.12, Math.min(0.12, z * fx - x * fz)), up ? 0.5 * (1 - k) : Math.max(0, p - 0.34) * 3];
+      const climb = soft(Math.max(0, Math.min(1, b.y > a.y ? k * 2.8 : k * 1.8 - 0.8)));
+      const y = a.y + (b.y - a.y) * climb - this.high + (up ? Math.sin(k * Math.PI) * (stairs ? 0.2 : 0.13) : 0);
+      const much = (stairs ? 0.6 : 0.32) * long;
+      return [Math.max(-much, Math.min(much, x * fx + z * fz)), Math.max(stairs ? -0.34 : -0.2, Math.min(stairs ? 0.5 : 0.36, y)), Math.max(-0.12, Math.min(0.12, z * fx - x * fz)), (up ? 0.5 * (1 - k) : Math.max(0, p - 0.34) * 3) * (stairs ? 0.3 : 1)];
     };
     const [R, L] = [step(0), step(1)];
     const quick = this.speed > 1.8 && !stairsAt(this.x, this.z);
@@ -298,21 +324,25 @@ export class Mate {
       const [ex = 0, ey = 0, ez = 0, toes = 0] = end ?? [];
       const k = soft(Math.max(0, Math.min(1, (this.sat - from) / 0.55)));
       const arc = Math.sin(k * Math.PI);
-      return [(ahead + ex) * k - ahead * over + arc * Math.abs(aside) * 0.7, ey * k + arc * 0.09, (aside + ez) * k - aside * over, toes * k];
+      return [(ahead + ex) * k - ahead * over + arc * Math.abs(aside) * 0.25, ey * k + arc * 0.09, (aside + ez) * k - aside * over, toes * k];
     };
     // The foot on the side of the seat goes first.
     const [r, l] = aside >= 0 ? [0, 0.45] : [0.45, 0];
     const feet = { footR: foot(pose.footR, r), footL: foot(pose.footL, l) };
-    const [a, b] = [stands({ ...feet }), stands({ ...pose, ...feet })];
+    // Up over the edge first, if it is high.
+    const [hx, hy, hz] = pose.hip ?? [0, 0, 0];
+    const lift = Math.sin(this.sat * Math.PI) * Math.max(0, hy + 0.26) * 1.4;
+    const [a, b] = [stands({ ...feet }), stands({ ...pose, ...feet, hip: [hx, hy + lift, hz] })];
     return between(a, b, soft(this.sat), new Float64Array(a));
   }
 
-  private show(): void {
+  private readonly slack = { R: 0, L: 0 };
+  private show(dt: number): void {
     const sk = skeletonOf(this.model.geometry);
     const { rig } = this.pose;
     if (!sk || !rig) return;
     const rest = restOf(sk);
-    const pose = (s: Stance) => stand(sk, rest, s === ARMED ? s : { ...EASY, ...s });
+    const pose = (s: Stance) => stand(sk, rest, s === ARMED ? s : { ...EASY, ...elbows(s), ...s });
     let n: Numbers;
     const rests = this.hold ?? this.chair?.pose ?? EASY;
     if (this.chair && (this.path.length || this.sat < 1)) n = this.settling(this.chair, pose);
@@ -320,6 +350,10 @@ export class Mate {
     else if (this.act) n = sample(this.act.beats, this.since, pose, pose(rests));
     else n = pose(rests);
     if (this.from && this.blend < 1) n = between(this.from, n, soft(this.blend), new Float64Array(n));
+    // Lets go of what is put away, and closes round it again just as it is drawn.
+    const [r, l] = emptied(n);
+    for (const [s, gone] of [['R', r], ['L', l]] as const) this.slack[s] = Math.max(0, Math.min(1, this.slack[s] + (gone === 1 ? dt : -dt) * 5));
+    Object.assign(rig.loose, { R: soft(this.slack.R), L: soft(this.slack.L) });
     rig.set(sk, n);
     this.model.position.set(...gone(n));
     this.shown = new Float64Array(n);
@@ -335,6 +369,12 @@ export class Mate {
   }
 }
 const SOUTH_WEST = -2.2;
+/** An arm that hangs has its elbow behind it, and one that is raised has it below. */
+function elbows({ R, L }: Stance): Stance {
+  const up = (y = 0) => soft(Math.max(0, Math.min(1, (y - 0.78) * 5)));
+  const [r, l] = [up(R?.p?.[1]), up(L?.p?.[1])];
+  return { elbowR: [-1 + 0.6 * r, -r, 0.35 + 0.15 * r], elbowL: [-1 + 0.6 * l, -l, -0.35 - 0.15 * l] };
+}
 
 function sample(beats: Beat[], t: number, pose: (s: Stance) => Numbers, first: Numbers): Numbers {
   const i = beats.findIndex(([at]) => at >= t);

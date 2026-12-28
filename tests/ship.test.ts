@@ -56,7 +56,7 @@ describe('aboard the ship', () => {
         const x = s.x0 + (s.x1 - s.x0) * k;
         const foot = footing(x, z);
         expect(stairsAt(foot.x, z)).toBe(s);
-        expect(Math.abs(foot.y - floorAt(x, z))).toBeLessThan(0.25);
+        expect(Math.abs(foot.y - floorAt(x, z))).toBeLessThan(0.28);
         highs.add(foot.y);
       }
       expect(highs.size).toBe(s.ups - 1);

@@ -294,7 +294,9 @@ export class Visor implements Overlay {
         };
         return `M${point(a)}A${f(r + out)} ${f(r + out)} 0 0 ${side > 0 === a > b ? 1 : 0} ${point(b)}`;
       };
-      const [top, bottom] = short ? [h * 0.36, h * 0.765] : [Math.max(104, h * 0.14), h * 0.86];
+      // On a phone it ends above the room and the lives, which stand on the bottom edge however low the window is.
+      const lives = short ? this.app.querySelector('.stat:has(#room)')!.getBoundingClientRect().top - this.app.getBoundingClientRect().top - 8 : h;
+      const [top, bottom] = short ? [h * 0.36, Math.min(h * 0.765, lives)] : [Math.max(104, h * 0.14), h * 0.86];
       const step = ((bottom - top) * longer) / max;
       const gap = Math.max(1.2, step * 0.18);
       const each = Math.min(h * 0.115, (h * 0.5) / of);

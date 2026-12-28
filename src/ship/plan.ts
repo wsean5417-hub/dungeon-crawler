@@ -18,22 +18,33 @@ export interface Stairs {
 }
 export const STAIRS: Stairs[] = [
   { x0: -2.5, x1: -3.75, z0: 0.85, z1: 2.15, from: DECKS.armoury, to: DECKS.lounge, ups: 4 },
-  { x0: 1.9, x1: 3.82, z0: -2.17, z1: -1.07, from: DECKS.armoury, to: DECKS.cockpit, ups: 8 },
+  { x0: 2, x1: 3.82, z0: -2.17, z1: -1.07, from: DECKS.armoury, to: DECKS.cockpit, ups: 8 },
 ];
 export const stairsAt = (x: number, z: number): Stairs | undefined => STAIRS.find((s) => z > s.z0 && z < s.z1 && (x - s.x0) * (x - s.x1) <= 0);
-const deckAt = (x: number): number => (x < -3.75 ? DECKS.lounge : x >= 3.82 ? DECKS.cockpit : DECKS.armoury);
+/** Low platforms, all a little higher than the floor round them: middle, half as wide and half as deep, and how much higher. */
+const RAISED: [x: number, z: number, w: number, d: number, up: number][] = [[-2.1, -1.05, 0.9, 0.9, 0.055], [2.7, 0.95, 0.96, 1.26, 0.035]];
+const deckAt = (x: number, z: number): number => (x < -3.75 ? DECKS.lounge : x >= 3.82 ? DECKS.cockpit : DECKS.armoury + (RAISED.find(([mx, mz, w, d]) => Math.abs(x - mx) < w && Math.abs(z - mz) < d)?.[4] ?? 0));
 /** How high somebody walks there: evenly up the stairs. */
 export function floorAt(x: number, z: number): number {
   const s = stairsAt(x, z);
-  return s ? s.from + ((s.to - s.from) * (x - s.x0)) / (s.x1 - s.x0) : deckAt(x);
+  return s ? s.from + ((s.to - s.from) * (x - s.x0)) / (s.x1 - s.x0) : deckAt(x, z);
 }
-/** Where a foot goes that is put down about there: on the stairs, in the middle of a step. */
-export function footing(x: number, z: number): { x: number; y: number } {
+/**
+ * Where a foot goes that is put down about there. On the stairs that is on a step: near its edge on the way up, so that
+ * the leg stays clear of the next one, and further back on the way `down`, or the heel would be in the step behind.
+ */
+export function footing(x: number, z: number, down = false): { x: number; y: number } {
   const s = stairsAt(x, z);
-  if (!s) return { x, y: deckAt(x) };
+  if (!s) {
+    // Right in front of the lowest step there is no room for a heel or a shin.
+    const front = STAIRS.find((o) => z > o.z0 && z < o.z1 && Math.abs(o.x0 - x) < 0.2);
+    return { x: front ? front.x0 - Math.sign(front.x1 - front.x0) * 0.2 : x, y: deckAt(x, z) };
+  }
   const deep = (s.x1 - s.x0) / (s.ups - 1);
-  const i = Math.min(s.ups - 2, Math.floor((x - s.x0) / deep));
-  return { x: s.x0 + (i + 0.5) * deep, y: s.from + ((i + 1) * (s.to - s.from)) / s.ups };
+  // The nearest one, as measured from where on it the foot goes.
+  const on = down ? 0.6 : 0.05 / Math.abs(deep);
+  const i = Math.max(0, Math.min(s.ups - 2, Math.round((x - s.x0) / deep - on)));
+  return { x: s.x0 + (i + on) * deep, y: s.from + ((i + 1) * (s.to - s.from)) / s.ups };
 }
 /** Railings along the edges of the decks. Those of the stairs run along both sides of them. */
 export const RAILS: [x1: number, z1: number, x2: number, z2: number, y: number][] = [[-3.85, -2.3, -3.85, 0.85, DECKS.lounge], [3.95, -1.07, 3.95, 2.35, DECKS.cockpit]];
@@ -48,11 +59,11 @@ export const FURNITURE: Record<string, [x: number, z: number, w: number, d: numb
   lockers: [-6.15, 2.1, 0.6, 0.24],
   guns: [-2.1, -2.3, 1.5, 0.15],
   bench: [0.3, -2.05, 0.9, 0.4],
-  stools: [-5.25, -0.73, 0.16, 0.16],
-  stool2: [-4.55, -0.73, 0.16, 0.16],
-  stool3: [-5.95, -0.73, 0.16, 0.16],
-  stool4: [0, -1.22, 0.16, 0.16],
-  stool5: [0.7, -1.22, 0.16, 0.16],
+  stools: [-5.4, -0.73, 0.16, 0.16],
+  stool2: [-4.7, -0.73, 0.16, 0.16],
+  stool3: [-6.1, -0.73, 0.16, 0.16],
+  stool4: [0, -1.3, 0.16, 0.16],
+  stool5: [0.7, -1.3, 0.16, 0.16],
   crate: [1.45, 2.02, 0.38, 0.38],
   crates: [-3.2, -0.55, 0.38, 0.38],
   radio: [6.35, 0.8, 0.52, 0.52],
@@ -82,10 +93,10 @@ export const PLACES = {
   tail: at(-7.6, 0.4, null, 'middle', 'airlock'),
   middle: at(-5.7, 0.35, null, 'top'),
   top: at(-4.3, 1.5, null, 'foot'),
-  foot: at(-2.2, 1.5, null, 'floor'),
+  foot: at(-1.92, 1.5, null, 'floor'),
   floor: at(-1.3, 0.6, null, 'hall'),
   hall: at(1.05, 0.55, null, 'below', 'ready'),
-  below: at(1.55, -0.9, null, 'step'),
+  below: at(1.57, -0.9, null, 'step'),
   step: at(1.58, -1.62, null, 'landing'),
   landing: at(4.5, -1.62, null, 'deck'),
   deck: at(5.1, -0.75, null),
@@ -100,35 +111,35 @@ export const PLACES = {
   weapons2: at(-1.05, -1.3, NORTH, 'floor'),
   weapons3: at(-3.05, -1.45, NORTH, 'weapons'),
   weapons4: at(-0.75, -0.75, 2.2, 'floor'),
-  bench: seat(at(0.35, -1.12, NORTH, 'behind'), 0, -1.22, 0.48),
-  bench2: seat(at(1.06, -1.12, NORTH, 'hall', 'below'), 0.7, -1.22, 0.48),
+  bench: seat(at(0.35, -1.18, NORTH, 'behind'), 0, -1.3, 0.56),
+  bench2: seat(at(1.06, -1.18, NORTH, 'hall', 'below'), 0.7, -1.3, 0.56),
   bench3: at(-0.6, -1.3, NORTH, 'floor'),
   bench4: at(1.55, -0.6, 2.2, 'hall'),
-  bar: seat(at(-4.9, -0.66, NORTH, 'aisle'), -5.25, -0.73, 0.53),
-  bar2: seat(at(-4.2, -0.66, NORTH, 'aisle2'), -4.55, -0.73, 0.53),
-  bar3: seat(at(-6.3, -0.66, NORTH, 'aisle3'), -5.95, -0.73, 0.53),
+  bar: seat(at(-5.05, -0.66, NORTH, 'aisle'), -5.4, -0.73, 0.62),
+  bar2: seat(at(-4.35, -0.66, NORTH, 'aisle2'), -4.7, -0.73, 0.62),
+  bar3: seat(at(-6.45, -0.66, NORTH, 'aisle3'), -6.1, -0.73, 0.62),
   bar4: at(-4.6, 0.05, NORTH, 'middle'),
-  radio: at(5.5, 0.8, 0, 'deck'),
+  radio: at(5.46, 0.8, 0, 'deck'),
   radio2: at(6.35, 1.55, NORTH, 'aft'),
   radio3: at(6.35, 0.05, SOUTH, 'deck'),
   radio4: at(5.55, 1.45, 0.4, 'radio', 'aft'),
   aft: at(5.1, 1.55, null, 'deck', 'radio'),
-  panel: at(6.05, -1.35, NORTH, 'deck'),
+  panel: at(6.05, -1.3, NORTH, 'deck'),
   panel2: at(5.35, -1.35, 0.9, 'deck', 'landing'),
   panel3: at(6.75, -1.1, 2.4, 'deck'),
   panel4: at(5.35, -0.55, 0.6, 'deck'),
 
   // Up to a seat from behind, as the next one is close by.
-  aisle: at(-4.9, -0.2, null, 'middle'),
-  aisle2: at(-4.2, -0.2, null, 'middle'),
-  aisle3: at(-6.3, -0.2, null, 'middle'),
+  aisle: at(-5.05, -0.2, null, 'middle'),
+  aisle2: at(-4.35, -0.2, null, 'middle'),
+  aisle3: at(-6.45, -0.2, null, 'middle'),
   behind: at(0.35, -0.7, null, 'floor', 'hall'),
 
   // Only for passing the time.
   sofa: seat(at(-7.75, -1.42, SOUTH, 'couch'), -7.75, -1.78, 0.38),
-  couch: at(-6.75, -0.75, null, 'middle', 'tail', 'sofa'),
-  crate: seat(at(1.45, 1.4, NORTH, 'hall'), 1.45, 1.84, 0.64),
-  window: at(4.75, 1.75, SOUTH, 'aft'),
+  couch: at(-6.85, -0.6, null, 'tail', 'sofa', 'aisle3'),
+  crate: seat(at(1.45, 1.32, NORTH, 'hall'), 1.45, 1.7, 0.64),
+  window: at(4.75, 1.66, SOUTH, 'aft'),
   admire: at(-1.35, -0.55, 2.1, 'floor'),
   outside: at(-4.7, 0.95, -0.35, 'middle', 'top'),
   bunk: seat(at(-7.75, 1.4, NORTH, 'tail', 'middle'), -7.75, 1.84, 0.42),

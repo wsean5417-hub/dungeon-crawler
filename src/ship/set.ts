@@ -134,7 +134,7 @@ const weaponWall = (w: number): Part[] => [
 const platform = (): Part[] => [[taper(V(0, 0, 0), V(0, 0.05, 0), 0.68, 0.64, 48), GUNMETAL], [at(torus(0.56, 0.018, 'y', 56), 0, 0.052, 0), glow('#8fefff', 4)]];
 /** A long bench with a seat for each. */
 const bench = (w: number, seats: number[]): Part[] => [
-  [slab(w, 0.1, 0.78, 0, 0.72, 0, 0.02), WOOD], ...[-1, 0, 1].map((s): Part => [slab(0.1, 0.7, 0.66, s * (w / 2 - 0.1), 0.35, 0, 0.02), EDGE]), [slab(w - 0.2, 0.05, 0.5, 0, 0.2, 0, 0.02), DARK],
+  [slab(w, 0.1, 0.78, 0, 0.72, 0, 0.02), WOOD], ...[-1, 1].map((s): Part => [slab(0.1, 0.7, 0.4, s * (w / 2 - 0.1), 0.35, -0.16, 0.02), EDGE]), [slab(w - 0.2, 0.05, 0.3, 0, 0.2, -0.16, 0.02), DARK],
   // Tools on a board behind it.
   [slab(w, 0.62, 0.05, 0, 1.22, -0.36, 0.02), ['#33403d', 0.8, 0.2, 0, 0.8]],
   ...Array.from({ length: Math.round(w * 3.4) }, (_, i): Part => {
@@ -146,7 +146,7 @@ const bench = (w: number, seats: number[]): Part[] => [
   // A vice, a tool box, and cartridges in a row.
   [slab(0.16, 0.14, 0.16, 0, 0.84, -0.12, 0.03), EDGE], [taper(V(0, 0.86, -0.04), V(0, 0.86, 0.14), 0.016, 0.016, 8), STEEL], [slab(0.3, 0.16, 0.18, w / 2 - 0.2, 0.85, -0.22, 0.03), ORANGE],
   ...[0, 1, 2, 3].map((i): Part => [taper(V(-w / 2 + 0.14 + i * 0.07, 0.77, -0.22), V(-w / 2 + 0.14 + i * 0.07, 0.86, -0.22), 0.02, 0.02, 10), ['#a03a22', 0.5, 0.1, 0, 0.3]]),
-  ...seats.flatMap((x): Part[] => [[taper(V(x, 0, 0.8), V(x, 0.42, 0.8), 0.05, 0.05), EDGE], [taper(V(x, 0.4, 0.8), V(x, 0.48, 0.8), 0.19, 0.19, 24), LEATHER], [taper(V(x, 0, 0.8), V(x, 0.04, 0.8), 0.16, 0.12, 20), EDGE]]),
+  ...seats.flatMap((x): Part[] => [[taper(V(x, 0, 0.72), V(x, 0.5, 0.72), 0.05, 0.05), EDGE], [taper(V(x, 0.48, 0.72), V(x, 0.56, 0.72), 0.17, 0.17, 24), LEATHER], [taper(V(x, 0, 0.72), V(x, 0.04, 0.72), 0.16, 0.12, 20), EDGE]]),
 ];
 /** Two glass bottles on a shelf can look the same, but not three. */
 const BOTTLES = ['#3f7a4a', '#8a4a1c', '#7fb0c0', '#a03a2a', '#c9a23a', '#5a4a8a'];
@@ -158,9 +158,9 @@ const bar = (): Part[] => {
     ...[-0.6, 0.1].map((x): Part => [slab(0.4, 0.006, 0.2, x, 0.822, 0.16, 0.002), ['#8a6a48', 0.4, 0.05, 0, 0.8]]), [taper(V(-w / 2, 0.2, 0.3), V(w / 2, 0.2, 0.3), 0.022, 0.022, 8), ['#b58a3a', 0.35, 0.9, 0, 0.3]],
     // The tap, and glasses standing about.
     [taper(V(0.68, 0.8, 0), V(0.68, 1.12, 0), 0.035, 0.03), ['#b58a3a', 0.3, 0.9, 0, 0.3]], [taper(V(0.68, 1.08, 0), V(0.68, 1.04, 0.13), 0.022, 0.018), STEEL], [taper(V(0.68, 1.12, 0), V(0.68, 1.26, 0.03), 0.016, 0.026), ['#a03a22', 0.4, 0.1, 0, 0.3]],
-    ...([[-0.72, 0.1], [0.45, 0.17], [0.9, 0.12]] as const).map(([x, z]): Part => [taper(V(x, 0.82, z), V(x, 0.93, z), 0.034, 0.042, 14), ['#9fb8bc', 0.1, 0.3, 0, 0]]),
+    ...([[-0.5, 0.1], [0.2, 0.17], [0.9, 0.12]] as const).map(([x, z]): Part => [taper(V(x, 0.82, z), V(x, 0.93, z), 0.034, 0.042, 14), ['#9fb8bc', 0.1, 0.3, 0, 0]]),
     // Stools.
-    ...[-0.7, 0, 0.7].flatMap((x): Part[] => [[taper(V(x, 0, 0.62), V(x, 0.46, 0.62), 0.035, 0.035, 8), EDGE], [taper(V(x, 0.46, 0.62), V(x, 0.53, 0.62), 0.16, 0.16, 20), CLOTH], [taper(V(x, 0, 0.62), V(x, 0.03, 0.62), 0.15, 0.12, 20), EDGE]]),
+    ...[-0.85, -0.15, 0.55].flatMap((x): Part[] => [[taper(V(x, 0, 0.62), V(x, 0.55, 0.62), 0.035, 0.035, 8), EDGE], [taper(V(x, 0.55, 0.62), V(x, 0.62, 0.62), 0.16, 0.16, 20), CLOTH], [taper(V(x, 0, 0.62), V(x, 0.03, 0.62), 0.15, 0.12, 20), EDGE]]),
   ];
 };
 /** On the wall behind the bar: lit shelves, his own old gear, and the ledger where everything is chalked up. */

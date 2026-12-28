@@ -16,7 +16,7 @@ const plain = kinds.filter((k) => !BOSSES.includes(k));
 if (kinds.length < 26 || !BOSSES.every((b) => kinds.includes(b))) throw new Error('Could not read the list of enemies');
 /** Every kind, three at a time, then every boss. The world only changes what it looks like. */
 const FIGHTS = [...Array.from({ length: Math.ceil(plain.length / 3) }, (_, i) => [plain.slice(i * 3, i * 3 + 3), null]), ...BOSSES.map((b) => [['crawler', 'trooper'], b])];
-const SHAPES = ['1920x1080', '1280x800', '1024x768', '768x1024', '844x390', '667x375', '390x844', '360x640'].filter((s) => !process.env.ONLY || process.env.ONLY.split(',').includes(s));
+const SHAPES = ['1920x1080', '1280x800', '1024x768', '768x1024', '844x390', '667x375', '753x322', '390x844', '360x640'].filter((s) => !process.env.ONLY || process.env.ONLY.split(',').includes(s));
 
 const server = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: PORT, strictPort: true, host: '127.0.0.1' } });
 const browser = await chromium.launch();

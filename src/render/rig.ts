@@ -661,6 +661,13 @@ function jointAt(a: Vector3, end: Vector3, l1: number, l2: number, pole: Vector3
   return way.multiplyScalar(x).addScaledVector(out.normalize(), Math.sqrt(Math.max(0, l1 * l1 - x * x))).add(a);
 }
 /** The way a forearm comes into this hand when its wrist is straight, on the hand. */
+/** Turns one hand towards another, `k` of the way, without moving that point of it. */
+function mix(hand: Matrix4, to: Matrix4, k: number, point: Vector3): void {
+  const at = V(0, 0, 0).copy(point).applyMatrix4(hand).lerp(V(0, 0, 0).copy(point).applyMatrix4(to), k);
+  hand.makeRotationFromQuaternion(new Quaternion().setFromRotationMatrix(hand).slerp(new Quaternion().setFromRotationMatrix(to), k));
+  const v = V(0, 0, 0).copy(point).applyMatrix4(hand);
+  hand.setPosition(at.x - v.x, at.y - v.y, at.z - v.z);
+}
 const straightOf = (arm: Arm) => (arm.knuckles ? V(0, 0, 0).copy(arm.knuckles) : V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize());
 /** Whether a hand can turn about what it holds: a handle, but not a gun, whose top is above the hand. */
 const isRound = (arm: Arm) => !!arm.grip && arm.top < 0.03;
@@ -787,6 +794,11 @@ export class Rig {
   readonly curl = { value: 0 };
   /** Where what is held ended up: takes a point of it, along its own sides, to the model. */
   readonly holds: Record<Side, Matrix4> = { R: new Matrix4(), L: new Matrix4() };
+  /**
+   * From 0 to 1, how little each hand cares about what it held, now that it is put away: the wrist is straight, and
+   * nothing that cannot be seen gets in the way. Otherwise a hand stays as if it were still there, ready to take it back.
+   */
+  readonly loose: Record<Side, number> = { R: 0, L: 0 };
   /** What is solid close by. Whoever moves this body keeps it up to date. */
   near: Side3[] = [];
   /** The most that a hand or foot could not reach, for finding stances that are impossible. */
@@ -870,11 +882,22 @@ export class Rig {
       const start = V(0, 0, 0).copy(arm.from).applyMatrix4(chest);
       const end = V(0, 0, 0);
       const back = m2.copy(arm.grip ?? m1.identity());
+      const loose = arm.grip ? this.loose[s] : 0;
       if (arm.grip) {
         // Takes the hand along with what it holds.
         hand.makeRotationFromQuaternion(q1.fromArray(n, AT[s] + 3)).setPosition(n[AT[s]]!, n[AT[s] + 1]!, n[AT[s] + 2]!).multiply(back.invert());
-        if (stands) rest(arm, hand, floor, this.near);
+        if (stands && loose < 1) {
+          const free = loose ? hand.clone() : null;
+          rest(arm, hand, floor, this.near);
+          if (free) mix(hand, free, loose, arm.to);
+        }
         end.copy(arm.to).applyMatrix4(hand);
+        if (loose) {
+          // Straight on from the arm, as far as the handle would have been.
+          const at = V(n[AT[s]]!, n[AT[s] + 1]!, n[AT[s] + 2]!);
+          const far = V(0, 0, 0).setFromMatrixPosition(arm.grip).distanceTo(arm.to);
+          end.lerp(at.addScaledVector(V(0, 0, 0).subVectors(at, start).normalize(), -far), loose);
+        }
       } else end.fromArray(n, AT[s]);
       const shared = s === which[1] ? n[AT.both]! : 0;
       // Those who take hold of it only now do so where they are told.
@@ -897,7 +920,14 @@ export class Rig {
       if (arm.grip) {
         item.copy(hand);
         const handle = isRound(arm) ? { at: V(0, 0, 0).setFromMatrixPosition(arm.grip).applyMatrix4(hand), along: V(1, 0, 0).transformDirection(arm.grip).transformDirection(hand) } : null;
-        ease(arm, hand, start, end, pole, handle);
+        if (!loose) ease(arm, hand, start, end, pole, handle);
+        else if (loose < 1) {
+          const [h, e, p] = [hand.clone(), end.clone(), pole.clone()];
+          ease(arm, h, start, e, p, handle);
+          mix(hand, h, 1 - loose, arm.to);
+          end.lerp(e, 1 - loose);
+          pole.lerp(p, 1 - loose);
+        }
       } else if (helps) {
         hand.copy(this.led);
         const held = this.holds[which[0]!];
@@ -909,15 +939,26 @@ export class Rig {
       if (arm.grip) {
         const was = hand.clone();
         relieve(arm, hand, lower);
+        if (loose) {
+          const fore = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize();
+          const free = lower.clone().multiply(m1.makeRotationFromQuaternion(q1.setFromUnitVectors(straightOf(arm), fore)));
+          // It only turns: the wrist stays where it is.
+          const [at, off] = [V(0, 0, 0).copy(arm.to).applyMatrix4(hand), V(0, 0, 0).copy(arm.to).applyMatrix4(free)];
+          free.elements[12]! += at.x - off.x;
+          free.elements[13]! += at.y - off.y;
+          free.elements[14]! += at.z - off.z;
+          mix(hand, free, loose, arm.to);
+        }
         // What it holds comes along.
         item.premultiply(was.invert().premultiply(hand));
         // Out of reach: it comes along with the hand rather than floating off.
         const got = spare[0]!.copy(arm.to).applyMatrix4(lower);
-        hand.elements[12]! += got.x - end.x;
-        hand.elements[13]! += got.y - end.y;
-        hand.elements[14]! += got.z - end.z;
-        for (const [k, v] of [got.x - end.x, got.y - end.y, got.z - end.z].entries()) item.elements[12 + k]! += v;
-        if (stands) rest(arm, item, floor, this.near, hand);
+        got.sub(V(0, 0, 0).copy(arm.to).applyMatrix4(hand));
+        for (const [k, v] of [got.x, got.y, got.z].entries()) {
+          hand.elements[12 + k]! += v;
+          item.elements[12 + k]! += v;
+        }
+        if (stands && !loose) rest(arm, item, floor, this.near, hand);
         this.holds[s].multiplyMatrices(item, arm.grip);
         if (s === which[0]) this.led.copy(item);
       } else if (joins && shared > 0.5 && arm.bar) {
@@ -1117,6 +1158,7 @@ export class Rig {
         // A handle can be held either way round.
         roll: ((r) => (isRound(arm) ? Math.min(r, 180 - r) : r))(Math.abs(rollOf(arm, lower, hand)) / DEG),
         high: elbow.y - shoulder.y, inside: deep,
+        gap: V(0, 0, 0).copy(arm.to).applyMatrix4(lower).distanceTo(V(0, 0, 0).copy(arm.to).applyMatrix4(hand)),
       };
     }
     return out;
@@ -1173,6 +1215,8 @@ export function faults(r: Rig, sk: Skeleton): { head: number; chest: number; str
 }
 /** How the joints of one arm stand, in degrees away from how it was drawn, for finding what no arm can do. */
 export interface Joints {
+  /** How far the hand has come off the end of the arm, in tiles. */
+  gap: number;
   /** The hand out of line with the forearm, and rolled round it. */
   bend: number;
   roll: number;
@@ -1184,6 +1228,8 @@ export interface Joints {
 export const jointsOf = (r: Rig, sk: Skeleton): Partial<Record<Side, Joints>> => (r.rigged.value && !sk.beast ? r.joints(sk) : {});
 
 export const skeletonOf = (g: BufferGeometry): Skeleton | null => (g.userData.skeleton as Skeleton | undefined) ?? null;
+/** What each hand held is 0: there, 1: gone, 2: on the chest. */
+export const emptied = (n: Numbers): [R: number, L: number] => [n[AT.empty]!, n[AT.empty + 1]!];
 /** How far forwards, up and aside all of it has gone. */
 export const gone = (n: Numbers): P3 => (n.length === M ? [n[BT.go]!, n[BT.up]!, n[BT.aside]!] : [n[AT.go]!, n[AT.up]!, n[AT.aside]!]);
 

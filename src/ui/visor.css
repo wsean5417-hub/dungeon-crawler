@@ -945,8 +945,8 @@
       align-items: stretch;
       justify-content: flex-end;
       gap: 4px;
-      width: calc(var(--safe-r) + 122px);
-      padding: 0 calc(var(--safe-r) + 26px) calc(var(--safe-b) + 6px) 0;
+      width: calc(var(--safe-r) + 126px);
+      padding: 0 calc(var(--safe-r) + 30px) calc(var(--safe-b) + 6px) 0;
     }
     & #actions button {
       min-height: 44px;
@@ -994,6 +994,47 @@
     }
     & #banner.phase {
       top: auto;
+    }
+  }
+
+  /* Lower still, as inside another app: there is no room for anything above the buttons, so it goes beside them. */
+  @media (max-height: 379px) and (orientation: landscape) {
+    --face: 38px;
+    --right: calc(var(--safe-r) + 112px);
+
+    /* Three in a row, so that there are never more than three rows above your health. */
+    & #order {
+      width: 126px;
+    }
+    & .gauge.own {
+      top: calc(50% - 6px);
+    }
+    & .gauge.shots,
+    & #moves {
+      right: calc(var(--safe-r) + 134px);
+    }
+    & .gauge.shots {
+      top: calc(var(--safe-t) + 5px);
+    }
+    & .gauge.shots b {
+      font-size: 24px;
+    }
+    & #moves {
+      top: calc(var(--safe-t) + 30px);
+    }
+    & #goal,
+    & .bosses {
+      left: calc(50% - 56px);
+      max-width: calc(100vw - 410px);
+    }
+  }
+
+  @media (max-height: 318px) and (orientation: landscape) {
+    & #actions {
+      gap: 3px;
+    }
+    & #actions button {
+      min-height: 40px;
     }
   }
 
