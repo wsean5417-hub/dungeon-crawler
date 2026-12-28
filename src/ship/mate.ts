@@ -551,6 +551,7 @@ export class Mate {
     const [r, l] = emptied(n);
     for (const [s, gone] of [['R', r], ['L', l]] as const) this.slack[s] = Math.max(0, Math.min(1, this.slack[s] + (gone === 1 ? dt : -dt) * 5));
     Object.assign(rig.loose, { R: soft(this.slack.R), L: soft(this.slack.L) });
+    rig.calm = null;
     if (this.wornOn !== this.model.geometry) {
       // Just where the hands have them as they let go.
       this.wornOn = this.model.geometry;
@@ -589,6 +590,7 @@ export class Mate {
         this.laid.on = on;
       }
     }
+    rig.calm = dt * 7;
     rig.set(sk, n);
     this.model.position.set(...gone(n));
     this.shown = new Float64Array(n);

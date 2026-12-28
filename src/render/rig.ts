@@ -676,7 +676,7 @@ const isRound = (arm: Arm) => !!arm.grip && arm.top < 0.03;
  * round the handle, and only what is left over is for the wrist. Changes `hand`, `end` and `pole`.
  * `handle` is a line that the hand is round, if it may slide.
  */
-function ease(arm: Arm, hand: Matrix4, start: Vector3, end: Vector3, pole: Vector3, handle: { at: Vector3; along: Vector3 } | null): void {
+function ease(arm: Arm, hand: Matrix4, start: Vector3, end: Vector3, pole: Vector3, handle: { at: Vector3; along: Vector3 } | null, was: Was | null = null, step = 0): void {
   const [l1, l2] = [arm.from.distanceTo(arm.elbow), arm.elbow.distanceTo(arm.to)];
   const want = straightOf(arm).transformDirection(hand);
   const fore = V(0, 0, 0).subVectors(end, jointAt(start, end, l1, l2, pole)).normalize();
@@ -688,7 +688,8 @@ function ease(arm: Arm, hand: Matrix4, start: Vector3, end: Vector3, pole: Vecto
     const sure = smooth(0.1, 0.45, Math.min(have.length(), to.length())) * (arm.knuckles ? 1 : smooth(30, 70, off));
     const turn = Math.atan2(V(0, 0, 0).crossVectors(have, to).dot(along), have.dot(to)) * sure;
     // Halfway round there is no telling which way is shorter, so there it stays.
-    const by = Math.sign(turn) * Math.min(Math.abs(turn), 1.5) * (1 - smooth(2.4, 3.05, Math.abs(turn)));
+    let by = Math.sign(turn) * Math.min(Math.abs(turn), 1.5) * (1 - smooth(2.4, 3.05, Math.abs(turn)));
+    if (was) by = was.by = was.by === null ? by : was.by + Math.max(-step, Math.min(step, by - was.by));
     const m = new Matrix4().makeRotationAxis(along, by);
     const v = at.clone().applyMatrix4(m);
     m.setPosition(at.x - v.x, at.y - v.y, at.z - v.z);
@@ -800,13 +801,21 @@ function limit(arm: Arm, hand: Matrix4, lower: Matrix4, more = 0): Matrix4 | nul
   return any ? all : null;
 }
 /** Half of a roll happens in the forearm, all the way from the elbow. */
-function twist(arm: Arm, lower: Matrix4, hand: Matrix4): void {
+function twist(arm: Arm, lower: Matrix4, hand: Matrix4, was: Was | null = null, step = 0): void {
   const roll = rollOf(arm, lower, hand);
-  const share = Math.sign(roll) * Math.min(Math.abs(roll) * 0.45, 0.75) * (1 - smooth(2.7, 3.1, Math.abs(roll)));
+  let share = Math.sign(roll) * Math.min(Math.abs(roll) * 0.45, 0.75) * (1 - smooth(2.7, 3.1, Math.abs(roll)));
+  if (was) share = was.share = was.share === null ? share : was.share + Math.max(-step, Math.min(step, share - was.share));
   const axis = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize();
   const m = new Matrix4().makeRotationAxis(axis, share);
   const v = V(0, 0, 0).copy(arm.elbow).applyMatrix4(m);
   lower.multiply(m.setPosition(arm.elbow.x - v.x, arm.elbow.y - v.y, arm.elbow.z - v.z));
+}
+
+/** How an arm was a moment ago: how far the hand had slid round what it holds, and where the elbow pointed, seen from the chest. */
+interface Was {
+  by: number | null;
+  share: number | null;
+  pole: Vector3 | null;
 }
 
 /** The bones of one body, ready for the graphics card. */
@@ -829,6 +838,12 @@ export class Rig {
    * nothing that cannot be seen gets in the way. Otherwise a hand stays as if it were still there, ready to take it back.
    */
   readonly loose: Record<Side, number> = { R: 0, L: 0 };
+  /**
+   * How far an elbow may swing round since the last time, in radians. The best place for it can change sides from one
+   * moment to the next, and without this it would jump there. Null: every stance stands by itself, as in a fight.
+   */
+  calm: number | null = null;
+  private readonly was: Record<Side, Was> = { R: { by: null, share: null, pole: null }, L: { by: null, share: null, pole: null } };
   /** What is solid close by. Whoever moves this body keeps it up to date. */
   near: Side3[] = [];
   /** The most that a hand or foot could not reach, for finding stances that are impossible. */
@@ -846,6 +861,8 @@ export class Rig {
 
   rest(): void {
     this.near = [];
+    this.calm = null;
+    for (const w of Object.values(this.was)) w.by = w.share = w.pole = null;
     this.rigged.value = 0;
     this.fade.value = 0;
     this.singed.value = 0;
@@ -946,14 +963,16 @@ export class Rig {
       pole.addScaledVector(line, -pole.dot(line)).normalize().transformDirection(chest);
       if (n[k + 3]! > 0) pole.lerp(spare[0]!.set(n[k]!, n[k + 1]!, n[k + 2]!).normalize(), n[k + 3]!);
       const item = all[ITEM[s]]!;
+      const was = this.calm === null ? null : this.was[s];
+      const step = this.calm ?? 0;
       const helps = !joins && shared > 0.5 && !!other?.grip && !arm.grip;
       if (arm.grip) {
         item.copy(hand);
         const handle = isRound(arm) ? { at: V(0, 0, 0).setFromMatrixPosition(arm.grip).applyMatrix4(hand), along: V(1, 0, 0).transformDirection(arm.grip).transformDirection(hand) } : null;
-        if (!loose) ease(arm, hand, start, end, pole, handle);
+        if (!loose) ease(arm, hand, start, end, pole, handle, was, step);
         else if (loose < 1) {
           const [h, e, p] = [hand.clone(), end.clone(), pole.clone()];
-          ease(arm, h, start, e, p, handle);
+          ease(arm, h, start, e, p, handle, was, step);
           mix(hand, h, 1 - loose, arm.to);
           end.lerp(e, 1 - loose);
           pole.lerp(p, 1 - loose);
@@ -962,12 +981,24 @@ export class Rig {
         hand.copy(this.led);
         const held = this.holds[which[0]!];
         const [at, along] = [V(0, 0, 0).setFromMatrixPosition(held), V(1, 0, 0).transformDirection(held)];
-        ease(arm, hand, start, end, pole, { at, along });
+        ease(arm, hand, start, end, pole, { at, along }, was, step);
+      }
+      if (was) {
+        const way = V(0, 0, 0).subVectors(end, start).normalize();
+        const across = (v: Vector3) => v.addScaledVector(way, -v.dot(way));
+        const to = across(pole.clone());
+        const from = was.pole && across(was.pole.clone().transformDirection(chest));
+        if (from && from.length() > 0.05 && to.lengthSq() > 1e-6) {
+          from.normalize();
+          const turn = Math.atan2(V(0, 0, 0).crossVectors(from, to).dot(way), from.dot(to));
+          pole.copy(from).applyAxisAngle(way, Math.max(-step, Math.min(step, turn)));
+        }
+        was.pole = across(pole.clone()).normalize().transformDirection(chest.clone().invert());
       }
       const short = reach(upper, lower, arm.from, arm.elbow, arm.to, start, end, pole);
       this.strain = Math.max(this.strain, short);
       if (arm.grip) {
-        const was = hand.clone();
+        const before = hand.clone();
         relieve(arm, hand, lower);
         if (loose) {
           const fore = V(0, 0, 0).subVectors(arm.to, arm.elbow).normalize();
@@ -980,7 +1011,7 @@ export class Rig {
           mix(hand, free, loose, arm.to);
         }
         // What it holds comes along.
-        item.premultiply(was.invert().premultiply(hand));
+        item.premultiply(before.invert().premultiply(hand));
         // Out of reach: it comes along with the hand rather than floating off.
         const got = spare[0]!.copy(arm.to).applyMatrix4(lower);
         got.sub(V(0, 0, 0).copy(arm.to).applyMatrix4(hand));
@@ -1037,7 +1068,7 @@ export class Rig {
       const left = n[AT.empty + (s === 'R' ? 0 : 1)]!;
       if (left === 2) item.copy(chest);
       else if (!arm.grip) item.copy(hand);
-      twist(arm, lower, hand);
+      twist(arm, lower, hand, was, step);
       if (left === 1) item.makeScale(0, 0, 0).setPosition(spare[0]!.copy(arm.to).applyMatrix4(hand));
     }
     if (n[AT.apart]! > 0) this.shed(sk, n[AT.apart]!);
