@@ -21,6 +21,8 @@ import type { PuzzleKind } from './engine/types';
 import { Home, kitText } from './ui/aboard';
 import { Shop } from './ui/shop';
 import { nextTip } from './ui/tips';
+import { newsOf } from './ui/news';
+import { chooseScreen, newScreen, Visor } from './ui/visor';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, starOf, Tour } from './ui/testing';
 import { Theatre } from './ui/theatre';
 import { lookFor } from './render/looks';
@@ -45,6 +47,8 @@ const STEPS: Record<string, [number, number]> = {
 const KEYS: Record<string, string> = { e: 'end', r: 'reload', f: 'defend', q: 'aim', g: 'throw', z: 'undo', t: 'restart', '1': 'use-sword', '2': 'use-gun', '3': 'use-shove', '4': 'use-walk' };
 
 let view: View;
+/** The new fight screen, or null while the old one is chosen for testing. */
+let visor: Visor | null = null;
 let state: FightState | null = null;
 /** The run in progress, or null in a practice fight. */
 let run: Run | null = null;
@@ -152,6 +156,7 @@ function init() {
     if (e.isPrimary) point(e);
   });
   canvas.addEventListener('pointerdown', (e) => {
+    listed = '';
     // A second finger calls the press off, and one that starts during playback does not count.
     pressed = e.isPrimary && e.button === 0 && !busy ? e.pointerId : -1;
     if (pressed < 0) return;
@@ -298,6 +303,11 @@ function init() {
     if (tryOut(!trying())) location.reload();
     else button('test-moves').textContent = 'This browser keeps nothing';
   };
+  button('test-screen').textContent = `Fight screen: ${newScreen() ? 'new' : 'old'}`;
+  button('test-screen').onclick = () => {
+    if (chooseScreen(!newScreen())) location.reload();
+    else button('test-screen').textContent = 'This browser keeps nothing';
+  };
   button('test-wipe').onclick = () => {
     if (sure('test-wipe', 'Lose it all?')) return;
     keep({ profile: newProfile(), run: null, fight: null });
@@ -323,15 +333,18 @@ function init() {
   };
   $('banner').addEventListener('animationend', () => ($('banner').hidden = true));
   // Pointing at the turn order lights up that enemy in the room.
-  $('order').addEventListener('pointerover', (e) => {
+  const overFace = (e: PointerEvent) => {
     const enemy = state?.enemies.find((u) => e.target instanceof HTMLElement && u.id === e.target.dataset.id);
     if (busy || aiming || !enemy) return;
     hover = tileIndex(enemy.x, enemy.y);
     listed = enemy.id;
     cursor = -1;
     paint();
-  });
-  $('order').addEventListener('pointerout', () => {
+  };
+  $('order').addEventListener('pointerover', overFace);
+  $('order').addEventListener('pointerout', (e) => {
+    // A finger has gone by now, and what it pointed at stays until the next press.
+    if (e.pointerType === 'touch') return;
     listed = '';
     if (hover < 0) return;
     hover = -1;
@@ -660,6 +673,7 @@ async function begin(fight: FightState, through?: number) {
   tip = locked(fight) || test ? '' : nextTip(fight);
   goalNote = fight.puzzle ? puzzleHint(fight.puzzle.kind, fight.goal) : fight.goal ? goalHint(fight.goal, me(fight).melee) : '';
   selected = null;
+  listed = '';
   hover = cursor = -1;
   aiming = throwing = bonus = false;
   aimTile = null;
@@ -851,6 +865,7 @@ async function act(action: Action) {
   aimTile = null;
   showAiming();
   hover = -1;
+  listed = '';
   selected = null;
   state = result.state;
   const after = state;
@@ -867,6 +882,7 @@ async function act(action: Action) {
   if (action.type === 'end') {
     bonus = false;
     $('turn').textContent = 'Enemy turn';
+    visor?.theirs();
     hint('');
   }
   if (action.type === 'move' && !before.undo.length) bonusBefore = bonus;
@@ -894,6 +910,7 @@ async function act(action: Action) {
           if (h.saved) showBanner('Second wind!', 'Safe until your next turn');
         }
         else if (h.hp <= 0) {
+          visor?.tellNews(newsOf(before, result.events, h.target));
           orderChip(h.target)?.classList.add('gone');
           if (marked.get(h.target)?.length) mark(h.target, []);
         }
@@ -1045,7 +1062,7 @@ function select(id: string | null) {
   }
   const mine = isBarrel(enemy) && caught(state, enemy, me(state));
   const under = !isBarrel(enemy) && enemy.burrowed === true;
-  $('target-name').textContent = isBarrel(enemy) ? `${barrelName(look.world, enemy.leaves)}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Damages everyone on the red tiles.'}` : `${enemy.name}, ${under ? 'under the ground. Only grenades reach it, and fire barrels force it up.' : `${enemy.hp} health`}`;
+  $('target-name').textContent = isBarrel(enemy) ? `${barrelName(look.world, enemy.leaves)}${spills(enemy) ? `, leaves ${enemy.leaves}` : ''}.${mine ? ' You are too close!' : ' Damages everyone on the red tiles.'}` : `${visor ? `${enemy.number}. ` : ''}${enemy.name}, ${under ? 'under the ground. Only grenades reach it, and fire barrels force it up.' : `${enemy.hp} health`}`;
   const you = me(state);
   const free = quickStab(you) && state.status === 'fighting' ? ', free' : '';
   const names = [['sword', MELEE_NAMES[you.melee], isBarrel(enemy) ? '' : you.melee === 'axe' ? ' to all around' : free], ['gun', GUN_NAMES[you.gun], you.gun === 'shotgun' && !isBarrel(enemy) ? ' in a cone' : '']] as const;
@@ -1085,7 +1102,8 @@ function placeTarget(enemy: Target | undefined = state ? targets(state).find((e)
   const p = view.toScreen(enemy.x, enemy.y, 0.5);
   // Beside a barrel, clear of the tiles it would hit.
   const gap = isBarrel(enemy) ? Math.abs(view.toScreen(enemy.x + (view.turned ? 0 : 1.6), enemy.y + (view.turned ? 1.6 : 0), 0).x - p.x) : 64;
-  const y = Math.max(4, Math.min(p.y - box.offsetHeight / 2, stage.clientHeight - box.offsetHeight - 4));
+  const [top, , bottom] = view.insets;
+  const y = Math.max(top + 4, Math.min(p.y - box.offsetHeight / 2, stage.clientHeight - bottom - box.offsetHeight - 4));
   // Whichever side hides fewer of the others, and the right if it makes no difference.
   const others = targets(state!).filter((t) => t !== enemy).map((t) => view.toScreen(t.x, t.y, 0.5));
   const hides = (x: number) => others.filter((o) => o.x > x - 20 && o.x < x + box.offsetWidth + 20 && o.y > y - 20 && o.y < y + box.offsetHeight + 20).length;
@@ -1172,6 +1190,12 @@ const orderChip = (id: string) => [...$('order').children].find((c): c is HTMLEl
 
 /** The turn order: you, then every enemy still standing, in the order they act. */
 function showOrder(s: FightState) {
+  if (visor) {
+    visor.order(s, $('order'));
+    showActing(s.status === 'fighting' ? ME : '');
+    $('order').classList.toggle('idle', s.status !== 'fighting');
+    return;
+  }
   const chip = (id: string, kind: string, text: string, name: string) => {
     const el = document.createElement('li');
     el.dataset.id = id;
@@ -1194,6 +1218,7 @@ function showOrder(s: FightState) {
 }
 
 function showActing(id: string) {
+  visor?.acting(id);
   for (const c of $('order').children) {
     const acting = c instanceof HTMLElement && c.dataset.id === id;
     c.classList.toggle('acting', acting);
@@ -1222,9 +1247,11 @@ function paint(s = state) {
   if (shown !== named) {
     showCondition(s, named);
     const name = s.enemies.find((e) => e.id === shown)?.name ?? '';
-    view.setStatus(shown, name && s.enemies.some((e) => e.id === shown && unaware(s, e)) ? `${name}, unaware` : name);
+    // The new screen says who it is in a box of its own, and the mark over its head stays.
+    if (!visor) view.setStatus(shown, name && s.enemies.some((e) => e.id === shown && unaware(s, e)) ? `${name}, unaware` : name);
     named = shown;
   }
+  visor?.point(target ? '' : shown);
   // Where the player would be noticed, straight away or once the enemies have moved.
   const eyes = new Map<number, 'now' | 'soon'>();
   if (s.status === 'fighting' && s.enemies.some((e) => unaware(s, e))) {
@@ -1289,6 +1316,7 @@ function refresh() {
   careful = reach && carefulField(state, p);
   $('turn').classList.toggle('unnoticed', live && state.alertedAt === null);
 
+  visor?.refresh(state);
   showHealth(p.hp);
   view.setMedCells(state.pickups);
   view.setHealth(ME, p.hp / p.maxHp);
@@ -1331,7 +1359,7 @@ function refresh() {
 
   showOrder(state);
   for (const e of state.enemies) {
-    if (e.id !== named) showCondition(state, e.id);
+    if (visor || e.id !== named) showCondition(state, e.id);
     view.setMood(e.id, unaware(state, e) ? 'unaware' : e.burning ? 'burning' : 'normal');
   }
   view.setMood(ME, p.burning ? 'burning' : 'normal');
@@ -1351,6 +1379,7 @@ function showHealth(hp: number) {
   const plates = state ? me(state).plates : 0;
   $('hp-text').textContent = `${hp}/${max}${plates ? ` +${plates}` : ''}`;
   $('hp-fill').style.transform = `scaleX(${hp / max})`;
+  visor?.gauge(hp, max, plates);
 }
 
 function showGoal(goal: Goal | null) {
@@ -1370,6 +1399,7 @@ function pips(id: string, on: number, total: number) {
   [...el.children].forEach((c, i) => c.classList.toggle('on', i < on));
   el.setAttribute('role', 'img');
   el.setAttribute('aria-label', `${on} of ${total}`);
+  if (id === 'ammo') visor?.shots(on, total);
 }
 
 function hint(text: string) {
@@ -1528,6 +1558,7 @@ try {
   flow.overlap = true;
   view = new View($<HTMLCanvasElement>('view'), $('labels'));
   view.moves = moves;
+  if (newScreen()) view.over = visor = new Visor($('app'), view, ME);
   theatre = new Theatre(view, $('stage'), () => tour.clear());
   tour = new Tour(view, $('view'), (name, star) => {
     $('tour').hidden = false;
