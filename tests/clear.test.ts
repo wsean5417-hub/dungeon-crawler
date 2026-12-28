@@ -52,6 +52,8 @@ function* points(m: Mate, each: number): Generator<[Vector3, number]> {
   const by = (i: number, row: number, x: number, y: number, z: number) => { const k = i * 12 + row * 4; return b[k]! * x + b[k + 1]! * y + b[k + 2]! * z + b[k + 3]!; };
   for (let i = 0; i < p.count; i += each) {
     const [x, y, z, a, d, w] = [p.getX(i), p.getY(i), p.getZ(i), Math.round(bone.getX(i)), Math.round(bone.getY(i)), bone.getZ(i)];
+    // What they hold is drawn by itself: see below.
+    if (a > 14) continue;
     const q = [0, 1, 2].map((r) => by(a, r, x, y, z) * (1 - w) + (w ? by(d, r, x, y, z) * w : 0)) as [number, number, number];
     const [lx, ly, lz] = [q[0] + model.position.x, q[1] + model.position.y, q[2] + model.position.z];
     v.set(ox + lx * c + lz * s, oy + ly, oz - lx * s + lz * c);
@@ -86,11 +88,14 @@ it('nothing of anybody goes through anything aboard, whichever way they walk', (
     const news = way.some((_, i) => i > 1 && !done.has(`${speed} ${way.slice(i - 2, i + 1).join(' ')}`));
     way.forEach((_, i) => i > 1 && done.add(`${speed} ${way.slice(i - 2, i + 1).join(' ')}`));
     if (from === to || !news) continue;
+    m.errand = 'waiting';
     inside.place = from;
     inside.arrive();
     inside.waits = 99;
     for (let i = 0; i < 40; i++) m.tick(0.05, []);
     inside.place = to;
+    // Nobody passes the time there.
+    m.errand = to === 'airlock' ? 'gone' : 'waiting';
     inside.path = curved(placeOf(from), placeOf(from).yaw ?? 0, wayTo(placeOf(from), to), placeOf(to).yaw);
     inside.speed = speed;
     m.gear.pace = speed > 2 ? 1.5 : 1;

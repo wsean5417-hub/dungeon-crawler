@@ -7,21 +7,13 @@ import { Pose } from '../render/pose';
 import { realUnit } from '../render/real';
 import { between, blend, fistOf, gone, type Numbers, restOf, type Side, skeletonOf, stand, type Stance } from '../render/rig';
 import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, CARRIED, DROPPED, EASY, type Hands, idles, type Kit, leansAt, leant, longOnes, SEATS, SHOWS, watch } from './acts';
+import { Stride } from './stride';
 import { DECKS, type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, RACK, type Spot, behind, curved, stairsAt, wayTo } from './plan';
 
 /** Tiles a second, just strolling. */
 const STROLL = 1.25;
 const soft = (k: number) => k * k * (3 - 2 * k);
 
-interface Print extends Spot {
-  y: number;
-}
-interface Foot {
-  at: Print | null;
-  to: Print | null;
-  goal?: Print;
-  up: boolean;
-}
 const SIDES = ['R', 'L'] as const;
 const kindsOf = (kit: Kit): Record<Side, Kind> => ({ R: kit.gun, L: kit.melee });
 /** On the way somewhere: takes everything off there, or puts it on again. */
@@ -33,13 +25,17 @@ export class Mate {
   readonly shadow: Mesh;
   private readonly model: Mesh;
   private readonly pose = new Pose(PLAYER_BUILD);
+  /** Where their feet go on the way they are on, and how far along it they are. */
+  private steps: { way: Spot[]; plan: Stride; at: number; past: number } | null = null;
+  /** Tiles a second just now. */
+  private going = 0;
   /** What they carry about with them, and how it gets into their hands. */
   readonly gear: Gear;
   /** Where the body is, as `gear` wants to know. */
   private readonly here = new Matrix4();
   /** What has to be done at the rack before they go on, and where to from there. */
   private stop: Stop | null = null;
-  /** How much of the way these steps are those of a staircase, from 0 to 1. */
+  /** How steep it is where they walk: 1 is up the stairs and -1 down them. */
   private steep = 0;
   /** Seconds since the last picture. */
   private dt = 0;
@@ -52,13 +48,6 @@ export class Mate {
   private path: Spot[] = [];
   private speed = STROLL;
   private there: (() => void)[] = [];
-  /** How far into a stride they are, from 0 to 1, and how long one is. */
-  private stride = 0;
-  private long = 1.05;
-  /** How far past the nearest step the next foot would come down, had it not been moved there. */
-  private early = 0;
-  /** Where each foot was and where it is going, the right one first. */
-  private readonly feet: [Foot, Foot] = [{ at: null, to: null, up: false }, { at: null, to: null, up: false }];
   /** How high they are: the floor, without its corners. */
   private high = floorAt(this.x, this.z);
   private held = 0;
@@ -123,11 +112,11 @@ export class Mate {
     this.errand = errand;
     this.place = placeFor(errand, taken, this.dice, this.place);
     // Off with one foot, and small steps at first.
-    if (!this.path.length) [this.stride, this.long] = [0, 0.5];
+    // Off gently.
+    if (!this.path.length) this.going = 0;
     // Nobody goes to bed with all that on, or anywhere else without it.
     this.stop = this.errand === 'waiting' && this.place === 'bunk' ? 'strip' : this.bare ? 'dress' : null;
     this.head(this.stop ? 'rack' : this.place);
-    this.pace = 0.35;
     this.ahead = null;
     const long = lengthOf(this, this.path) + (this.stop ? lengthOf(placeOf('rack'), wayTo(placeOf('rack'), this.place)) : 0);
     this.speed = quick ? Math.max(2.4, long / 2) : STROLL;
@@ -161,14 +150,14 @@ export class Mate {
     this.sat = 0;
     this.ahead = this.act = this.stop = null;
     this.slung();
-    for (const f of this.feet) f.at = f.to = null;
+    this.steps = null;
     this.place = 'door';
     this.path = [];
     const there = this.send(errand === 'gone' ? 'waiting' : errand, new Set(), false);
     // Straight in first, whatever is next to the door or above it.
     this.path = [{ x: 3.1, z }, ...curved({ x: 3.1, z }, Math.PI, wayTo({ x: 3.1, z }, this.place), placeOf(this.place).yaw)];
     this.speed = 1.5;
-    this.pace = 0.2;
+    this.going = 0;
     return there;
   }
   /** In the airlock, which is under the cockpit. */
@@ -332,8 +321,6 @@ export class Mate {
   }
   private readonly stood = new Vector3();
   private readonly stands = new Quaternion();
-  /** Up to speed in a moment, not at once. */
-  private pace = 1;
   /** What they are going to do there. They know before they arrive, and the hands start a little early. */
   private ahead: { act: Act; since: number } | null = null;
   /** The seat they lean at, which is not where somebody is off to who has only just been told. */
@@ -378,7 +365,7 @@ export class Mate {
       this.turn(placeOf('rack').yaw!, dt * 6);
       if (Math.cos(placeOf('rack').yaw! - this.yaw) > 0.97 && this.attend(this.stop)) {
         this.stop = null;
-        [this.stride, this.long, this.pace] = [0, 0.5, 0.35];
+        this.going = 0;
         this.head(this.place);
         if (!this.path.length) this.settle();
       }
@@ -396,11 +383,9 @@ export class Mate {
         if (yaw === null || Math.cos(yaw - this.yaw) > 0.97) this.sat = Math.min(1, this.sat + dt * 1.5);
       } else this.pass(dt);
     }
-    // On the way up the legs push one higher than the slope of the stairs.
-    const s = this.path.length ? stairsAt(this.x, this.z) : undefined;
     if (this.x < 3) this.below = false;
-    const goal = this.floor(this.x, this.z) + (s && Math.cos(this.yaw) * (s.x1 - s.x0) > 0 ? 0.14 * this.steep : 0);
-    this.high += (goal - this.high) * (1 - Math.exp(-dt * 16));
+    // As high as the legs hold them, and on the floor once they stand.
+    if (!this.steps || !this.path.length) this.high += (this.floor(this.x, this.z) - this.high) * (1 - Math.exp(-dt * 16));
     this.put();
     this.gear.tick(dt, this.here);
     this.show(dt);
@@ -408,15 +393,6 @@ export class Mate {
   }
 
   private walk(dt: number, others: Mate[]): void {
-    const next = this.path[0]!;
-    const off = Math.hypot(next.x - this.x, next.z - this.z) || 1;
-    // Shorter steps already just before them.
-    const stairs = stairsAt(this.x, this.z) ?? stairsAt(this.x + ((next.x - this.x) / off) * 0.45, this.z + ((next.z - this.z) / off) * 0.45);
-    // One step of the stairs at a time, and no running there.
-    const long = stairs ? (Math.abs(stairs.x1 - stairs.x0) / (stairs.ups - 1)) * 2 : this.speed > 1.8 ? 1.5 : 1.05;
-    this.long += (long - this.long) * (1 - Math.exp(-dt * 12));
-    this.steep += ((stairs ? 1 : 0) - this.steep) * (1 - Math.exp(-dt * 9));
-    let go = Math.min(this.speed, stairs ? 1.9 : Infinity) * dt;
     const to = this.path[0]!;
     const heading = Math.atan2(to.z - this.z, to.x - this.x);
     // Lets somebody pass who is right in front, but not for ever.
@@ -430,35 +406,45 @@ export class Mate {
       return;
     }
     if (!blocked) this.held = Math.max(0, this.held - dt);
-    // Turns round first and then goes, rather than backwards into what is behind.
-    go *= Math.max(0.1, Math.min(1, Math.cos(-heading - this.yaw) * 1.3 + 0.1));
-    // Off gently, and slower on the last bit.
-    this.pace = Math.min(1, this.pace + dt * 2.5);
+    const steps = this.stepping();
+    const { plan } = steps;
+    const quick = this.speed > 1.8;
     const left = lengthOf(this, this.path);
-    go *= this.pace * Math.min(1, 0.5 + left * 1.3);
+    // Never more steps in a second than legs can do, up to speed in a moment, and slower on the last bit.
+    const slope = plan.slope(steps.at);
+    const most = plan.place(steps.at).turns || Math.abs(slope) > 0.2 ? plan.step(steps.at) * (quick ? 4 : 2.5) : Infinity;
+    const want = Math.min(this.speed, most) * Math.min(1, 0.5 + left * 1.3);
+    this.going += (want - this.going) * (1 - Math.exp(-dt * (want < this.going ? 14 : 7)));
+    const go = this.going * dt;
+    this.steep += (slope - this.steep) * (1 - Math.exp(-dt * 7));
     if (this.errand === 'waiting' && !this.still && !this.next) {
       if (!this.ahead && left < this.speed * 0.8 && !placeOf(this.place).seat && this.place !== 'weapons' && !this.stop && this.gear.still) {
         const act = this.idea();
         this.ahead = { act, since: begins(act) };
       } else if (this.ahead && !this.ahead.act.uses) this.ahead.since += dt;
     }
-    while (go > 0 && this.path.length) {
-      const p = this.path[0]!;
-      const d = Math.hypot(p.x - this.x, p.z - this.z);
-      // Already there counts as having got there, or this would never end.
-      const k = d ? Math.min(1, go / d) : 1;
-      this.x += (p.x - this.x) * k;
-      this.z += (p.z - this.z) * k;
-      // A little sooner or later, so that the feet come down where the steps are and not the other way round.
-      this.stride = (this.stride + (Math.min(go, d) / this.long) * Math.max(0.65, Math.min(1.4, 1 - this.early * 3))) % 1;
-      go -= d;
-      if (k >= 1) this.path.shift();
-    }
-    this.turn(-heading, dt * 7);
+    steps.at = Math.min(plan.long, steps.at + go);
+    const { x, z, yaw, past, turns } = plan.place(steps.at);
+    Object.assign(this, { x, z });
+    this.path.splice(0, past - steps.past);
+    steps.past = past;
+    this.turn(yaw, turns ? dt * 14 : dt * 7);
+    this.high = plan.high(steps.at);
     if (!this.path.length) {
-      for (const f of this.feet) Object.assign(f, { at: null, up: false });
+      this.steps = null;
       if (!this.stop) this.settle();
     }
+  }
+  /** The steps of the way they are on. Anew as soon as it is another one, from wherever the feet are. */
+  private stepping(): NonNullable<Mate['steps']> {
+    const { steps } = this;
+    if (steps?.way === this.path) return steps;
+    const feet = steps?.plan.feet(steps.at).map((f, i) => ({ print: { x: f.x, y: f.y, z: f.z }, side: i as 0 | 1, up: f.up }));
+    // The one in the air goes on.
+    feet?.sort((a, b) => +b.up - +a.up);
+    const way = [{ x: this.x, z: this.z }, ...this.path];
+    const plan = new Stride(way, this.yaw, placeOf(this.stop ? 'rack' : this.place).yaw, (x, z) => this.floor(x, z), this.high, this.speed > 1.8, feet);
+    return (this.steps = { way: this.path, plan, at: 0, past: 0 });
   }
   /** Flat on the bed, or nearly. */
   private get lying(): boolean {
@@ -524,12 +510,9 @@ export class Mate {
   }
 
   private eyes = 0;
-  /** Feet stay where they are put down, and on the stairs each goes on a step of its own. */
+  /** Feet stay where they are put down: see `stride.ts`. */
   private gait(): Stance {
-    const { long } = this;
     const [fx, fz] = [Math.cos(this.yaw), -Math.sin(this.yaw)];
-    const stairs = stairsAt(this.x, this.z);
-    const down = !!stairs && fx * (stairs.x1 - stairs.x0) < 0;
     // So far along the way from here, round its corners and no further than its end.
     const along = (far: number): Spot => {
       let [at, to]: Spot[] = [this, this];
@@ -541,54 +524,22 @@ export class Mate {
       }
       return to!;
     };
-    const step = (i: 0 | 1): [number, number, number, number] => {
-      const foot = this.feet[i];
-      const p = (this.stride + i / 2) % 1;
-      const up = p >= 0.5;
-      const k = up ? (p - 0.5) * 2 : 1;
-      const land = (much: number): Print => {
-        const to = along(much);
-        const [dx, dz] = [to.x - this.x, to.z - this.z];
-        // Nothing is put down where they look while they still turn round.
-        const ahead = Math.max(0, Math.min(1, 1.7 * Math.cos(Math.atan2(dz, dx) + this.yaw) - 0.5));
-        const [x, z] = [this.x + dx * ahead, this.z + dz * ahead];
-        const on = this.step(x, z, down);
-        if (up) this.early = Math.abs(on.x - x) < 0.3 ? (on.x - x) * fx : 0;
-        return { ...on, z };
-      };
-      // Sets off from where they stand.
-      if (!foot.at) foot.at = foot.to = land(0);
-      if (up) {
-        const first = !foot.up;
-        if (first) foot.at = foot.to!;
-        const goal = k < 0.75 || first ? land((1.25 - p) * long) : foot.goal!;
-        // It may change its mind on the way, but not all at once.
-        const by = first ? 1 : 1 - Math.exp(-this.dt * 22);
-        const was = foot.to!;
-        foot.to = { x: was.x + (goal.x - was.x) * by, y: was.y + (goal.y - was.y) * by, z: was.z + (goal.z - was.z) * by };
-        foot.goal = goal;
-      }
-      foot.up = up;
-      const [a, b] = [foot.at, foot.to!];
-      const on = soft(k);
-      const [x, z] = [a.x + (b.x - a.x) * on - this.x, a.z + (b.z - a.z) * on - this.z];
-      // Up a little sooner than forwards, over the edge of the step, and down a little later.
-      const climb = soft(Math.max(0, Math.min(1, b.y > a.y ? k * 1.5 : k * 1.5 - 0.5)));
-      const mix = (flat: number, steps: number) => flat + (steps - flat) * this.steep;
-      const y = a.y + (b.y - a.y) * climb - this.high + (up ? Math.sin(k * Math.PI) * mix(0.13, 0.16) : 0);
-      const much = mix(0.32, 0.6) * long;
-      return [Math.max(-much, Math.min(much, x * fx + z * fz)), Math.max(mix(-0.2, -0.45), Math.min(mix(0.36, 0.5), y)), Math.max(-0.12, Math.min(0.12, z * fx - x * fz)), (up ? 0.5 * (1 - k) : Math.max(0, p - 0.34) * 3) * mix(1, 0.3)];
-    };
-    const [R, L] = [step(0), step(1)];
-    const quick = this.speed > 1.8 && !stairsAt(this.x, this.z);
-    const swing = (R[0] / long) * (this.speed > 1.8 ? 0.95 : 0.7);
+    const steps = this.stepping();
+    const [R, L] = steps.plan.feet(steps.at).map((f, i): [number, number, number, number] => {
+      const [x, z] = [f.x - this.x, f.z - this.z];
+      return [x * fx + z * fz, f.y - this.high, z * fx - x * fz - (i ? -0.1 : 0.1), f.toes];
+    }) as [[number, number, number, number], [number, number, number, number]];
+    const quick = this.speed > 1.8 && Math.abs(this.steep) < 0.3;
+    const swing = ((R[0] - L[0]) / 4 / steps.plan.pace) * (quick ? 0.95 : 0.7);
     const bent = quick ? 0.13 : 0;
     const arm = (k: number, s: number): Stance['R'] => ({ p: [0.09 - k * 0.5, 0.68 + bent + Math.abs(k) * 0.12, 0.3 * s], way: [0.45 - k, -0.9 + bent * 4, 0], edge: [0.9, 0.45 - k, 0] });
     // Looks where they are about to go, before the rest of them turns there.
     const eyes = along(0.9);
     const off = Math.atan2(this.z - eyes.z, eyes.x - this.x) - this.yaw;
     this.eyes += (Math.max(-0.7, Math.min(0.7, -Math.atan2(Math.sin(off), Math.cos(off)))) - this.eyes) * (1 - Math.exp(-this.dt * 7));
-    return { ...EASY, look: this.eyes, footR: R, footL: L, turn: (L[0] - R[0]) * 0.2, twist: (R[0] - L[0]) * 0.3, lean: quick ? 0.13 : 0.04, hip: [0, -0.02 - Math.abs(R[0]) * 0.12, 0], R: arm(swing, 1), L: arm(-swing, -1) };
+    // Into the stairs on the way up, and a glance at them on the way down.
+    const lean = (quick ? 0.13 : 0.04) + Math.max(0, this.steep) * 0.1 + Math.min(0, this.steep) * 0.02;
+    return { ...EASY, look: this.eyes, nod: Math.abs(this.steep) * 0.16, footR: R, footL: L, turn: (L[0] - R[0]) * 0.2, twist: (R[0] - L[0]) * 0.3, lean, hip: [0, -0.02, 0], R: arm(swing, 1), L: arm(-swing, -1) };
   }
 
   /** On to the seat or off it, one foot after the other, and round the front of what is in the way. */

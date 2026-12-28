@@ -116,9 +116,9 @@ export const PLACES = {
   bench2: seat(at(1.06, -1.09, NORTH, 'hall', 'below'), 0.7, -1.3, 0.56),
   bench3: at(-0.6, -1.3, NORTH, 'floor'),
   bench4: at(1.55, -0.6, 2.2, 'hall'),
-  bar: seat(at(-5.05, -0.66, NORTH, 'aisle'), -5.4, -0.73, 0.62),
-  bar2: seat(at(-4.35, -0.66, NORTH, 'aisle2'), -4.7, -0.73, 0.62),
-  bar3: seat(at(-6.45, -0.66, NORTH, 'aisle3'), -6.1, -0.73, 0.62),
+  bar: seat(at(-5.05, -0.61, NORTH, 'aisle'), -5.4, -0.73, 0.62),
+  bar2: seat(at(-4.35, -0.61, NORTH, 'aisle2'), -4.7, -0.73, 0.62),
+  bar3: seat(at(-6.45, -0.61, NORTH, 'aisle3'), -6.1, -0.73, 0.62),
   bar4: at(-4.6, 0.05, NORTH, 'middle'),
   radio: at(5.46, 0.8, 0, 'deck'),
   radio2: at(6.35, 1.55, NORTH, 'aft'),
@@ -140,18 +140,18 @@ export const PLACES = {
   // Only for passing the time.
   sofa: seat(at(-7.75, -1.42, SOUTH, 'couch'), -7.75, -1.78, 0.38),
   couch: at(-6.85, -0.6, null, 'tail', 'sofa', 'aisle3'),
-  crate: seat(at(1.45, 1.32, NORTH, 'hall'), 1.45, 1.7, 0.64),
+  crate: seat(at(1.45, 1.26, NORTH, 'hall'), 1.45, 1.7, 0.64),
   window: at(4.75, 1.66, SOUTH, 'aft'),
   spar: at(-0.6, 0.7, -1.2, 'floor', 'hall'),
   admire: at(-1.35, -0.55, 2.1, 'floor'),
   outside: at(-4.7, 0.95, -0.35, 'middle', 'top'),
-  bunk: seat(at(-7.75, 1.4, NORTH, 'tail', 'middle', 'rack'), -7.75, 1.84, 0.42),
+  bunk: seat(at(-7.75, 1.38, NORTH, 'tail', 'middle', 'rack'), -7.75, 1.84, 0.42),
   /** At the head of the bed, for whatever nobody lies down with. */
-  rack: at(-6.55, 1.41, SOUTH, 'middle', 'bunk'),
+  rack: at(-6.55, 1.38, SOUTH, 'middle', 'bunk'),
 } satisfies Record<string, Place>;
 export type PlaceId = keyof typeof PLACES;
 /** How high the shelf of the rack is that things stand on, how far from the middle on either side, and the hook between them. From where one stands at it. */
-export const RACK = { shelf: 0.5, ahead: 0.53, aside: 0.17, hook: [0.46, 1.2, 0] as [number, number, number] };
+export const RACK = { shelf: 0.5, ahead: 0.56, aside: 0.17, hook: [0.49, 1.2, 0] as [number, number, number] };
 export const placeOf = (id: PlaceId): Place => PLACES[id];
 
 const ways = new Map<PlaceId, Set<PlaceId>>();

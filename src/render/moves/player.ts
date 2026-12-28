@@ -137,10 +137,11 @@ const handgun: Move = (a) => {
 ], 4, { size: 1.05 });
 };
 
+// The hand that helps goes on with its forearm, and the blade in it hangs across that: any other way round breaks the wrist.
 /** At the shoulder. The left arm goes under the barrel and carries it, with the blade crossing beneath. */
 const RAISED: Stance = {
   hip: [0.01, -0.1, 0], turn: 0.3, twist: 0.35, lean: 0.12, nod: 0.12, tilt: 0.16, look: -0.02, footL: [0.2, 0, -0.02], footR: [-0.18, 0, 0.05],
-  R: { p: [0.29, 1.03, 0.13], way: [1, 0.02, 0], edge: [0, 1, 0], free: true }, elbowR: [-0.3, -0.7, 0.7], L: { p: [0.54, 0.94, 0.07], way: [0.22, -0.3, 0.93], edge: [0.9, 0.3, 0], free: true }, elbowL: [0.2, -1, -0.35],
+  R: { p: [0.34, 0.99, 0.13], way: [1, 0.02, 0], edge: [0, 1, 0], free: true }, elbowR: [-0.3, -0.7, 0.7], L: { p: [0.58, 0.9, 0.07], way: [0.4, -0.9, 0.1], edge: [0, 1, 0], free: true }, elbowL: [0, -0.6, -0.9],
 };
 /** What the gun does, the arm under it does as well. */
 const lifted = (s: Stance, back: number, up: number, tilt: number): Stance => ({ ...s, R: { ...s.R, p: [s.R!.p![0] - back, s.R!.p![1] + up, s.R!.p![2]], way: [s.R!.way![0], s.R!.way![1] + tilt, s.R!.way![2]], free: true }, L: { ...s.L, p: [s.L!.p![0] - back, s.L!.p![1] + up + tilt * 0.29, s.L!.p![2]], free: true } });
@@ -165,7 +166,7 @@ const shotgun: Move = (a) => {
 // Ready to fire: both hands together, looking down the middle of the cone until somebody walks into it.
 const BRACED: Stance = {
   hip: [0.02, -0.12, 0], lean: 0.1, twist: 0, nod: 0.06, footL: [0.16, 0, -0.02], footR: [-0.14, 0, 0.04],
-  R: { p: [0.44, 1.15, 0.07], way: [1, 0, 0], edge: [0, 1, 0], free: true }, L: { p: [0.36, 1.04, 0.0], way: [0.3, -0.3, 0.9], edge: [0.9, 0, -0.3], free: true }, elbowR: [0, -0.8, 0.6], elbowL: [0.1, -0.9, -0.6],
+  R: { p: [0.53, 1.17, 0.07], way: [1, 0, 0], edge: [0, 1, 0], free: true }, L: { p: [0.42, 1.06, 0], way: [0.5, -0.6, 0.6], edge: [0, -1, 0], free: true }, elbowR: [0, -1, 0.2], elbowL: [0.1, -0.9, -0.6],
 };
 const long = (u: UnitView) => !!u.kit && u.kit.gun !== 'handgun';
 const readied = (u: UnitView): Stance => (long(u) ? RAISED : BRACED);

@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, DynamicDrawUsage, Mesh, Quaternion, AdditiveBlending, ShaderMaterial, Vector3 } from 'three';
 import { NOISE } from '../real';
 import type { Vec } from '../../engine/types';
-import { between, gone, heldShape, type Numbers, restOf, type Side, type Side3, skeletonOf, stand, type Stance } from '../rig';
+import { between, gone, heldShape, lift, type Numbers, restOf, type Side, type Side3, skeletonOf, stand, type Stance } from '../rig';
 import type { UnitView, View } from '../view';
 
 export const FPS = 12;
@@ -32,6 +32,8 @@ interface Options {
   /** Where it is on a frame, and the tile it is on its way to, for those who do not go in one straight line. */
   route?: (frame: number) => Vec & { next: Vec };
   fps?: number;
+  /** Never sinks into the floor: it lies on whichever part of it is lowest. For whoever falls down. */
+  lies?: boolean;
 }
 /** The same with left and right swapped. */
 export function mirror(k: Key): Key {
@@ -156,7 +158,7 @@ export function onTarget(u: UnitView, s: Stance, at: Vector3): Stance {
   const { x: dx, z: dz } = facing(u);
   let [way, left] = [s.R.way, s.L?.p];
   const with_ = (): Stance => ({ ...s, R: { ...s.R, way }, ...(s.L && { L: { ...s.L, ...(left && { p: left }) } }) });
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 9; i++) {
     rig.near = [];
     rig.set(sk, stand(sk, restOf(sk), with_()));
     const off = at.clone().sub(tipOf(u, 'R')).normalize().sub(barrelOf(u));
@@ -169,7 +171,7 @@ export function onTarget(u: UnitView, s: Stance, at: Vector3): Stance {
   return with_();
 }
 
-export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep = false, trail = [], each, route, fps = FPS }: Options = {}): Promise<void> {
+export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep = false, trail = [], each, route, lies, fps = FPS }: Options = {}): Promise<void> {
   const sk = skeletonOf(u.model.geometry);
   const { rig } = u.pose;
   if (!sk || !rig) {
@@ -257,6 +259,13 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
       put();
       rig.near = nearBy(f);
       rig.set(sk, n);
+      if (lies && !sk.beast) {
+        const up = -rig.lowest(u.model.geometry) * u.model.getWorldScale(v1).y;
+        if (up > gone(n)[1]) {
+          lift(n, up);
+          put();
+        }
+      }
       held.set(u, n);
       each?.(f);
     }
@@ -319,6 +328,47 @@ export function carries(view: View, u: UnitView, side: Side, shape: BufferGeomet
     },
     hide: () => { m.visible = false; },
   };
+}
+/**
+ * Whatever is in that hand drops out of it, lands with a bounce and lies flat on the floor next to them, at `at` if there is room.
+ * The hand has to be empty from then on.
+ */
+export async function drops(view: View, u: UnitView, hand: Side, at: { x: number; z: number }, lands: (p: Vector3) => void): Promise<void> {
+  const shape = heldShape(u.model.geometry, hand);
+  const { rig } = u.pose;
+  if (!shape || !rig?.rigged.value) return;
+  const m = new Mesh(shape, view.solid);
+  m.castShadow = m.receiveShadow = true;
+  new Matrix4().copy(world(u)).multiply(rig.holds[hand]).setPosition(handOf(u, hand)).decompose(m.position, m.quaternion, m.scale);
+  shape.computeBoundingBox();
+  const size = shape.boundingBox!.getSize(new Vector3());
+  const middle = shape.boundingBox!.getCenter(new Vector3());
+  // Flat is on its broadest side, whichever of the two is nearer.
+  const thin = size.x <= size.y && size.x <= size.z ? new Vector3(1, 0, 0) : size.y <= size.z ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
+  const half = (Math.min(size.x, size.y, size.z) / 2) * m.scale.x;
+  const now = thin.clone().applyQuaternion(m.quaternion);
+  const flat = new Quaternion().setFromUnitVectors(now, new Vector3(0, Math.sign(now.y) || 1, 0)).multiply(m.quaternion);
+  const from = { p: middle.clone().multiply(m.scale).applyQuaternion(m.quaternion).add(m.position), q: m.quaternion.clone() };
+  const long = (Math.max(size.x, size.y, size.z) / 2) * m.scale.x;
+  const spot = view.roomFor(at.x, at.z, long * 0.7, u) ? at : { x: (at.x + from.p.x) / 2, z: (at.z + from.p.z) / 2 };
+  view.stageProp(m);
+  m.visible = true;
+  u.body.attach(m);
+  const [p, q, s, off] = [new Vector3(), new Quaternion(), m.getWorldScale(new Vector3()), new Vector3()];
+  const corner = new Vector3();
+  const put = (k: number, high: number, turned: number) => {
+    q.slerpQuaternions(from.q, flat, turned);
+    p.set(from.p.x + (spot.x - from.p.x) * k, 0, from.p.z + (spot.z - from.p.z) * k);
+    // However it is tilted, no corner of it goes into the floor.
+    let low = 0;
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) low = Math.min(low, corner.set((x * size.x) / 2, (y * size.y) / 2, (z * size.z) / 2).multiply(s).applyQuaternion(q).y);
+    p.y = Math.max(high, -low + 0.004);
+    p.sub(off.copy(middle).multiply(s).applyQuaternion(q));
+    new Matrix4().compose(p, q, s).premultiply(u.body.matrixWorld.clone().invert()).decompose(m.position, m.quaternion, m.scale);
+  };
+  await view.tween(260, (t) => put(t * 0.8, from.p.y + (half - from.p.y) * t * t, t * 0.75));
+  lands(new Vector3(spot.x, 0, spot.z));
+  await view.tween(190, (t) => put(0.8 + t * 0.2, half + Math.sin(t * Math.PI) * 0.07, 0.75 + 0.25 * t));
 }
 /**
  * Lets go of a shield, which lands on its edge, topples and lies there for as long as the body does.

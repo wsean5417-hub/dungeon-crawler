@@ -14,7 +14,7 @@ export const FRAME = 1000 / 12;
 export interface Heard { at: number; what: string }
 
 /** Gives what was heard and what was shown, each with its time. */
-export async function played(scene: Scene, moves: Moves, { bullet = () => {}, ready }: { bullet?: (from: Vector3, at: Vector3, units: Map<string, UnitView>) => void; ready?: (units: Map<string, UnitView>) => void } = {}): Promise<{ noises: Heard[]; shown: Heard[] }> {
+export async function played(scene: Scene, moves: Moves, { bullet = () => {}, ready, each }: { bullet?: (from: Vector3, at: Vector3, units: Map<string, UnitView>) => void; ready?: (units: Map<string, UnitView>) => void; each?: (units: Map<string, UnitView>, at: number) => void } = {}): Promise<{ noises: Heard[]; shown: Heard[] }> {
   let now = 0;
   const noises: Heard[] = [];
   const shown: Heard[] = [];
@@ -63,6 +63,7 @@ export async function played(scene: Scene, moves: Moves, { bullet = () => {}, re
       t.step(k);
       if (k === 1) { tweens.delete(t); t.done(); }
     }
+    each?.(units, now);
     if (over) break;
   }
   await ends;
