@@ -328,23 +328,93 @@ export const BUSY: Partial<Record<PlaceId, Act[]>> = {
   bar: ORDER, bar2: ORDER, bar3: ORDER,
 };
 /** For looking at them one by one, and for the tests. */
+/**
+ * An arm by its joints: which way the upper arm points from the shoulder, which way the forearm points from the elbow, and,
+ * for the left one, the blade. A swing has to be said like this. If only the hand is told where to go it goes there in a
+ * straight line, and the arm folds up and unfolds to follow it.
+ */
+interface Swing {
+  at: number;
+  upper: P3;
+  fore: P3;
+  blade: P3;
+  /** The right arm, which only keeps the balance. */
+  off?: [upper: P3, fore: P3];
+  /** Twist, lean and nod, then how far the hips go forwards and down. */
+  trunk?: [twist: number, lean: number, nod: number, ahead: number, low: number];
+  /** The left foot, forwards and up. The right one stays behind. */
+  step?: [x: number, y: number];
+}
+const REST_OFF: [P3, P3] = [[-0.15, -0.95, 0.28], [0.5, -0.8, 0.05]];
+const unit = ([x, y, z]: P3): P3 => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+/** Through all of them in one go. It slows down only where it turns round, and never swings past one of them. */
+function smoothly(at: number[], v: number[]): (t: number) => number {
+  const d = v.slice(1).map((b, i) => (b - v[i]!) / (at[i + 1]! - at[i]!));
+  const m = v.map((_, i) => { const [a, b] = [d[i - 1] ?? 0, d[i] ?? 0]; return a * b > 0 ? (2 * a * b) / (a + b) : 0; });
+  return (t) => {
+    const i = Math.max(0, Math.min(v.length - 2, at.findIndex((x) => x > t) - 1));
+    const h = at[i + 1]! - at[i]!;
+    const k = Math.max(0, Math.min(1, (t - at[i]!) / h));
+    return v[i]! * (1 + 2 * k) * (1 - k) ** 2 + m[i]! * h * k * (1 - k) ** 2 + v[i + 1]! * k * k * (3 - 2 * k) + m[i + 1]! * h * k * k * (k - 1);
+  };
+}
+function swings(keys: Swing[]): Beat[] {
+  const at = keys.map((k) => k.at);
+  const lines = keys.map(({ upper, fore, blade, off = REST_OFF, trunk = [0, 0, 0.05, 0, 0.03], step = [0.1, 0] }) => [...unit(upper), ...unit(fore), ...unit(blade), ...unit(off[0]), ...unit(off[1]), ...trunk, ...step]);
+  const all = lines[0]!.map((_, i) => smoothly(at, lines.map((l) => l[i]!)));
+  const beats: Beat[] = [];
+  for (let n = 0; ; n++) {
+    const t = Math.min(at.at(-1)!, at[0]! + n * 0.04);
+    const v = all.map((f) => f(t));
+    const way = (i: number) => unit([v[i]!, v[i + 1]!, v[i + 2]!]);
+    const [twist, lean, nod, ahead, low, x, y] = v.slice(15) as [number, number, number, number, number, number, number];
+    // The joints of the body in `person.ts`.
+    const wrist = (u: P3, f: P3, side: number) => [0, 1, 2].map((i) => [0, 1.12, 0.25 * side][i]! + u[i]! * 0.281 + f[i]! * 0.262) as P3;
+    // Elbows are not told in the chest's own directions, so they turn with it here.
+    const turned = ([a, b, c]: P3): P3 => [a * Math.cos(twist) - c * Math.sin(twist) + b * lean, b - a * lean, a * Math.sin(twist) + c * Math.cos(twist)];
+    const [u, f, b, ru, rf] = [way(0), way(3), way(6), way(9), way(12)];
+    beats.push([t, {
+      twist, lean, nod, hip: [ahead, -low, 0], footR: [-0.14, 0, 0.05], footL: [x, y, -0.04], empty: [1, 0],
+      // The fingers go across the handle, so the forearm comes from where the back of the hand is.
+      L: hand(wrist(u, f, -1), b, [-f[0], -f[1], -f[2]]), elbowL: turned(u),
+      R: hand(wrist(ru, rf, 1), rf, [rf[1], -rf[0], 0]), elbowR: turned(ru),
+    }, true]);
+    if (t >= at.at(-1)!) return beats;
+  }
+}
 /** A few cuts at nobody, as if in a fight. Only where there is room: see `wide`. */
-const cut = (p: P3, way: P3, more: Stance = {}, edge?: P3): Stance => ({
-  hip: [0, -0.04, 0], footR: [-0.16, 0, 0.05], footL: [0.17, 0, -0.04], R: hand([0.02, 0.92, 0.36], [0.6, 0.2, 0.6]), empty: [1, 0], nod: 0.08, ...more, L: hand(p, way, edge),
-});
-const GUARD = cut([0.34, 0.96, -0.14], [0.5, 0.85, 0.2]);
+const GUARD: Omit<Swing, 'at'> = { upper: [0.25, -0.9, -0.3], fore: [0.86, 0.32, 0.16], blade: [0.32, 0.94, 0.1] };
+/** Over the shoulder, elbow in front and the blade behind. */
+const RAISED: Omit<Swing, 'at'> = { upper: [0.5, 0.2, -0.8], fore: [-0.25, 0.95, 0.12], blade: [-0.78, 0.55, 0.1], off: [[0.2, -0.92, 0.3], [0.8, -0.3, 0.1]], trunk: [-0.4, -0.05, 0, -0.03, 0.03] };
+const AWAY: [P3, P3] = [[-0.5, -0.8, 0.32], [0.15, -0.95, 0.2]];
 const spar: Beat[] = [
-  ...take(0.5, BACK_L, [1, 0]), [1.1, GUARD], [1.6, { ...GUARD, look: 0.3 }], [2, { ...GUARD, look: -0.2 }],
-  // Down across, and back up the same way.
-  [2.4, cut([0.1, 1.32, -0.36], [-0.2, 0.95, -0.2], { twist: -0.35, lean: -0.05 })], [2.62, cut([0.45, 0.92, 0.02], [0.8, -0.2, 0.55], { twist: 0.35, lean: 0.14, hip: [0.05, -0.07, 0] })], [2.95, cut([0.42, 0.88, 0.05], [0.7, -0.35, 0.62], { twist: 0.4, lean: 0.12 })],
-  [3.2, cut([0.4, 1.12, -0.3], [0.75, 0.55, -0.35], { twist: -0.3 })], [3.7, GUARD],
-  // Blocks something, twice.
-  [4, cut([0.36, 1.2, -0.05], [0.25, 0.5, 0.82], { lean: -0.08, hip: [-0.05, -0.06, 0] })], [4.2, cut([0.32, 1.18, -0.05], [0.25, 0.5, 0.82], { lean: -0.12, hip: [-0.07, -0.07, 0] })], [4.5, cut([0.36, 1.2, -0.05], [0.25, 0.5, 0.82], { lean: -0.08, hip: [-0.05, -0.06, 0] })],
-  // And straight through it.
-  [4.9, cut([0.2, 0.98, -0.24], [1, 0.1, 0.05], { twist: -0.3, hip: [-0.06, -0.05, 0] })], [5.08, cut([0.52, 1.08, -0.08], [1, 0.05, 0.05], { twist: 0.25, lean: 0.24, hip: [0.12, -0.12, 0], footL: [0.32, 0, -0.03] })], [5.7, cut([0.52, 1.07, -0.08], [1, 0.03, 0.05], { twist: 0.25, lean: 0.24, hip: [0.12, -0.12, 0], footL: [0.32, 0, -0.03] })],
-  [6.4, GUARD], [7, { ...GUARD, look: 0.5, nod: 0 }], [7.6, { ...GUARD, look: -0.5, nod: 0 }],
-  // Nobody left. A salute.
-  [8.2, { empty: [1, 0], L: hand([0.24, 1.18, -0.1], [0, 1, 0]), nod: 0.05 }], [8.9, { empty: [1, 0], L: hand([0.24, 1.18, -0.1], [0, 1, 0]), nod: 0.3, lean: 0.14 }], [9.5, { empty: [1, 0], L: hand([0.3, 0.98, -0.24], [0.2, 0.97, 0]) }], ...stow(10.2, BACK_L, [1, 0]),
+  ...take(0.5, BACK_L, [1, 0]),
+  ...swings([
+    { ...RAISED, at: 1.25, trunk: [0, 0, 0, 0, 0.01] }, { ...GUARD, at: 1.9 }, { ...GUARD, at: 2.3 },
+    // Down across.
+    { ...RAISED, at: 2.85 }, { ...RAISED, at: 2.95 },
+    { at: 3.13, upper: [0.85, -0.05, -0.5], fore: [0.78, 0.4, 0.3], blade: [0.35, 0.9, 0.2], trunk: [0, 0.08, 0.05, 0.03, 0.05], step: [0.17, 0.03] },
+    { at: 3.28, upper: [0.8, -0.58, 0.0], fore: [0.78, -0.4, 0.45], blade: [0.62, 0.2, 0.75], off: AWAY, trunk: [0.32, 0.16, 0.08, 0.06, 0.08], step: [0.22, 0] },
+    { at: 3.5, upper: [0.6, -0.78, 0.06], fore: [0.55, -0.5, 0.66], blade: [0.12, -0.3, 0.95], off: AWAY, trunk: [0.42, 0.15, 0.08, 0.05, 0.08], step: [0.22, 0] },
+    { at: 3.8, upper: [0.58, -0.78, 0.04], fore: [0.55, -0.45, 0.7], blade: [0.1, -0.2, 0.97], off: AWAY, trunk: [0.42, 0.14, 0.08, 0.05, 0.08], step: [0.22, 0] },
+    // And back out the same way.
+    { at: 4.02, upper: [0.72, -0.5, -0.4], fore: [0.88, -0.05, 0.0], blade: [0.72, 0.55, 0.4], trunk: [0.05, 0.08, 0.05, 0.04, 0.07], step: [0.22, 0] },
+    { at: 4.2, upper: [0.48, -0.36, -0.8], fore: [0.68, 0.2, -0.7], blade: [0.42, 0.75, -0.5], trunk: [-0.3, 0.03, 0.02, 0.02, 0.06], step: [0.22, 0] },
+    { at: 4.5, upper: [0.3, -0.5, -0.8], fore: [0.5, 0.35, -0.78], blade: [0, 0.8, -0.6], trunk: [-0.38, 0, 0, 0, 0.05], step: [0.22, 0] },
+    { ...GUARD, at: 5.2, step: [0.16, 0] }, { ...GUARD, at: 5.6, step: [0.16, 0] },
+    // Holds something off above the head, and answers it.
+    { at: 6, upper: [0.82, 0.12, -0.5], fore: [0.4, 0.78, 0.42], blade: [0.35, 0.05, 0.93], trunk: [-0.1, -0.04, -0.12, -0.04, 0.1], step: [0.16, 0] },
+    { at: 6.12, upper: [0.8, 0.02, -0.52], fore: [0.36, 0.76, 0.42], blade: [0.35, 0.0, 0.93], trunk: [-0.1, -0.06, -0.12, -0.06, 0.12], step: [0.16, 0] },
+    { at: 6.4, upper: [0.8, 0.12, -0.5], fore: [0.4, 0.78, 0.42], blade: [0.35, 0.05, 0.93], trunk: [-0.1, -0.04, -0.1, -0.04, 0.1], step: [0.16, 0] },
+    { ...RAISED, at: 6.85, step: [0.16, 0] },
+    { at: 7.03, upper: [0.88, -0.05, -0.45], fore: [0.8, 0.4, 0.2], blade: [0.35, 0.92, 0.1], trunk: [0, 0.1, 0.05, 0.06, 0.07], step: [0.26, 0.04] },
+    { at: 7.18, upper: [0.85, -0.5, -0.1], fore: [0.86, -0.38, 0.28], blade: [0.76, 0.35, 0.5], off: AWAY, trunk: [0.25, 0.22, 0.1, 0.12, 0.12], step: [0.34, 0] },
+    { at: 7.4, upper: [0.68, -0.72, 0], fore: [0.68, -0.58, 0.42], blade: [0.6, -0.1, 0.75], off: AWAY, trunk: [0.32, 0.22, 0.1, 0.12, 0.13], step: [0.34, 0] },
+    { at: 7.95, upper: [0.66, -0.74, 0], fore: [0.68, -0.56, 0.42], blade: [0.6, -0.06, 0.75], off: AWAY, trunk: [0.32, 0.2, 0.1, 0.12, 0.13], step: [0.34, 0] },
+    // Nobody left.
+    { ...GUARD, at: 8.8, step: [0.12, 0] }, { ...GUARD, at: 9.3 }, { ...RAISED, at: 10, trunk: [0, 0, 0, 0, 0.01] },
+  ]),
+  ...stow(10.6, BACK_L, [1, 0]),
 ];
 /** The right hand held out with something standing on it. */
 const under = (x = 0, z = 0, more: Stance = {}): Stance => ({ L: hand([0.2, 0.92, -0.38], [0.5, 0.2, -0.8]), nod: 0.02, ...more, R: hand([0.36 + x, 1.0, 0.1 + z], [0.95, 0.25, 0], [-0.25, 0.95, 0]) });

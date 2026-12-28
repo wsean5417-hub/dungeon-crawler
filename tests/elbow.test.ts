@@ -26,7 +26,7 @@ it.each([['spar', 'sword', 'handgun', 7.5], ['balance', 'dagger', 'handgun', 7.5
       const { x, y, z } = arms[s]!.elbow;
       const at = new Vector3(...([0, 4, 8].map((r) => b[bone * 12 + r]! * x + b[bone * 12 + r + 1]! * y + b[bone * 12 + r + 2]! * z + b[bone * 12 + r + 3]!) as [number, number, number]));
       // Drawing and putting away are quick, and close to the shoulder.
-      const drawn = name !== 'spar' || (t > 1.15 && t < 9.4);
+      const drawn = name !== 'spar' || (t > 1.3 && t < 9.95);
       if (last[s] && drawn) fastest = Math.max(fastest, at.distanceTo(last[s]) / 0.02);
       last[s] = at;
     }
