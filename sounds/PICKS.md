@@ -287,7 +287,7 @@ Now only the sword does this, and only in two versions (armoured or not). Every 
 
 ## PICKS FROM THE TESTING AREA (the user, 28 December)
 
-Word for word. Where these differ from what stands above, these are newer and win. 139 are still to be picked. Those marked (+) came later the same day.
+Word for word. Where these differ from what stands above, these are newer and win. 131 are still to be picked. Those marked (+) came later the same day.
 
 - Footsteps: none of these (note: Needs to be boots on metal)
 - Sword hits flesh: Wet chop
@@ -366,6 +366,14 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - (+) Hive Queen hurt: Shriek
 - (+) Hive Queen at half health: Furious
 - (+) Hive Queen dies: Long collapse
+- (+) Commander arrives: Bugle call (note: make it sound like mulitple bugles)
+- (+) Commander gives an order: Bellowed order
+- (+) Commander’s shells land: Whistle and impact (note: time it with each cannonball as they land)
+- (+) Commander’s sabre: Heavy backhand
+- (+) Commander lunges: none of these (note: make it very mechanocal for his legs moving)
+- (+) Commander hurt: Curse under breath
+- (+) Commander at half health: Wounded roar
+- (+) Commander dies: Falls at attention (note: add in an electrical sizzle from his legs)
 - Bouncer attacks: Heave you over
 
 Later the same day: "wheres the trooper walking sound, that should be the player walking sound". So "Storm trooper" is the player's step on metal too, and there are no separate footsteps for the player any more.
