@@ -45,6 +45,19 @@ function walk(s: FightState) {
   closeOff(s, s.players[0]!, tiles);
   return distanceField(s.players[0]!, tiles);
 }
+it('lets whoever is walled in by a solved puzzle climb out, and nobody else', () => {
+  const s = roomOf('crates', readLayout('crates', LAYOUTS.crates.early[0]!));
+  const { x, y } = s.players[0]!;
+  const round = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: x + dx!, y: y + dy! })).filter((t) => t.x >= 0 && t.y >= 0 && t.x < s.w && t.y < s.h);
+  s.crates = round;
+  const can = (solved: boolean, crates = round) => [...moveField({ ...s, crates, puzzle: { ...s.puzzle!, solved } }, s.players[0]!)].filter((n) => n && n !== UNREACHED).length;
+  expect(can(false)).toBe(0);
+  expect(can(true)).toBeGreaterThan(0);
+  // With a gap there is a way round, so the crates are in the way as always.
+  const after = moveField({ ...s, crates: round.slice(1), puzzle: { ...s.puzzle!, solved: true } }, s.players[0]!);
+  for (const c of round.slice(1)) expect(after[tileIndex(c.x, c.y)]).toBe(UNREACHED);
+});
+
 const SIDES = [undefined, { near: 'top', most: 2 }, { near: 'bottom', most: 2 }] as const;
 const push = { type: 'push', x: 4, y: 4 };
 

@@ -50,7 +50,7 @@ export function clearFallen(state: FightState, events: GameEvent[]): void {
   const up = state.enemies.some((e) => e.hp > 0 && !e.down);
   for (const e of state.enemies) {
     if (e.kind !== 'mummy' || e.hp > 0 || e.down || e.ashes || !up) continue;
-    Object.assign(e, { hp: 1, down: FOE.mummy.rests, burning: 0, stunned: false });
+    Object.assign(e, { hp: 1, down: FOE.mummy.rests, burning: 0, stunned: false, fell: true });
     events.push({ type: 'stance', id: e.id, now: 'down' });
   }
   if (!state.enemies.some((e) => e.hp > 0 && !e.down)) for (const e of state.enemies.filter((o) => o.hp > 0)) {

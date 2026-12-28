@@ -14,7 +14,9 @@ Kept up to date while the work goes on. Started 27 December, 21:45 UTC. Main gam
 - [x] Purple tiles: bright where it can hit this turn, faint where it has to get ready first (`strikesNow`, `lab/purple.ts`). Before, somebody on a purple tile was hit that turn about 28% of the time. Now 70 to 80% on bright ones from 3 tiles away and more, and never on faint ones. Also closed two holes: a tired knight and a beetle beside you could hit tiles that were not purple.
 - [x] The Twins being kept running: tried letting them punch after a run once they have been led about for 2 or 3 turns. No difference (34 to 36% of fights, for a player who looks two turns ahead and knows what they will do), so nothing was changed. Not worth more time.
 - [x] Animations page and sounds page updated.
-- [ ] Desert tomb: a helper, branch `tomb` (`/home/user/dungeon-tomb`). Rules done, look being built.
+- [x] Desert tomb: the eighth world, merged. Left for later: its own sounds (it borrows the ghost's, the beetle's and the castle armour's), a softer edge to the dust under a mummy's remains, a bandage throw that is more than a straight strip, and about 30% more triangles than the castle.
+
+Found on the way: quicksand could finish somebody off without clearing them away, scarabs shot on their way over a crate stayed on it, and a mummy counted as a kill every time it fell. All fixed. `boxedIn` in `src/engine/puzzle.ts` lets whoever a solved puzzle has walled in climb out.
 
 # Tonight, in this order
 

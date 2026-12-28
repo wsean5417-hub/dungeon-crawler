@@ -9,11 +9,12 @@ import { buy, buyItem, cannotBuy, ITEMS, kitOf, newProfile, type Profile } from 
 import type { RoomKind } from '../src/engine/types';
 import { LEVELS } from '../src/engine/scaling';
 import { UPGRADE_IDS } from '../src/engine/upgrades';
+import { WORLD_IDS } from '../src/engine/worlds';
 import { value } from './builds';
 import { fight, SKILLS, type SkillName, TOO_LONG } from './player';
 
 const [secs, skill, first, runs, pick = 'best'] = process.argv.slice(2) as [string, SkillName, string, string, string?];
-const MOST_WORLDS = 7;
+const MOST_WORLDS = WORLD_IDS.length;
 /** GROW=0.35,1.2 tries another growth of health and damage for each world. */
 const grow = process.env.GROW?.split(',').map(Number);
 if (grow) LEVELS.forEach((l, i) => Object.assign(l, { hp: 1 + grow[0]! * i, might: Math.round(grow[1]! * i) }));

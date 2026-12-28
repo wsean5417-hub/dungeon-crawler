@@ -60,7 +60,8 @@ export function count(before: FightState, after: FightState, events: GameEvent[]
   const player = before.players.find((p) => p.id === me)!;
   const mates = new Set(before.players.filter((p) => p.id !== me).map((p) => p.id));
   const icy = (path: { x: number; y: number }[]) => path.filter((t) => before.floor.some((f) => f.kind === 'ice' && f.x === t.x && f.y === t.y)).length;
-  const dead = new Set<string>();
+  // A mummy counts when it first falls to pieces, and never again.
+  const dead = new Set(before.enemies.filter((e) => e.fell).map((e) => e.id));
 
   /** What `by` did, with which tool and in which way. */
   const land = (hits: Hit[], by: string | null, tool: (typeof TOOLS)[number], way: (typeof WAYS)[number], trap: (typeof TRAPS)[number] = 'hazard') => {

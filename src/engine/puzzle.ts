@@ -100,6 +100,34 @@ export function closeOff(state: FightState, player: Vec, tiles: Uint8Array): voi
   if (puzzle.plates.some((p) => same(p, player))) tiles.fill(1);
 }
 
+/**
+ * Whether a solved room leaves somebody with no way to any door, now that nothing can be pushed any more. They may then
+ * climb over the crates and walk on the ice, or their run would end there.
+ */
+export function boxedIn(state: FightState, player: Vec): boolean {
+  if (!state.puzzle?.solved || state.status !== 'exploring') return false;
+  const solid = cratesOnly(state);
+  const icy = state.puzzle.kind === 'ice' ? icyTiles(state) : null;
+  const seen = new Set([tileIndex(player.x, player.y)]);
+  // The list grows as it is walked, until every tile that can be stopped on is in it.
+  const todo: Vec[] = [player];
+  for (const at of todo) {
+    if (state.exits.some((e) => e.tiles.some((t) => same(t, at)))) return false;
+    const next = ways(state, at).map((path) => path.at(-1)!);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const [x, y] = [at.x + dx, at.y + dy];
+      if (x >= 0 && y >= 0 && x < state.w && y < state.h && !solid[tileIndex(x, y)] && !icy?.[tileIndex(x, y)] && !icy?.[tileIndex(at.x, at.y)]) next.push({ x, y });
+    }
+    for (const t of next) {
+      const i = tileIndex(t.x, t.y);
+      if (seen.has(i)) continue;
+      seen.add(i);
+      todo.push(t);
+    }
+  }
+  return true;
+}
+
 function isSolved(state: FightState, puzzle: Puzzle): boolean {
   if (puzzle.kind === 'crates') return puzzle.plates.every((p) => state.crates.some((c) => c.loose && same(c, p)));
   if (puzzle.kind === 'mirrors') return allArrive(puzzle.beams, state.crates, state.w, state.h);

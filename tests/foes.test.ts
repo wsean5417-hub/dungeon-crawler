@@ -7,6 +7,7 @@ import { blockedTiles, distance, tileIndex, touching, UNREACHED } from '../src/e
 import { NATURES } from '../src/engine/scenarios';
 import type { EnemyKind } from '../src/engine/types';
 import { ABOUT, WORLDS } from '../src/engine/worlds';
+import { count, stat } from '../src/engine/stats';
 import { crate, end, fire, foe, hp, move, of, ok, put, room, shove, shown, slash, stand } from './arena';
 
 it('every kind has a home, a nature and a line about it', () => {
@@ -641,6 +642,15 @@ describe('weaknesses', () => {
   });
 });
 
+it('nobody whom quicksand finishes off is left standing', () => {
+  const s = room([['trooper', 8, 4], ['crawler', 11, 0]]);
+  s.floor = [{ x: 8, y: 4, kind: 'sand', left: null, mid: { x: 8, y: 4 } }];
+  Object.assign(s.enemies[0]!, { hp: 1, stunned: true });
+  const r = end(s);
+  expect(of(r.events, 'sink')).toHaveLength(1);
+  expect(r.state.enemies.map((e) => e.kind)).toEqual(['crawler']);
+});
+
 describe('mummies', () => {
   const felled = (extra: [EnemyKind, number, number][] = [['crawler', 11, 0]]) => {
     const s = room([['mummy', 5, 4, 'shambler'], ...extra]);
@@ -667,6 +677,16 @@ describe('mummies', () => {
     s.barrels = [{ id: 'b', x: 6, y: 4, leaves: 'fire' }];
     s.players[0]!.x = 2;
     expect(ok(s, { type: 'attack', weapon: 'gun', target: 'b' }).state.enemies.map((e) => e.kind)).toEqual(['crawler']);
+  });
+  it('count as one kill, however often they fall', () => {
+    const s = felled();
+    s.goal = { kind: 'sword', done: 0, need: 2, status: 'open' };
+    const blow = { type: 'attack', weapon: 'sword', target: 'enemy:0' } as const;
+    const a = ok(s, blow);
+    const b = ok(a.state, blow);
+    const me = s.players[0]!.id;
+    expect([stat(count(s, a.state, a.events, me, blow), 'kill.mummy'), stat(count(a.state, b.state, b.events, me, blow), 'kill.mummy')]).toEqual([1, 0]);
+    expect([a.state.goal?.done, b.state.goal?.done]).toEqual([1, 1]);
   });
   it('do not get up for nobody', () => {
     const r = ok(felled([]), { type: 'attack', weapon: 'sword', target: 'enemy:0' });
@@ -699,7 +719,7 @@ describe('statues', () => {
     const at = foe(end(walked).state);
     expect(Math.abs(at.x - 11) + Math.abs(at.y - 4)).toBe(3);
     // Taking it back takes the steps back as well.
-    expect(ok(walked, { type: 'undo' }).state.players[0]!.walked).toBe(0);
+    expect(ok(walked, { type: 'undo' }).state.players[0]!.walked).toBeUndefined();
     let still = s;
     for (let i = 0; i < 3; i++) still = end(still).state;
     expect(foe(still).x).toBeLessThan(11);

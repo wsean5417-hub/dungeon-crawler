@@ -116,7 +116,7 @@ it('adds up in random fights in every world', () => {
       s = r.state;
     }
     for (const kind of KINDS) {
-      const gone = [...came].filter(([id, k]) => k === kind && !s.enemies.some((e) => e.id === id)).length;
+      const gone = [...came].filter(([id, k]) => k === kind && !s.enemies.some((e) => e.id === id && !e.fell)).length;
       expect([world, kind, stat(t, `kill.${kind}`)]).toEqual([world, kind, gone]);
       if (gone) all.add(kind);
     }

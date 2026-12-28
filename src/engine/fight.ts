@@ -3,7 +3,7 @@ import { BACKSTAB, blastOf, GRENADE, MELEE, PASSAGE, PLAYER, STEALTH } from './b
 import { clearFallen, finalDamage, hurt } from './damage';
 import { trackGoal } from './goals';
 import { nextStep } from './hint';
-import { closeOff, locked, solve, untilFree } from './puzzle';
+import { boxedIn, closeOff, locked, solve, untilFree } from './puzzle';
 import { burn, explode, fadeFires, flushOut, harmful, sinkAll, smash, soak, spill, touchFloor } from './hazards';
 import { jolt, soften, untouchable } from './foes';
 import { tidy } from './tricks';
@@ -86,15 +86,16 @@ function inWay(state: FightState, player: Player): Uint8Array {
   const { hazard, vault } = player.stats;
   if (hazard) for (const f of state.floor) if ((f.kind === 'ice' || f.kind === 'sand') && tiles[tileIndex(f.x, f.y)] === SLOW) tiles[tileIndex(f.x, f.y)] = 0;
   // Not in puzzle rooms, or they would be too easy.
-  if (vault && !state.puzzle) for (const c of state.crates) if (!c.tall) tiles[tileIndex(c.x, c.y)] = 0;
-  closeOff(state, player, tiles);
+  const stuck = boxedIn(state, player);
+  if (stuck || (vault && !state.puzzle)) for (const c of state.crates) if (!c.tall) tiles[tileIndex(c.x, c.y)] = 0;
+  if (!stuck) closeOff(state, player, tiles);
   return tiles;
 }
 
 /** Steps to every tile a player can get to and stop on. Nobody stops on top of a crate. */
 function stops(state: FightState, player: Player, tiles: Uint8Array): Uint8Array {
   const field = distanceField(player, tiles, player.held ? 0 : player.stats.move);
-  if (player.stats.vault) for (const c of state.crates) field[tileIndex(c.x, c.y)] = UNREACHED;
+  for (const c of state.crates) field[tileIndex(c.x, c.y)] = UNREACHED;
   return field;
 }
 
@@ -135,6 +136,7 @@ function carryOut(state: FightState, playerId: string, action: unknown): Result 
     player.y = last.y;
     player.ap++;
     player.walked = (player.walked ?? 0) - last.path.length;
+    if (!player.walked) delete player.walked;
     events.push({ type: 'undo', id: player.id, x: last.x, y: last.y });
     return { ok: true, state: next, events };
   }
@@ -584,6 +586,7 @@ function enemyPhase(state: FightState, events: GameEvent[]): void {
   goOff(state, events);
   if (state.players.every((p) => p.hp <= 0)) return lose(state, events);
   sinkAll(state, events);
+  clearFallen(state, events);
   if (state.players.every((p) => p.hp <= 0)) return lose(state, events);
   // The last enemy can walk into someone's line of fire.
   if (state.enemies.length === 0) return clearRoom(state, events);

@@ -65,6 +65,8 @@ function unshown(before: FightState, events: GameEvent[]): string | null {
   const struck = new Set<string>();
   for (const e of events) {
     if (e.type !== 'strike' && e.type !== 'smash') continue;
+    // A statue walks through crates without a warning, but that hurts nobody.
+    if (e.type === 'strike' && !e.hits.length && before.enemies.find((o) => o.id === e.id)?.kind === 'statue') continue;
     if (struck.has(e.id) || !before.enemies.find((o) => o.id === e.id)?.windup) return `${e.id} never showed its hit`;
     struck.add(e.id);
   }

@@ -1,6 +1,6 @@
 # The eighth world: Desert tomb
 
-Chosen by the user on 27 December 2026, after miscounting the worlds as six: "part of me wants to make an 8th just to make it even now", and then "Desert tomb" out of three ideas. First meant for stage 6, then the user asked for it straight after the overnight list in `animations/NIGHT.md`. Nothing is built yet.
+Chosen by the user on 27 December 2026, after miscounting the worlds as six: "part of me wants to make an 8th just to make it even now", and then "Desert tomb" out of three ideas. First meant for stage 6, then the user asked for it straight after the overnight list in `animations/NIGHT.md`. Built on 27 and 28 December, on the test link. A mummy counts as a kill the first time it falls to pieces and never again.
 
 - **Home of the Warden,** who is an Egyptian jackal already. He may still turn up elsewhere, like the other bosses.
 - **Who lives there** (each with one trick that can be learned, foreseen and countered, like everyone in `src/engine/foes.ts`):

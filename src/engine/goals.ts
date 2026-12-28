@@ -20,7 +20,7 @@ function stillPossible(goal: Goal, state: FightState): boolean {
   if (goal.kind === 'barrel') return state.barrels.length > 0;
   if (goal.kind === 'turncoat') return enemies.length > 1 && enemies.some((e) => e.kind === 'brute');
   if (goal.kind === 'stun') return enemies.filter((e) => !isHeavy(e.kind) && !goal.counted?.includes(e.id)).length >= missing;
-  return goal.kind !== 'sword' || enemies.length >= missing;
+  return goal.kind !== 'sword' || enemies.filter((e) => !goal.counted?.includes(e.id)).length >= missing;
 }
 
 /** Picks a goal this room can offer. Nobody is asked to go unhurt before they know the ropes. */
@@ -42,7 +42,10 @@ export function trackGoal(state: FightState, events: GameEvent[]): void {
     const hits: Hit[] = 'hits' in e ? e.hits : 'hit' in e ? [e.hit] : [];
     hurt ||= hits.some((h) => isPlayer(h.target) && h.damage > 0);
     const enemies = hits.filter((h) => !isPlayer(h.target));
-    const kills = enemies.filter((h) => h.hp <= 0).length;
+    // A mummy counts when it first falls to pieces, and never again.
+    const fallen = enemies.filter((h) => h.hp <= 0 && !counted.includes(h.target)).map((h) => h.target);
+    const kills = fallen.length;
+    if (goal.kind !== 'stun') counted.push(...fallen.filter((id) => state.enemies.some((o) => o.id === id && o.fell)));
     if (goal.kind === 'barrel' && e.type === 'blast') done += kills;
     if (goal.kind === 'turncoat' && (e.type === 'smash' || e.type === 'charge')) done += enemies.length;
     if (goal.kind === 'stun' && e.type === 'shove' && e.solid && !counted.includes(e.target)) {

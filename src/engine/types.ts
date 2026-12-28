@@ -314,6 +314,8 @@ export interface Enemy extends Unit {
   down?: number;
   /** Burnt or blown up, so there is nothing left to get up. */
   ashes?: true;
+  /** It has fallen to pieces before, so it has been counted as a kill already. */
+  fell?: true;
   /** Stands still like furniture until someone comes close or hurts it. */
   asleep?: boolean;
   /** Angrier than usual: a thug among friends, or a boss in its second half. */
