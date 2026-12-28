@@ -1,6 +1,7 @@
 @import '@fontsource/chakra-petch/latin-600.css';
 @import '@fontsource/chakra-petch/latin-700.css';
 @import './aboard.css';
+@import './menus.css';
 
 :root {
   color-scheme: dark;

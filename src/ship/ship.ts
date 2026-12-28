@@ -14,7 +14,7 @@ import { type Kit, puzzledBy } from './acts';
 import { Armoury, type Piece } from './arms';
 import { Mate } from './mate';
 import { DECKS, type Errand, floorAt, type PlaceId } from './plan';
-import { DOOR, doorShape, FLOORS, GLASS, glove, KIT_PARTS, lockRoom, PADS, padShape, robot, shipShape } from './set';
+import { benchArm, DOOR, doorShape, FLOORS, GLASS, glove, KIT_PARTS, lockRoom, PADS, padShape, robot, shipShape } from './set';
 import { ORBS, Sky } from './sky';
 
 type P = [x: number, y: number, z: number];
@@ -76,7 +76,10 @@ export class Ship {
   private readonly crew = new Map<string, Mate>();
   private readonly me: Mate;
   private readonly keeper = { all: new Object3D(), head: new Object3D(), left: new Object3D(), right: new Object3D(), nod: 0, look: 0 };
-  private readonly desk = { all: new Object3D(), hands: [] as Mesh[], thing: new Mesh<BufferGeometry, Material>(), what: '' as Work | '', shown: 0, flash: null as PointLight | null, lit: 0, tops: [0.035, 0.035] as [number, number] };
+  private readonly desk = { all: new Object3D(), hands: [] as Mesh[], thing: new Mesh<BufferGeometry, Material>(), what: '' as Work | '', shown: 0, flash: null as PointLight | null, lit: 0, tops: [0.035, 0.035] as [number, number], back: 0, grip: [0.21, 0.035] as [number, number],
+    /** Taking one thing off the bench and laying down another. `lift` is 0 when it lies there and 1 when it is out of sight, and `reach` the same for the arm. */
+    arm: new Mesh<BufferGeometry, Material>(), high: 0, lift: 0, reach: 1, byArm: false, next: null as Work | null };
+  private kit: Kit | null = null;
   private shot: Scene_ = 'home';
   private readonly eye = new Vector3();
   private readonly target = new Vector3();
@@ -226,7 +229,9 @@ export class Ship {
     desk.thing.material = solid;
     desk.flash = new PointLight(0xffc070, 0, 1.4, 1.5);
     desk.flash.position.set(0, 0.2, 0);
-    desk.all.add(desk.thing, desk.flash);
+    desk.arm.material = solid;
+    desk.arm.geometry = forge(benchArm());
+    desk.all.add(desk.thing, desk.flash, desk.arm);
     desk.all.position.set(0, A + 0.79, -1.9);
     this.scene.add(desk.all);
     this.work('handgun');
@@ -263,6 +268,7 @@ export class Ship {
     this.scene.environment = sky;
   }
   equip(kit: Kit, owned: ReadonlySet<Piece>): void {
+    this.kit = kit;
     this.armoury.stop();
     this.me.carry(kit);
     this.armoury.stock(kit, owned);
@@ -272,6 +278,7 @@ export class Ship {
   async bring(what: Piece, kit: Kit, owned: ReadonlySet<Piece>, fresh: boolean): Promise<void> {
     if (this.still || this.me.walking || this.shot !== 'armoury') return this.equip(kit, owned);
     await this.armoury.bring(what, (ms) => this.wait(ms), (side) => this.me.lend(side), () => {
+      this.kit = kit;
       this.me.carry(kit);
       this.armoury.stock(kit, owned);
       // The arms have already made enough of a grenade.
@@ -281,23 +288,45 @@ export class Ship {
   /** What lies in front of you on the bench. `fitted` is for a new upgrade. */
   work(what: Work, fitted = false): void {
     const { desk } = this;
-    if (desk.what !== what) {
-      desk.what = what;
-      desk.shown = 0;
-      const weapon = !(what in KIT_PARTS);
-      desk.thing.geometry = weapon ? realWeapon(what as Piece) : kits(what as keyof typeof KIT_PARTS);
-      // On its side, except what stands by itself, and the blade of an axe away from you.
-      desk.thing.rotation.set(!weapon || what === 'grenade' ? 0 : what === 'axe' ? Math.PI / 2 : -Math.PI / 2, 0, 0);
-      desk.thing.geometry.computeBoundingBox();
-      const { min, max } = desk.thing.geometry.boundingBox!;
-      desk.thing.userData.middle = weapon ? -(min.x + max.x) / 2 : 0;
-      desk.thing.userData.size = weapon ? Math.min(1, 0.92 / (max.x - min.x)) : 1;
-      this.desk.thing.scale.setScalar(desk.thing.userData.size as number);
-      desk.thing.position.set((desk.thing.userData.middle as number) * (desk.thing.userData.size as number), 0.03, (desk.thing.userData.size as number) * (max.x - min.x) > 0.7 ? 0.09 : 0.02);
-      desk.thing.updateMatrix();
-      desk.tops = [0.21, -0.24].map((x) => Math.max(0.007, topOf(desk.thing, x)) + 0.03) as [number, number];
+    // Swapped by hand or by the arm if you are there to see it.
+    if ((desk.next ?? desk.what) !== what) {
+      if (!desk.all.visible || this.still || !desk.what) {
+        this.lay(what);
+        Object.assign(desk, { next: null, lift: 0, reach: 1 });
+      } else {
+        // Halfway down already: whoever holds it takes it up again.
+        if (!desk.next && desk.lift === 0) desk.byArm = !this.mine(desk.what);
+        desk.next = what;
+      }
     }
     if (fitted) desk.lit = 1;
+  }
+  /** Whether you have it on you. Anything else is fetched by the arm. */
+  private mine(what: Work): boolean {
+    const { kit } = this;
+    return !kit || what in KIT_PARTS || what === kit.melee || what === kit.gun || (what === 'grenade' && !!kit.grenades);
+  }
+  private lay(what: Work): void {
+    const { desk } = this;
+    desk.what = what;
+    desk.shown = 0;
+    const weapon = !(what in KIT_PARTS);
+    desk.thing.geometry = weapon ? realWeapon(what as Piece) : kits(what as keyof typeof KIT_PARTS);
+    // On its side, except what stands by itself, and the blade of an axe away from you.
+    desk.thing.rotation.set(!weapon || what === 'grenade' ? 0 : what === 'axe' ? Math.PI / 2 : -Math.PI / 2, 0, 0);
+    desk.thing.geometry.computeBoundingBox();
+    const { min, max } = desk.thing.geometry.boundingBox!;
+    desk.thing.userData.middle = weapon ? -(min.x + max.x) / 2 : 0;
+    desk.thing.userData.size = weapon ? Math.min(1, 0.92 / (max.x - min.x)) : 1;
+    this.desk.thing.scale.setScalar(desk.thing.userData.size as number);
+    desk.thing.position.set((desk.thing.userData.middle as number) * (desk.thing.userData.size as number), 0.03, (desk.thing.userData.size as number) * (max.x - min.x) > 0.7 ? 0.09 : 0.02);
+    desk.thing.updateMatrix();
+    desk.high = Math.max(0.01, topOf(desk.thing, 0, -0.1, 0.12));
+    desk.back = desk.thing.position.z;
+    // Where the right hand takes hold of it on the way: well inside the end of it.
+    const hold = Math.min(0.21, ((desk.thing.userData.size as number) * (max.x - min.x)) / 2 * 0.55);
+    desk.grip = [hold, Math.max(0.007, topOf(desk.thing, hold)) + 0.03];
+    desk.tops = [0.21, -0.24].map((x) => Math.max(0.007, topOf(desk.thing, x)) + 0.03) as [number, number];
   }
 
   /** The camera goes there and so do you. Done when you are there. */
@@ -442,15 +471,39 @@ export class Ship {
     desk.shown += dt;
     desk.lit = Math.max(0, desk.lit - dt * 0.8);
     const t = this.still ? 0 : this.clock;
-    const drop = Math.max(0, 1 - desk.shown * 4);
-    const busy = desk.lit > 0 ? 1 : 0;
+    const step = (v: number, to: number, a: number) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), dt * a);
+    if (desk.next && desk.byArm && desk.reach > 0) desk.reach = step(desk.reach, 0, 2.6);
+    else if (desk.next && desk.lift < 1) desk.lift = step(desk.lift, 1, desk.byArm ? 3 : 4);
+    else if (desk.next) {
+      desk.byArm = !this.mine(desk.next);
+      this.lay(desk.next);
+      desk.next = null;
+      desk.reach = desk.byArm ? 0 : 1;
+    } else if (desk.lift > 0) desk.lift = step(desk.lift, 0, 2.6);
+    else desk.reach = step(desk.reach, 1, 2.2);
+    const smooth = (v: number) => v * v * (3 - 2 * v);
+    const up = smooth(desk.lift);
+    const away = smooth(desk.reach);
+    const [byArm, byHand] = desk.byArm ? [up, 0] : [0, up];
+    const busy = desk.lit > 0 && !desk.next && desk.lift === 0 ? 1 : 0;
     // Every now and then one hand runs along it. Nothing leaves the bench.
-    const k = this.still || busy ? 0 : Math.max(0, Math.sin(t * 0.55)) ** 4;
-    desk.thing.position.y = 0.03 + drop * 0.25;
+    const k = this.still || busy || up || !away ? 0 : Math.max(0, Math.sin(t * 0.55)) ** 4 * away;
+    // By hand it goes back to where you wear it, below and beside you. The arm takes it up.
+    const [gx, gy, gz] = [byHand * 0.34, byHand * 0.1 + Math.sin(byHand * Math.PI) * 0.09 + byArm * 0.75, byHand * 0.62 - byArm * 0.2];
+    const middle = (desk.thing.userData.middle as number) * (desk.thing.userData.size as number);
+    desk.thing.position.set(middle + gx, 0.03 + gy, desk.back + gz);
+    desk.arm.visible = desk.byArm && (away < 1 || up > 0);
+    desk.arm.position.set(gx, 0.002 + desk.high + gy + away * 1.05, desk.back * 0.4 + gz - away * 0.22);
+    // Out of the way while the arm is at it, and nothing to rest on while the bench is empty.
+    const clear = desk.byArm ? 1 - away : 0;
+    const low = (top: number) => 0.035 + (top - 0.035) * (1 - Math.max(clear, up));
     const [right, left] = desk.hands as [Mesh, Mesh];
-    right.position.set(0.24 - busy * 0.08 - k * 0.09, desk.tops[0] + drop * 0.12 + Math.abs(Math.sin(t * 22)) * 0.02 * busy, 0.14);
+    // Around it while it is on the move, and beside it after that.
+    const holds = Math.min(1, byHand * 12);
+    const [hx, hy] = [0.24 + (desk.grip[0] + 0.03 - 0.24) * holds, desk.tops[0] + (desk.grip[1] - desk.tops[0]) * holds];
+    right.position.set(hx - busy * 0.08 - k * 0.09 + gx + clear * 0.13, (desk.byArm ? low(desk.tops[0]) : hy + gy) + Math.abs(Math.sin(t * 22)) * 0.02 * busy, 0.14 + (desk.byArm ? 0 : gz) + clear * 0.1);
     right.rotation.set(0, 0.35 + Math.sin(t * 1.7) * 0.04 + busy * Math.sin(t * 22) * 0.15 + k * 0.25, 0);
-    left.position.set(-0.24, desk.tops[1] + drop * 0.12, 0.15);
+    left.position.set(-0.24 - clear * 0.13, low(desk.tops[1]), 0.15 + clear * 0.1);
     left.rotation.set(0, -0.35 + Math.sin(t * 1.3 + 1) * 0.04, 0);
     desk.flash!.intensity = busy ? (0.4 + 0.6 * Math.abs(Math.sin(t * 40))) * 5 * desk.lit : 0;
   }
@@ -514,7 +567,7 @@ const dim = new Color(0x4a3a22);
 const made = new Map<string, BufferGeometry>();
 const kits = (what: keyof typeof KIT_PARTS): BufferGeometry => made.get(what) ?? made.set(what, forge(KIT_PARTS[what]())).get(what)!;
 /** How high something on the bench is where a hand rests at `x`, so that the hand lies on it and not in it. */
-function topOf(thing: Mesh<BufferGeometry, Material>, x: number): number {
+function topOf(thing: Mesh<BufferGeometry, Material>, x: number, z1 = 0.01, z2 = 0.24): number {
   const [at, order] = [thing.geometry.getAttribute('position'), thing.geometry.index];
   const [a, b, c, v] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
   let top = 0;
@@ -523,7 +576,7 @@ function topOf(thing: Mesh<BufferGeometry, Material>, x: number): number {
     // Barrels are long and have corners only at their ends, so all along their sides.
     for (let j = 0; j <= 8; j++) for (let k = 0; k <= 8 - j; k++) {
       v.set(0, 0, 0).addScaledVector(a, j / 8).addScaledVector(b, k / 8).addScaledVector(c, 1 - (j + k) / 8);
-      if (v.y > top && Math.abs(v.x - x) < 0.1 && v.z > 0.01 && v.z < 0.24) top = v.y;
+      if (v.y > top && Math.abs(v.x - x) < 0.1 && v.z > z1 && v.z < z2) top = v.y;
     }
   }
   return top;

@@ -6,7 +6,7 @@ import type { Piece } from '../ship/arms';
 import type { Ship, Work } from '../ship/ship';
 import { gossip } from './gossip';
 import { beatPath } from './pulse';
-import type { Shop } from './shop';
+import type { Shop, Subject } from './shop';
 import { GUN_NAMES, MELEE_NAMES } from './testing';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -34,16 +34,13 @@ export interface Greeting {
 
 const piecesOf = (p: Profile): Set<Piece> => new Set<Piece>(['sword', 'handgun', ...p.owned.map((i): Piece => (i === 'grenades' ? 'grenade' : i))]);
 const kitFor = ({ melee, gun, grenades }: Profile) => ({ melee, gun, grenades });
-/** What an upgrade is fitted to. */
-function workOf(id: UpgradeId, p: Profile): Work {
-  const { needs } = UPGRADES[id];
-  if (needs === 'grenades') return 'grenade';
-  if (needs) return (needs as string[]).includes(p.melee) ? p.melee : (needs as string[]).includes(p.gun) ? p.gun : (needs[0] as Piece);
+/** What lies on the bench for it. The suit is in parts, depending on what was fitted. */
+function workOf(what: Subject, id?: UpgradeId): Work {
+  if (what !== 'suit') return what === 'grenades' ? 'grenade' : what;
+  if (!id) return 'plate';
   if (['health', 'secondwind', 'cells', 'rest'].includes(id)) return 'injector';
   if (['armour', 'dodge', 'hazard', 'salvage'].includes(id)) return 'plate';
   if (['move', 'vault', 'quiet', 'shove'].includes(id)) return 'boot';
-  if (['parry', 'double'].includes(id)) return p.melee;
-  if (['clip', 'reload', 'range', 'pierce'].includes(id)) return p.gun;
   return id === 'pouch' ? 'grenade' : 'book';
 }
 
@@ -68,6 +65,7 @@ export class Home {
     on('ab-stats', () => void this.visit('stats'));
     on('ab-back', () => this.back());
     $('ab-more').append($('howto'), $('progress'), $('for-testing'));
+    shop.look = (what) => ship.work(workOf(what));
     shop.turn = (part) => void this.visit(part === 'weapons' ? 'armoury' : 'bench');
     // Left and right go along the choices, as in any film menu.
     $('ab-choices').addEventListener('keydown', (e) => {
@@ -171,7 +169,7 @@ export class Home {
       if (this.going) this.ship.skip();
       return;
     }
-    if (page === 'bench' && this.greeting) this.ship.work(this.greeting.profile.gun);
+    if (page === 'bench') this.ship.work(workOf(this.shop.subject));
     this.going = true;
     // What is open closes at once, and the choice is marked.
     this.turn('home');
@@ -229,7 +227,7 @@ export class Home {
     if (taken) void this.ship.bring(taken, kit, owned, !piecesOf(was).has(taken));
     else this.ship.equip(kit, owned);
     const better = (Object.keys(UPGRADES) as UpgradeId[]).find((id) => (next.upgrades[id] ?? 0) > (was.upgrades[id] ?? 0));
-    if (better) this.ship.work(workOf(better, next), true);
+    if (better) this.ship.work(workOf(this.shop.subject, better), true);
   }
 }
 export const kitText = ({ melee, gun, grenades }: Profile): string => [MELEE_NAMES[melee], GUN_NAMES[gun], ...(grenades ? ['Grenades'] : [])].join(', ');

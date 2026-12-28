@@ -377,6 +377,11 @@ export const robotArm = {
   lower: (): Part[] => [[taper(V(0, 0, 0), V(0.4, 0, 0), 0.042, 0.032, 12), PANEL], [slab(0.08, 0.1, 0.14, 0.42, 0, 0, 0.02), DARK], [ball(0.018, 0.4, 0.06, 0), glow('#ffb03a', 5)]],
 };
 /** Your own gloves on the bench, seen from inside the helmet. `s` is 1 for the right one. */
+/** The arm over the bench, from the magnet it holds things with, which is at 0, up and away. */
+export const benchArm = (): Part[] => [
+  [taper(V(0, 0, 0), V(0, 0.035, 0), 0.062, 0.062, 24), GUNMETAL], [at(torus(0.05, 0.007, 'y', 28), 0, 0.037, 0), glow('#7fe8ff', 3)], [taper(V(0, 0.035, 0), V(0, 0.09, 0), 0.04, 0.026, 16), STEEL], [ball(0.036, 0, 0.11, 0), GUNMETAL],
+  [taper(V(0, 0.11, 0), V(0, 0.62, -0.2), 0.03, 0.04, 14), PANEL], [taper(V(0.035, 0.17, -0.02), V(0.035, 0.56, -0.17), 0.009, 0.009, 8), STEEL], [ball(0.055, 0, 0.62, -0.2), ORANGE], [taper(V(0, 0.62, -0.2), V(0, 1.7, -0.3), 0.045, 0.05, 14), PANEL],
+];
 export const glove = (s: number): Part[] => [
   [limb(V(0.1 * s, -0.14, 0.52), V(0, 0, 0.08), 0.045), ['#2f2e2c', 0.9, 0, 0, 0.9]], [limb(V(0.08 * s, -0.11, 0.42), V(0.03 * s, -0.02, 0.18), 0.057), ORANGE], [slab(0.09, 0.045, 0.11, 0, 0, 0.02, 0.02), RUBBER],
   ...[-0.033, -0.011, 0.011, 0.033].map((x): Part => [limb(V(x, 0.004, -0.03), V(x * 1.1 - 0.006 * s, -0.016, -0.11), 0.0115), RUBBER]), [limb(V(-0.04 * s, -0.004, 0.02), V(-0.075 * s, -0.02, -0.045), 0.013), RUBBER],

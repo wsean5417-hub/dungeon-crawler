@@ -2,7 +2,7 @@ import { GRENADE, GUNS, MELEE } from './balance';
 import { mix } from './random';
 import { checkTally, type Tally } from './stats';
 import type { GunKind, MeleeKind, Recruit } from './types';
-import { type Levels, open, UPGRADES, type UpgradeId } from './upgrades';
+import { type Levels, UPGRADES, type UpgradeId } from './upgrades';
 
 /** What can be bought once and then carried. A sword and a handgun come with everyone. */
 export type Item = Exclude<MeleeKind, 'sword'> | Exclude<GunKind, 'handgun'> | 'grenades';
@@ -43,11 +43,19 @@ export const xpOf = (p: Profile) => Math.max(0, p.earned - spent(p));
 /** What they walk into a run with. */
 export const kitOf = ({ melee, gun, grenades, upgrades }: Profile): Kit => ({ melee, gun, grenades: grenades ? GRENADE.count : 0, upgrades: { ...upgrades } });
 
+/** Whether an upgrade is for something they own, carried or not. What is left behind does not make enemies tougher: see `power` in run.ts. */
+export function fits(p: Profile, id: UpgradeId): boolean {
+  const { needs } = UPGRADES[id];
+  if (needs === 'grenades') return p.owned.includes('grenades') || (p.upgrades.pouch ?? 0) > 0;
+  return !needs || needs.some((w) => w === 'sword' || w === 'handgun' || p.owned.includes(w));
+}
 /** Why an upgrade cannot be bought, or null if it can. */
 export function cannotBuy(p: Profile, id: UpgradeId): string | null {
   const has = p.upgrades[id] ?? 0;
-  if (has >= UPGRADES[id].max) return 'All yours';
-  if (!open(kitOf(p), p.best + 1).includes(id)) return UPGRADES[id].perWorld && has >= p.best ? `Beat world ${has + 1}` : 'Not for what you carry';
+  const { max, perWorld } = UPGRADES[id];
+  if (has >= max) return 'All yours';
+  if (!fits(p, id)) return 'Not for what you own';
+  if (perWorld && has >= p.best) return `Beat world ${has + 1}`;
   return xpOf(p) < upgradePrice(p.upgrades) ? 'Not enough XP' : null;
 }
 export function buy(p: Profile, id: UpgradeId): Profile {

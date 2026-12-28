@@ -8,6 +8,7 @@ import { actionFor } from './solver';
 import { dice } from '../src/engine/random';
 import { makeRoom, ROOMS } from '../src/engine/rooms';
 import { enterRoom, isHarder, nextRoom, nextWorld, startCampaign, type Run, xpFor } from '../src/engine/run';
+import { FITTINGS } from '../src/ui/shop';
 import { UPGRADE_IDS, UPGRADES } from '../src/engine/upgrades';
 import { WORLD_IDS } from '../src/engine/worlds';
 import type { FightState, PuzzleKind } from '../src/engine/types';
@@ -45,11 +46,27 @@ describe('buying', () => {
     expect(carry(p, 'dagger')).toBe(p);
     p = carry(p, 'sword');
     expect(p.melee).toBe('sword');
-    expect(cannotBuy(p, 'axe')).toBe('Not for what you carry');
+    // Upgrades are for anything you own, carried or not.
+    expect(cannotBuy(p, 'axe')).toBeNull();
+    expect(cannotBuy(p, 'dagger')).toBe('Not for what you own');
+    expect(cannotBuy(p, 'flash')).toBe('Not for what you own');
     expect(kitOf(carry(p, 'axe'))).toMatchObject({ melee: 'axe', gun: 'handgun', grenades: 0 });
     const bombs = buyItem(p, 'grenades');
     expect(kitOf(bombs).grenades).toBeGreaterThan(0);
     expect(kitOf(carry(bombs, 'grenades')).grenades).toBe(0);
+  });
+});
+
+describe('the bench', () => {
+  it('has every upgrade somewhere, and only what is for the thing that lies there', () => {
+    const all = Object.values(FITTINGS).flatMap((lists) => lists.flatMap((l) => l.ids));
+    expect([...new Set(all)].sort()).toEqual([...UPGRADE_IDS].sort());
+    for (const [what, lists] of Object.entries(FITTINGS)) {
+      for (const id of lists.flatMap((l) => l.ids)) {
+        const { needs } = UPGRADES[id];
+        if (needs) expect([needs].flat(), `${id} on the ${what}`).toContain(what);
+      }
+    }
   });
 });
 

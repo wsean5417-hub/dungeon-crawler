@@ -14,7 +14,6 @@
   overflow: hidden;
   background: none;
   --visor: #9df3ff;
-  --glass: #06161ad9;
 }
 #aboard {
   position: absolute;
@@ -226,11 +225,6 @@
   bottom: calc(max(7.5vh, env(safe-area-inset-bottom) + 10px) + 62px);
   width: min(560px, 46vw);
   height: auto;
-  border: 1.5px solid #56c9dc66;
-  border-radius: 14px;
-  background: var(--glass);
-  color: var(--ink);
-  text-shadow: none;
 }
 #overlay.aboard #stats {
   width: min(640px, 50vw);
@@ -248,20 +242,10 @@
   justify-content: space-between;
   margin: 0 -20px;
   padding: 14px 20px;
-  background: #071a1f;
   z-index: 1;
 }
 #ab-side h1 {
   margin: 0;
-  font-size: 28px;
-}
-#ab-more details {
-  border-top: 1px solid var(--line);
-  padding: 4px 0;
-}
-#ab-more summary {
-  padding: 10px 0;
-  cursor: pointer;
 }
 #ab-more :is(ul, p) {
   color: var(--dim);
@@ -279,23 +263,13 @@
 }
 .tabs {
   display: flex;
-  gap: 8px;
-  padding: 10px 20px 0;
 }
 .tabs button {
   flex: 1;
   min-height: 44px;
-  background: none;
-}
-.tabs button[aria-pressed='true'] {
-  border-color: #ffd166;
-  color: #ffd166;
 }
 #overlay.aboard :is(#shop, #stats) header {
   padding: 10px 16px;
-}
-#overlay.aboard :is(#shop, #stats) h1 {
-  font-size: 24px;
 }
 /* The film title makes room for what is open. */
 #aboard:not([data-page='home']) :is(#ab-title, #ab-reads) {

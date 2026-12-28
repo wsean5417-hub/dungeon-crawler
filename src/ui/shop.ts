@@ -1,5 +1,6 @@
 /** Where XP is spent, between worlds and between runs. */
 import { buy, buyItem, cannotBuy, carry, type Item, itemPrice, type Profile, upgradePrice, xpOf } from '../engine/profile';
+import type { GunKind, MeleeKind } from '../engine/types';
 import { suits, UPGRADES, type UpgradeId } from '../engine/upgrades';
 import { kitOf } from '../engine/profile';
 import { ABOUT, GUN_NAMES, MELEE_NAMES } from './testing';
@@ -16,6 +17,20 @@ export const GROUPS: { title: string; ids: UpgradeId[] }[] = [
   { title: 'Take less damage and heal more', ids: ['health', 'armour', 'parry', 'secondwind', 'cells', 'salvage', 'rest', 'dodge', 'hazard'] },
   { title: 'Get around', ids: ['move', 'range', 'clip', 'reload', 'pouch', 'vault', 'quiet', 'hint'] },
 ];
+
+/** What can lie on the bench: a weapon, or the suit. */
+export type Subject = MeleeKind | GunKind | 'grenades' | 'suit';
+const [SWORDS, MELEES, GUNS] = [['lunge'], ['parry'], ['range', 'clip', 'reload', 'pierce', 'double']] as UpgradeId[][] as [UpgradeId[], UpgradeId[], UpgradeId[]];
+/** What can be fitted to each. The first list is for that one alone, and the others say who shares them. */
+export const FITTINGS: Record<Subject, { title: string; ids: UpgradeId[] }[]> = {
+  sword: [{ title: 'Only for the sword', ids: ['sword'] }, { title: 'For the sword and the dagger', ids: SWORDS }, { title: 'For every melee weapon', ids: MELEES }],
+  dagger: [{ title: 'Only for the dagger', ids: ['dagger'] }, { title: 'For the sword and the dagger', ids: SWORDS }, { title: 'For every melee weapon', ids: MELEES }],
+  axe: [{ title: 'Only for the axe', ids: ['axe'] }, { title: 'For every melee weapon', ids: MELEES }],
+  handgun: [{ title: 'Only for the handgun', ids: ['handgun'] }, { title: 'For every gun', ids: GUNS }],
+  shotgun: [{ title: 'Only for the shotgun', ids: ['shotgun'] }, { title: 'For every gun', ids: GUNS }],
+  grenades: [{ title: 'For grenades', ids: ['grenade', 'pouch', 'flash', 'napalm'] }],
+  suit: [{ title: 'Stay alive', ids: ['health', 'armour', 'secondwind', 'cells', 'salvage', 'rest', 'dodge', 'hazard'] }, { title: 'Get around', ids: ['move', 'vault', 'quiet', 'shove', 'hint'] }],
+};
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => {
   const e = document.createElement(tag);
@@ -40,6 +55,10 @@ export class Shop {
   private shut = '';
   /** Goes to the other half. */
   turn: ((part: 'weapons' | 'upgrades') => void) | null = null;
+  /** Puts something on the bench. */
+  look: ((what: Subject) => void) | null = null;
+  /** What lies on the bench. */
+  subject: Subject = 'handgun';
 
   open(profile: Profile, part: 'weapons' | 'upgrades' | null = null, shut = ''): void {
     // Going from one half to the other does not end the visit, so there is still a way back.
@@ -81,7 +100,8 @@ export class Shop {
     const goods = el('div', 'goods');
     if (this.shut) goods.append(el('p', 'note', this.shut));
     if (this.part !== 'upgrades') goods.append(...WEAPONS.map(({ title, items }) => this.group(title, items.map((i) => this.item(i)))));
-    if (this.part !== 'weapons') goods.append(
+    if (this.part === 'upgrades') goods.append(...this.bench());
+    if (!this.part) goods.append(
       el('p', 'note', `Each upgrade makes the next one 5 XP dearer. The next costs ${upgradePrice(p.upgrades)} XP.`),
       ...GROUPS.map(({ title, ids }) => this.group(title, ids.filter((id) => suits(id, kitOf(p)) || (p.upgrades[id] && !UPGRADES[id].needs)).map((id) => this.upgrade(id)))),
     );
@@ -91,8 +111,43 @@ export class Shop {
       b.setAttribute('aria-pressed', String(part === this.part));
       tabs.append(b);
     }
-    this.box.replaceChildren(head, ...(this.part ? [tabs] : []), goods);
+    this.box.replaceChildren(head, ...(this.part ? [tabs] : []), ...(this.part === 'upgrades' ? [this.rack()] : []), goods);
     goods.scrollTop = top;
+    this.box.querySelector('.rack [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /** Everything that can be laid on the bench. */
+  private subjects(): Subject[] {
+    const has = (i: Item) => this.profile.owned.includes(i);
+    return ['sword', ...(['dagger', 'axe'] as const).filter(has), 'handgun', ...(['shotgun'] as const).filter(has), ...(has('grenades') || this.profile.upgrades.pouch ? (['grenades'] as const) : []), 'suit'];
+  }
+  private rack(): HTMLElement {
+    const all = this.subjects();
+    if (!all.includes(this.subject)) this.subject = 'handgun';
+    const rack = el('div', 'rack');
+    rack.append(...all.map((what) => {
+      const b = this.button(`bench-${what}`, what === 'suit' ? 'Suit' : what === 'axe' ? 'Axe' : NAMES[what], () => {
+        if (what === this.subject) return;
+        this.subject = what;
+        this.draw();
+        this.box.querySelector('.goods')!.scrollTop = 0;
+        this.box.querySelector<HTMLElement>(`#bench-${what}`)!.focus({ preventScroll: true });
+        this.look?.(what);
+      });
+      b.setAttribute('aria-pressed', String(what === this.subject));
+      return b;
+    }));
+    return rack;
+  }
+  /** What lies there, and what can be fitted to it. */
+  private bench(): HTMLElement[] {
+    const { profile: p, subject } = this;
+    const lists = FITTINGS[subject].map(({ title, ids }) => ({ title, ids: [...ids, ...(subject === 'suit' && title === 'Get around' && !this.subjects().includes('grenades') ? (['pouch'] as const) : [])] }));
+    return [
+      ...(subject === 'suit' ? [] : [this.item(subject)]),
+      ...lists.map(({ title, ids }) => this.group(title, ids.map((id) => this.upgrade(id)))),
+      el('p', 'note', `The next upgrade costs ${upgradePrice(p.upgrades)} XP. Each one you buy makes the next 5 XP dearer.`),
+    ];
   }
 
   private button(id: string, text: string, press: () => void): HTMLButtonElement {
@@ -131,7 +186,7 @@ export class Shop {
     const held = item === 'grenades' ? p.grenades : p.melee === item || p.gun === item;
     const id = `buy-${item}`;
     const b = mine
-      ? this.button(id, held ? 'Carrying' : 'Take', () => this.set(carry(this.profile, item), id))
+      ? this.button(id, held ? 'Equipped' : 'Equip', () => this.set(carry(this.profile, item), id))
       : this.button(id, `${itemPrice(item as Item)} XP`, () => this.set(buyItem(this.profile, item as Item), id));
     if (mine) b.setAttribute('aria-pressed', String(held));
     // Only grenades can be left behind.
@@ -146,7 +201,9 @@ export class Shop {
     const { name, about, max } = UPGRADES[id];
     const has = p.upgrades[id] ?? 0;
     const why = cannotBuy(p, id);
-    const b = this.button(`buy-${id}`, why && why !== 'Not enough XP' ? why : `${upgradePrice(p.upgrades)} XP`, () => this.set(buy(this.profile, id), `buy-${id}`));
+    // Some are called the same as the weapon right above them.
+    const key = id in NAMES ? `fit-${id}` : `buy-${id}`;
+    const b = this.button(key, why && why !== 'Not enough XP' ? why : `${upgradePrice(p.upgrades)} XP`, () => this.set(buy(this.profile, id), key));
     b.disabled = !!this.shut || why !== null;
     b.setAttribute('aria-label', `${name}: ${why === 'Not enough XP' ? `${upgradePrice(p.upgrades)} XP, not enough` : (why ?? `buy for ${upgradePrice(p.upgrades)} XP`)}`);
     return this.row(name, about, b, [has, max]);

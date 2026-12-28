@@ -78,12 +78,18 @@ async function go([name, options]) {
   await shot('armoury');
   await press('#shop-upgrades');
   await until('bench');
+  // One thing at a time lies there, with only what can be fitted to it.
+  await press('#bench-sword');
+  need(!(await page.$('#buy-clip')) && !!(await page.$('#buy-lunge')), 'The wrong upgrades for a sword');
+  need((await page.textContent('#buy-sword')) === 'Equip', 'Cannot equip at the bench');
+  await steps(20);
+  await press('#bench-suit');
   await press('#buy-health');
   await steps(4);
   need((await profile()).upgrades.health === 1, 'Did not buy an upgrade');
   await press('#shop-undo');
   need(!(await profile()).upgrades.health, 'Did not take it back');
-  await fits('#shop header button, .tabs button');
+  await fits('#shop header button, .tabs button, .rack button[aria-pressed=true]');
   await shot('bench');
   await page.keyboard.press('Escape');
   await at('home');
