@@ -60,10 +60,10 @@ def hide_mat(name, back, belly, vein, size, wet, shell=False):
     big, mid, fine_ = noise(3.2 * size), noise(15 * size, 8, .65), noise(110 * size, 4, .6)
     scale = ramp(cells(30 * size, v=v), 0, .16); small = ramp(cells(88 * size, v=v), 0, .2); lines = ramp(cells(11 * size, v=v), 0, .05)
     nx = k.new('ShaderNodeSeparateXYZ'); k.L.new(k.new('ShaderNodeNewGeometry').outputs['Normal'], nx.inputs[0]); up = ramp(ma('ADD', nx.outputs[2], ma('MULTIPLY', ma('SUBTRACT', mid, .5), 1.2)), -.5, .55)
-    c = mix(up, belly, back); c = mix(ramp(big, .42, .66), c, vein); c = mix(ma('MULTIPLY', ma('SUBTRACT', 1, scale), .55), c, tuple(q * .3 for q in back)); c = mix(ma('MULTIPLY', ramp(mid, .58, .75), .4), c, tuple(min(1, q * 2.1) for q in belly))
-    c = mix(ma('MULTIPLY', ramp(k.point, .5, .44), .85), c, tuple(q * .12 for q in back)); c = mix(ma('MULTIPLY', ramp(k.point, .52, .60), .45), c, tuple(min(1, q * 1.9) for q in belly))
+    c = mix(up, belly, back); c = mix(ramp(big, .42, .66), c, vein); c = mix(ma('MULTIPLY', ma('SUBTRACT', 1, scale), .32), c, tuple(q * .3 for q in back)); c = mix(ma('MULTIPLY', ramp(mid, .58, .75), .4), c, tuple(min(1, q * 2.1) for q in belly))
+    c = mix(ma('MULTIPLY', ramp(k.point, .505, .465), .9), c, tuple(q * .12 for q in back)); c = mix(ma('MULTIPLY', ramp(k.point, .52, .60), .45), c, tuple(min(1, q * 1.9) for q in belly))
     k.put(k.p.inputs['Base Color'], c); r = ma('ADD', ma('MULTIPLY', mid, .5), .16 if shell else .24); k.put(k.p.inputs['Roughness'], r)
-    h = ma('ADD', ma('MULTIPLY', scale, .55), ma('ADD', ma('MULTIPLY', small, .22), ma('ADD', ma('MULTIPLY', mid, .9), ma('ADD', ma('MULTIPLY', fine_, .10), ma('MULTIPLY', lines, .55)))))
+    h = ma('ADD', ma('MULTIPLY', scale, .26), ma('ADD', ma('MULTIPLY', small, .20), ma('ADD', ma('MULTIPLY', mid, .9), ma('ADD', ma('MULTIPLY', fine_, .10), ma('MULTIPLY', lines, .16)))))
     b = k.new('ShaderNodeBump'); b.inputs['Strength'].default_value = .85; b.inputs['Distance'].default_value = .013 / size; k.L.new(h, b.inputs['Height']); k.L.new(b.outputs[0], k.p.inputs['Normal'])
     k.p.inputs['Subsurface Weight'].default_value = .08 if shell else .16; k.p.inputs['Subsurface Radius'].default_value = (.035, .012, .008); k.p.inputs['Subsurface Scale'].default_value = 1
     k.put(k.p.inputs['Coat Weight'], ma('MULTIPLY', ramp(big, .35, .6), wet)); k.p.inputs['Coat Roughness'].default_value = .13; return k.m
@@ -71,12 +71,12 @@ def bone_mat(name, tone, dark):
     k = tree(name); s = k.new('ShaderNodeMapping'); s.inputs['Scale'].default_value = (26, 26, 26); k.L.new(k.co, s.inputs[0]); n1, n2 = k.noise(14, 8, .7), k.noise(120, 4, .6); rings = k.noise(1, 6, .7, s.outputs[0])
     c = k.mix(k.ramp(n1, .38, .66), tone, dark); c = k.mix(k.ma('MULTIPLY', k.ramp(rings, .55, .68), .7), c, tuple(q * .35 for q in dark)); c = k.mix(k.ma('MULTIPLY', k.ramp(k.point, .5, .42), .9), c, (.03, .015, .008))
     k.put(k.p.inputs['Base Color'], c); k.put(k.p.inputs['Roughness'], k.ma('ADD', .22, k.ma('MULTIPLY', n1, .35))); b = k.new('ShaderNodeBump'); b.inputs['Strength'].default_value = .7; b.inputs['Distance'].default_value = .006; k.L.new(k.ma('ADD', rings, k.ma('MULTIPLY', n2, .25)), b.inputs['Height']); k.L.new(b.outputs[0], k.p.inputs['Normal']); k.p.inputs['Subsurface Weight'].default_value = .12; k.p.inputs['Subsurface Radius'].default_value = (.02, .012, .006); return k.m
-def eye_mat(name, iris, glow):
+def eye_mat(name, iris, glow, pupil=True):
     k = tree(name); at = k.new('ShaderNodeAttribute', attribute_name='iris').outputs['Fac']; f = k.noise(150, 3, .6); r = k.ma('ADD', at, k.ma('MULTIPLY', k.ma('SUBTRACT', f, .5), .22))
-    c = k.mix(k.ramp(r, .13, .19), (.0, .0, .0), iris); c = k.mix(k.ramp(r, .48, .66), c, tuple(q * .12 for q in iris)); k.put(k.p.inputs['Base Color'], c); k.put(k.p.inputs['Emission Color'], c); k.p.inputs['Emission Strength'].default_value = glow; k.p.inputs['Roughness'].default_value = .3; k.p.inputs['Coat Weight'].default_value = 1; k.p.inputs['Coat Roughness'].default_value = .02; return k.m
+    c = k.mix(k.ramp(r, .13, .19), (.0, .0, .0), iris) if pupil else iris; c = k.mix(k.ramp(r, .48, .66), c, tuple(q * .12 for q in iris)); k.put(k.p.inputs['Base Color'], c); k.put(k.p.inputs['Emission Color'], c); k.p.inputs['Emission Strength'].default_value = glow; k.p.inputs['Roughness'].default_value = .3; k.p.inputs['Coat Weight'].default_value = 1; k.p.inputs['Coat Roughness'].default_value = .02; return k.m
 LOOKS = dict(
     brute=dict(hide=hide_mat('hide', (.105, .032, .028), (.30, .125, .085), (.17, .036, .038), 1, .5), bone=bone_mat('bone', (.52, .40, .24), (.26, .16, .08)), shell=hide_mat('shell', (.014, .012, .014), (.035, .028, .028), (.02, .012, .012), 1.3, .5, True), eye=eye_mat('eye', (1, .42, .04), .6)),
-    crawler=dict(hide=hide_mat('chitin', (.012, .052, .044), (.10, .15, .095), (.02, .085, .07), 1.6, .8, True), bone=bone_mat('sting', (.40, .27, .13), (.12, .06, .03)), eye=eye_mat('eyes', (.5, 1, .8), 1.4)))
+    crawler=dict(hide=hide_mat('chitin', (.012, .052, .044), (.10, .15, .095), (.02, .085, .07), 1.6, .8, True), bone=bone_mat('sting', (.40, .27, .13), (.12, .06, .03)), eye=eye_mat('eyes', (.30, .85, .62), .9, False)))
 def beast(kind, x, z, turn, big=1):
     f_ = np.load(f'ten/{kind}.npz'); c, s = math.cos(turn), math.sin(turn); R = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
     for part, mat in LOOKS[kind].items():
