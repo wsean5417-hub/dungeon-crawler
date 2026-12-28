@@ -287,7 +287,7 @@ Now only the sword does this, and only in two versions (armoured or not). Every 
 
 ## PICKS FROM THE TESTING AREA (the user, 28 December)
 
-Word for word. Where these differ from what stands above, these are newer and win. 109 are still to be picked. Those marked (+) came later the same day.
+Word for word. Where these differ from what stands above, these are newer and win. 107 are still to be picked. Those marked (+) came later the same day.
 
 - Footsteps: none of these (note: Needs to be boots on metal)
 - Sword hits flesh: Wet chop
@@ -346,6 +346,8 @@ Word for word. Where these differ from what stands above, these are newer and wi
 - Run over: none of these
 - Run won: none of these
 - (+) Trooper, unaware: Bored whistle
+- (+) Dagger swing: Barely a whisper (note: hits)
+- (+) Dagger hit: Stab and draw
 - Battle axe swing: Heave and swing
 - Battle axe hit: Cleaver bite
 - Battle axe finishing blow: Through and down
