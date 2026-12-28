@@ -306,6 +306,11 @@ In this order, with helpers wherever a job stands on its own. Test link only.
 
 8. **Boss name on narrow windows.** At about 900 by 540 a long boss name touches "Round 1, your turn" beside it (seen with "Barrelthrower Bert, Banned from Six Forges"). They must never touch, at any width.
 
+9. **Machine gun and laser rifle.** The user, 28 December: "the machine gun and laser rifle recoil weirdly but shoot straight, shouldnt do that."
+   - `burst`, `machinegun` and `laserrifle` in `src/render/moves/player.ts`. The gun kicks one way while the shots leave dead straight, so the two do not belong together.
+   - The barrel and the shots must agree: every bullet leaves the muzzle along the barrel as it points on that very frame. Machine gun: a short, quick push straight back into the shoulder, climbing only a little over the burst, with the shots following it. Laser rifle: no kick to speak of, as it fires light; at most the heat vents and he steadies it.
+   - Check frame by frame that the angle between barrel and shot stays under 2 degrees, look at it from the side and from the game's camera, then put it on the Animations page. Look at the shotgun and handgun for the same fault while there.
+
 **Not tonight: once the user is happy with drawing and putting away (job 5), the same in battles.** The user: "if this is the new model with the weapons on the sides and pulled out whenever we choose, this should be whats done in the battles, weapons on the back or hip or thigh and pulled out when chosen as an attack. put that as a job for once we are happy with the animations for it all".
    - In a fight every weapon hangs in its holder (back, thigh, belt) and comes out when that attack is chosen. Choosing another one puts the first away. So job 5 has to build it so that the fight can use it: in `src/render`, not only aboard the ship.
    - It must never hold up the game: choosing stays instant, and drawing runs alongside it, quicker than aboard. Fire straight after choosing has to work too.
