@@ -1,7 +1,6 @@
 /** What the ship is made of: every piece of it as parts, which `ship.ts` makes into a few large shapes. Sizes are in tiles. */
 import { type BufferGeometry, CylinderGeometry, ExtrudeGeometry, Matrix4, Shape, TorusGeometry, Vector2 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { at, ball, EDGE, forge, glow, GUNMETAL, LEATHER, limb, move, type Part, plain, PROPS, realWeapon, RUBBER, slab, STEEL, type Stuff, taper, V } from '../render/real';
+import { at, ball, EDGE, forge, glow, GUNMETAL, LEATHER, limb, move, type Part, plain, PROPS, RUBBER, slab, STEEL, type Stuff, taper, V } from '../render/real';
 import { THEMES } from '../render/theme';
 import { DECKS, RAILS, type Stairs, STAIRS } from './plan';
 
@@ -366,7 +365,6 @@ export const holster = (): BufferGeometry => (sheath ??= forge([
   [slab(0.135, 0.19, 0.075, 0.11, 0.465, 0.243, 0.02), LEATHER], [slab(0.15, 0.025, 0.085, 0.11, 0.548, 0.243, 0.008), DARK],
   [taper(V(0.032, 0.44, 0.115), V(0.032, 0.465, 0.115), 0.097, 0.097, 18), LEATHER], [slab(0.045, 0.2, 0.02, 0.075, 0.63, 0.205, 0.006), LEATHER], [slab(0.05, 0.03, 0.025, 0.075, 0.6, 0.212, 0.005), STEEL],
 ]));
-/** One on either side of the belt, towards the back. */
-export const grenadesOnBelt = (): BufferGeometry => (hung ??= mergeGeometries([1, -1].map((s) => realWeapon('grenade').clone().scale(0.72, 0.72, 0.72).translate(-0.1, 0.62, 0.225 * s)))!);
+/** Where grenades hang: one on either side of the belt, towards the back, and so much smaller than on a table. */
+export const HUNG = { size: 0.72, x: -0.1, y: 0.62, z: 0.225 };
 let sheath: BufferGeometry | undefined;
-let hung: BufferGeometry | undefined;

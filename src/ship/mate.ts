@@ -5,7 +5,7 @@ import { Pose } from '../render/pose';
 import { realUnit, realWeapon } from '../render/real';
 import { between, emptied, fistOf, gone, type Numbers, restOf, skeletonOf, stand, type Stance } from '../render/rig';
 import { type Act, ARMED, ARMS_OUT, BACK_L, BACK_R, type Beat, BUSY, carried, draw, DROPPED, EASY, FLIP, type Hands, HOLSTER, idles, type Kit, layDown, leansAt, leant, longOnes, pickUp, pull, putBack, SEATS, SHOWS, watch } from './acts';
-import { grenadesOnBelt, holster } from './set';
+import { holster, HUNG } from './set';
 import { type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, type Spot, curved, stairsAt, wayTo } from './plan';
 
 /** Tiles a second, just strolling. */
@@ -37,6 +37,7 @@ export class Mate {
   /** Where they lean while somebody sits, as seen from the body. */
   private readonly laid = { R: new Matrix4(), L: new Matrix4(), gripR: new Matrix4(), gripL: new Matrix4(), on: '' };
   private readonly holster: Mesh;
+  /** What hangs on the left of the belt. On the right it is `grenade`, which is also the one they take in their hand. */
   private readonly pouch: Mesh;
   private load: Load = 'slung';
   /** Which hands are full while the load is held or on its way. */
@@ -94,7 +95,7 @@ export class Mate {
     this.grenade.visible = false;
     const put = () => { const mesh = new Mesh(realWeapon('handgun'), undefined); mesh.matrixAutoUpdate = mesh.visible = false; return { mesh, bone: 1, at: new Matrix4() }; };
     this.worn = { R: put(), L: put() };
-    [this.holster, this.pouch] = [new Mesh(holster(), undefined), new Mesh(grenadesOnBelt(), undefined)];
+    [this.holster, this.pouch] = [new Mesh(holster(), undefined), new Mesh(realWeapon('grenade'), undefined)];
     this.holster.matrixAutoUpdate = this.pouch.matrixAutoUpdate = false;
     this.body.add(this.model, this.grenade, this.worn.R.mesh, this.worn.L.mesh, this.holster, this.pouch);
     this.put();
@@ -592,10 +593,17 @@ export class Mate {
     this.model.position.set(...gone(n));
     this.shown = new Float64Array(n);
     const [out, back] = (!this.walking && this.act?.grenade) || [0, 0];
-    this.grenade.visible = this.since > out && this.since < back;
-    // Out of its pouch, and back in.
-    const big = soft(Math.max(0.01, Math.min(1, (this.since - out) * 5, (back - this.since) * 5)));
-    if (this.grenade.visible) this.grenade.matrix.copy(rig.holds.R).multiply(PALM).multiply(SIZE.makeScale(big, big, big)).premultiply(OFF.makeTranslation(...gone(n)));
+    this.grenade.visible = this.kit.grenades;
+    // Off the belt into the palm, and back on to it: always the same one.
+    if (this.grenade.visible) {
+      const k = soft(Math.max(0, Math.min(1, (this.since - out) * 4, (back - this.since) * 4)));
+      const at = this.grenade.matrix.copy(boneOf(rig.bones.value, 0)).multiply(RIGHT_HIP);
+      if (k > 0) {
+        const [a, b] = [at.elements, IN_HAND.copy(rig.holds.R).multiply(PALM).elements];
+        for (let i = 0; i < 16; i++) a[i]! += (b[i]! - a[i]!) * k;
+      }
+      at.premultiply(OFF.makeTranslation(...gone(n)));
+    }
     for (const [s, gone1] of [['R', r], ['L', l]] as const) {
       const { mesh, bone, at } = this.worn[s];
       mesh.visible = gone1 === 1 && !lent[s];
@@ -613,7 +621,7 @@ export class Mate {
     this.holster.visible = this.kit.gun === 'handgun';
     this.holster.matrix.copy(boneOf(rig.bones.value, THIGH)).premultiply(OFF.makeTranslation(...gone(n)));
     this.pouch.visible = this.kit.grenades;
-    this.pouch.matrix.copy(boneOf(rig.bones.value, 0)).premultiply(OFF.makeTranslation(...gone(n)));
+    this.pouch.matrix.copy(boneOf(rig.bones.value, 0)).multiply(LEFT_HIP).premultiply(OFF.makeTranslation(...gone(n)));
   }
 
   dispose(): void {
@@ -631,9 +639,10 @@ const UPWARDS = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI 
 const upper = ({ R, L, elbowR, elbowL, empty, nod, look, tilt }: Stance): Stance => ({ ...(R && { R }), ...(L && { L }), ...(elbowR && { elbowR }), ...(elbowL && { elbowL }), ...(empty && { empty }), ...(nod && { nod }), ...(look && { look }), ...(tilt && { tilt }) });
 const OFF = new Matrix4();
 const [CHEST, THIGH] = [1, 9];
-const SIZE = new Matrix4();
+const [RIGHT_HIP, LEFT_HIP] = [1, -1].map((s) => new Matrix4().makeTranslation(HUNG.x, HUNG.y, HUNG.z * s).scale(new Vector3(HUNG.size, HUNG.size, HUNG.size))) as [Matrix4, Matrix4];
+const IN_HAND = new Matrix4();
 /** A grenade sits in the hand, not on it. */
-const PALM = new Matrix4().makeTranslation(0, -0.1, 0);
+const PALM = new Matrix4().makeScale(HUNG.size, HUNG.size, HUNG.size).multiply(new Matrix4().makeTranslation(0, -0.1, 0));
 const boneOf = (b: Float32Array, i: number): Matrix4 => { const v = b.subarray(i * 12, i * 12 + 12); return new Matrix4().set(v[0]!, v[1]!, v[2]!, v[3]!, v[4]!, v[5]!, v[6]!, v[7]!, v[8]!, v[9]!, v[10]!, v[11]!, 0, 0, 0, 1); };
 /** An arm that hangs has its elbow behind it, and one that is raised has it below. */
 function elbows({ R, L }: Stance): Stance {
