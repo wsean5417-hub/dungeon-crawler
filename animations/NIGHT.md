@@ -268,6 +268,10 @@ In this order, with helpers wherever a job stands on its own. Test link only.
 1. **Menus in the ship.** The user: "work on the actual ingame menus, like the upgrade window, settings, friends, etc, they should all match the overall theme and style".
 2. **Upgrades per weapon.** The user: "you select the weapon on the bench, he pulls it out or an arm places it down if its not equipped and then you can see only the upgrades for that item, have an equip or equipped button on there even though they are supposed to equip it at the loadout spot".
 3. **Crates for every world.** "Variations to the crates for all worlds, stay the same sizes but different textures."
+   Made clearer by the user: "I mean more crate styles to make them different throughout the levels, pay particular attention to the haunted house levels where the ghosts go into coffins, if the crate isnt a coffin they should not go into it".
+   - So: several different kinds of cover per world, not one model in other colours, and mixed so that rooms in one level differ. Same footprint and height, and low ones still read as low, tall ones as tall.
+   - **Ghosts only ever go into coffins.** Now they hide in any low crate. The engine has to know which crates are coffins (not only the drawing), and it has to be fixed by the room, so that a saved room and its hints stay the same. A ghost does not enter or stop in anything else. Rooms with ghosts always have enough coffins to hide in, and look like coffins at a glance.
+   - Go over every text that says so (`src/engine/worlds.ts`, `src/engine/foes.ts`, `notes/`), test it, and simulate the haunted rooms before and after: they should be as hard as they were.
 4. **Mock-ups of a 7 for realism.** "we started at a 1 for graphical realism, id say we are now at a 4, would like to see some mock ups for a 7 on the realism scale for everything." A private page of pictures to look at; nothing goes into the game before the user has picked.
 
 **For stage 4:** every player gets a suit of a different colour ("note different colours of suit for the multiplayer mode").
