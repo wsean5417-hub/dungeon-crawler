@@ -3,7 +3,7 @@ import { GOAL_HEALTH, LIVES } from '../src/engine/balance';
 import { isPuzzle, PUZZLES } from '../src/engine/puzzle';
 import { ROOMS } from '../src/engine/rooms';
 import type { WorldId } from '../src/engine/types';
-import { WORLD_IDS } from '../src/engine/worlds';
+import { BOSSES, WORLD_IDS } from '../src/engine/worlds';
 import { bossOf, enterRoom, behind, isHarder, loseLife, meanings, nextRoom, nextWorld, offer, startCampaign, startRun, type Run } from '../src/engine/run';
 
 const solo = [{ id: 'p', name: '' }];
@@ -40,16 +40,20 @@ describe('a run', () => {
     expect(loseLife({ ...run, lives: 1 }, fight)).toMatchObject({ lives: 0, status: 'over' });
   });
 
-  it('never brings a boss back until all five have been beaten, nor twice in a row', () => {
+  it('every boss waits in their own world, and all of them are met by the end', () => {
     for (let seed = 0; seed < 200; seed++) {
       let run = startCampaign(seed, solo);
       const met: string[] = [];
       for (let world = 0; world < WORLD_IDS.length; world++) {
-        met.push(bossOf(run));
+        const own = BOSSES.find((b) => b.home === (run.world ?? 'station'));
+        const boss = bossOf(run);
+        if (own) expect(boss).toBe(own.kind);
+        // Worlds that have none yet borrow one, but never the one just beaten.
+        else expect(boss).not.toBe(met.at(-1));
+        met.push(boss);
         run = nextWorld({ ...run, status: 'cleared' }, solo);
       }
-      expect(new Set(met.slice(0, 5)).size).toBe(5);
-      expect(met.some((b, i) => b === met[i - 1])).toBe(false);
+      expect(new Set(met).size).toBe(BOSSES.length);
     }
   });
 
@@ -118,13 +122,9 @@ describe('the boss', () => {
     expect([again.enemies, again.crates]).toEqual([fight.enemies, fight.crates]);
   });
 
-  it('is one of two on the space station, about as often, and anyone elsewhere', () => {
-    const count: Record<string, number> = {};
-    for (let seed = 1; seed <= 400; seed++) count[bossOf({ seed })] = (count[bossOf({ seed })] ?? 0) + 1;
-    expect(Object.keys(count).sort()).toEqual(['commander', 'queen']);
-    expect(count.queen).toBeGreaterThan(160);
-    expect(count.queen).toBeLessThan(240);
-    expect(new Set(Array.from({ length: 100 }, (_, seed) => bossOf({ seed, world: 'castle' }))).size).toBe(5);
+  it('is the same one every time in a world that has its own', () => {
+    for (const { kind, home } of BOSSES) for (let seed = 1; seed <= 50; seed++) expect(bossOf({ seed, world: home })).toBe(kind);
+    expect(new Set(BOSSES.map((b) => b.home)).size).toBe(BOSSES.length);
     const { kind } = enterRoom(reach(7, 'castle')).enemies[0]!;
     expect(kind).toBe(bossOf({ seed: 7, world: 'castle' }));
   });

@@ -16,13 +16,13 @@ export const WORLDS: Record<WorldId, { name: string; kinds: EnemyKind[]; extra?:
 };
 export const WORLD_IDS = Object.keys(WORLDS) as WorldId[];
 
-/** `count` is how many of it make up the fight. */
-export const BOSSES: { kind: BossKind; name: string; count: number }[] = [
-  { kind: 'queen', name: 'Hive Queen', count: 1 },
-  { kind: 'commander', name: 'Commander', count: 1 },
-  { kind: 'warden', name: 'Warden', count: 1 },
-  { kind: 'twin', name: 'The Twins', count: 2 },
-  { kind: 'foreman', name: 'The Foreman', count: 1 },
+/** `count` is how many of it make up the fight, and `home` the one world where it is the boss. */
+export const BOSSES: { kind: BossKind; name: string; count: number; home: WorldId }[] = [
+  { kind: 'queen', name: 'Hive Queen', count: 1, home: 'station' },
+  { kind: 'commander', name: 'Commander', count: 1, home: 'mine' },
+  { kind: 'warden', name: 'Warden', count: 1, home: 'tomb' },
+  { kind: 'twin', name: 'The Twins', count: 2, home: 'castle' },
+  { kind: 'foreman', name: 'The Foreman', count: 1, home: 'volcano' },
 ];
 
 export const isHeavy = (kind: EnemyKind) => ENEMY[kind].heavy === true;
