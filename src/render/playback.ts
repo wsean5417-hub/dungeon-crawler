@@ -495,7 +495,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         break;
       }
       case 'stunned':
-        if (view.units.get(e.id)?.kind === 'player') {
+        if (view.units.get(e.id)?.kind === 'player' && !chosen(view, view.units.get(e.id), 'stunned')) {
           view.floatText(e.id, 'Stunned', '#ffd166');
           await view.wait(350);
         } else await stun(view, e.id);

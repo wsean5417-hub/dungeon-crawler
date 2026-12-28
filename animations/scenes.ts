@@ -193,6 +193,9 @@ export const SCENES: Record<string, () => Scene> = {
   'headliner-beat': () => versus('neon', 'headliner', undefined, 7, trick('beat', CHEQUERS, { to: { x: 7, y: 4 } })),
   'headliner-slap': () => versus('neon', 'headliner', undefined, 5, fling('knock', 3)),
   'headliner-record': () => versus('neon', 'headliner', undefined, 9, attack('throw')),
+  'speaker-hurt': () => struck('speaker', undefined, 'them', 4, 'neon'),
+  'speaker-die': () => struck('speaker', undefined, 'them', 0, 'neon'),
+  'headliner-die': () => struck('headliner', undefined, 'them', 0, 'neon'),
   'captain-axe': () => versus('pirate', 'captain', undefined, 5, attack('sword')),
   'captain-round': () => versus('pirate', 'captain', undefined, 5, trick('cleave', round(5, 4), { to: { x: 5, y: 4 } })),
 };

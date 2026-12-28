@@ -1280,6 +1280,20 @@ export class Rig {
     });
   }
 
+  /** How high the lowest point of the body is, without what it holds. A body that falls lies on that. */
+  lowest(g: BufferGeometry): number {
+    const [p, b, to] = [g.getAttribute('position'), g.getAttribute('bone'), this.bones.value];
+    let low = Infinity;
+    // Every few points are enough: whatever is missed is thinner than a finger.
+    for (let i = 0; i < p.count; i += 5) {
+      const [one, two, much] = [Math.round(b.getX(i)), Math.round(b.getY(i)), b.getZ(i)];
+      if (one >= ITEM.R && one <= ITEM.L) continue;
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      const high = (k: number) => to[k * 12 + 4]! * x + to[k * 12 + 5]! * y + to[k * 12 + 6]! * z + to[k * 12 + 7]!;
+      low = Math.min(low, much > 0 ? high(one) * (1 - much) + high(two) * much : high(one));
+    }
+    return low;
+  }
   joints(sk: Skeleton): Partial<Record<Side, Joints>> {
     const out: Partial<Record<Side, Joints>> = {};
     for (const s of ['R', 'L'] as const) {
@@ -1394,6 +1408,8 @@ export const fistOf = (n: Numbers, side: 'R' | 'L'): [number, number, number] =>
 /** What each hand held is 0: there, 1: gone, 2: on the chest. */
 export const emptied = (n: Numbers): [R: number, L: number] => [n[AT.empty]!, n[AT.empty + 1]!];
 /** How far forwards, up and aside all of it has gone. */
+/** Lifts all of it to that height. */
+export const lift = (n: Numbers, up: number): void => { n[AT.up] = up; };
 export const gone = (n: Numbers): P3 => (n.length === M ? [n[BT.go]!, n[BT.up]!, n[BT.aside]!] : [n[AT.go]!, n[AT.up]!, n[AT.aside]!]);
 
 const shapes = new WeakMap<BufferGeometry, Partial<Record<Side, BufferGeometry>>>();

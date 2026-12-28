@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import { losesMic } from '../disco';
 import { heldShape, type P3, type Pose4, type Side, skeletonOf, type Stance } from '../rig';
-import { act, comesRound, dropsShield, facing, FPS, type Key, turnOf } from './act';
+import { act, comesRound, drops, dropsShield, facing, FPS, type Key, turnOf } from './act';
 import { bodyOf, gash, wayTo } from './hits';
 import type { Act, Move } from './types';
 
@@ -88,26 +88,42 @@ const oneKnee = dazed(
   (a) => thud(a, 0.2, 0),
 );
 const LIMP: Stance = { nod: 0.5, tilt: 0.3, R: { way: [0.5, -0.8, 0.3] }, L: { way: [0.5, -0.8, -0.3] } };
-/** To his knees, and over on his side. */
+/** To his knees, and over on his side. What he held drops out of his hands before he lands on it. */
 const kneesFirst: Move = async (a) => {
+  const { view, u } = a;
   const [f, r] = pushed(a);
   wince(a, 1.2);
   goesLimp(a, 600);
   const over = r > 0.3 || (Math.abs(r) <= 0.3 && Math.random() < 0.5) ? 1 : -1;
-  /** What the hands held ends up flat, along the legs. */
-  const dropped: Stance = { both: 0, R: { p: [0.26, 0.66, 0.1 * over + 0.06], way: [0.97, -0.2, 0.05], free: true }, L: { p: [0.3, 0.74, 0.1 * over - 0.06], way: [0.97, -0.2, -0.05], free: true } };
-  const down: Stance = { R: { way: [0.93, -0.3, 0.2] }, L: { way: [0.93, -0.3, -0.2] }, hip: [-0.05, -0.39, 0], lean: 0.18, footL: [-0.3, 0.02, 0, 1.2], footR: [-0.27, 0.02, 0, 1.2] };
-  await act(a.view, a.u, [
+  const down: Stance = { hip: [-0.05, -0.39, 0], lean: 0.18, footL: [-0.3, 0.02, 0, 1.2], footR: [-0.27, 0.02, 0, 1.2] };
+  // The arm he lies on is stretched out in front of him, and the other one comes down across it.
+  const [low, high]: [NonNullable<Stance['R']>, NonNullable<Stance['R']>] = [{ p: [0.42, 0.82, 0.24 * over], way: [0.6, 0.5, 0.6 * over], free: true }, { p: [0.4, 0.56, 0.1 * over], way: [0.6, -0.3, 0.7 * over], free: true }];
+  const arms: Stance = over > 0 ? { R: low, L: high } : { R: high, L: low };
+  let fallen: Promise<unknown> | undefined;
+  const lets = () => {
+    const [way, at] = [facing(u), u.body.position];
+    fallen = Promise.all((['R', 'L'] as const).map((s) => {
+      // In front of his knees, one on each side.
+      const [ahead, aside] = s === 'R' ? [0.72, 0.55] : [0.8, -0.6];
+      return drops(view, u, s, { x: at.x + way.x * ahead - way.z * aside, z: at.z + way.z * ahead + way.x * aside }, (p) => {
+        view.effects.dust(p.x - 0.5, p.z - 0.5, 0.15);
+        view.effects.spray('spark', 3, p.x, 0.05, p.z, 0, 0.6, 0, 1, 0.25);
+      });
+    }));
+  };
+  await act(view, u, [
     { at: 0, hip: [f * 0.05, -0.04, 0], lean: f * 0.35, twist: 0.25, nod: 0.3 },
     { at: 1, hip: [f * 0.05, -0.1, 0], lean: f * 0.25 },
     { at: 3, ...LIMP, ...down, ease: 'in' },
-    { at: 5, ...LIMP, ...down, lean: 0.32, side: 0.12 * over, nod: 0.65 },
-    { at: 6, ...LIMP, ...down, ...dropped, lean: 0.36, side: 0.2 * over, fall: [0.15, 0.55 * over, 0], up: 0.03 },
-    { at: 7, ...LIMP, ...down, ...dropped, lean: 0.34, side: 0.05 * over, fall: [0.2, 1.42 * over, 0], up: 0.16, aside: -0.22 * over, ease: 'in' },
-    { at: 8, fall: [0.2, 1.36 * over, 0] },
-    { at: 9, fall: [0.2, 1.44 * over, 0] },
+    { at: 4, ...LIMP, ...down, empty: [1, 1], lean: 0.3, side: 0.06 * over, nod: 0.6 },
+    { at: 5, ...down, lean: 0.32, side: 0.12 * over, nod: 0.6, ...arms },
+    { at: 6, ...down, ...arms, lean: 0.3, side: 0.2 * over, nod: 0.45, fall: [0.1, 0.55 * over, 0] },
+    { at: 7, ...down, ...arms, lean: 0.24, side: 0.05 * over, nod: 0.3, fall: [0.12, 1.42 * over, 0], aside: -0.22 * over, ease: 'in' },
+    { at: 8, fall: [0.12, 1.36 * over, 0] },
+    { at: 9, fall: [0.12, 1.46 * over, 0], nod: 0.35, tilt: 0.1 * over },
     { at: 11 },
-  ], { keep: true, on: { 3: () => thud(a, 0.3, 0.2), 7: () => thud(a, 0.7, 0.5) } });
+  ], { keep: true, lies: true, on: { 3: () => thud(a, 0.3, 0.2), 4: lets, 7: () => thud(a, 0.7, 0.5) } });
+  await fallen;
 };
 /** Knocked clean off the feet, and comes down flat with everything flung out. */
 const offFeet: Move = async (a) => {
@@ -131,7 +147,7 @@ const offFeet: Move = async (a) => {
     { at: 6, ...star(1), up: 0.16, fall: lie(1), tilt: 0.25, ease: 'in' },
     { at: 7, up: 0.18 }, { at: 8, up: 0.16 },
     { at: 10 },
-  ], { keep: true, on: { 4: () => thud(a, 0.9, 0.7), 6: () => thud(a, 0.3, 0) } });
+  ], { keep: true, lies: true, on: { 4: () => thud(a, 0.9, 0.7), 6: () => thud(a, 0.3, 0) } });
 };
 const spill = ({ view, u }: Act) => {
   const p = u.body.position;
@@ -180,7 +196,7 @@ const tree: Move = async (a) => {
   // Falls the way it was pushed.
   const way = (k: number): [number, number, number] => [f * k, r * k, 0];
   let shield: Promise<unknown> | undefined;
-  const drops = () => {
+  const loses = () => {
     if (a.u.kind === 'warden') shield = besideHim(a, f, r);
     if (a.u.kind === 'captain') shield = Promise.all([
       besideHim(a, f, r, 'L', new Vector3(1, 0.1, 0), new Vector3(-0.1, 1, 0)),
@@ -197,7 +213,7 @@ const tree: Move = async (a) => {
     { at: 9, fall: way(1.36), up: broad + 0.06 },
     { at: 10, fall: way(1.42), up: broad },
     { at: 13 },
-  ], { keep: true, on: { 4: drops, 8: () => { thud(a, 1.4, 1.5); along(a, f, r); } } });
+  ], { keep: true, lies: true, on: { 4: loses, 8: () => { thud(a, 1.4, 1.5); along(a, f, r); } } });
   await shield;
 };
 /** The Warden's shield, out of his hand and flat on the floor next to where he lies. The Captain has an axe and an anchor to lose. */

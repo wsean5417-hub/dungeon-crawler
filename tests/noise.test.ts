@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import { SCENES, type Scene } from '../animations/scenes';
 import type { GameEvent } from '../src/engine/types';
-import { picked } from '../src/render/moves/catalog';
+import { ENTRIES, picked } from '../src/render/moves/catalog';
 import { rig } from '../src/render/rig';
 import type { Moves } from '../src/render/moves/types';
 import { Score } from '../src/ui/cues';
@@ -87,4 +87,7 @@ test('whatever can come is fetched beforehand', () => {
     const score = new Score(SCENES[id]!()).all();
     for (const s of ids) { expect(score).toContain(s); expect(s in SOUNDS).toBe(true); }
   }
+});
+test('every animation on the list has a scene to show it in', () => {
+  expect(ENTRIES.map((e) => e.id).filter((id) => !SCENES[id])).toEqual([]);
 });
