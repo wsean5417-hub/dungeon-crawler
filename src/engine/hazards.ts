@@ -42,7 +42,7 @@ export function spill(state: FightState, { x, y }: Vec, kind: FloorKind): void {
 export function smash(state: FightState, struck: (c: Vec) => boolean): boolean {
   const near = state.crates.filter(struck);
   if (!near.length) return false;
-  state.wrecks = [...state.wrecks, ...near.filter((c) => !c.tall).map(({ x, y }) => ({ x, y }))];
+  state.wrecks = [...state.wrecks, ...near.filter((c) => !c.tall).map(({ x, y, coffin }) => ({ x, y, ...(coffin && { coffin }) }))];
   state.crates = state.crates.filter((c) => c.tall || !near.includes(c)).map((c) => (near.includes(c) ? { x: c.x, y: c.y, broken: true } : c));
   return true;
 }

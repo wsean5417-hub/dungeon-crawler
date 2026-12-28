@@ -45,6 +45,8 @@ const flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 /** Something to look at in the showroom. */
 export interface Exhibit extends Vec {
   what: Prop | MeleeKind | GunKind | 'grenade';
+  /** Which of the world's kinds of cover. */
+  style?: number;
 }
 const isWeapon = (what: Exhibit['what']): what is MeleeKind | GunKind | 'grenade' => ['sword', 'dagger', 'axe', 'handgun', 'shotgun', 'grenade'].includes(what);
 
@@ -285,8 +287,8 @@ export class StageSet {
 
     for (const o of this.exhibits.children) if (o instanceof InstancedMesh) o.dispose();
     this.exhibits.clear();
-    for (const { what, x, y } of exhibits) {
-      const o = new InstancedMesh(isWeapon(what) ? realWeapon(what) : propOf(look.world, what), this.solid, 1);
+    for (const { what, x, y, style } of exhibits) {
+      const o = new InstancedMesh(isWeapon(what) ? realWeapon(what) : propOf(look.world, what, style), this.solid, 1);
       o.setMatrixAt(0, matrix.identity());
       o.setColorAt(0, new Color(what === 'plate' || what === 'lamp' ? 0xff9a3d : 0xffffff));
       o.position.set(x + 0.5, 0, y + 0.5);

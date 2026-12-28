@@ -64,7 +64,7 @@ show.forEach((name, i) => {
   const [kind, variant = '0'] = name.split(':') as [string, string?];
   const old = kind === 'old';
   const [melee = 'sword', gun = 'handgun', detail = 'room'] = kind === 'player' && variant !== '0' ? variant.split('-') : [];
-  const geometry = kind === 'player' ? playerModel(melee as 'sword', gun as 'handgun', detail as 'room') : old && variant === 'player' ? forge(unitParts('player')) : old ? realUnit(variant as 'charger') : kind === 'prop' ? propOf(...(variant.split('-') as ['station', 'crate'])) : kind === 'mound' ? realMound() : realFoe(kind, Number(variant));
+  const geometry = kind === 'player' ? playerModel(melee as 'sword', gun as 'handgun', detail as 'room') : old && variant === 'player' ? forge(unitParts('player')) : old ? realUnit(variant as 'charger') : kind === 'prop' ? ((w, k, s) => propOf(w as 'station', k as 'crate', +(s ?? 0)))(...(variant.split('-') as [string, string, string?])) : kind === 'mound' ? realMound() : realFoe(kind, Number(variant));
   const build: Build = kind === 'player' ? 'hero' : old ? (variant === 'smasher' ? 'brute' : variant === 'charger' || variant === 'flanker' ? 'crawler' : 'person') : kind === 'mound' || kind === 'prop' ? 'statue' : buildOf(kind, Number(variant));
   const pose = new Pose(build);
   (pose as unknown as { own: number }).own = i * 3.7;

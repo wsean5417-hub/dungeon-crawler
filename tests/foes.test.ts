@@ -4,6 +4,7 @@ import { ACID, BARREL, BURN, ENEMY, GRID_W, KNOCKED, MARKED, WEAK } from '../src
 import { applyAction, moveField, previewAttack } from '../src/engine/fight';
 import { FOE } from '../src/engine/foes';
 import { blockedTiles, distance, tileIndex, touching, UNREACHED } from '../src/engine/grid';
+import { makeRoom } from '../src/engine/rooms';
 import { NATURES } from '../src/engine/scenarios';
 import type { EnemyKind } from '../src/engine/types';
 import { ABOUT, WORLDS } from '../src/engine/worlds';
@@ -257,8 +258,9 @@ describe('yeti', () => {
 });
 
 describe('ghost', () => {
-  it('comes through crates, and is safe inside one', () => {
-    const wall = Array.from({ length: 8 }, (_, y) => crate(6, y));
+  const coffin = (x: number, y: number) => ({ ...crate(x, y), coffin: true as const });
+  it('comes through coffins, and is safe inside one', () => {
+    const wall = Array.from({ length: 8 }, (_, y) => coffin(6, y));
     const s = end(end(room([['ghost', 10, 4]], { crates: wall })).state).state;
     expect(hp(s)).toBe(20 - ENEMY.ghost.damage);
     expect(foe(s).inside).toBeUndefined();
@@ -267,22 +269,35 @@ describe('ghost', () => {
     expect(previewAttack(hid, hid.players[0]!, foe(hid), 'gun')).toMatchObject({ ok: false });
     expect(foe(ok(s, fire()).state).hp).toBe(ENEMY.ghost.hp - 4);
   });
-  it('drifts through tall crates, but never hides in one', () => {
+  it('never goes into anything that is not a coffin', () => {
     for (const tall of [false, true]) {
-      const wall = Array.from({ length: 8 }, (_, y) => ({ ...crate(6, y), tall }));
-      let s = room([['ghost', 10, 4]], { crates: wall });
-      let hid = false;
+      // One gap in the wall, which it has to go round to.
+      const wall = Array.from({ length: 7 }, (_, y) => ({ ...crate(6, y), tall }));
+      let s = room([['ghost', 10, 2]], { crates: wall });
       for (let i = 0; i < 6; i++) {
-        s = end(s).state;
-        hid ||= foe(s).inside === true;
+        const { state, events } = end(s);
+        s = state;
+        expect(foe(s).inside).toBeUndefined();
+        for (const e of events) if (e.type === 'move' && e.id === foe(s).id) expect(wall.some((c) => e.path.some((p) => p.x === c.x && p.y === c.y))).toBe(false);
       }
-      expect(hid).toBe(!tall);
       expect(hp(s)).toBeLessThan(20);
     }
   });
+  it('always has coffins to hide in, in the castle and wherever else it turns up', () => {
+    let some = 0;
+    for (const world of ['castle', 'station'] as const) for (let seed = 1; seed < 150; seed++) {
+      const { enemies, crates } = makeRoom(2 + (seed % 5), 'plain', seed, [{ id: 'p', name: '' }], undefined, undefined, { world, level: 1 });
+      const coffins = crates.filter((c) => c.coffin).length;
+      const low = crates.filter((c) => !c.tall && !c.loose && !c.mirror && c.lamp === undefined).length;
+      if (enemies.some((e) => e.kind === 'ghost')) (some++, expect(coffins).toBeGreaterThanOrEqual(Math.min(3, low)));
+      else if (world !== 'castle') expect(coffins).toBe(0);
+      expect(crates.some((c) => c.coffin && c.tall)).toBe(false);
+    }
+    expect(some).toBeGreaterThan(20);
+  });
   it('is seen as soon as it comes out, before anyone who was ready shoots it', () => {
     for (const hp of [1, ENEMY.ghost.hp]) {
-      const wall = [crate(8, 4), crate(9, 4)];
+      const wall = [coffin(8, 4), coffin(9, 4)];
       const s = put(room([['ghost', 9, 4]], { crates: wall }), 0, { inside: true, hp });
       s.players[0]!.aiming = { x: 1, y: 0 };
       s.players[0]!.snaps = 1;

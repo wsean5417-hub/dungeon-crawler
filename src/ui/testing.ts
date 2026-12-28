@@ -8,8 +8,9 @@ import { ABOUT as ABOUT_FOE, BOSSES, WORLDS, type WorldId } from '../engine/worl
 import { type Body, body, wear } from '../render/body/chosen';
 import { looksOf } from '../render/foes';
 import type { Exhibit } from '../render/set';
-import { type Look, THEMES, barrelName } from '../render/theme';
+import { barrelName, coverName, type Look, THEMES } from '../render/theme';
 import type { View } from '../render/view';
+import { kindsOf } from '../render/worlds/covers';
 import { ROOM_NAMES } from './doors';
 import type { Star } from './theatre';
 
@@ -76,7 +77,7 @@ interface Pin {
   /** Which side to look from, for things that face left. */
   yaw?: number;
   /** Who or what it is, so that it can be made to do things. */
-  star?: 'player' | { enemy: string } | { thing: string };
+  star?: 'player' | { enemy: string } | { thing: string; style?: number };
 }
 /** One column of things for each of the six sections of floor and wall. */
 const column = (i: number) => i * 2 + 0.5;
@@ -89,6 +90,7 @@ const EXHIBITS: [Exhibit['what'], string][][] = [
 /** What a fuel barrel leaves of the first two, standing beside them. */
 const BLOWN = [{ what: 'wreck', text: 'Blown up', x: 1.5, up: 0.4 }, { what: 'broken', text: 'Blown in half', x: 3.5, up: 1 }] as const;
 const ROWS = [0.6, 2.7, 4.9, 9.8];
+const COVER_ROW = 11.7;
 const BOSS_ROW = 7.3;
 /** One of each look a kind comes in. */
 const each = (kind: EnemyKind) => Array<EnemyKind>(kind === 'warden' || kind === 'captain' ? 1 : kind === 'miner' ? NATURES.miner.length : Math.max(NATURES[kind].length, looksOf(kind))).fill(kind);
@@ -104,7 +106,7 @@ export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]
   const state = setUp(
     {
       w: 12,
-      h: 12,
+      h: 13,
       crates: [],
       barrels: (['fire', 'ice', 'water'] as const).map((leaves, i) => ({ id: `barrel:${i}`, leaves, x: column(i), y: ROWS[1]! })),
       pickups: [{ x: column(3), y: ROWS[1]! }],
@@ -131,7 +133,11 @@ export function showroom(setup: Setup): { state: FightState; exhibits: Exhibit[]
   const { names = {} } = THEMES[setup.look.world];
   const called = (what: string, text: string) => names[what as keyof typeof names] ?? text;
   const exhibits = [...BLOWN.map(({ what, x }): Exhibit => ({ what, x, y: ROWS[0]! })), ...EXHIBITS.flatMap((row, r) => row.map(([what], i): Exhibit => ({ what, x: column(i), y: ROWS[r]! })))];
+  // The other kinds of cover this world has, along the front.
+  const covers = (['crate', 'tall'] as const).flatMap((what) => Array.from({ length: kindsOf(world, what === 'tall') - 1 }, (_, i) => ({ what, style: i + 1 })));
+  exhibits.push(...covers.map((c, i): Exhibit => ({ ...c, x: column(i), y: COVER_ROW })));
   const pins: Pin[] = [
+    ...covers.map(({ what, style }, i): Pin => ({ text: coverName({ world, style }, what === 'tall'), x: column(i), y: COVER_ROW, up: what === 'tall' ? 1.6 : 1, star: { thing: what, style } })),
     ...BLOWN.map(({ x, text, up }): Pin => ({ text, x, y: ROWS[0]!, up })),
     ...EXHIBITS.flatMap((row, r) => row.map(([what, text], i): Pin => ({ text: called(what, text), x: column(i), y: ROWS[r]!, up: what === 'tall' ? 1.6 : r ? 1.15 : 1, star: { thing: what } }))),
     ...[...(['fire', 'ice', 'water'] as const).map((leaves) => barrelName(setup.look.world, leaves)), 'Med cell', 'Fire', world === 'tomb' ? 'Quicksand' : 'Ice and water'].map((text, i): Pin => ({ text, x: column(i), y: ROWS[1]!, up: i < 3 ? 1.05 : i === 4 ? 1.15 : 0.5, star: { thing: ['fire', 'ice', 'water', 'medCell', 'flames', 'puddles'][i]! } })),
@@ -299,7 +305,7 @@ export function fillPanel(el: HTMLElement, setup: Setup, changed: (what: 'look' 
 /** Who was pressed, with everything needed to put them on a stage. */
 export function starOf(star: NonNullable<Pin['star']>, setup: Setup, state: FightState, view: View): Star {
   if (star === 'player') return { what: 'player', melee: setup.melee, gun: setup.gun };
-  if ('thing' in star) return { what: 'thing', thing: star.thing };
+  if ('thing' in star) return { what: 'thing', thing: star.thing, style: star.style ?? 0 };
   const { kind, nature } = state.enemies.find((e) => e.id === star.enemy)!;
   return { what: 'enemy', kind, nature, shape: view.units.get(star.enemy)!.shape };
 }

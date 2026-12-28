@@ -47,7 +47,7 @@ import { buildOf, bulkOf, FOE_KINDS, foeSteps, lookOf, looksOf, realFoe, realMou
 import type { Steps } from './steps';
 import { type Prop, realUnit, realWeapon, sizeAbove, unitSteps } from './real';
 import { type Exhibit, StageSet } from './set';
-import { HALL, LEFT, type Look, propOf, RIGHT } from './theme';
+import { coverIn, coverSteps, HALL, LEFT, type Look, propOf, RIGHT, type Style } from './theme';
 import { complete, jobOf } from './works';
 
 const TILES = GRID_W * GRID_H;
@@ -229,11 +229,13 @@ export class View {
   private readonly baseProjection = new Matrix4();
   private readonly ray = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
-  private readonly crates: InstancedMesh;
+  /** One for each kind of cover in the room. */
+  private readonly crates: InstancedMesh[];
+  private cover = coverIn({ world: 'station' });
   /** Tall ones blown in half, and what is left of low ones. */
-  private readonly broken: InstancedMesh;
-  private readonly wrecks: InstancedMesh;
-  private readonly tall: InstancedMesh;
+  private readonly broken: InstancedMesh[];
+  private readonly wrecks: InstancedMesh[];
+  private readonly tall: InstancedMesh[];
   private readonly medCells: InstancedMesh;
   private readonly barrels: InstancedMesh;
   private readonly eyes: InstancedMesh;
@@ -266,8 +268,8 @@ export class View {
   private cellList: Vec[] = [];
   private floorList: Vec[] = [];
   /** Tall crates in the order they are drawn, and how clear each is now. */
-  private tallList: Vec[] = [];
-  private readonly clear = new InstancedBufferAttribute(new Float32Array(TILES), 1);
+  private tallList: (Vec & { clear: InstancedBufferAttribute; i: number })[] = [];
+  private readonly clear = [0, 1].map(() => new InstancedBufferAttribute(new Float32Array(TILES), 1));
   private barrelList: Barrel[] = [];
   private readonly spills = new Map<number, FloorKind>();
   private readonly doors: DoorView[] = [];
@@ -341,10 +343,10 @@ void main() {
       this.scene.add(m);
       return m;
     };
-    this.crates = many(TILES);
-    this.broken = many(TILES);
-    this.wrecks = many(TILES);
-    this.tall = many(TILES, glassy);
+    this.crates = [0, 1, 2].map(() => many(TILES));
+    this.broken = [0, 1].map(() => many(TILES));
+    this.wrecks = [0, 1, 2].map(() => many(TILES));
+    this.tall = [0, 1].map(() => many(TILES, glassy));
     this.medCells = many(TILES);
     this.barrels = many(TILES);
     this.boom.visible = false;
@@ -393,7 +395,7 @@ void main() {
     for (const m of [this.barrels, this.plates, this.lamps, this.beam, this.eyes]) m.setColorAt(0, new Color(1, 1, 1));
     this.hiddenEyes.instanceColor = this.eyes.instanceColor;
     this.props = [
-      ...([[this.crates, 'crate'], [this.broken, 'broken'], [this.wrecks, 'wreck'], [this.tall, 'tall'], [this.barrels, 'barrel'], [this.medCells, 'medCell'], [this.loose, 'loose'], [this.mirrors, 'mirror'], [this.plates, 'plate'], [this.lamps, 'lamp']] as const).map(([mesh, prop]) => ({ mesh, prop })),
+      ...([[this.barrels, 'barrel'], [this.medCells, 'medCell'], [this.loose, 'loose'], [this.mirrors, 'mirror'], [this.plates, 'plate'], [this.lamps, 'lamp']] as const).map(([mesh, prop]) => ({ mesh, prop })),
       ...this.doors.map((d) => ({ mesh: d.slab, prop: 'door' as const })),
     ];
     this.baseProjection.copy(this.camera.projectionMatrix);
@@ -425,9 +427,6 @@ void main() {
   private dress(state: FightState, look: Look, exhibits: Exhibit[]): void {
     this.world = look.world;
     for (const { mesh, prop } of this.props) mesh.geometry = propOf(look.world, prop);
-    this.tall.geometry.setAttribute('clear', this.clear);
-    // The see-through half keeps its edges, so those have to be where this world's block has them.
-    this.set.frame.copy(sizeAbove(this.tall.geometry, 0.72));
     // Some worlds have thicker doors than others.
     for (const { slab, onDoor } of this.doors) {
       slab.geometry.computeBoundingBox();
@@ -583,11 +582,11 @@ void main() {
   /** Tall crates turn clear while something is behind them, and solid again afterwards. True while any is still changing. */
   private seeThrough(): boolean {
     if (!this.tallList.length) return false;
-    const { clear } = this;
     const things: Vec[] = [...this.crateList, ...this.barrelList, ...this.cellList, ...this.floorList, ...this.grenadeList];
     for (const { body, model } of this.units.values()) if (model.visible) things.push({ x: body.position.x - 0.5, y: body.position.z - 0.5 });
-    let [busy, changed] = [false, false];
-    this.tallList.forEach((c, i) => {
+    let busy = false;
+    this.tallList.forEach((c) => {
+      const { clear, i } = c;
       // How far behind it something is, seen from the camera, and how far to the side.
       const hidden = things.some((t) => {
         const [back, side] = this.turned ? [t.x - c.x, t.y - c.y] : [c.y - t.y, t.x - c.x];
@@ -598,10 +597,9 @@ void main() {
       if (now === goal) return;
       const next = this.reducedMotion ? goal : now + Math.sign(goal - now) * Math.min(Math.abs(goal - now), 0.12);
       clear.setX(i, next);
-      changed = true;
+      clear.needsUpdate = true;
       busy ||= next !== goal;
     });
-    if (changed) clear.needsUpdate = true;
     return busy;
   }
 
@@ -827,7 +825,7 @@ void main() {
     const walkers = new Map([...this.units.values()].filter((u) => u.kind === 'player').map((u) => [u.id, u.body.position.clone().add(shift)]));
     const glide = this.set.glide();
     const old = this.set.leave(exit);
-    old.add(...this.props.flatMap(({ mesh }) => (mesh instanceof InstancedMesh && mesh.count && mesh.visible ? [StageSet.copy(mesh)] : [])));
+    old.add(...[...this.props.map(({ mesh }) => mesh), ...this.crates, ...this.broken, ...this.wrecks, ...this.tall].flatMap((mesh) => (mesh instanceof InstancedMesh && mesh.count && mesh.visible ? [StageSet.copy(mesh)] : [])));
     old.position.copy(shift);
     this.load(state, look);
     this.scene.add(old);
@@ -913,6 +911,7 @@ void main() {
       this.pin([]);
     }
     this.setRoom(state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1));
+    this.cover = coverIn(look);
     this.setCrates(state.crates, state.wrecks);
     this.doors.forEach((d, i) => {
       const at = this.doorAt[i];
@@ -929,7 +928,7 @@ void main() {
     if (doorsOpen(state)) for (const d of this.doors) this.sink(d, 1, 1);
     this.intoPassage = [];
     this.dress(state, look, exhibits);
-    this.clear.array.fill(0);
+    for (const c of this.clear) c.array.fill(0);
     this.setGrenades(state.grenades);
     this.puzzle = state.puzzle;
     this.setPieces(state.crates, litOf(state.puzzle));
@@ -990,6 +989,11 @@ void main() {
         // Some look different later on, and bosses call others.
         if (['warden', 'captain', 'armour', 'mummy', 'statue', 'miner'].includes(e.kind)) for (let i = 0; i < looksOf(e.kind); i++) later.push([e.kind, i]);
         if (isBoss(e.kind)) for (const kind of WORLDS[look.world].kinds) if (FOE_KINDS.includes(kind)) for (let i = 0; i < looksOf(kind); i++) later.push([kind, i]);
+      }
+      const cover = coverIn(look);
+      for (const c of state.crates) {
+        yield;
+        yield* c.tall ? coverSteps(cover.tall(c), 'tall') : coverSteps(cover.low(c), 'crate');
       }
       yield* this.set.foresee(this.renderer, look, state.w, state.h, state.exits.map((e) => e.tiles[0]!.y + 1), state.entry, jobOf(state.puzzle, state.puzzle?.start.crates ?? [], state.floor));
     }
@@ -1321,18 +1325,39 @@ void main() {
     this.invalidate();
   }
 
-  private setCrates(crates: Crate[], wrecks: Vec[]): void {
-    // Furthest first, because they can be see-through.
-    this.tallList = crates.filter((c) => c.tall).sort(this.turned ? (a, b) => b.x - a.x : (a, b) => a.y - b.y);
+  private setCrates(crates: Crate[], wrecks: FightState['wrecks']): void {
+    const { cover } = this;
+    /** Each kind gets a mesh of its own. Tells where each one went. */
+    const stand = <T extends Vec>(meshes: InstancedMesh[], prop: Prop, list: T[], styleOf: (c: T) => Style, turned = false) => {
+      const used: string[] = [];
+      for (const m of meshes) m.count = 0;
+      const at = list.map((c) => {
+        const { world, style } = styleOf(c);
+        const key = `${world} ${style}`;
+        if (!used.includes(key)) used.push(key);
+        const n = used.indexOf(key);
+        const mesh = meshes[n]!;
+        if (!mesh.count) mesh.geometry = propOf(world, prop, style);
+        mesh.setMatrixAt(mesh.count, matrix.makeRotationY(turned ? ((c.x + c.y * 3) % 4) * (Math.PI / 2) : 0).setPosition(c.x + 0.5, 0, c.y + 0.5));
+        return { x: c.x, y: c.y, n, i: mesh.count++ };
+      });
+      for (const m of meshes) {
+        m.visible = m.count > 0;
+        m.instanceMatrix.needsUpdate = true;
+      }
+      return at;
+    };
     const low = crates.filter((c) => !c.tall && !c.loose && !c.mirror && c.lamp === undefined);
-    for (const [mesh, list] of [[this.crates, low.filter((c) => !c.broken)], [this.broken, low.filter((c) => c.broken)], [this.tall, this.tallList], [this.wrecks, wrecks]] as [InstancedMesh, Vec[]][]) {
-      // What is broken is turned a different way each time.
-      const turned = mesh === this.broken || mesh === this.wrecks;
-      list.forEach((c, i) => mesh.setMatrixAt(i, matrix.makeRotationY(turned ? ((c.x + c.y * 3) % 4) * (Math.PI / 2) : 0).setPosition(c.x + 0.5, 0, c.y + 0.5)));
-      mesh.count = list.length;
-      mesh.visible = list.length > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-    }
+    stand(this.crates, 'crate', low.filter((c) => !c.broken), cover.low);
+    // What is broken is turned a different way each time.
+    stand(this.broken, 'broken', low.filter((c) => c.broken), cover.tall, true);
+    stand(this.wrecks, 'wreck', wrecks, cover.low, true);
+    // Furthest first, because they can be see-through.
+    const tall = crates.filter((c) => c.tall).sort(this.turned ? (a, b) => b.x - a.x : (a, b) => a.y - b.y);
+    this.tallList = stand(this.tall, 'tall', tall, cover.tall).map(({ x, y, n, i }) => ({ x, y, clear: this.clear[n]!, i }));
+    this.tall.forEach((m, n) => m.count && m.geometry.setAttribute('clear', this.clear[n]!));
+    // The see-through half keeps its edges, so those have to be where these have them.
+    if (this.tall[0]!.count) this.set.frame.copy(sizeAbove(this.tall[0]!.geometry, 0.72));
     this.low = new Set(low.map((c) => c.y * GRID_W + c.x));
     this.crateList = crates;
   }

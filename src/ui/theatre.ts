@@ -17,7 +17,7 @@ import { cue, fetchSounds, hush, type Playing, soundBar, soundCredits, soundRows
 export type Star =
   | { what: 'player'; melee: MeleeKind; gun: GunKind }
   | { what: 'enemy'; kind: EnemyKind; nature: Nature; shape: string }
-  | { what: 'thing'; thing: string };
+  | { what: 'thing'; thing: string; style: number };
 /** One thing it can do. */
 interface Act {
   id: string;
@@ -112,7 +112,7 @@ const OWN: Record<string, [name: string, about: string, ...now: Stance[]][]> = {
   'pirate 0': [['Draws a blade', 'His one shot is gone.', 'draw'], ['Is stunned', 'You defended against his blade.', 'dizzy']],
   'pirate 1': [['Draws a blade', 'His one shot is gone.', 'draw'], ['Is stunned', 'You defended against his blade.', 'dizzy']],
   'miner 0': [['Picks his pickaxe up', 'He only has the one.', 'dropped', 'fetched']],
-  ghost: [['Hides, and comes out', 'In a crate.', 'hide', 'appear']],
+  ghost: [['Hides, and comes out', 'In a coffin.', 'hide', 'appear']],
   knight: [['Shield knocked aside', 'You shoved him.', 'aside', 'ready']],
   armour: [['Wakes up', 'You came too close.', 'wake'], ['Dozes off', 'You went away again.', 'sleep']],
   beetle: [['Is stunned', 'It rolled into something.', 'dizzy']],
@@ -185,7 +185,7 @@ export class Theatre {
     const rest = [...(more ?? []), ...soundsOf(star.what === 'enemy' ? star.kind : star.what === 'player' ? [star.melee, star.gun, 'frag', 'acid'] : [])].filter((id) => !played.has(id));
     if (rest.length) this.bills.push({ title: this.bills.length ? 'More sounds' : 'Sounds', note: 'Press one to hear it and pick it.', acts: [], sounds: rest });
     this.voiced = star.what !== 'enemy' || voiced(star.kind);
-    this.look = look;
+    this.look = star.what === 'thing' ? { ...look, cover: star.style } : look;
     if (!this.bills.length) return false;
     this.draw(panel, name, back);
     panel.scrollTop = 0;

@@ -5,9 +5,11 @@ import { BufferAttribute, type BufferGeometry, Color, Matrix4, Vector3 } from 't
 import type { WorldId } from '../engine/worlds';
 import type { Outside } from './outside';
 import { atOnce, type Steps } from './steps';
-import { forging, glow, GUNMETAL, kept, move, type Part, plain, type Prop, PROPS, slab, type Stuff } from './real';
+import { forging, glow, GUNMETAL, keeping, kept, move, type Part, plain, type Prop, PROPS, slab, type Stuff } from './real';
 import { flattened, halved } from './wreck';
+import { dice, mix } from '../engine/random';
 import { castle } from './worlds/castle';
+import { COFFINS, COVERS, kindsOf } from './worlds/covers';
 import { jungle } from './worlds/jungle';
 import { mine } from './worlds/mine';
 import { neon } from './worlds/neon';
@@ -28,6 +30,8 @@ export interface Look {
   also?: number;
   /** The ship is moored here: you come from it, or go back to it. */
   ship?: { from: boolean; to: boolean };
+  /** The kind of cover everything is, where one of them is being shown. */
+  cover?: number;
 }
 
 export interface Wall {
@@ -89,15 +93,45 @@ export const lampsOf = ({ world, light }: Look, sections: number) => Array.from(
 export const moodOf = ({ world, light }: Look) => pick(light === 'all' ? 2 : light, 0, THEMES[world].lights);
 
 const wrecks = new Map<string, BufferGeometry>();
-export const propOf = (world: WorldId, kind: Prop): BufferGeometry => {
+const made = (world: WorldId, kind: Exclude<Prop, 'broken' | 'wreck'>, style: number): [string, () => Part[]] => {
+  if (style) return [`${world} ${kind} ${style}`, COVERS[world][kind === 'tall' ? 'tall' : 'low'][style - 1]!.parts];
+  const own = THEMES[world].props?.[kind];
+  return own ? [`${world} ${kind}`, own] : [`prop ${kind}`, PROPS[kind]];
+};
+/** The same a little at a time, for a room that is still to come. */
+export const coverSteps = ({ world, style }: Style, kind: 'crate' | 'tall') => keeping(...made(world, kind, style));
+/** `style` is which of a world's kinds of cover it is: see `coverIn`. */
+export const propOf = (world: WorldId, kind: Prop, style = 0): BufferGeometry => {
   if (kind === 'broken' || kind === 'wreck') {
-    const key = `${world} ${kind}`;
-    if (!wrecks.has(key)) wrecks.set(key, kind === 'broken' ? halved(propOf(world, 'tall')) : flattened(propOf(world, 'crate')));
+    const key = `${world} ${kind} ${style}`;
+    if (!wrecks.has(key)) wrecks.set(key, kind === 'broken' ? halved(propOf(world, 'tall', style)) : flattened(propOf(world, 'crate', style)));
     return wrecks.get(key)!;
   }
-  const own = THEMES[world].props?.[kind];
-  return own ? kept(`${world} ${kind}`, own) : kept(`prop ${kind}`, PROPS[kind]);
+  return kept(...made(world, kind, style));
 };
+export interface Style {
+  world: WorldId;
+  style: number;
+}
+/**
+ * Which kinds of cover a room has, and which of them stands on a tile. It hangs only on the room and the tile, so a room
+ * looks the same when it is opened again. Two kinds of low ones to a room, so that rooms differ. What is a coffin comes
+ * from the rules, as ghosts hide in those: it always looks like one, and nothing else ever does.
+ */
+export function coverIn({ world, seed = 0, cover }: Pick<Look, 'world' | 'seed' | 'cover'>) {
+  const roll = dice(mix(seed, 337));
+  const some = (from: number[], count: number) => from.map((k) => [roll(1000), k] as const).sort((a, b) => a[0] - b[0]).slice(0, count).map(([, k]) => k);
+  const all = (tall: boolean) => Array.from({ length: kindsOf(world, tall) }, (_, i) => i);
+  const coffin = COFFINS[roll(COFFINS.length)]!;
+  const low = some(all(false).filter((k) => world !== 'castle' || !COFFINS.includes(k)), 2);
+  const tall = some(all(true), 1 + roll(2));
+  const on = ({ x, y }: { x: number; y: number }, of: number[]): Style => ({ world, style: of[dice(mix(seed, 347 + x + y * 31))(of.length)]! });
+  return {
+    low: (c: { x: number; y: number; coffin?: true }): Style => (cover !== undefined ? { world, style: cover } : c.coffin ? { world: 'castle', style: coffin } : on(c, low)),
+    tall: (c: { x: number; y: number }): Style => (cover !== undefined ? { world, style: cover } : on(c, tall)),
+  };
+}
+export const coverName = ({ world, style }: Style, tall: boolean): string => (style ? COVERS[world][tall ? 'tall' : 'low'][style - 1]!.name : THEMES[world].names?.[tall ? 'tall' : 'crate'] ?? (tall ? 'Steel crate' : 'Crate'));
 
 const hood = (x: number, color: string): Part[] => [
   [slab(1.05, 0.05, 0.2, x, 1.195, 0.04, 0.02), GUNMETAL],

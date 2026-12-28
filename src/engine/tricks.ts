@@ -181,7 +181,7 @@ export function go(turn: Turn, path: Vec[]): boolean {
     touchFloor(state, me, part, events);
     from = to;
   };
-  const crates = me.kind === 'ghost' ? cratesOnly(state) : null;
+  const coffins = me.kind === 'ghost' ? state.crates.filter((c) => c.coffin) : null;
   let hidden = me.inside;
   // Nobody can shoot down what is right above a crate or someone's head, because it could not land there.
   const taken = flies(me.kind) || me.kind === 'scarabs' ? blockedTiles(state, me) : null;
@@ -189,8 +189,8 @@ export function go(turn: Turn, path: Vec[]): boolean {
     if (me.kind === 'knight') me.facing = { x: path[i]!.x - me.x, y: path[i]!.y - me.y };
     me.x = path[i]!.x;
     me.y = path[i]!.y;
-    if (crates) {
-      me.inside = crates[tileIndex(me.x, me.y)] === 1;
+    if (coffins) {
+      me.inside = coffins.some((c) => same(c, me));
       // Seen from its first step into the open, which is also where it can be shot.
       if (hidden && !me.inside) {
         show(i);

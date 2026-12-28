@@ -41,7 +41,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   burrower: 'Digs in where only grenades reach it, then bursts out where the ground cracks. Step away, then hit it. A fire barrel forces it up early, and it throws off anyone standing on it.',
   miner: 'One throws his only pickaxe and has to fetch it, so stand on it. The other lights dynamite, and drops it if he falls or is shoved.',
   yeti: 'Leaps onto the red tiles and leaves ice that stays. Everyone who walks on ice is slowed to half. Up close it knocks you across the ice.',
-  ghost: 'Drifts through anything, and it takes no damage while it hides in low cover, such as a coffin. It has to come out to attack, and a fire barrel exploding beside it drives it out.',
+  ghost: 'Drifts in and out of coffins, and it takes no damage while it hides in one. It has to come out to attack, and a fire barrel exploding beside it drives it out.',
   knight: 'His shield blocks all damage from the front, and he faces the way he last walked. Get behind him, where he cannot strike, or shove the shield aside. Keep away for long and he runs with it down.',
   armour: 'Stands still until someone comes near or damages it, then swings a huge axe. Dozes off again if you stay away.',
   beetle: 'Curls up, then rolls along the red diagonal, bouncing off crates and walls. If it bounces and hits nobody, it is stunned. Weak to fire.',

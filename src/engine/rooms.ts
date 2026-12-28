@@ -47,6 +47,8 @@ const TALL = [0, 0, 1, 1, 2, 2];
 const BARRELS = [0, 1, 1, 1, 2, 2];
 /** Barrels always found in a barrel store, and med cells lying about in a med bay. */
 const STORED = 3;
+/** Which share of the low crates are coffins: where ghosts are, and otherwise. Never fewer than `least` for ghosts, if there are as many. */
+const COFFINS = { haunted: 0.7, usual: 0.35, least: 3 };
 const SUPPLIES = 2;
 /** The rooms before the boss, who has the one after them. */
 export const ROOMS = LINEUPS.length;
@@ -172,11 +174,24 @@ export function makeRoom(room: number, kind: RoomKind, seed: number, players: Re
     const floor = world === 'tomb' ? dunes(w, h, crates, [...starts, ...spots], door, dice(mix(seed, 313 + attempt))) : [];
     const state = setUp({ w, h, crates, barrels, pickups, starts, enemies: spots.map((t, i) => ({ ...t, kind: kinds[i]! })), doors: exits, entry, quiet, ...(world && { world }) }, players, seed, scale);
     state.floor = floor;
+    lay(state, world, seed);
     if (!isFair(state) || (passable && quiet && !canSneak(state, free))) continue;
     // Most runs drop the goal of a plain room again, see `enterRoom`.
     if (hard || kind === 'plain') state.goal = pickGoal(state, room, seed);
     return state;
   }
+}
+
+/** Which of the low crates are coffins: most of them where a ghost has to hide, and some in every other room of the castle. */
+function lay(state: FightState, world: WorldId | undefined, seed: number): void {
+  const haunted = state.enemies.some((e) => e.kind === 'ghost');
+  if (!haunted && world !== 'castle') return;
+  // Dice of its own, so that nothing else about the room depends on it.
+  const roll = dice(mix(seed, 331));
+  const low = state.crates.map((c, i) => ({ c, i, at: roll(1000) })).filter(({ c }) => !c.tall).sort((a, b) => a.at - b.at);
+  const count = haunted ? Math.max(Math.min(low.length, COFFINS.least), Math.round(low.length * COFFINS.haunted)) : Math.round(low.length * COFFINS.usual);
+  const chosen = new Set(low.slice(0, count).map(({ i }) => i));
+  state.crates = state.crates.map((c, i) => (chosen.has(i) ? { ...c, coffin: true } : c));
 }
 
 /** Pools of quicksand of 9 tiles, none of them under somebody or where people come in and out. */

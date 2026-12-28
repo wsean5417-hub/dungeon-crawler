@@ -87,6 +87,8 @@ export interface Crate extends Vec {
   tall?: boolean;
   /** Was tall until something blew up beside it. */
   broken?: boolean;
+  /** A ghost can hide in it. The room decides which are, and the drawing follows. */
+  coffin?: true;
   /** Can be pushed, in puzzle rooms. */
   loose?: boolean;
   /** A mirror on a stand, and which way it leans seen from above. */
@@ -361,7 +363,7 @@ export interface FightState {
   crates: Crate[];
   barrels: Barrel[];
   /** Where a crate was blown to pieces. Only to be seen: anyone can stand there. */
-  wrecks: Vec[];
+  wrecks: Pick<Crate, 'x' | 'y' | 'coffin'>[];
   /** Tiles that are not plain floor. */
   floor: FloorTile[];
   /** Med cells dropped by fallen enemies. */
@@ -450,7 +452,7 @@ export type GameEvent =
   | { type: 'spray'; id: string; to: Vec; hits: Hit[] }
   | { type: 'throw'; id: string; x: number; y: number }
   /** A grenade goes off. */
-  | { type: 'bang'; x: number; y: number; hits: Hit[]; broken?: { crates: Crate[]; wrecks: Vec[] } }
+  | { type: 'bang'; x: number; y: number; hits: Hit[]; broken?: { crates: Crate[]; wrecks: FightState['wrecks'] } }
   /** `shot` if a shotgun did it from afar. `to` is where the target ends up. `hits` is empty when it had room to move. `solid` if it hit a crate or wall, even if that finished it. */
   | { type: 'shove'; id: string; target: string; to: Vec; hits: Hit[]; solid: boolean; stunned: boolean; shot?: true }
   /** A stunned enemy lost an action, or a player is about to. */
@@ -462,7 +464,7 @@ export type GameEvent =
   /** Someone hits a barrel. */
   | { type: 'burst'; id: string; style: Weapon; x: number; y: number }
   /** A barrel goes off. `floor` is the whole room's, afterwards. */
-  | { type: 'blast'; x: number; y: number; hits: Hit[]; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: Vec[] } }
+  | { type: 'blast'; x: number; y: number; hits: Hit[]; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: FightState['wrecks'] } }
   | { type: 'floor'; floor: FloorTile[] }
   /** Caught fire, or stopped burning. */
   | { type: 'burning'; target: string; on: boolean }
@@ -479,7 +481,7 @@ export type GameEvent =
   /** `done` is false for the part before a shot interrupts it. */
   | { type: 'charge'; id: string; path: Vec[]; hits: Hit[]; done: boolean }
   /** A wind-up of one of the newer kinds lands on those tiles. `to` is where the enemy ends up, and `floor` and `broken` the whole room's afterwards. `hook` is whom an anchor caught and where they end up, and `stuck` the crate it caught instead. */
-  | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: Vec[] }; bounces?: Vec[]; hook?: { target: string; to: Vec }; stuck?: Vec }
+  | { type: 'strike'; id: string; trick: Trick; tiles: Vec[]; hits: Hit[]; to: Vec; floor: FloorTile[]; broken?: { crates: Crate[]; wrecks: FightState['wrecks'] }; bounces?: Vec[]; hook?: { target: string; to: Vec }; stuck?: Vec }
   /** An enemy looks different from now on. `facing` is always the way it faces now, if it has one. `at` is where something of theirs landed. */
   | { type: 'stance'; id: string; now: Stance; facing?: Vec; at?: Vec }
   /** Someone is thrown, or pulled, to `to`. `hits` has what it did to them and anyone they landed against. */

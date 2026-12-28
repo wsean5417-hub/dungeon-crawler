@@ -138,16 +138,16 @@ export function seek(turn: Turn, target: Player, good: (t: Vec) => boolean, move
   return walkTo(turn, ways(turn, target, move), (t, left) => (good(t) ? 500 : 0) - left * 10);
 }
 
-/** Tiles it could float to: over crates and everyone's heads, but not through tall crates, and only ending on a free one. */
-export function flight({ state, me }: Turn, move: number, inCrates = false): { tiles: Vec[]; path: (to: Vec) => Vec[] } {
+/** Tiles it could float to: over crates and everyone's heads, but not through tall crates, and only ending on a free one. A ghost, with `haunts`, goes through coffins and stops in them, but nothing else that stands in the way. */
+export function flight({ state, me }: Turn, move: number, haunts = false): { tiles: Vec[]; path: (to: Vec) => Vec[]; air: Uint8Array } {
   const air = new Uint8Array(GRID_W * GRID_H);
   allTiles.forEach((t, i) => {
-    if (!inRoom(state, t.x, t.y) || (!inCrates && state.crates.some((c) => c.tall && same(c, t)))) air[i] = 1;
+    if (!inRoom(state, t.x, t.y) || state.crates.some((c) => (haunts ? !c.coffin : c.tall) && same(c, t))) air[i] = 1;
   });
   const field = distanceField(me, air, move);
   const taken = blockedTiles(state, me);
-  const free = (t: Vec, i: number) => taken[i] !== 1 || (inCrates && state.crates.some((c) => !c.tall && same(c, t)) && !state.enemies.some((e) => e !== me && same(e, t)));
-  return { tiles: allTiles.filter((t, i) => field[i] !== UNREACHED && free(t, i)), path: (to) => pathTo(field, to, air) };
+  const free = (t: Vec, i: number) => taken[i] !== 1 || (haunts && state.crates.some((c) => c.coffin && same(c, t)) && !state.enemies.some((e) => e !== me && same(e, t)));
+  return { tiles: allTiles.filter((t, i) => field[i] !== UNREACHED && free(t, i)), path: (to) => pathTo(field, to, air), air };
 }
 export const best = <T extends Vec>(tiles: T[], score: (t: T) => number): T | undefined => {
   let [top, found] = [-Infinity, undefined as T | undefined];
@@ -361,13 +361,13 @@ function yeti(turn: Turn): void {
   if (distance(me, target) <= range!) ready(turn, 'leap', cross(state, target));
 }
 
-/** Drifts through crates, and nothing can hurt it inside one. It hides only in low ones: coffins, not pillars. It has to come out to touch you. Counter: fight it in the open, or be ready where it comes out. */
+/** Drifts through coffins, and nothing can hurt it inside one. It goes round everything else. It has to come out to touch you. Counter: fight it in the open, or be ready where it comes out. */
 function ghost(turn: Turn): void {
   const { state, me } = turn;
   const { move, damage } = stats(me);
   const target = prey(turn);
-  const { tiles, path } = flight(turn, move, true);
-  const crate = (t: Vec) => state.crates.some((c) => same(c, t));
+  const { tiles, path, air } = flight(turn, move, true);
+  const coffin = (t: Vec) => state.crates.some((c) => c.coffin && same(c, t));
   const drift = (to: Vec) => {
     const fine = go(turn, path(to));
     if (me.hp > 0 && me.inside) stance(turn, 'hide');
@@ -379,18 +379,20 @@ function ghost(turn: Turn): void {
   me.grip = me.hp;
   me.clock = 0;
   if (spooked && !me.inside) {
-    const hide = best(tiles.filter(crate), (t) => -distance(t, target) * 10 - distance(t, me));
+    const hide = best(tiles.filter(coffin), (t) => -distance(t, target) * 10 - distance(t, me));
     if (hide) return void drift(hide);
   }
-  const spot = best(tiles.filter((t) => !crate(t) && rings(t, target) === 1), (t) => -distance(t, me));
+  const spot = best(tiles.filter((t) => !coffin(t) && rings(t, target) === 1), (t) => -distance(t, me));
   if (spot) {
     if (!drift(spot)) return;
     hit(turn, target, damage);
     me.clock = 1;
     return;
   }
-  // Closer every turn, inside something if possible.
-  const to = best(tiles.filter((t) => distance(t, target) < distance(me, target)), (t) => -distance(t, target) * 10 + (crate(t) ? 15 : 0));
+  // Closer every turn, inside something if possible. That may mean the long way round.
+  const field = distanceField(target, air);
+  const left = (t: Vec) => field[tileIndex(t.x, t.y)]!;
+  const to = best(tiles.filter((t) => left(t) < left(me)), (t) => -left(t) * 10 + (coffin(t) ? 15 : 0));
   if (to) drift(to);
 }
 
