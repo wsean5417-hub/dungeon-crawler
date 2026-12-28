@@ -1,9 +1,10 @@
 import { ACID, ENEMY, FIRE_ROUNDS, GRID_H, GRID_W } from './balance';
-import { bossReach, BOSSES_ACT, bossFallen } from './bosses';
+import { bossReach, BOSSES_ACT, bossFallen, bossStrikes } from './bosses';
 import { clearFallen } from './damage';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, inRoom, pathTo, sees, strikes, tileIndex, UNREACHED } from './grid';
 import { ahead, allTiles, area, blast, calmDown, closeHit, cross, DIRS8, face, fling, go, has, hitPlayer, hurtAll, land, landing, letGo, prey, reaches, ready, rings, same, setOffAll, spread, stance, standing, stick, throwOff, towards, type Turn, walkTo, ways, wound } from './tricks';
 import { flushOut, smash, touchFloor } from './hazards';
+import { isBoss } from './worlds';
 import type { Enemy, EnemyKind, FightState, GameEvent, Player, Vec } from './types';
 
 /**
@@ -817,8 +818,8 @@ export const FOES: Partial<Record<EnemyKind, (turn: Turn) => void>> = {
 
 // ---- What the game shows of their reach ----
 
-/** Every tile one of the newer kinds could attack on its next turn, or ready an attack on. Null for the first three kinds. */
-export function foeReach(state: FightState, me: Enemy): Uint8Array | null {
+/** Every tile one of the newer kinds could attack on its next turn, or ready an attack on. Null for the first three kinds. With `now`, a boss leaves out what it has to ready. */
+export function foeReach(state: FightState, me: Enemy, now = false): Uint8Array | null {
   if (!FOES[me.kind]) return null;
   const { move, range = 0 } = stats(me);
   const zone = new Uint8Array(GRID_W * GRID_H);
@@ -837,8 +838,12 @@ export function foeReach(state: FightState, me: Enemy): Uint8Array | null {
     const { tiles } = flight({ state: clear, me, events: [] }, steps, inside);
     return tiles.filter((t) => !crates[tileIndex(t.x, t.y)]);
   };
-  const boss = bossReach(me, { walk, melee, shot, mark });
-  if (boss) return zone;
+  if (now && isBoss(me.kind)) {
+    const from = (f: Vec, t: Vec) => sees(state, f, t);
+    bossStrikes(me, { walk, melee, shot, mark, flown, sees: from });
+    return zone;
+  }
+  if (bossReach(me, { walk, melee, shot, mark })) return zone;
   switch (me.kind) {
     case 'spitter':
       shot();

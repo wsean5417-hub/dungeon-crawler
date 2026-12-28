@@ -6,7 +6,7 @@ import { clearFallen, hurt } from './damage';
 import { FOES, foeReach, slow, foeTurn, soften } from './foes';
 import { closeHit, tidy, wound } from './tricks';
 import { gunOf, topUp } from './upgrades';
-import { isHeavy } from './worlds';
+import { isBoss, isHeavy } from './worlds';
 import type { Enemy, FightState, GameEvent, Player, Vec } from './types';
 
 /** Rounds a flanker may spend circling before it has to close in. */
@@ -460,8 +460,8 @@ function reachOf(state: FightState, enemy: Enemy): Uint8Array {
 export function strikesNow(state: FightState, enemy: Enemy): Uint8Array {
   const zone = threatened(state, enemy);
   const how = slow(enemy);
-  if (!how) return zone;
-  const now = new Uint8Array(zone.length);
+  if (!how && !isBoss(enemy.kind)) return zone;
+  const now = how ? new Uint8Array(zone.length) : foeReach(state, enemy, true)!;
   const open = ground({ ...state, enemies: [], barrels: [] });
   // A beetle ends its roll somewhere else, and can still use its horn there.
   const from = enemy.kind === 'beetle' && enemy.windup ? [enemy, ...enemy.windup] : [enemy];

@@ -457,3 +457,25 @@ export function bossReach(me: Enemy, { walk, melee, mark }: Reach): boolean {
   } else mark((t) => distance(me, t) <= range + move + 1);
   return true;
 }
+/** Of all that, what a boss can do on its very next turn without getting ready first. */
+export function bossStrikes(me: Enemy, { walk, melee, shot, mark, flown, sees }: Reach & { flown: (steps: number) => Vec[]; sees: (from: Vec, to: Vec) => boolean }): void {
+  const { move, range = 0 } = ENEMY[me.kind];
+  const beside = (from: Vec[]) => mark((t) => from.some((f) => rings(f, t) <= 1));
+  const angry = me.angry === true || me.hp * 2 <= me.maxHp;
+  if (me.kind === 'queen') {
+    // Angry, she stings whoever is next to where she lands.
+    if (me.trick === 'dive') return void (angry && beside(me.windup!));
+    beside([me, ...flown(me.fled ? BOSS.queen.leap : move)]);
+    shot();
+  } else if (me.kind === 'commander') {
+    if (me.trick === 'lunge') beside([me, ...me.windup!]);
+    else if (angry) melee([me]);
+    else {
+      const from = walk(move);
+      mark((t) => from.some((f) => distance(f, t) <= range && sees(f, t)));
+      melee([me]);
+    }
+  } else if (me.kind === 'warden') mark((t) => rings(me, t) === 1 && (me.wary === true || ahead(me, me.facing!, t)));
+  else if (me.kind === 'twin') melee(walk(move + (angry ? 1 : 0)));
+  else melee([me]);
+}

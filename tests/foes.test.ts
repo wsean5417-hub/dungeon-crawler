@@ -575,7 +575,7 @@ it('nobody hits a tile outside the reach the game shows', () => {
   }
 });
 
-it('nobody is hit on a faint tile, whatever everyone does', () => {
+it('nobody is hit outside the tiles that show where it can hit this turn, whatever everyone does', () => {
   for (const kind of (Object.keys(ENEMY) as EnemyKind[]).filter((k) => !ENEMY[k].boss)) {
     for (const nature of NATURES[kind]) {
       for (let x = 0; x < 12; x++) for (const y of [2, 4]) {
@@ -741,4 +741,28 @@ it('quicksand drags you to its middle, where it hurts', () => {
   const r = end(s);
   expect(of(r.events, 'sink')[0]).toMatchObject({ id: 'p0', to: mid });
   expect(r.state.players[0]).toMatchObject({ ...mid, hp: 18 });
+});
+
+it('no boss hits outside the tiles that show where it can hit this turn', () => {
+  for (const kind of (Object.keys(ENEMY) as EnemyKind[]).filter((k) => ENEMY[k].boss)) {
+    for (const health of [1, 0.45]) for (const facing of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }]) {
+      for (let x = 0; x < 12; x++) for (const y of [1, 4, 6]) {
+        if (x === 4 && y === 4) continue;
+        let s = room([[kind, x, y]]);
+        if (foe(s).facing) foe(s).facing = facing;
+        foe(s).hp = Math.ceil(foe(s).maxHp * health);
+        s.players[0]!.hp = s.players[0]!.maxHp = 200;
+        for (let i = 0; i < 8 && s.status === 'fighting'; i++) {
+          const boss = s.enemies.find((e) => e.kind === kind)!;
+          const me = s.players[0]!;
+          const alone = { ...s, enemies: [boss] };
+          const now = strikesNow(alone, boss)[tileIndex(me.x, me.y)];
+          const r = end(alone);
+          const struck = r.events.some((e) => 'id' in e && e.id === boss.id && (('hit' in e && e.hit?.target === 'p0') || ('hits' in e && e.hits?.some((h) => h.target === 'p0'))));
+          if (struck) expect([kind, health, facing, x, y, i, now, boss.trick]).toEqual([kind, health, facing, x, y, i, 1, boss.trick]);
+          s = r.state;
+        }
+      }
+    }
+  }
 });
