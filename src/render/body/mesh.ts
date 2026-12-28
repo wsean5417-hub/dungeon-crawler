@@ -1,5 +1,6 @@
 /** Tools for hard and soft surfaces that hold up close by: skins over blended shapes, bevelled plates, turned metal, straps and hoses. */
 import { type Matrix4, ShapeUtils, Vector2, Vector3 } from 'three';
+import { atOnce, type Steps } from '../steps';
 
 export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -112,13 +113,17 @@ export const egg = (c: Vector3, rx: number, ry: number, rz: number): Field => {
   return (x, y, z) => (Math.hypot((x - c.x) / rx, (y - c.y) / ry, (z - c.z) / rz) - 1) * r;
 };
 /** A smooth skin where a field is zero. Faces of which `hide` says that nobody ever sees them are left out. */
-export function net(f: Field, min: Vector3, max: Vector3, cell: number, hide?: (v: Vector3) => boolean): Shape {
+export const net = (f: Field, min: Vector3, max: Vector3, cell: number, hide?: (v: Vector3) => boolean): Shape => atOnce(netting(f, min, max, cell, hide));
+export function* netting(f: Field, min: Vector3, max: Vector3, cell: number, hide?: (v: Vector3) => boolean): Steps<Shape> {
   const s = new Shape();
   const size = max.clone().sub(min);
   const [nx, ny, nz] = [Math.ceil(size.x / cell) + 1, Math.ceil(size.y / cell) + 1, Math.ceil(size.z / cell) + 1];
   const d = new Float32Array(nx * ny * nz);
   const id = (i: number, j: number, k: number) => (k * ny + j) * nx + i;
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) d[id(i, j, k)] = f(min.x + i * cell, min.y + j * cell, min.z + k * cell);
+  for (let k = 0; k < nz; k++) {
+    if (k % 4 === 3) yield;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) d[id(i, j, k)] = f(min.x + i * cell, min.y + j * cell, min.z + k * cell);
+  }
   const spot = new Int32Array(nx * ny * nz).fill(-1);
   const corner = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]] as const;
   const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]] as const;
@@ -127,6 +132,7 @@ export function net(f: Field, min: Vector3, max: Vector3, cell: number, hide?: (
   const slope = (at: Vector3) => n.set(f(at.x + e, at.y, at.z) - f(at.x - e, at.y, at.z), f(at.x, at.y + e, at.z) - f(at.x, at.y - e, at.z), f(at.x, at.y, at.z + e) - f(at.x, at.y, at.z - e)).divideScalar(2 * e);
   const hidden: boolean[] = [];
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    if (!i && !j && k % 3 === 2) yield;
     const at = corner.map(([a, b, c]) => d[id(i + a, j + b, k + c)]!);
     const inside = at.reduce((m, x) => m + (x < 0 ? 1 : 0), 0);
     if (!inside || inside === 8) continue;

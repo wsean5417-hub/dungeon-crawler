@@ -125,7 +125,7 @@ const wristBone = (s: Side, { elbow, to }: Limb) => {
 };
 
 /** A plate round a limb. `turn` is measured from `front`, towards the outside. */
-function around(a: Vector3, b: Vector3, front: Vector3, s: number, r: (t: number, turn: number) => number, [t0, t1]: [number, number], [a0, a1]: [number, number], more: Plating = {}): Shape {
+export function around(a: Vector3, b: Vector3, front: Vector3, s: number, r: (t: number, turn: number) => number, [t0, t1]: [number, number], [a0, a1]: [number, number], more: Plating = {}): Shape {
   const way = b.clone().sub(a).normalize();
   const f = front.clone().addScaledVector(way, -front.dot(way)).normalize();
   const o = way.clone().cross(f).multiplyScalar(way.clone().cross(f).z * s < 0 ? -1 : 1);
@@ -137,7 +137,7 @@ function around(a: Vector3, b: Vector3, front: Vector3, s: number, r: (t: number
   return plating(at, { ...more, out: f.clone().multiplyScalar(Math.cos(mid)).addScaledVector(o, Math.sin(mid)) });
 }
 /** A strap all the way round a limb. */
-function tied(a: Vector3, b: Vector3, t: number, r: number, wide: number, thick: number, sides: number, deep = 1): Shape {
+export function tied(a: Vector3, b: Vector3, t: number, r: number, wide: number, thick: number, sides: number, deep = 1): Shape {
   const way = b.clone().sub(a).normalize();
   const u = V(1, 0, 0).addScaledVector(way, -way.x).normalize();
   const w = way.clone().cross(u);
@@ -149,13 +149,13 @@ function tied(a: Vector3, b: Vector3, t: number, r: number, wide: number, thick:
   }), wide, thick, { closed: true });
 }
 /** A block that lies on a surface: `out` is up, and `along` is its long side. */
-const onto = (p: Vector3, out: Vector3, along: Vector3) => {
+export const onto = (p: Vector3, out: Vector3, along: Vector3) => {
   const y = out.clone().normalize();
   const x = along.clone().addScaledVector(y, -along.dot(y)).normalize();
   return new Matrix4().makeBasis(x, y, x.clone().cross(y)).setPosition(p);
 };
 /** A buckle: a frame, with a tongue through it. */
-const buckle = (p: Vector3, out: Vector3, along: Vector3, w: number, h: number, bone: Where): Piece[] => moved([
+export const buckle = (p: Vector3, out: Vector3, along: Vector3, w: number, h: number, bone: Where): Piece[] => moved([
   piece(grain.fine < 1 ? strap([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => ({ p: V((x! * w) / 2, 0.003, (z! * h) / 2), out: V(0, 1, 0) })), 0.0065, 0.004, { closed: true }).add(brick(w * 0.9, 0.0045, 0.004, 0, 0.006, 0, 0)) : brick(w, 0.007, 0.0055, 0, 0.003, h / 2, 0.002, 0).add(brick(w, 0.007, 0.0055, 0, 0.003, -h / 2, 0.002, 0)).add(brick(0.0055, 0.007, h, w / 2, 0.003, 0, 0.002, 0)).add(brick(0.0055, 0.007, h, -w / 2, 0.003, 0, 0.002, 0)).add(brick(w * 0.9, 0.0045, 0.004, 0, 0.006, 0, 0.001, 0)), STEEL, bone),
 ], onto(p, out, along));
 
@@ -495,7 +495,7 @@ function legParts(s: Side, fine: number): Piece[] {
  * A closed hand. The bar it is round runs along x, with the thumb towards positive x. Knuckles are ahead, along y, and the
  * palm faces z. `half` is half the thickness of that bar, along y and z, and `wrist` where the arm comes from.
  */
-function fist([a, c]: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null): Piece[] {
+export function hand([a, c]: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null): { glove: Shape; knuckles: Vector3[]; back: (u: number, v: number) => Vector3; out: Vector3; r: number } {
   const fields: Field[] = [];
   const r = 0.0122;
   const xs = [0.0325, 0.011, -0.0105, -0.031];
@@ -536,16 +536,20 @@ function fist([a, c]: [number, number], wrist: Vector3, fine: number, trigger: V
     const thumb = melt(melt(th0(x, y, z), th1(x, y, z), 0.008), th2(x, y, z), 0.005);
     return melt(d, thumb, 0.006);
   };
-  const GLOVE: Look = { color: '#242322', rough: 0.74, metal: 0, bump: 0.45, kind: RUBBER.kind };
   const glove = net(field, V(-0.085, -a - 0.085, -c - 0.075), V(0.075, a + (trigger ? 0.075 : 0.045), c + 0.055), 0.0092 / skin(fine));
-  const parts: Piece[] = [piece(glove, GLOVE)];
-  // A plate on the back of the hand, and a cap on every knuckle.
   const [near, far] = [wrist.clone().lerp(knuckles[1]!.clone().add(knuckles[2]!).multiplyScalar(0.5), 0.28), knuckles[1]!.clone().add(knuckles[2]!).multiplyScalar(0.5).add(V(0, -0.012, 0))];
   const way = far.clone().sub(near).normalize();
   const row = V(1, 0, 0).addScaledVector(way, -way.x).normalize();
   let out = way.clone().cross(row);
   if (out.z > 0) out = out.negate();
   const back = (u: number, v: number) => near.clone().lerp(far, (v + 1) / 2).addScaledVector(row, u * mix(0.023, 0.036, (v + 1) / 2)).addScaledVector(out, mix(0.0235, 0.0145, (v + 1) / 2) - 0.0055 * u * u);
+  return { glove, knuckles, back, out, r };
+}
+/** The player's: with a plate on the back of the hand, and a cap on every knuckle. */
+function fist(half: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null): Piece[] {
+  const { glove, knuckles, back, out, r } = hand(half, wrist, fine, trigger);
+  const GLOVE: Look = { color: '#242322', rough: 0.74, metal: 0, bump: 0.45, kind: RUBBER.kind };
+  const parts: Piece[] = [piece(glove, GLOVE)];
   parts.push(piece(plating(back, { nu: Math.round(4 * fine), nv: Math.round(3 * fine), thick: 0.0068, bevel: 0.0045, round: 0.35, sink: 0.007, out }), RUST));
   knuckles.forEach((k, i) => {
     if (trigger && !i) return;

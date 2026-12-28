@@ -468,11 +468,14 @@ export const unitParts = (look: 'player' | Nature, melee: MeleeKind = 'sword', g
   : look === 'flanker' ? settle(crawler('#264541', '#5a7268', '#10211f', '#4dffe0', true), 'crawler', 1, 'crawler 1')
   : look === 'smasher' ? settle(brute(), 'brute')
   : settle(person(look, melee, gun), 'person');
-/** Whatever stands in for the player and their weapons: `body/index.ts` puts it here. */
-export const newer: { unit?: (melee: MeleeKind, gun: GunKind) => BufferGeometry; weapon?: (kind: MeleeKind | GunKind | 'grenade') => BufferGeometry } = {};
+/** Whatever stands in for the player, their weapons and the troopers: `body/index.ts` puts it here. */
+export const newer: { trooper?: (nature: 'marksman' | 'hunter', number: number) => Steps<BufferGeometry>; unit?: (melee: MeleeKind, gun: GunKind) => BufferGeometry; weapon?: (kind: MeleeKind | GunKind | 'grenade') => BufferGeometry } = {};
+const isTrooper = (look: 'player' | Nature) => look === 'marksman' || look === 'hunter';
 export const realUnit = (look: 'player' | Nature, melee: MeleeKind = 'sword', gun: GunKind = 'handgun') =>
   look === 'player' && newer.unit ? newer.unit(melee, gun) : kept(look === 'player' ? `player ${melee} ${gun}` : look, () => unitParts(look, melee, gun));
-export const unitSteps = (look: Nature) => keeping(look, () => unitParts(look));
+/** `number` is the one beside its name: not all troopers wear the same. */
+export const unitSteps = (look: Nature, number = 0): Steps<BufferGeometry> => (newer.trooper && isTrooper(look) ? newer.trooper(look as 'marksman', number) : keeping(look, () => unitParts(look)));
+export const foeUnit = (look: Nature, number = 0): BufferGeometry => atOnce(unitSteps(look, number));
 
 /** A weapon by itself, for looking at. */
 export const realWeapon = (kind: MeleeKind | GunKind | 'grenade') =>

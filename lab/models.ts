@@ -1,12 +1,15 @@
 /**
  * Looks at models outside the game: from the front, side and back, and as small as in a fight.
  * player:axe-shotgun-close is the player, and old:player the old one with sword and handgun.
+ * trooper:0 to trooper:5 are the troopers, three marksmen first; trooper:0-close is what one looks like close by.
+ * Close by: chest, left, behind, hands, feet, face.
  * models.html?show=queen,crab:1,old:charger&views=front,side,game&size=300&walk=1&t=4
  */
 import { ACESFilmicToneMapping, BufferAttribute, Color, DirectionalLight, Group, Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Scene, Vector3, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { type Build, Pose } from '../src/render/pose';
-import { playerModel } from '../src/render/body';
+import { playerModel, trooperSteps } from '../src/render/body';
+import { atOnce } from '../src/render/steps';
 import { forge, realMaterial, realUnit, spot, unitParts } from '../src/render/real';
 import { buildOf, partsOf, realFoe, FOR_NOW, realMound, worldOf } from '../src/render/foes';
 import { propOf } from '../src/render/theme';
@@ -64,8 +67,8 @@ show.forEach((name, i) => {
   const [kind, variant = '0'] = name.split(':') as [string, string?];
   const old = kind === 'old';
   const [melee = 'sword', gun = 'handgun', detail = 'room'] = kind === 'player' && variant !== '0' ? variant.split('-') : [];
-  const geometry = kind === 'player' ? playerModel(melee as 'sword', gun as 'handgun', detail as 'room') : old && variant === 'player' ? forge(unitParts('player')) : old ? realUnit(variant as 'charger') : kind === 'prop' ? ((w, k, s) => propOf(w as 'station', k as 'crate', +(s ?? 0)))(...(variant.split('-') as [string, string, string?])) : kind === 'mound' ? realMound() : realFoe(kind, Number(variant));
-  const build: Build = kind === 'player' ? 'hero' : old ? (variant === 'smasher' ? 'brute' : variant === 'charger' || variant === 'flanker' ? 'crawler' : 'person') : kind === 'mound' || kind === 'prop' ? 'statue' : buildOf(kind, Number(variant));
+  const geometry = kind === 'trooper' ? atOnce(trooperSteps(+variant[0]! < 3 ? 'marksman' : 'hunter', +variant[0]! % 3, variant.endsWith('close') ? 'close' : 'room')) : kind === 'player' ? playerModel(melee as 'sword', gun as 'handgun', detail as 'room') : old && variant === 'player' ? forge(unitParts('player')) : old ? realUnit(variant as 'charger') : kind === 'prop' ? ((w, k, s) => propOf(w as 'station', k as 'crate', +(s ?? 0)))(...(variant.split('-') as [string, string, string?])) : kind === 'mound' ? realMound() : realFoe(kind, Number(variant));
+  const build: Build = kind === 'player' || kind === 'trooper' ? 'hero' : old ? (variant === 'smasher' ? 'brute' : variant === 'charger' || variant === 'flanker' ? 'crawler' : 'person') : kind === 'mound' || kind === 'prop' ? 'statue' : buildOf(kind, Number(variant));
   const pose = new Pose(build);
   (pose as unknown as { own: number }).own = i * 3.7;
   pose.update(time * 1000, 0, 0, 0, 0);
@@ -86,7 +89,7 @@ show.forEach((name, i) => {
   const body = new Group();
   body.add(mesh);
   scene.add(body);
-  const world = ask.get('world') ?? (old || kind === 'player' ? 'station' : kind === 'mound' ? 'mine' : (kind === 'prop' ? variant.split('-')[0]! : worldOf(kind)));
+  const world = ask.get('world') ?? (old || kind === 'player' || kind === 'trooper' ? 'station' : kind === 'mound' ? 'mine' : (kind === 'prop' ? variant.split('-')[0]! : worldOf(kind)));
   ground.color = new Color(FLOOR[world]!);
   lamp.color.set(LAMP[world]!);
   const tall = Math.max(1.1, max.y, (max.x - min.x) * 0.8, (max.z - min.z) * 0.8);
@@ -95,7 +98,7 @@ show.forEach((name, i) => {
   for (const v of views) {
     const w = v === 'game' ? size * 0.62 : size;
     const cam = new PerspectiveCamera(28, w / size, 0.1, 60);
-    const spin = v === 'chest' || v === 'hands' ? -1.05 : v === 'side' ? 0 : v === 'back' ? 2.4 : v === 'face' ? -1.35 : -0.75;
+    const spin = v === 'behind' ? 2.3 : v === 'left' ? Math.PI - 0.35 : v === 'chest' || v === 'hands' ? -1.05 : v === 'side' ? 0 : v === 'back' ? 2.4 : v === 'face' ? -1.35 : -0.75;
     body.rotation.y = v === 'game' ? Math.PI + 0.35 : spin;
     scene.background = new Color('#22282c').lerp(new Color(FLOOR[world]!), 0.3);
     if (v === 'game') {
@@ -104,9 +107,9 @@ show.forEach((name, i) => {
       cam.position.set(0, 15, 13.5);
       cam.fov = (2 * Math.atan(size / 95 / 2 / far) * 180) / Math.PI;
       cam.lookAt(0, 0.45, 0);
-    } else if (v === 'chest' || v === 'hands' || v === 'feet') {
-      cam.fov = v === 'chest' ? 9 : 7;
-      const y = v === 'chest' ? 1.08 : v === 'hands' ? 0.93 : 0.25;
+    } else if (v === 'behind' || v === 'left' || v === 'chest' || v === 'hands' || v === 'feet') {
+      cam.fov = v === 'chest' || v === 'behind' || v === 'left' ? 9 : 7;
+      const y = v === 'chest' || v === 'behind' || v === 'left' ? 1.08 : v === 'hands' ? 0.93 : 0.25;
       cam.position.set(0, y + 1.2, 6);
       cam.lookAt(0, y, 0);
     } else if (v === 'face') {
