@@ -130,11 +130,11 @@ export function touchFloor(state: FightState, unit: Fighter, path: Vec[], events
   if (unit.hp <= 0 || !grounded(unit)) return;
   let changed = false;
   let acid = false;
-  let wet = false;
+  let worse = false;
   for (const t of path) {
     const kind = state.floor.find((f) => same(f, t))?.kind;
     acid ||= kind === 'acid';
-    wet ||= kind === 'water';
+    worse ||= hated(unit, kind);
     if (kind === 'fire' && !fireproof(unit)) unit.burning = BURN.turns;
     else if (kind === 'water' && unit.burning) unit.burning = 0;
     else continue;
@@ -143,19 +143,20 @@ export function touchFloor(state: FightState, unit: Fighter, path: Vec[], events
   if (changed) events.push({ type: 'burning', target: unit.id, on: unit.burning > 0 });
   // One dose, however many tiles of it were crossed.
   if (acid && !suited(unit)) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
-  if (wet && weakTo(unit, 'water') && unit.hp > 0) douse(unit, events);
+  if (worse && unit.hp > 0) douse(unit, events);
 }
-/** Water on something from the volcano. */
-const douse = (unit: Fighter, events: GameEvent[]) => void events.push({ type: 'burn', hit: { ...hurt(unit as Unit, WEAK.water.floor, false, 'burn'), weak: true } });
+/** Water under something from the volcano, or ice under something from the tomb. Fire has its own way of doing damage. */
+const hated = (unit: Fighter, floor?: string) => (floor === 'water' || floor === 'ice') && weakTo(unit, floor);
+const douse = (unit: Fighter, events: GameEvent[]) => void events.push({ type: 'burn', hit: { ...hurt(unit as Unit, WEAK[ENEMY[(unit as Enemy).kind].weak!].floor, false, 'burn'), weak: true } });
 
 /** Fire and acid, which enemies walk round if they can. */
 export const harmful = (f: FloorTile) => f.kind === 'fire' || f.kind === 'acid';
 /** The same for one of them. */
 export const harms = (f: FloorTile, kind: Enemy['kind']) => (f.kind === 'fire' ? !ENEMY[kind].fireproof : f.kind === 'acid' || f.kind === ENEMY[kind].weak);
 
-/** What acid does to anyone still standing in it, and water to those from the volcano. */
+/** What acid does to anyone still standing in it, water to those from the volcano, and ice to those from the tomb. */
 export function soak(state: FightState, unit: Fighter, events: GameEvent[]): void {
-  if (unit.hp > 0 && grounded(unit) && weakTo(unit, 'water') && state.floor.some((f) => f.kind === 'water' && same(f, unit))) return douse(unit, events);
+  if (unit.hp > 0 && grounded(unit) && state.floor.some((f) => same(f, unit) && hated(unit, f.kind))) return douse(unit, events);
   if (unit.hp > 0 && grounded(unit) && !suited(unit) && state.floor.some((f) => f.kind === 'acid' && same(f, unit))) events.push({ type: 'burn', hit: hurt(unit as Unit, ACID.damage, false, 'burn') });
 }
 

@@ -86,9 +86,9 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   thug: { hp: 10, move: 3, damage: 5, range: 4, weapon: 'fists' },
   drone: { hp: 4, move: 3, damage: 1, range: 6, weapon: 'fists', flies: true },
   bouncer: { hp: 22, move: 2, damage: 3, weapon: 'fists', heavy: true, loot: true },
-  mummy: { hp: 10, move: 2, damage: 5, range: 4, weapon: 'claws', loot: true, weak: 'fire' },
-  scarabs: { hp: 9, move: 4, damage: 4, weapon: 'claws', loot: true, weak: 'fire' },
-  statue: { hp: 24, move: 2, damage: 7, weapon: 'fists', heavy: true, loot: true, fireproof: true },
+  mummy: { hp: 10, move: 2, damage: 5, range: 4, weapon: 'claws', loot: true, weak: 'ice' },
+  scarabs: { hp: 9, move: 4, damage: 4, weapon: 'claws', loot: true, weak: 'ice' },
+  statue: { hp: 24, move: 2, damage: 7, weapon: 'fists', heavy: true, loot: true, fireproof: true, weak: 'ice' },
   queen: { hp: 46, move: 3, damage: 5, range: 5, weapon: 'claws', heavy: true, boss: true, flies: true },
   commander: { hp: 30, move: 2, damage: 5, range: 6, weapon: 'gun', heavy: true, boss: true },
   warden: { hp: 32, move: 3, damage: 9, range: 5, weapon: 'fists', heavy: true, boss: true },
@@ -109,10 +109,10 @@ export const GUARD = { damage: 3 };
 export const BARREL = { damage: 6, burst: 2 };
 export const blastOf = ({ leaves }: { leaves: string }): number => (leaves === 'fire' ? BARREL.damage : BARREL.burst);
 /**
- * What the jungle takes from fire, and the volcano from water: `barrel` from one of those going off, and `floor` a turn while
- * they burn, or for standing in the water, which does nothing to anyone else.
+ * What the jungle takes from fire, the volcano from water and the tomb from ice: `barrel` from one of those going off, and
+ * `floor` a turn while they burn, or for standing in the water or on the ice, which do no damage to anyone else.
  */
-export const WEAK = { fire: { barrel: 9, floor: 4 }, water: { barrel: 8, floor: 2 } };
+export const WEAK = { fire: { barrel: 9, floor: 4 }, water: { barrel: 8, floor: 2 }, ice: { barrel: 9, floor: 2 } };
 /** The same for somebody in particular. */
 export const blastOn = (barrel: { leaves: string }, kind: EnemyKind | 'player'): number => (kind !== 'player' && ENEMY[kind].weak === barrel.leaves ? WEAK[ENEMY[kind].weak].barrel : blastOf(barrel));
 

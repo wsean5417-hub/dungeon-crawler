@@ -603,22 +603,25 @@ it('a knight who is tired of walking after you shows how far he comes', () => {
 });
 
 describe('weaknesses', () => {
-  const beside = (kind: EnemyKind, leaves: 'fire' | 'water') => {
+  const beside = (kind: EnemyKind, leaves: 'fire' | 'water' | 'ice') => {
     const s = put(room([[kind, 7, 4]]), 0, { hp: 40 });
     s.barrels = [{ id: 'b', x: 6, y: 4, leaves }];
     return ok(s, { type: 'attack', weapon: 'gun', target: 'b' });
   };
   const blast = (r: ReturnType<typeof beside>) => of(r.events, 'blast')[0]!.hits[0]!;
-  it('fire does more to the jungle and most of the tomb, and water to the volcano, and to nobody else', () => {
+  it('fire does more to the jungle, water to the volcano and ice to the tomb, and to nobody else', () => {
     for (const kind of Object.keys(ENEMY) as EnemyKind[]) {
-      const [jungle, volcano] = [WORLDS.jungle.kinds.includes(kind) || kind === 'mummy' || kind === 'scarabs', WORLDS.volcano.kinds.includes(kind)];
-      expect(ENEMY[kind].weak, kind).toBe(jungle ? 'fire' : volcano ? 'water' : undefined);
+      const [jungle, volcano, tomb] = (['jungle', 'volcano', 'tomb'] as const).map((w) => WORLDS[w].kinds.includes(kind));
+      expect(ENEMY[kind].weak, kind).toBe(jungle ? 'fire' : volcano ? 'water' : tomb ? 'ice' : undefined);
       if (ABOUT[kind].includes('Weak to')) expect(ABOUT[kind]).toContain(`Weak to ${ENEMY[kind].weak}.`);
-      else expect(jungle || volcano).toBe(false);
+      else expect(jungle || volcano || tomb).toBe(false);
     }
     expect(blast(beside('snapper', 'fire'))).toMatchObject({ damage: WEAK.fire.barrel, weak: true });
     expect(blast(beside('snapper', 'water'))).toMatchObject({ damage: BARREL.burst });
     expect(blast(beside('hammerer', 'water'))).toMatchObject({ damage: WEAK.water.barrel, weak: true });
+    for (const kind of WORLDS.tomb.kinds) expect(blast(beside(kind, 'ice')), kind).toMatchObject({ damage: WEAK.ice.barrel, weak: true });
+    expect(blast(beside('mummy', 'fire'))).toMatchObject({ damage: BARREL.damage });
+    expect(blast(beside('yeti', 'ice'))).toMatchObject({ damage: BARREL.burst });
     expect(blast(beside('yeti', 'fire'))).toMatchObject({ damage: BARREL.damage });
     expect(blast(beside('yeti', 'fire')).weak).toBeUndefined();
   });
@@ -626,6 +629,20 @@ describe('weaknesses', () => {
     const burnt = (kind: EnemyKind) => of(end(put(room([[kind, 9, 4]]), 0, { hp: 40, burning: 2 })).events, 'burn')[0]!.hit;
     expect(burnt('snapper')).toMatchObject({ damage: WEAK.fire.floor, weak: true });
     expect(burnt('yeti').damage).toBe(BURN.damage);
+  });
+  it('tomb enemies take damage from ice when they are shoved onto it and while they stand there, and walk round it', () => {
+    const s = put(room([['mummy', 5, 4]]), 0, { hp: 40 });
+    s.floor = [{ x: 6, y: 4, kind: 'ice', left: null }];
+    const r = ok(s, shove());
+    expect(of(r.events, 'burn')[0]!.hit).toMatchObject({ target: 'enemy:0', damage: WEAK.ice.floor, weak: true });
+    expect(of(end(r.state).events, 'burn')[0]!.hit).toMatchObject({ target: 'enemy:0', damage: WEAK.ice.floor, weak: true });
+    // Everyone else is only slowed by it.
+    const cold = put(room([['trooper', 5, 4]]), 0, { hp: 40 });
+    cold.floor = s.floor;
+    expect(of(ok(cold, shove()).events, 'burn')).toEqual([]);
+    const wall = room([['mummy', 9, 4]]);
+    wall.floor = [2, 3, 4, 5].map((y) => ({ x: 7, y, kind: 'ice', left: null }));
+    expect(of(end(wall).events, 'burn')).toEqual([]);
   });
   it('volcano enemies take damage from water when they are shoved in, and walk round it', () => {
     const s = put(room([['stoker', 5, 4]]), 0, { hp: 40 });

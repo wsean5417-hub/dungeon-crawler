@@ -11,8 +11,8 @@ interface Tip {
 const TIPS: Tip[] = [
   { fits: (s) => s.enemies.some((e) => e.kind === 'queen'), text: 'Stand on an egg to squash it before it hatches.' },
   { fits: (s) => s.alertedAt === null, text: 'They have not noticed you. Strike from hiding for extra damage, or slip past them to the open door.' },
-  { fits: (s) => s.barrels.some((b) => b.leaves === 'fire') && s.enemies.some((e) => e.kind === 'mummy' || e.kind === 'scarabs'), text: 'Mummies and scarabs are weak to fire. They take more damage from fuel barrels, and burn harder. Statues do not burn.' },
-  { fits: (s) => s.barrels.some((b) => b.leaves === 'fire') && s.enemies.some((e) => ENEMY[e.kind].weak === 'fire' && e.kind !== 'mummy' && e.kind !== 'scarabs'), text: 'Everything in the jungle is weak to fire. It takes more damage from fuel barrels, and burns harder.' },
+  { fits: (s) => s.barrels.some((b) => b.leaves === 'ice') && s.enemies.some((e) => ENEMY[e.kind].weak === 'ice'), text: 'Everything in the tomb is weak to ice. Burst a jar of ice beside it, or shove it onto the ice.' },
+  { fits: (s) => s.barrels.some((b) => b.leaves === 'fire') && s.enemies.some((e) => ENEMY[e.kind].weak === 'fire'), text: 'Everything in the jungle is weak to fire. It takes more damage from fuel barrels, and burns harder.' },
   { fits: (s) => s.barrels.some((b) => b.leaves === 'water') && s.enemies.some((e) => ENEMY[e.kind].weak === 'water'), text: 'Everything in the volcano is weak to water. Burst a water barrel beside it, or shove it into a puddle.' },
   { fits: (s) => s.floor.some((f) => f.kind === 'sand'), text: 'Quicksand is slow to cross, and pulls everyone in it one tile to its middle each turn. Whoever is in the middle takes 2 damage. Scarabs and statues are not affected.' },
   { fits: (s) => s.enemies.some((e) => e.kind === 'mummy'), text: 'A mummy that falls to pieces gets up again. Damage the remains, or finish it with fire or an explosion.' },
