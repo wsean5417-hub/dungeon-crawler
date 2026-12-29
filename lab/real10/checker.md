@@ -33,7 +33,16 @@ What is unusual for that body is reported as well, even within the limits.
 - Whole body and close-ups of hands, wrists, elbows, feet, neck and everything held, from the front, both sides, behind, above and the camera of the game.
 - In rows of pictures close together in time, large enough to see fingers, not only the middle of a movement. The worst frames of the measurements always get a close-up.
 - For each animation it writes what every limb does and why, and answers: would a real body do it like this? Where does the force come from? Does it look like what its name says? "Looks fine" is not an answer.
-- Next to films or pictures of real movements where that helps, to learn from and not to copy.
+
+### It looks things up
+
+The checker, and whoever repairs what it finds, may look up anything they need, and do so rather than guess:
+
+- **How things really move:** how far joints bend, how a sword, axe, hammer, lance or bat is swung and carried, how guns kick and are held and reloaded, how people fall, limp, throw and breathe, how crabs, wasps, beetles, snakes, big cats and plants move. For what does not exist, the nearest thing that does, and how good animators solve it.
+- **How to do something:** ways to find phasing, to bend skin and cloth, to place hands and feet, to make a movement have weight, and how the tools they use work.
+- Before judging a kind of movement for the first time it writes down in a few lines what is right for it, and where that comes from. That list is kept, so that the second checker and the repairs go by the same.
+- To learn from, not to take: no footage, animation or model goes into the game unless its licence allows a paid game on Steam (CC0 first, then CC BY with credit; page, author and licence written down).
+- Sites that refuse automated visitors are left alone. If one that is needed cannot be reached, it asks the owner, and says so where it had to do without.
 
 ## 5. Checked, and checked again
 
