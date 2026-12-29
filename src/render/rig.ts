@@ -952,12 +952,17 @@ export class Rig {
     this.near = [];
     this.calm = null;
     this.helps.much = 0;
-    for (const w of Object.values(this.was)) w.by = w.share = w.pole = null;
+    this.forget();
     this.rigged.value = 0;
     this.fade.value = 0;
     this.singed.value = 0;
     this.limp.value = 0;
     this.curl.value = 0;
+  }
+
+  /** Somewhere else all at once: no arm has to come from where it was. */
+  forget(): void {
+    for (const w of Object.values(this.was)) w.by = w.share = w.pole = null;
   }
 
   set(sk: Skeleton, given: Numbers): void {

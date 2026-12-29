@@ -537,7 +537,7 @@ export class Ship {
       this.lay(desk.next);
       desk.next = null;
       desk.reach = desk.byArm ? 0 : 1;
-    } else if (desk.lift > 0) desk.lift = step(desk.lift, 0, first ? 1.7 : 2.6);
+    } else if (desk.lift > 0) desk.lift = desk.byArm && desk.aside < 0.8 ? desk.lift : step(desk.lift, 0, first ? 1.7 : 2.6);
     else desk.reach = step(desk.reach, 1, 2.2);
     const smooth = (v: number) => v * v * (3 - 2 * v);
     const up = smooth(desk.lift);
@@ -561,8 +561,12 @@ export class Ship {
     // Around it while it is on the move, and beside it after that.
     const holds = Math.min(1, byHand * 12);
     const [hx, hy] = [0.24 + (desk.grip[0] + 0.03 - 0.24) * holds, desk.tops[0] + (desk.grip[1] - desk.tops[0]) * holds];
+    const wasRight = spare.copy(right.position);
     right.position.set(hx - busy * 0.08 - k * 0.09 + gx + clear * 0.13, (desk.byArm ? low(desk.tops[0]) : hy + gy) + Math.abs(Math.sin(t * 22)) * 0.02 * busy, 0.14 + (desk.byArm ? 0 : gz) + clear * 0.1);
-    right.position.add(drift.set(farR * 0.2, farR * 0.05, farR * 0.62));
+    // Out of the way of the arm as well, just as the other one.
+    const offR = desk.byArm ? smooth(desk.aside) : 0;
+    right.position.add(drift.set(farR * 0.2 + offR * 0.34, farR * 0.05 + Math.sin(offR * Math.PI) * 0.06, farR * 0.62 + offR * 0.2));
+    if (desk.byArm && !first && dt < 0.2) right.position.lerpVectors(wasRight, drift.copy(right.position), 1 - Math.exp(-dt * 16));
     right.rotation.set(0, 0.35 + Math.sin(t * 1.7) * 0.04 + busy * Math.sin(t * 22) * 0.15 + k * 0.25, 0);
     left.position.set(-0.24 - clear * 0.13, low(desk.tops[1]), 0.15 + clear * 0.1);
     // Round the end of whatever lies there, and over it.
@@ -627,7 +631,7 @@ export class Ship {
     return far > 0.35 || k === 1;
   }
 }
-const [goal, look, drift] = [new Vector3(), new Vector3(), new Vector3()];
+const [goal, look, drift, spare] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 const dim = new Color(0x4a3a22);
 const made = new Map<string, BufferGeometry>();
 const kits = (what: keyof typeof KIT_PARTS): BufferGeometry => made.get(what) ?? made.set(what, forge(KIT_PARTS[what]())).get(what)!;

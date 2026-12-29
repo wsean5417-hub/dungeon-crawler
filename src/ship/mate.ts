@@ -5,7 +5,7 @@ import { type Body, isLong, type Kind } from '../render/carry';
 import { Gear, HUNG, type Spot as Put } from '../render/gear';
 import { Pose } from '../render/pose';
 import { realUnit } from '../render/real';
-import { between, blend, fistOf, gone, type Numbers, restOf, type Side, skeletonOf, stand, type Stance, still } from '../render/rig';
+import { between, blend, fistOf, gone, nudge, type Numbers, restOf, type Side, skeletonOf, type Skeleton, stand, type Stance, still, sway } from '../render/rig';
 import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, CARRIED, DROPPED, EASY, fits, type Hands, idles, type Kit, leansAt, leant, longOnes, SEATS, SHOWS, watch } from './acts';
 import { Stride } from './stride';
 import { DECKS, type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, RACK, type Spot, behind, past, curved, stairsAt, wayTo } from './plan';
@@ -105,7 +105,7 @@ export class Mate {
 
   /** One of the arms takes what is in that hand, and it gets ready for what comes instead, the way it will hold that: `give` puts it there. */
   lend(side: Side, kit: Kit): void {
-    const from = this.shown && new Float64Array(this.shown);
+    const from = this.plain && new Float64Array(this.plain);
     this.carry(kit);
     if (this.hold !== ARMS_OUT) return;
     this.gear.lent[side] = true;
@@ -131,7 +131,7 @@ export class Mate {
         this.gear.put(s, 'slung', null, this.here);
       }
       // Its joints may be elsewhere.
-      this.from = this.shown = this.plain = null;
+      this.from = this.shown = this.plain = this.lately = this.off = null;
       this.blend = 1;
     }
     this.kit = kit;
@@ -211,18 +211,26 @@ export class Mate {
     const { x, z, yaw } = placeOf(this.place);
     Object.assign(this, { x, z, yaw: yaw ?? this.yaw });
     this.path = [];
+    // Their feet are here as well, and not still where they came from.
+    this.steps = null;
     this.leaving = false;
     this.below = false;
     this.high = floorAt(x, z);
     this.chair = null;
     this.settle();
     this.sat = this.chair ? 1 : 0;
+    // And as they stand there: nothing swings up into it.
+    this.from = this.plain = this.shown = this.off = this.lately = null;
+    this.blend = 1;
+    this.pose.rig?.forget();
+    this.eyes = this.steep = 0;
     this.stop = null;
     if (leansAt(this.place)) this.place0 = this.place;
     this.put();
     this.slung();
     if (this.errand === 'waiting' && this.place === 'bunk') this.undressed();
     else for (const [i, s] of SIDES.entries()) if (this.wants?.[i]) this.gear.put(s, this.chair ? 'aside' : 'held', this.spot(s), this.here);
+    for (const s of SIDES) this.slack[s] = this.gear.loose(s);
   }
   private slung(): void {
     for (const s of SIDES) {
@@ -292,8 +300,9 @@ export class Mate {
     const seated = !!this.chair && this.sat > 0.75;
     // Two of them take longer, and should be out before there is a seat right behind. Nothing starts next to the bar.
     const left = lengthOf(this, this.path) / this.speed;
-    const soon = !past(this.x, this.z) ? 0.5 : wants?.[0] && wants[1] && this.roomy ? 2.2 : 1.3;
-    const near = !this.stop && (left < soon || (left < 2.2 && gear.takes));
+    const clear = past(this.x, this.z, this.errand === 'armoury' ? 0.85 : 0.95);
+    const soon = !clear ? 0.5 : wants?.[0] && wants[1] && this.roomy ? 2.2 : 1.3;
+    const near = !this.stop && (left < soon || (left < 2.2 && gear.takes && (!this.path.length || clear)));
     let [busy, away] = [false, false];
     const spins = this.spins;
     for (const [i, s] of SIDES.entries()) {
@@ -434,6 +443,8 @@ export class Mate {
     this.catches = this.flies && this.shown ? 1 : 0;
     this.flies = false;
     this.off = act ? null : this.plain;
+    if (this.off) this.lately = this.off;
+    this.keeps.R = this.keeps.L = 0;
     this.offFor = 0;
     this.act = act;
     this.since = begins(act);
@@ -514,6 +525,8 @@ export class Mate {
     const round = plan.place(steps.at).turns;
     const most = round ? plan.step(steps.at) * (quick ? 5 : 4) : Math.abs(slope) > 0.2 ? plan.step(steps.at) * (quick ? 4 : 2.5) : Infinity;
     let want = Math.min(this.speed, most) * (round ? 1 : Math.min(1, 0.5 + left * 1.3));
+    // Rather a little slower than standing there afterwards until the hands are done.
+    if (quick && !round && this.errand === 'armoury' && this.gear.takes) want = Math.min(want, Math.max(0.75, left / Math.max(0.1, this.gear.needs)));
     // Both hands are done before they turn on the spot.
     const turn = plan.turn(steps.at);
     const waits = turn >= steps.at && !this.gear.still;
@@ -670,6 +683,34 @@ export class Mate {
     return between(a, b, soft(this.sat), new Float64Array(a));
   }
 
+  /** From 0 to 1, how far the arms are on their way to `ARMS_OUT` while the legs still walk. */
+  private offers = 0;
+  /** Where the hands were when they were told to put things away, and how much each of them still is. */
+  private lately: Numbers | null = null;
+  private readonly keeps = { R: 0, L: 0 };
+  /** From 0 to 1, how much of its own the body does by itself. */
+  private lives = 0;
+  /**
+   * The chest fills, and the weight shifts from foot to foot. Not in the drawing of the body, as with everybody else (see `pose.ts`):
+   * what they hold and what hangs on them is drawn by itself, and would stay behind.
+   */
+  private breathe(sk: Skeleton, n: Numbers): Numbers {
+    const t = this.clock;
+    const moves = this.path.length > 0 || (!!this.chair && this.sat < 1);
+    this.lives += ((moves || this.stop || (this.act?.uses && !this.hold) ? 0.1 : 1) - this.lives) * (1 - Math.exp(-this.dt * 3));
+    // None of it at the start of a new pose, which begins without it.
+    const k = this.lives * (this.from ? soft(this.blend) : 1);
+    // Hands that rest on something stay there.
+    const rests = !!this.chair || this.errand === 'friends' || this.errand === 'settings' || this.errand === 'stats' || (!this.path.length && !!SEATS[this.place]);
+    const lies = this.lying ? 0.3 : this.chair ? 0.6 : 1;
+    const out = sway(sk, n, { lean: Math.sin(t * 0.8) * 0.022 * k * lies, side: Math.sin(t * 0.55) * 0.018 * k * lies, twist: Math.sin(t * 0.7) * 0.05 * k * lies, low: rests ? 0 : (1 - Math.sin(t * 1.9)) * 0.005 * k });
+    for (const s of SIDES) {
+      if (rests) out.set(still(out, n, s));
+      else nudge(out, s, [0, Math.sin(t * 1.9 - 1) * 0.009 * k, 0]);
+    }
+    return out;
+  }
+
   private readonly slack = { R: 0, L: 0 };
   /** How much the trunk goes along with a hand that gets at something: less on the way somewhere. */
   private sways = 1;
@@ -687,13 +728,24 @@ export class Mate {
     let n: Numbers;
     const rests = this.chair?.pose ?? (this.errand === 'waiting' && !this.stop ? SEATS[this.place] : null) ?? EASY;
     const act = this.act;
+    if (!this.path.length) this.offers = 0;
     if (this.chair && (this.path.length || this.stop || this.sat < 1)) n = this.settling(this.chair, dress);
     else if (this.path.length && this.ahead && !this.ahead.act.uses) {
       const legs = this.gait();
       const { act, since } = this.ahead;
       // Only what does not get in the way of the legs.
       n = arms(sample(act.beats, since, (b) => pose({ ...legs, ...upper(b) }), pose(legs)), pose({ ...legs, ...CARRIED }));
-    } else if (this.path.length) n = dress(this.gait());
+    } else if (this.path.length) {
+      const legs = this.gait();
+      n = dress(legs);
+      // Holds everything out already on the last bit of the way to where it is shown.
+      const near = this.errand === 'armoury' && this.place === 'weapons' && gear.ready('R') && gear.ready('L') && lengthOf(this, this.path) < 0.6;
+      this.offers = Math.max(0, Math.min(1, this.offers + (near ? dt : -dt) * 2.2));
+      if (this.offers) {
+        const { R, L, elbowR, elbowL } = ARMS_OUT;
+        n = between(n, pose({ ...legs, R, L, elbowR, elbowL }), soft(this.offers), new Float64Array(n));
+      }
+    }
     else if (act?.uses) {
       // A hand that has nothing to fetch joins in as soon as the other one is ready.
       const both = Math.max(...full.map((k, i) => (act.uses![i] ? k : 0)));
@@ -706,10 +758,15 @@ export class Mate {
     // An arm goes from where it was straight to where it puts things away, and does not begin to hang first: that would be the other way round the wrist.
     this.offFor += dt;
     if (this.offFor > 0.8 || (this.offFor > 0.1 && !SIDES.some((s) => gear.stows(s)))) this.off = null;
-    if (this.off) for (const s of SIDES) if (gear.stows(s)) n = still(n, this.off, s);
+    // And if one hand is before the other, that one waits as it is.
+    const kept = SIDES.map((s) => {
+      const stays = !!this.off && (gear.stows(s) || (this.leaving && gear.where[s] === 'held' && !gear.goes(s)));
+      return (this.keeps[s] = stays ? 1 : Math.max(0, this.keeps[s] - dt * 5));
+    });
+    if (this.lately && (kept[0] || kept[1])) n = blend(n, still(still(n, this.lately, 'R'), this.lately, 'L'), soft(kept[0]!), soft(kept[1]!));
     this.plain = n;
     this.sways += Math.max(-dt, Math.min(dt, (this.path.length ? 0.6 : 1) - this.sways));
-    n = gear.pose(sk, n, this.sways);
+    n = gear.pose(sk, this.breathe(sk, n), this.sways);
     // Lets go of what is put away, and closes round it again just as it is drawn.
     const plays = act?.balance;
     const juggles = !!plays && this.since > plays.from + BOTH_HOLD && this.since < (plays.falls ? DROPPED.picked : plays.to) - BOTH_HOLD * 1.5;
@@ -719,6 +776,7 @@ export class Mate {
       rig.loose[s] = soft(this.slack[s]);
     }
     rig.calm = dt * 7;
+    rig.limp.value = 1;
     this.help(dt);
     rig.set(sk, n);
     this.shown = new Float64Array(n);

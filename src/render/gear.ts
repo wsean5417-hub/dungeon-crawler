@@ -127,6 +127,16 @@ export class Gear {
     const m = this.moves[s];
     return m?.what === 'in' && m.since < m.track.grips;
   }
+  /** How long it takes until both hands have what they are to hold, or nearly. */
+  get needs(): number {
+    let all = 0;
+    for (const s of SIDES) {
+      const m = this.moves[s];
+      if (m) all = Math.max(all, m.track.long - m.since);
+    }
+    for (const s of SIDES) if (!this.moves[s] && this.where[s] !== 'held') all = Math.max(all, all * 0.58) + drawing(this.kinds[s]).long * (all ? 0.5 : 1);
+    return all / this.pace;
+  }
   /** The arm has done with it, although it may not be where it is going yet. */
   ready(s: Side): boolean {
     const m = this.moves[s];
@@ -280,6 +290,8 @@ export class Gear {
       if (!isLong(kind)) hung(bone, s, [0.05, 0.725, 0.205], [0, -0.25, 0.04]);
       const inHolder = new Matrix4().copy(bone).multiply(gripAt(HANGS[kind], tmp));
       const inHand = to(new Matrix4().copy(r.holds[s]));
+      const flip = m?.track.flips?.(m.since);
+      if (flip) inHand.multiply(tmp.makeRotationY(-flip * mirror(s)));
       const there = new Matrix4().copy(world).multiply(this.laid[s]);
       const place = (w: Where) => (w === 'slung' ? inHolder : w === 'held' ? inHand : there);
       item.matrix.copy(place(this.where[s]));

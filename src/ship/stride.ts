@@ -51,7 +51,14 @@ export class Stride {
       const [was, next] = [corners[i - 1], corners[i + 1]];
       if (was) far += Math.hypot(p.x - was.x, p.z - was.z);
       const to = next ? Math.atan2(p.z - next.z, next.x - p.x) : end ?? facing;
-      const by = Math.atan2(Math.sin(to - facing), Math.cos(to - facing));
+      let by = Math.atan2(Math.sin(to - facing), Math.cos(to - facing));
+      // Whoever has to turn right round does it by the side that the way goes off to afterwards.
+      if (!was && Math.abs(by) > 2.4) {
+        const on = corners.find((q) => Math.hypot(q.x - p.x, q.z - p.z) > 1) ?? corners.at(-1)!;
+        const then = Math.atan2(p.z - on.z, on.x - p.x);
+        const all = Math.atan2(Math.sin(then - facing), Math.cos(then - facing));
+        if (Math.abs(all) < 2.8 && all * by < 0) by -= Math.sign(by) * Math.PI * 2;
+      }
       // Whoever has to turn round does it on their feet, a bit at a time. Round a corner they lean into it, unless it is a sharp one.
       const steps = Math.abs(by) > (!next ? 0.2 : was ? 1.15 : 0.7) && !stairsAt(p.x, p.z) ? Math.ceil(Math.abs(by) / 0.95) : 0;
       // Whoever is told in the middle of a step puts that foot down first.

@@ -1,4 +1,4 @@
-import { BufferGeometry, Matrix4, type Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { BufferGeometry, Line3, Matrix4, type Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import type { Gear } from '../src/render/gear';
 import { realWeapon } from '../src/render/real';
@@ -8,6 +8,7 @@ import { Armoury, type Piece } from '../src/ship/arms';
 import { Mate } from '../src/ship/mate';
 
 const DT = 1 / 60;
+const LONG: Record<Piece, number> = { sword: 0.82, dagger: 0.4, axe: 0.56, handgun: 0.27, shotgun: 0.67, grenade: 0 };
 const START: Kit = { melee: 'sword', gun: 'handgun', grenades: false };
 const ALL = new Set<Piece>(['sword', 'dagger', 'axe', 'handgun', 'shotgun', 'grenade']);
 
@@ -58,10 +59,21 @@ for (const [what, from] of [['axe', START], ['dagger', START], ['shotgun', START
     const bring = armoury.bring(what, to, { wait, grip: (s) => mate.grip(s), takes: (s) => mate.lend(s, to), gives: () => { given = true; mate.give(); } });
     void bring.then((done) => (over = done));
     const last = new Map<Piece, Matrix4>();
+    const arms = (armoury as unknown as { arms: { upper: Mesh; lower: Mesh }[] }).arms;
+    const [head, far, line, end] = [new Vector3(), new Vector3(), new Line3(), new Vector3()];
+    let near = Infinity;
+    const clear = (a: Vector3, b: Vector3) => { near = Math.min(near, line.set(a, b).closestPointToPoint(head, true, end).distanceTo(head)); };
     const [p, q, turn, was, size] = [new Vector3(), new Vector3(), new Quaternion(), new Quaternion(), new Vector3()];
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 330; i++) {
       const before = given;
       await tick();
+      // Neither the arms nor what they carry goes through a head.
+      head.copy((mate as unknown as { pose: { rig: { head: Vector3 } } }).pose.rig.head).applyMatrix4((mate as unknown as { here: Matrix4 }).here);
+      for (const { upper, lower } of arms) {
+        clear(upper.position, lower.position);
+        clear(lower.position, far.set(0.5, 0, 0).applyQuaternion(lower.quaternion).add(lower.position));
+      }
+      for (const piece of [what, old]) for (const m of drawn(piece)) clear(new Vector3(-0.1, 0, 0).applyMatrix4(m), far.set(LONG[piece], 0, 0).applyMatrix4(m));
       for (const piece of [what, old]) {
         const all = drawn(piece);
         // Always there, and never twice.
@@ -77,6 +89,7 @@ for (const [what, from] of [['axe', START], ['dagger', START], ['shotgun', START
         expect(turn.angleTo(was), `${piece} turns at ${i}`).toBeLessThan(still ? 0.08 : 0.45);
       }
     }
+    expect(near).toBeGreaterThan(0.24);
     expect(given && over).toBe(true);
     expect(mate.carried).toEqual(to);
   });

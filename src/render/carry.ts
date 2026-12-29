@@ -62,6 +62,8 @@ export interface Track {
   free?: true;
   /** When the hand closes round it, or lets go. */
   grips: number;
+  /** How far it is turned over in the hand by then, about its top edge: outwards, past the arm. */
+  flips?: (t: number) => number;
   at(t: number): Reach;
 }
 
@@ -82,7 +84,7 @@ export const soft = (from: number, to: number, t: number) => {
   return k * k * (3 - 2 * k);
 };
 const NONE: Body = [0, 0, 0, 0, 0, 0, 0];
-interface Times { free?: true; grips: number; /** Until it counts in full, and from when on it counts less again. */ full: number; ends: number; takes: boolean; thigh?: (t: number) => number; slow?: number }
+interface Times { free?: true; grips: number; /** Until it counts in full, and from when on it counts less again. */ full: number; ends: number; takes: boolean; thigh?: (t: number) => number; flips?: (t: number) => number; slow?: number }
 /** Keys are for the right hand: the left one does the same the other way round, apart from what is said about a holder, which is where it is. */
 function track(keys: Key[], side: Side, times: Times): Track {
   const m = side === 'R' ? 1 : -1;
@@ -100,7 +102,7 @@ function track(keys: Key[], side: Side, times: Times): Track {
   const end = at.at(-1)!;
   const out: Reach = { hand: new Matrix4(), elbow: new Vector3(), body: { twist: 0, lean: 0, side: 0, nod: 0, look: 0, tilt: 0, low: 0 }, much: 0, loose: 0, thigh: 0, has: 0 };
   return {
-    long: end * slow, grips: times.grips * slow, ...(times.free && { free: true }),
+    long: end * slow, grips: times.grips * slow, ...(times.free && { free: true }), ...(times.flips && { flips: (t) => times.flips!(t / slow) }),
     at(real) {
       const t = Math.max(0, Math.min(end, real / slow));
       const v = all.map((f) => f(t));
@@ -127,20 +129,41 @@ const HEFT: Record<Kind, number> = { dagger: 0.85, handgun: 0.95, sword: 0.95, s
 const GUN_OVER: Partial<Key> = { p: [0.14, 1.31, 0.29], way: [-0.88, 0.44, 0.1], edge: [-0.2, -0.5, -0.84], elbow: [-0.05, -0.88, 0.48] };
 const GUN_ROUND: Partial<Key> = { p: [0.26, 1.24, 0.37], way: [-0.37, 0.74, -0.56], edge: [0.25, -0.97, -0.04], elbow: [0.32, -0.49, 0.81] };
 const GUN_READY: Partial<Key> = { p: [0.35, 1.08, 0.22], way: [0.31, 0.93, -0.17], edge: [0.05, 0.38, -0.92], elbow: [-0.04, -0.3, 0.95] };
+const over = (v: P3): P3 => [-v[0], -v[1], -v[2]];
+/**
+ * A dagger on the thigh points down, and a fist only does so with the blade on the side of the little finger. So it comes out and
+ * goes in like that, with the thumb up, and turns over in the hand in front of the body, where there is room for it.
+ */
+const FIST: Pick<Key, 'way' | 'edge'> = { way: [0.3, 0.95, 0.06], edge: [-0.95, 0.3, 0] };
 /** From the holder into the hand. The arm goes on by itself from the last of it. */
 export function drawing(kind: Kind): Track {
   const [h, side] = [HANGS[kind], handOf(kind)];
   const s = beside(side);
+  if (kind === 'dagger') {
+    const up = over(h.way);
+    const held = { way: up, edge: h.edge };
+    const fist = { way: s(...FIST.way!), edge: s(...FIST.edge!) };
+    return track([
+      { at: 0, ...held, p: s(0.07, 0.72, 0.32), elbow: [-1, 0, 0.35] },
+      { at: 0.2, p: s(0.05, 0.86, 0.33), elbow: [-1, 0, 0.4], body: [0.05, 0.03, 0.06, 0.1, 0.25, 0.04, 0.01] },
+      { at: 0.4, p: plus(h.p, up, 0.02), elbow: [-1, 0, 0.4], body: [0.1, 0.05, 0.1, 0.2, 0.3, 0.06, 0.02] },
+      { at: 0.46, p: h.p, elbow: [-1, 0, 0.4], body: [0.1, 0.05, 0.1, 0.2, 0.3, 0.06, 0.02] },
+      { at: 0.54, p: h.p, elbow: [-1, 0, 0.4], body: [0.1, 0.05, 0.1, 0.18, 0.25, 0.06, 0.02] },
+      { at: 0.8, ...held, p: plus(plus(h.p, up, 0.34), s(0.1, 0, 0.07), 1), elbow: [-1, -0.3, 0.35], body: [0.05, 0.02, 0.02, 0.1, 0.12, 0, 0] },
+      { at: 1.05, ...fist, p: s(0.27, 1.06, 0.3), elbow: [-0.9, -0.6, 0.4], body: [-0.03, 0.01, 0, 0.05, 0.08, 0, 0] },
+      { at: 1.25, p: s(0.31, 1.0, 0.29), elbow: [-0.7, -0.8, 0.4] },
+    ], side, { grips: 0.5, full: 0.18, ends: 0.98, takes: true, thigh: (t) => 1 - soft(0.55, 0.85, t), flips: (t) => Math.PI * (1 - soft(0.78, 1.1, t)), slow: HEFT[kind] });
+  }
   if (!isLong(kind)) {
-    const up: P3 = [-h.way[0], -h.way[1], -h.way[2]];
-    const ahead = kind === 'handgun' ? { way: s(0.75, -0.65, 0), edge: s(0.65, 0.75, 0) } : { way: s(0.85, -0.4, 0.2), edge: s(-0.4, -0.9, 0) };
+    const up = over(h.way);
+    const ahead = { way: s(0.75, -0.65, 0), edge: s(0.65, 0.75, 0) };
     return track([
       { at: 0, ...h, p: s(0.06, 0.68, 0.33), elbow: [-1, 0, 0.35] },
       { at: 0.2, p: s(-0.01, 0.84, 0.35), elbow: [-1, 0.15, 0.45], body: [0.05, 0.03, 0.06, 0.1, 0.25, 0.04, 0.01] },
       { at: 0.4, p: plus(h.p, up, 0.02), elbow: [-1, 0.1, 0.45], body: [0.1, 0.05, 0.1, 0.2, 0.3, 0.06, 0.02] },
       { at: 0.46, p: h.p, elbow: [-1, 0.1, 0.45], body: [0.1, 0.05, 0.1, 0.2, 0.3, 0.06, 0.02] },
       { at: 0.54, p: h.p, elbow: [-1, 0.1, 0.45], body: [0.1, 0.05, 0.1, 0.18, 0.25, 0.06, 0.02] },
-      { at: 0.74, ...h, p: plus(plus(h.p, up, kind === 'dagger' ? 0.3 : 0.2), s(-0.03, 0, 0.05), 1), elbow: [-1, 0.12, 0.26], body: [0.08, 0.02, 0.02, 0.05, 0.05, 0, 0] },
+      { at: 0.74, ...h, p: plus(plus(h.p, up, 0.2), s(-0.03, 0, 0.05), 1), elbow: [-1, 0.12, 0.26], body: [0.08, 0.02, 0.02, 0.05, 0.05, 0, 0] },
       { at: 0.95, ...ahead, p: s(0.18, 0.98, 0.3), elbow: [-1, -0.3, 0.45], body: [-0.05, 0.02, 0, 0, 0, 0, 0] },
       { at: 1.15, p: s(0.3, 1.0, 0.27), elbow: [-0.7, -0.8, 0.4] },
     ], side, { grips: 0.5, full: 0.18, ends: 0.78, takes: true, thigh: (t) => 1 - soft(0.55, 0.85, t), slow: HEFT[kind] });
@@ -169,14 +192,28 @@ export function drawing(kind: Kind): Track {
 export function stowing(kind: Kind): Track {
   const [h, side] = [HANGS[kind], handOf(kind)];
   const s = beside(side);
+  if (kind === 'dagger') {
+    const up = over(h.way);
+    const held = { way: up, edge: h.edge };
+    return track([
+      { at: 0, way: s(...FIST.way!), edge: s(...FIST.edge!), p: s(0.29, 1.02, 0.3), elbow: [-0.8, -0.7, 0.4] },
+      { at: 0.3, p: s(0.25, 1.07, 0.3), elbow: [-0.9, -0.6, 0.4], body: [0.02, 0.01, 0.01, 0.12, 0.15, 0.03, 0] },
+      { at: 0.56, ...held, p: plus(plus(h.p, up, 0.34), s(0.1, 0, 0.07), 1), elbow: [-1, -0.3, 0.35], body: [0.06, 0.04, 0.06, 0.26, 0.33, 0.06, 0.01] },
+      { at: 0.72, p: plus(plus(h.p, up, 0.16), s(0.03, 0, 0.025), 1), elbow: [-1, -0.1, 0.4], body: [0.1, 0.06, 0.1, 0.28, 0.35, 0.06, 0.02] },
+      { at: 0.9, p: h.p, elbow: [-1, 0, 0.4], body: [0.1, 0.06, 0.1, 0.22, 0.28, 0.06, 0.02] },
+      { at: 1, p: h.p, elbow: [-1, 0, 0.4], body: [0.09, 0.05, 0.09, 0.15, 0.2, 0.05, 0.02] },
+      { at: 1.16, p: s(0.07, 0.82, 0.34), elbow: [-1, 0, 0.4], body: [0.03, 0.02, 0.03, 0.05, 0.05, 0, 0] },
+      { at: 1.36, p: s(0.08, 0.7, 0.32), elbow: [-1, 0, 0.35] },
+    ], side, { grips: 0.95, full: 0.3, ends: 1.08, takes: false, thigh: (t) => soft(0.4, 0.62, t), flips: (t) => Math.PI * soft(0.1, 0.44, t), slow: HEFT[kind] });
+  }
   if (!isLong(kind)) {
-    const up: P3 = [-h.way[0], -h.way[1], -h.way[2]];
-    const ahead = kind === 'handgun' ? { way: s(0.75, -0.65, 0), edge: s(0.65, 0.75, 0) } : { way: s(0.56, -0.64, 0.12), edge: s(-0.41, -0.89, 0.07) };
+    const up = over(h.way);
+    const ahead = { way: s(0.75, -0.65, 0), edge: s(0.65, 0.75, 0) };
     return track([
       { at: 0, ...ahead, p: s(0.24, 1.0, 0.3), elbow: [-0.8, -0.6, 0.45] },
       { at: 0.24, p: s(0.14, 0.99, 0.31), elbow: [-1, -0.2, 0.45], body: [0.04, 0.02, 0.03, 0.15, 0.2, 0.04, 0] },
-      { at: 0.48, ...h, p: plus(plus(h.p, up, kind === 'dagger' ? 0.32 : 0.2), s(kind === 'dagger' ? 0.05 : -0.02, 0, 0.05), 1), elbow: [-1, 0.12, 0.26], body: [0.08, 0.05, 0.08, 0.28, 0.35, 0.06, 0.01] },
-      { at: 0.62, p: plus(plus(h.p, up, 0.1), kind === 'handgun' ? [0.02, 0, 0.012] : [0, 0, 0], 1), elbow: [-1, 0.12, 0.28], body: [0.1, 0.06, 0.1, 0.28, 0.35, 0.06, 0.02] },
+      { at: 0.48, ...h, p: plus(plus(h.p, up, 0.2), s(-0.02, 0, 0.05), 1), elbow: [-1, 0.12, 0.26], body: [0.08, 0.05, 0.08, 0.28, 0.35, 0.06, 0.01] },
+      { at: 0.62, p: plus(plus(h.p, up, 0.1), [0.02, 0, 0.012], 1), elbow: [-1, 0.12, 0.28], body: [0.1, 0.06, 0.1, 0.28, 0.35, 0.06, 0.02] },
       { at: 0.8, p: h.p, elbow: [-1, 0.1, 0.45], body: [0.1, 0.06, 0.1, 0.22, 0.28, 0.06, 0.02] },
       { at: 0.9, p: h.p, elbow: [-1, 0.1, 0.45], body: [0.09, 0.05, 0.09, 0.15, 0.2, 0.05, 0.02] },
       { at: 1.05, p: s(0.03, 0.75, 0.34), elbow: [-1, 0.1, 0.45], body: [0.03, 0.02, 0.03, 0.05, 0.05, 0, 0] },

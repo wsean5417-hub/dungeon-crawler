@@ -179,7 +179,7 @@ export function behind(x: number, z: number, yaw: number): boolean {
   }));
 }
 /** Whether they are past the bar and the workbench, which the end of an axe would hit on its way round. */
-export const past = (x: number, z: number): boolean => (['bar', 'bench'] as const).every((id) => { const [mx, mz, w, d] = FURNITURE[id]!; return Math.hypot(Math.max(0, Math.abs(x - mx) - w), Math.max(0, Math.abs(z - mz) - d)) > 0.95; });
+export const past = (x: number, z: number, by = 0.95): boolean => (['bar', 'bench'] as const).every((id) => { const [mx, mz, w, d] = FURNITURE[id]!; return Math.hypot(Math.max(0, Math.abs(x - mx) - w), Math.max(0, Math.abs(z - mz) - d)) > by; });
 /** Whether somebody can go straight from one to the other without brushing against anything. Stairs are for walking up the middle of. */
 export function direct(a: Spot, b: Spot): boolean {
   const long = far(a, b);
@@ -201,6 +201,25 @@ export function curved(from: Spot, yaw: number, way: Spot[], end: number | null)
   const ahead = (p: Spot, angle: number, much: number): Spot => ({ x: p.x + Math.cos(angle) * much, z: p.z - Math.sin(angle) * much });
   const angle = (a: Spot, b: Spot) => Math.atan2(a.z - b.z, b.x - a.x);
   const flat = (a: Spot, b: Spot) => !stairsAt(a.x, a.z) && !stairsAt(b.x, b.z);
+  // Up from a seat, and off to where the way goes, instead of a few steps straight back first.
+  if (all.length > 2 && far(all[0]!, all[1]!) < 0.6 && Math.cos(angle(all[0]!, all[1]!) - yaw) < -0.2 && flat(all[0]!, all[1]!)) {
+    const [a, b, c] = [all[0]!, all[1]!, all[2]!];
+    const tight = Math.min(0, room(a.x, a.z));
+    const clear = (q: Spot) => {
+      const long = far(a, q);
+      for (let at = 0; at <= long; at += 0.04) {
+        const [x, z] = [a.x + ((q.x - a.x) * at) / long, a.z + ((q.z - a.z) * at) / long];
+        if (stairsAt(x, z) || level(x, z) !== level(a.x, a.z) || room(x, z) < Math.min(0, (tight - 0.03) * (1 - Math.max(0, at - 0.15) / 0.55)) - 1e-6) return false;
+      }
+      return true;
+    };
+    for (let much = Math.min(1, far(b, c) * 0.5); much > 0.1; much -= 0.05) {
+      const q = { x: b.x + ((c.x - b.x) * much) / far(b, c), z: b.z + ((c.z - b.z) * much) / far(b, c) };
+      if (!clear(q)) continue;
+      all[1] = q;
+      break;
+    }
+  }
   if (all.length > 1 && end !== null) {
     const [b, a] = [all.at(-1)!, all.at(-2)!];
     const much = Math.min(0.55, far(a, b) * 0.4);
