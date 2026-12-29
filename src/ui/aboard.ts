@@ -83,8 +83,10 @@ export class Home {
     at.addEventListener('pointerup', (e) => e.pointerType === 'touch' && look(e, false));
     at.addEventListener('pointercancel', (e) => look(e, false));
     at.addEventListener('pointerleave', (e) => look(e, false));
+    // Twice is at once, as with the choices. The view is on its way by then, so it does not matter what lies under the second press.
     at.addEventListener('click', (e) => {
-      const place = spot(e);
+      if (e.target !== at) return;
+      const place = this.going && this.page !== 'home' ? this.page : spot(e);
       if (place) void (place === 'door' ? this.run() : this.visit(place));
     });
     // Left and right go along the choices, as in any film menu.

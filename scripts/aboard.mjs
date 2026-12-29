@@ -110,15 +110,27 @@ async function go([name, options]) {
 
   // The ship itself can be pressed, wherever the menu does not lie over it.
   await steps(40);
-  const place = await page.evaluate(() => {
+  const find = () => page.evaluate(() => {
     for (let y = 2; y < innerHeight; y += 6) for (let x = 2; x < innerWidth; x += 6)
       if (document.elementFromPoint(x, y)?.id === 'aboard' && ['armoury', 'bench'].includes(window.__game.ship.under(x, y))) return [x, y, window.__game.ship.under(x, y)];
     return null;
   });
+  const place = await find();
   if (place) {
     await (options.hasTouch ? page.touchscreen.tap(place[0], place[1]) : page.mouse.click(place[0], place[1]));
     await until(place[2]);
     need(!(await page.evaluate(() => window.__game.ship.marks.on)), 'Lines behind the armoury');
+    await page.keyboard.press('Escape');
+    await at('home');
+    // Twice in the same spot is at once, although the view moves on in between.
+    await steps(40);
+    const [x, y, where] = await find();
+    const hit = () => (options.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    await hit();
+    await steps(2);
+    await hit();
+    await steps(2);
+    need((await page.evaluate(() => document.getElementById('aboard').dataset.page)) === where, `Twice on a place aboard is not at once: ${await page.evaluate(() => document.getElementById('aboard').dataset.page)} instead of ${where}`);
     await page.keyboard.press('Escape');
     await at('home');
   } else if (!options.hasTouch) errors.push('Nothing aboard can be pressed');
