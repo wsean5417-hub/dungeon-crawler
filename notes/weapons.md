@@ -11,6 +11,17 @@ Prices are first guesses from what a run earns: about 90 XP for world 1, a fifth
 | Acid gun | 240 |
 | Laser rifle | 300 |
 
-- **Different, not just better.** Each needs a weakness, so that the cheaper ones are still worth carrying. What they do has to be agreed with the user first.
+- **Different, not just better.** Each needs a weakness, so that the cheaper ones are still worth carrying. See below.
 - **Set the prices last:** simulate fights with each weapon in several worlds, and price them by how strong they turn out.
 - Each needs its own upgrade, like the weapons there are, and friendly fire (`multiplayer.md`).
+
+## What they do
+
+The user likes these for now, and may come back to the strengths and weaknesses. Ask again before building.
+
+| Weapon | Strength | Weakness |
+|---|---|---|
+| Machine gun | Hits a line of tiles several times: one tough enemy, or a corridor | Uses up its ammo fast, and no moving after firing |
+| Energy sword | Cuts straight through armour and shields | Needs a turn to recharge after a couple of hits |
+| Acid gun | One big glob that leaves acid on the floor: blocks doorways, splits groups | Little damage at once, and the acid hurts you and teammates too |
+| Laser rifle | Goes through every enemy in a straight line, right across the room | Charges for a turn first, so enemies can move out of the way |
