@@ -19,7 +19,7 @@ This replaces what the README says about downed players and lives where the two 
 Agreed: with no lives left the run goes on, but whoever dies stays out until the end of the world. Med cells are never carried, so they cannot bring anyone back.
 
 - The run ends when everyone is down or dead at once and there is no life left. With a life left, that costs one life for the whole team, and the room starts again.
-- **Bringing someone back sooner costs health** (the user wanted health or XP; health is our pick, the numbers are to be tested). In a corridor, a teammate with at least half of their full health gives up half of what they have, and the other comes back with a quarter of theirs. It costs more than it gives, so it is a real choice.
+- **Bringing someone back sooner costs health** (the user wanted health or XP; health is our pick, the numbers are to be tested). In a corridor, a teammate gives the other a quarter of a full health bar: exactly what one loses, the other comes back with. It must not cost more than it gives (the user). Only someone who has more than that can do it, so nobody goes down from helping.
 - Lives at the start of a world: 3 for two players, 4 for three, 5 for four. To be tested.
 
 ## Build in this order
