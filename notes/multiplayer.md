@@ -43,7 +43,7 @@ Agreed:
 
 Picked by the user on 29 December from pictures of six: orange, blue, pink and white. Green (like orange to colour-blind players, lost in the jungle) and yellow (like orange from afar, like the gun's range) are out.
 
-- The paint of the suit is `RUST` in `src/render/body/kit.ts`; only its colour changes: orange `#8c4524` (as now, and always when playing alone), blue `#1c4380`, pink `#8a2c5c`, white `#b9b4a6`. The ship and the Captain use `RUST` as well and must keep theirs.
+- The paint of the suit is `RUST` in `src/render/body/kit.ts`; only its colour changes: orange `#8c4524` (as now, and always when playing alone), blue `#1c4380`, pink `#8a2c5c`, white `#b9b4a6`. `src/render/body/index.ts` already has something that swaps that colour for another: start from there.
 - Suggested: everyone picks a colour in the lobby, first come first served.
 - Marks use a brighter version of the same colour and pulse, because white is also the pointer and orange is close to the sword's range. Check white on the snow of the frozen mine.
 
