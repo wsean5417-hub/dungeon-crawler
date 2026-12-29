@@ -39,6 +39,14 @@ Agreed:
 - A line says how they come back: in the next corridor, when a teammate revives them, or at the end of the world.
 - They are skipped in the turn order, and still earn the full XP.
 
+## Suit colours
+
+Picked by the user on 29 December from pictures of six: orange, blue, pink and white. Green (like orange to colour-blind players, lost in the jungle) and yellow (like orange from afar, like the gun's range) are out.
+
+- The paint of the suit is `RUST` in `src/render/body/kit.ts`; only its colour changes: orange `#8c4524` (as now, and always when playing alone), blue `#1c4380`, pink `#8a2c5c`, white `#b9b4a6`. The ship and the Captain use `RUST` as well and must keep theirs.
+- Suggested: everyone picks a colour in the lobby, first come first served.
+- Marks use a brighter version of the same colour and pulse, because white is also the pointer and orange is close to the sword's range. Check white on the snow of the frozen mine.
+
 ## Marks
 
 Agreed: everyone can mark things for the team, alive, down or dead, for the whole run. Details are our suggestion:
