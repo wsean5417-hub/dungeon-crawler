@@ -114,6 +114,11 @@ export class Mate {
       this.palm.visible = false;
       this.helps = 0;
       this.unfold(kit);
+      // What was at the rack was the other one, and this one comes with a holder on the body.
+      for (const s of SIDES) if (kindsOf(kit)[s] !== kindsOf(this.kit)[s] && this.racked[s]) {
+        this.racked[s] = false;
+        this.gear.put(s, 'slung', null, this.here);
+      }
       // Its joints may be elsewhere.
       this.from = this.shown = this.plain = null;
       this.blend = 1;
@@ -131,6 +136,7 @@ export class Mate {
     // Off with one foot, and small steps at first.
     // Off gently.
     if (!this.path.length) this.going = 0;
+    this.leaving ||= !this.path.length;
     // Nobody goes to bed with all that on, or anywhere else without it.
     this.stop = this.errand === 'waiting' && this.place === 'bunk' ? 'strip' : this.bare ? 'dress' : null;
     this.head(this.stop ? 'rack' : this.place);
@@ -151,9 +157,11 @@ export class Mate {
   private head(place: PlaceId): void {
     this.path = curved(this, this.yaw, wayTo(this, place), placeOf(place).yaw);
   }
+  /** They have been told to go, but put away first what they have in their hands, and only then turn round. */
+  private leaving = false;
   /** Something of theirs is at the rack. */
   private get bare(): boolean {
-    return this.gear.belt === 'off' || SIDES.some((s) => this.racked[s]);
+    return this.gear.unbelted || SIDES.some((s) => this.racked[s]);
   }
   private readonly racked = { R: false, L: false };
   /** In through the airlock, which starts there, and on to wherever they like. */
@@ -170,11 +178,13 @@ export class Mate {
     this.steps = null;
     this.place = 'door';
     this.path = [];
+    this.leaving = false;
     const there = this.send(errand === 'gone' ? 'waiting' : errand, new Set(), false);
     // Straight in first, whatever is next to the door or above it.
     this.path = [{ x: 3.1, z }, ...curved({ x: 3.1, z }, Math.PI, wayTo({ x: 3.1, z }, this.place), placeOf(this.place).yaw)];
     this.speed = 1.5;
     this.going = 0;
+    this.leaving = false;
     return there;
   }
   /** In the airlock, which is under the cockpit. */
@@ -190,6 +200,7 @@ export class Mate {
     const { x, z, yaw } = placeOf(this.place);
     Object.assign(this, { x, z, yaw: yaw ?? this.yaw });
     this.path = [];
+    this.leaving = false;
     this.below = false;
     this.high = floorAt(x, z);
     this.chair = null;
@@ -272,7 +283,8 @@ export class Mate {
     const left = lengthOf(this, this.path) / this.speed;
     const soon = !past(this.x, this.z) ? 0.5 : wants?.[0] && wants[1] && this.roomy ? 2.2 : 1.3;
     const near = !this.stop && (left < soon || (left < 2.2 && gear.takes));
-    let busy = false;
+    let [busy, away] = [false, false];
+    const spins = this.spins;
     for (const [i, s] of SIDES.entries()) {
       if (this.racked[s]) continue;
       const uses = (this.ahead?.act ?? this.act)?.uses?.[i];
@@ -283,13 +295,19 @@ export class Mate {
       // Nobody puts away what they need again in a moment, or swings it at a wall behind them.
       if (where === 'slung' && this.path.length && gear.where[s] === 'held' && (wants?.[i] || (this.stop === 'strip' && gear.whole[s]) || (isLong(gear.kinds[s]) && !this.roomy))) where = 'held';
       if (where === 'aside') this.place0 = this.place;
+      // Nothing is taken or put away while they turn round.
+      if (spins && where !== 'aside' && !gear.goes(s) && gear.where[s] !== 'aside') where = gear.where[s] as 'slung' | 'held';
       if (where === 'held' && gear.where[s] === 'slung' && !this.handy(s)) where = 'slung';
       // Whatever is put down goes with its holder, or that would be in the cushions.
-      const done = gear.goal(s, where, this.here, where === 'aside' ? this.spot(s) : null, !!wants?.[i] && this.errand === 'waiting');
+      // It takes its holder along where both are put down, and else only until there is room to put it back.
+      const whole = (!!wants?.[i] && this.errand === 'waiting') || this.stop === 'strip' || (isLong(gear.kinds[s]) && !!this.path.length && (!!this.chair || spins || !this.roomy));
+      const done = gear.goal(s, where, this.here, where === 'aside' ? this.spot(s) : null, whole);
+      if (!done && where === 'slung') away = true;
       // Nobody gets up or sits down before the hands are free for it.
       // Once it is nearly where they carry it, the legs begin, and so does the hand while they still settle.
       if (!done && (this.chair || wants?.[i]) && !(this.walking && !this.chair) && !(where === 'held' && gear.ready(s)) && !(this.sat < 1 && where === 'aside')) busy = true;
     }
+    if (!away && !this.chair) this.leaving = false;
     return busy;
   }
   /** A dagger comes off the thigh as that leg goes back: while it swings forward, the wrist would have to fold up for it. */
@@ -302,10 +320,16 @@ export class Mate {
     const [{ x, z, yaw }, foot] = [steps.plan.place(at), steps.plan.feet(at)[1]!];
     return (foot.x - x) * Math.cos(yaw) - (foot.z - z) * Math.sin(yaw) < LEG_BACK;
   }
+  /** Whether they are turning on the spot, on the way somewhere. */
+  private get spins(): boolean {
+    const { steps } = this;
+    return !!this.path.length && steps?.way === this.path && steps.at > steps.plan.turn(steps.at) + 1e-6;
+  }
   /** Whether there is nothing behind them to swing anything at, here or where they get to meanwhile. */
   private get roomy(): boolean {
     let [x, z, yaw, left] = [this.x, this.z, this.yaw, this.speed * 1.3 / this.gear.pace];
     if (!behind(x, z, yaw)) return false;
+    if (this.leaving) return true;
     for (const p of this.path) {
       const d = Math.hypot(p.x - x, p.z - z);
       if (d < 1e-3) continue;
@@ -437,7 +461,7 @@ export class Mate {
       // First on their feet, then off.
       if (this.chair && !this.low && !busy) this.sat = Math.max(0, this.sat - dt * (this.speed > 1.8 ? 2.4 : 1.5));
       if (!this.sat) this.chair = null;
-      if (!this.chair) this.walk(dt, others);
+      if (!this.chair && !this.leaving) this.walk(dt, others);
     } else {
       const { yaw } = placeOf(this.place);
       if (yaw !== null) this.turn(yaw, dt * 6);
@@ -477,24 +501,31 @@ export class Mate {
     // Never more steps in a second than legs can do, up to speed in a moment, and slower on the last bit.
     const slope = plan.slope(steps.at);
     const round = plan.place(steps.at).turns;
-    const most = round || Math.abs(slope) > 0.2 ? plan.step(steps.at) * (quick ? 4 : 2.5) : Infinity;
-    const want = Math.min(this.speed, most) * Math.min(1, (round ? 0.75 : 0.5) + left * 1.3);
+    const most = round ? plan.step(steps.at) * (quick ? 5 : 4) : Math.abs(slope) > 0.2 ? plan.step(steps.at) * (quick ? 4 : 2.5) : Infinity;
+    let want = Math.min(this.speed, most) * (round ? 1 : Math.min(1, 0.5 + left * 1.3));
+    // Both hands are done before they turn on the spot.
+    const turn = plan.turn(steps.at);
+    const waits = turn >= steps.at && !this.gear.still;
+    if (waits) want = Math.min(want, (turn - steps.at) * 4);
     this.going += (want - this.going) * (1 - Math.exp(-dt * (want < this.going ? 14 : 7)));
     const go = this.going * dt;
     this.steep += (slope - this.steep) * (1 - Math.exp(-dt * 7));
     if (this.errand === 'waiting' && !this.still && !this.next) {
-      if (!this.ahead && left < this.speed * 0.8 && !placeOf(this.place).seat && this.place !== 'weapons' && !this.stop && this.gear.still) {
+      if (!this.ahead && left < this.speed * 0.8 && !placeOf(this.place).seat && this.place !== 'weapons' && !this.stop && this.gear.still && turn === Infinity && Math.abs(Math.sin((plan.facing - this.yaw) / 2)) < 1e-4) {
         const act = this.idea();
         this.ahead = { act, since: begins(act) };
       } else if (this.ahead && !this.ahead.act.uses) this.ahead.since += dt;
     }
-    steps.at = Math.min(plan.long, steps.at + go);
+    steps.at = Math.min(waits ? turn : plan.long, steps.at + go);
     const { x, z, yaw, past, turns } = plan.place(steps.at);
-    Object.assign(this, { x, z });
-    this.path.splice(0, past - steps.past);
-    steps.past = past;
+    this.x = x;
+    this.z = z;
     this.turn(yaw, turns ? dt * 14 : dt * 7);
     this.high = plan.high(steps.at);
+    // They are not there before they face the right way, so nothing else begins until then.
+    if (steps.at === plan.long && Math.abs(Math.sin((yaw - this.yaw) / 2)) > 1e-4) return;
+    this.path.splice(0, past - steps.past);
+    steps.past = past;
     if (!this.path.length) {
       this.steps = null;
       if (!this.stop) this.settle();

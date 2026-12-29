@@ -76,6 +76,8 @@ export class Gear {
       if (kinds[s] === this.kinds[s]) continue;
       this.items[s].geometry = realWeapon(kinds[s]);
       this.holders[s].geometry = holderOf(kinds[s]);
+      // That one has not been off with its holder.
+      this.whole[s] = false;
     }
     this.kinds = kinds;
   }
@@ -116,6 +118,10 @@ export class Gear {
   get still(): boolean {
     return !this.moves.R && !this.moves.L && !this.beltMove;
   }
+  /** The belt is off, or will be in a moment. */
+  get unbelted(): boolean {
+    return this.belt === 'off' || this.beltMove?.to === 'off';
+  }
   /** Whether it is on its way to its holder, and the hand not there yet. */
   stows(s: Side): boolean {
     const m = this.moves[s];
@@ -126,19 +132,22 @@ export class Gear {
     const m = this.moves[s];
     return this.where[s] === 'held' ? !m : !!m && !m.off && m.to === 'held' && m.since > m.track.long * 0.72;
   }
-  /** Sees to it that this weapon gets there, one step after the other. True once it is there. */
+  /** Sees to it that this weapon gets there, one step after the other. True once it is there. `whole` is for a holder that may come along into the hand. */
   goal(s: Side, where: Where, body: Matrix4, spot: Spot | null = null, whole = where === 'aside' && !!spot?.whole): boolean {
     const m = this.moves[s];
     if (m) {
       // Not in the hand yet, so it need not be.
       m.off = where === 'slung' && m.what === 'out' && m.since < m.track.grips * 0.9 && !this.whole[s];
+      // Nothing has moved yet, so the holder can stay where it is.
+      if (m.what === 'out' && m.since < m.track.grips * 0.9 && !whole && where === 'held') this.whole[s] = false;
       if (!m.off && m.to === where) return false;
       // Straight on to the next thing.
       if (!(where === 'aside' && m.what === 'out' && m.since > m.track.long * 0.8)) return false;
       this.where[s] = m.to;
       this.moves[s] = null;
     }
-    if (this.where[s] === where) return true;
+    // A weapon that was lifted together with its holder goes on to the body first, and is drawn out of it there.
+    if (this.where[s] === where && !(where === 'held' && this.whole[s] && !whole)) return true;
     const other = this.moves[s === 'R' ? 'L' : 'R'];
     if (this.beltMove || (other && other.since < other.track.long * 0.42)) return false;
     const kind = this.kinds[s];

@@ -25,6 +25,8 @@ const [HEEL, LANDS] = [0.42, 0.28];
 const SIDE = [1, -1] as const;
 /** How much of the way one step takes that only turns them. */
 const TURN = 0.3;
+/** And how much it takes to put down a foot before that. */
+const DOWN = 0.15;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export class Stride {
@@ -37,7 +39,7 @@ export class Stride {
   /** How far apart the feet come down on the flat. */
   readonly pace: number;
   /** The corners of the way: from when they are there until when they go on, and which way they face before and after. */
-  private readonly nodes: { x: number; z: number; from: number; to: number; yaw: number; by: number; steps: number; nth: number }[] = [];
+  private readonly nodes: { x: number; z: number; from: number; to: number; yaw: number; by: number; steps: number; nth: number; rest: number }[] = [];
 
   /** `way` starts where they are, and `end` is how they are going to stand there. `feet` are where the feet are if they are not side by side, the one in the air first. */
   constructor(way: Spot[], yaw: number, end: number | null, floor: (x: number, z: number) => number, high: number, quick: boolean, feet?: { print: Spot & { y: number }; side: 0 | 1 }[]) {
@@ -51,8 +53,10 @@ export class Stride {
       const to = next ? Math.atan2(p.z - next.z, next.x - p.x) : end ?? facing;
       const by = Math.atan2(Math.sin(to - facing), Math.cos(to - facing));
       // Whoever has to turn round does it on their feet, a bit at a time. Round a corner they lean into it, unless it is a sharp one.
-      const steps = Math.abs(by) > (was && next ? 1.15 : 0.7) && !stairsAt(p.x, p.z) ? Math.ceil(Math.abs(by) / 0.95) : 0;
-      nodes.push({ x: p.x, z: p.z, from: far, to: far + steps * TURN, yaw: facing, by, steps, nth: p.nth });
+      const steps = Math.abs(by) > (!next ? 0.2 : was ? 1.15 : 0.7) && !stairsAt(p.x, p.z) ? Math.ceil(Math.abs(by) / 0.95) : 0;
+      // Whoever is told in the middle of a step puts that foot down first.
+      if (feet && !was && steps) far = DOWN;
+      nodes.push({ x: p.x, z: p.z, from: far, to: far + steps * TURN, yaw: facing, by, steps, nth: p.nth, rest: far });
       far += steps * TURN;
       facing = to;
     });
@@ -107,6 +111,7 @@ export class Stride {
     // One foot comes down when the body is about halfway between the two.
     const { prints, lands } = this;
     prints.forEach((p, i) => lands.push(i < 2 ? 0 : Math.max(lands[i - 1]! + 0.02, i === prints.length - 1 ? long : mix(prints[i - 1]!.s, p.s, quick ? 0.55 : 0.5))));
+    for (const n of nodes) if (n.steps) prints.forEach((p, i) => { if (p.s <= n.from + 1e-6) n.rest = lands[i]!; });
     const [at, hips] = [[0], [high + HIP]];
     const key = (s: number, y: number) => { if (s > at.at(-1)! + 0.03) { at.push(s); hips.push(y); } };
     for (let i = 1; i < prints.length - 1; i++) {
@@ -165,6 +170,16 @@ export class Stride {
     if (s < a.to || !b) return { x: a.x, z: a.z, yaw: a.yaw + a.by * (a.steps ? Math.max(0, Math.min(1, (s - a.from) / (a.to - a.from))) : 1), past: b || s >= a.to - 1e-9 ? a.nth : (nodes[i - 1]?.nth ?? 0), turns: a.steps > 0 };
     const k = (s - a.to) / (b.from - a.to);
     return { x: mix(a.x, b.x, k), z: mix(a.z, b.z, k), yaw: b.yaw, past: a.nth, turns: false };
+  }
+
+  /** Where both feet are down before the next turn on the spot, or the one they are in: Infinity if there is none any more. */
+  turn(s: number): number {
+    for (const n of this.nodes) if (n.steps && s < n.to - 1e-9) return n.rest;
+    return Infinity;
+  }
+  /** Which way they face at the end of it. */
+  get facing(): number {
+    return this.place(this.long).yaw;
   }
 
   /** Which foot is in the air there: the number of its next print. */
