@@ -101,3 +101,7 @@ Never leaving the door tile was tried earlier and came out about the same.
 - **Only a sword is hard, only a gun mostly works.** In an early test, a handgun alone beat the Foreman every time, as shooting his barrels is the trick. A blade alone won 13 to 19%.
 - **Boss fights with teams are easier than alone.**
 - **Red tiles alone rarely hit a careful player.** They mostly cost you a step, and what comes with them does the damage.
+
+## Decided about bosses
+
+- **The Twins stay as hard as they are** (the user, 29 December), although simulated players beat them only 29% of the time in world 1 and 7 to 9% after that.
