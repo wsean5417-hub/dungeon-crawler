@@ -427,20 +427,60 @@
   #overlay :is(#shop, #stats, #ab-side) header { padding-inline: 10px !important; }
   #overlay .tabs { padding-inline: 10px; }
 }
-/* 1: nothing but the words */
-[data-hud='1'] #overlay .good { background: none; margin-top: 10px; padding: 4px 0 4px 0; }
-[data-hud='1'] #overlay .goods > section .good + .good { margin-top: 14px; }
-/* 2: along the curve of the helmet. The gauge beside it is what you have to spend. */
-[data-hud='2'] #overlay .good { background: none; padding: 4px 0; margin-top: 10px; }
-[data-hud='2'] .arc { position: absolute; z-index: 3; pointer-events: none; overflow: visible; }
-[data-hud='2'] .arc path { fill: none; stroke: rgb(214 240 238 / 0.24); stroke-width: 15; }
-[data-hud='2'] .arc path.on { stroke: var(--teal); }
-/* 3: strips, as the buttons in a fight */
-[data-hud='3'] #overlay .good { border-radius: 3px 3px 0 0; background: linear-gradient(90deg, rgb(20 74 74 / 0.85), rgb(9 45 47 / 0.55)); box-shadow: inset 5px 0 var(--mark, rgb(127 240 216 / 0.35)); padding-left: 18px; margin-top: 7px; }
-[data-hud='3'] #overlay .good:has([aria-pressed='true']) { --mark: var(--teal); background: rgb(20 88 84 / 0.9); }
-[data-hud='3'] #overlay .good:has(button:not(:disabled):not([aria-pressed])) { --mark: #ffd166; }
 #overlay.aboard .goods { -webkit-mask: linear-gradient(#000 calc(100% - 36px), #0000); mask: linear-gradient(#000 calc(100% - 36px), #0000); padding-bottom: 36px; }
 #overlay #ab-side header { background: none !important; }
 @media (orientation: portrait) {
   #aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before { background: linear-gradient(0deg, rgb(2 18 20 / 0.96) 58%, rgb(2 18 20 / 0.86) 68%, rgb(2 18 20 / 0) 79%) !important; }
 }
+/* ---- word for word as the choices of the main menu ---- */
+#overlay, #testing { --teal: #9df3ff; --pale: #eafcff; --ink: #bfe9ef; --dim: #a5d6de; --cell: transparent; --plate: transparent; }
+#overlay.aboard :is(#shop, #stats), #ab-side { color: #cdeef2; text-shadow: 0 0 12px #43c8dc88, 0 1px 3px #000c !important; }
+#aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before { background: linear-gradient(270deg, #02090cf2 34%, #02090cd4 46%, #02090c00 62%), linear-gradient(0deg, #02090ce6, #02090c00 26%) !important; }
+#overlay :is(#shop, #stats, #ab-side) h1 { color: #eafcff !important; font-size: clamp(24px, 2.3vw, 34px) !important; letter-spacing: 0.05em; text-shadow: 0 0 20px #43c8dc99, 0 2px 6px #000c; }
+#overlay #shop .xp { font-size: clamp(17px, 1.4vw, 21px) !important; letter-spacing: 0.05em; }
+#overlay :is(#shop, #stats, #ab-side) button, #overlay .tabs button, #overlay .rack button, #overlay .rack button[aria-pressed='true'], #overlay header button.primary, #overlay header button:not(.primary), #overlay .good button:not(:disabled):not([aria-pressed]), #overlay .good button[aria-pressed='true'], #overlay .good button {
+  position: relative; background: none !important; box-shadow: none !important; border: 0; color: #bfe9ef; font-weight: 600; letter-spacing: 0.05em; font-size: 18px; text-shadow: inherit; outline: 0;
+}
+#overlay :is(#shop, #stats, #ab-side) button::after { content: ''; position: absolute; left: 0; right: 0; bottom: 5px; height: 2px; background: currentColor; box-shadow: 0 0 10px currentColor; transform: scaleX(0); transition: transform 0.18s; }
+#overlay :is(.tabs, .rack) button[aria-pressed='true'], #overlay :is(#shop, #ab-side) button:is(:hover, :focus-visible) { color: #fff; }
+#overlay :is(.tabs, .rack) button[aria-pressed='true']::after, #overlay :is(#shop, #ab-side) button:is(:hover, :focus-visible):not(:disabled)::after { transform: none; }
+#overlay .tabs button { font-size: clamp(18px, 1.6vw, 23px) !important; }
+#overlay .rack { display: flex; flex-wrap: wrap; gap: 0 22px; }
+#overlay .rack button { flex: none; padding: 0; font-size: 16px; }
+#overlay header button.primary { color: #ffa26f !important; font-size: clamp(18px, 1.6vw, 23px) !important; }
+#overlay header button:disabled { color: #6f9aa1 !important; }
+#overlay .good { background: none; margin-top: 8px; padding: 5px 0; grid-template-columns: minmax(0, 1fr) 118px; }
+#overlay .goods > section .good + .good { margin-top: 12px; }
+#overlay .good b { color: #eafcff; font-size: 18px; letter-spacing: 0.03em; }
+#overlay .good p { color: #cdeef2; }
+#overlay .good button { justify-self: end; padding: 0; min-width: 0; width: auto; text-align: right; }
+#overlay .good button small { color: #ffd166; font-size: 0.78em; margin-left: 4px; }
+#overlay .good button[aria-pressed='true'] { color: #8fb9bf !important; font-size: 16px; }
+#overlay .good button[aria-pressed='true']::after { transform: scaleX(0) !important; }
+#overlay :is(.goods, #stats, #report) h2 { color: #7fc4ce; font-size: 15px; letter-spacing: 0.05em; }
+#overlay .good .pips { gap: 4px; }
+#overlay .good .pips i { width: 20px; height: 3px; background: #9df3ff40; vertical-align: middle; }
+#overlay .good .pips i.on { background: #9df3ff; box-shadow: 0 0 10px #9df3ff; }
+#overlay .goods .note { color: #cdeef2; }
+#overlay details { background: none; padding: 0 0; }
+#overlay summary, #overlay #ab-more summary { color: #bfe9ef; font-size: 20px; letter-spacing: 0.05em; min-height: 52px; }
+#overlay summary::after { border-width: 6px; border-top: 8px solid #7fc4ce; }
+#overlay #ab-side p { color: #cdeef2; }
+#overlay .line :is(output, input) { background: none; border-bottom: 2px solid #9df3ff66; padding-inline: 0; color: #eafcff; }
+#overlay .crew li { padding: 0; min-height: 44px; color: #8fb9bf; font-size: 18px; letter-spacing: 0.05em; }
+#overlay .crew .here { background: none; color: #eafcff; }
+#overlay .crew .here::before { background: #9df3ff; box-shadow: 0 0 10px #9df3ff; }
+#overlay .crew li::before { background: #9df3ff33; width: 10px; height: 10px; }
+#overlay #ab-side header { margin-inline: -18px; }
+@media (orientation: portrait) {
+  #aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before { background: linear-gradient(0deg, #02090cf5 58%, #02090cdb 68%, #02090c00 79%) !important; }
+  #overlay .good { grid-template-columns: minmax(0, 1fr) 96px; }
+  #overlay .rack { gap: 0 18px; padding-inline: 10px; }
+}
+#overlay :is(.tabs, .rack) button[aria-pressed='true']::after { transform: none !important; }
+#overlay :is(.tabs, .rack) button[aria-pressed='true'] { color: #fff !important; }
+#overlay :is(#shop, #ab-side) header button { padding: 0 !important; }
+#overlay #shop header { gap: 22px; }
+#overlay :is(#shop, #ab-side) header { padding-inline: 18px 21px !important; }
+#overlay ::placeholder { color: #8fb9bf; opacity: 1; }
+@media (orientation: portrait) { #overlay #shop header { gap: 14px; } #overlay :is(#shop, #ab-side) header { padding-inline: 10px 14px !important; } #overlay #ab-side header { margin-inline: -10px; } }
