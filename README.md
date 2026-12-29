@@ -112,7 +112,7 @@ npm run dev
 3. XP, shop and saving
 4. Multiplayer with room codes and scaling
 5. Space theme art, sound and polish
-6. Classes and a second theme
+6. The four bigger weapons (`notes/weapons.md`). Classes are dropped: weapons make players different enough. The second theme became eight worlds
 
 ## Notes for stage 4 (server)
 
