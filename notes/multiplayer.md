@@ -39,6 +39,37 @@ Agreed:
 - A line says how they come back: in the next corridor, when a teammate revives them, or at the end of the world.
 - They are skipped in the turn order, and still earn the full XP.
 
+## Puzzle rooms
+
+Agreed: one random player solves it. The others watch, and can mark things.
+
+- Suggested: nobody is picked again until everyone has had one, only players who are alive are picked, and the others stand by the entrance, where they cannot be in the way.
+- Suggested: what a reset costs comes off the solver's health. If they go down or drop out, another player takes over where they were.
+
+## Choosing the next door
+
+Agreed: the door with the most players going through it wins. If it is equal, chance decides. Whoever is at the wrong one runs over to the right one, and only then does the game move on to the next room.
+
+- Suggested: each door shows how many have chosen it, and a choice can be changed until everyone alive has made one. The camera stays on the room until then.
+- Suggested: the door that lost shuts and its light goes out. Those behind it come back out and run across the room, quickly, and the camera follows once everyone is in the same corridor. If it was equal, the lights of the doors take turns, slower and slower, until one stays on.
+- Suggested: once more than half have chosen the same door, the others have about 15 seconds, so that nobody holds up the team.
+
+## On the ship
+
+Agreed:
+
+- The upgrade bench and the armoury each take one player at a time, but one can be at the bench while another is in the armoury. Everyone sees them at work: the arms move, the weapons are handed over.
+- No going straight from one to the other while someone is in there.
+- Bar, friends and settings are for any number of players at once.
+
+Suggested: a taken place shows who is in it, by their colour. Whoever chooses it waits next to it and goes in when it is free. The run starts when everyone is ready.
+
+## Joining
+
+Agreed: new players can only join on the ship, before a run or after a world is completed. Whoever was disconnected can come back at any time.
+
+- To settle when building: someone who joins after a world has fewer upgrades than the others.
+
 ## Suit colours
 
 Picked by the user on 29 December from pictures of six: orange, blue, pink and white. Green (like orange to colour-blind players, lost in the jungle) and yellow (like orange from afar, like the gun's range) are out.
