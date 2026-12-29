@@ -22,9 +22,9 @@ So the look of the approved pictures is fixed, and the savings are made where no
 
 ## Check before any of it is released: every animation, and every sound against it
 
-Asked for by the owner. One helper does only this, once the new models are in, and it is not done until all of it has been looked at.
+Asked for by the owner. One helper does only this, once the new models are in, and another one checks it all again. **How that works is in [checker.md](checker.md), and it is much more than the tests there are now.** This is what it looks for.
 
-**First it gets a proper briefing:** this file, `notes/wording.md`, how pictures and measurements are taken (stepped clock, close-ups, `tests/clear`, `draws`, `holsters`, `handover`, `stools`), and the list of what has gone wrong before: weapons through heads, hands and forearms, fists that never open, holders through seats, stretched legs, slow or needless spins, jolts when a model is swapped, bent wrists.
+**After it has proved itself without help** (part 1 of `checker.md`) **it gets a proper briefing:** this file, `notes/wording.md`, how pictures and measurements are taken (stepped clock, close-ups, `tests/clear`, `draws`, `holsters`, `handover`, `stools`), and the list of what has gone wrong before: weapons through heads, hands and forearms, fists that never open, holders through seats, stretched legs, slow or needless spins, jolts when a model is swapped, bent wrists.
 
 **1. Clipping and loose parts.** Every animation of every model, close by and from several sides, frame by frame and measured as well as looked at:
 - nothing goes through the body it belongs to, what it holds, the floor or what stands next to it;
