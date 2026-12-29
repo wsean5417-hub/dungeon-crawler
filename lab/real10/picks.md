@@ -1,0 +1,150 @@
+# The owner's animation picks, for quality 10
+
+Picked in the testing area with the models as they were then. Parked with the rest of quality 10: nothing here is changed in the game before that. Then every one of them is checked again, with the new models.
+
+- "New" stays as it moves now, apart from its note.
+- Where there is no "New", the note says what is asked for.
+- The notes are in the owner's own words. Do every one of them, and show the result next to how it was.
+
+## The same thing in more than one place
+
+- **Everybody who falls the way a big one does** has to end up on the floor: look up all who use that death.
+- **Asleep and awake** is one idea for the walking armour and the statue: head down while asleep, head (and sword) up on waking, and the same backwards. The statue sleeps in any turn it does not move, and its eyes light up as it wakes.
+- **Losing their temper** looks like one family for all bosses, Mother Root too.
+- **A shield that is not in use** goes on the back, or down by the side: the knight and the Warden. In use, it is held up in front.
+- **Coming and going of a vine**: withering is the same as going back, with the end uncurled so that it fits through the hole.
+- **What a vine does, it does itself**: no roots popping up for a slam or a lash.
+- **Being stunned** looks the same whatever caused it: the beetle as after a shove.
+- **Hands, wrists and elbows**: shaking the floor, charging, throwing the shield, the hammer, shouldering off, the statue's hit, stunned people (left wrist).
+- **Things that are not attached**: the snapper's tongue, the bouncer's feet, the open heart. **Things that stick through**: the closed heart, the axe handle in the boat.
+- **Still without a real animation of their own**: the Commander reloads, the Headliner loses his protection, a speaker falls apart (something else than now), the statue goes through a crate (steps on it and smashes it).
+
+## All picks (127, of which 43 with a note)
+
+- Rifle shot: New
+- Shot from the hip: New
+- The trooper with the short gun shoots: New
+- Carrying the gun: New
+- Sword: New
+- Dagger: New
+- Battle axe: New
+- Shove: New
+- Grenade throw: New
+- Handgun: New
+- Shotgun: New
+- Aimed shot: New
+- Crawler bites: New
+- Brute smashes: New
+- Brute charges: New
+- Spitter spits: New
+- Crab pinches: New
+- Boarder shoots: New
+- Boarder stabs: New
+- Duellist shoots: New
+- Duellist cuts: New
+- Cannoneer fires: New
+- A big one knocks you back: New
+- Digger comes up: New
+- Digger claws at you: New
+- Miner throws the pickaxe: New
+- Blaster throws dynamite: New
+- Yeti leaps: New
+- Ghost grabs you: New
+- Knight with a sword: New
+- Knight with a lance: New
+- Walking armour swings: New
+- Beetle rolls: New
+- Wasp stings: New
+- Snapper bites: New
+- Snapper pulls you in: New (note: tongue is hovering in the mouth)
+- Cinder blows itself up: New (note: should retract its legs inside itself)
+- Stoker sprays fire: New
+- Hammerer pounds the floor: New (note: should stay facing straight on)
+- Thug swings the bat: New
+- Thug throws a bottle: New
+- Drone shoots: New
+- Bouncer throws you: New (note: feet disconnect from ankles)
+- Mummy claws at you: New
+- Mummy pulls you in: New (note: have the left hadn hold the bandages too and help pull)
+- Scarabs bite: New (note: looks odd being 1 plate of bugs, just have them surround the feet then go back)
+- Statue hits you: New (note: wierd elbow bend)
+- Statue goes through a crate: none of these (note: should step on it to smash it)
+- She spits: New
+- She dives: New
+- She lays eggs: All round her
+- She dies: New
+- He shoots: New
+- He cuts at you: New
+- He calls the guns: New
+- He charges: New
+- He gives an order: New
+- He goes down: New
+- It hits a line: New
+- It shakes the floor: New (note: right hand phases through and left hand looks stupid, should hold it infront of himself and then slam it)
+- It charges: New (note: hands phasing through)
+- It throws the shield: New (note: wierd left arm bend and shield is ontop of the hand)
+- One of them jumps on you: New
+- One throws the other: New
+- He brings the hammer down: New (note: wieird turn half way through the animation and hand is backwards)
+- He throws a keg: New
+- He shoulders you off: New (note: very off hand and arm movements)
+- The floor lights up: New
+- He slaps you away: New
+- He throws a record: New
+- He goes down: New
+- A speaker stack is damaged: New
+- A speaker stack breaks: New
+- Vines come up: New (note: the roots on the bottom of her model should look like they are going under and coming back up)
+- She lashes round herself: New (note: too long of a pause between leaning back and hitting)
+- She spits a seed: New
+- Her heart opens: New (note: shouldnt be floating)
+- Her heart closes: New (note: heart sticks throught the bars slightly)
+- She loses her temper: New (note: shoudl match the other bosses temper losses)
+- She or a vine is hurt: New
+- She or a vine is stunned: New
+- She dies: New
+- A vine comes up: New
+- A vine slams down: New (note: should do this itself not the roots)
+- A vine lashes round itself: New (note: shouldnt have the roots popping up, should just uncurl and spin)
+- A vine is cut: New (note: should actually come apart)
+- A vine goes back: New (note: shoudl uncurl the end so it fits through the hole)
+- He throws the anchor: New
+- His ship fires: New
+- He swings the axe: New
+- The axe goes all the way round: New (note: axe handle slightly pokes into his boat body)
+- You are hurt: New
+- You block it: New
+- A person is hurt: New
+- A big one is hurt: New
+- A crawling one is hurt: New
+- A person is stunned: New (note: left wrist)
+- A crawling one is stunned: New
+- You go down: New
+- A person dies: New
+- A big one dies: New (note: doesnt actually hit the floor - check all that use this death animation)
+- A knight falls apart: New
+- A crawling one dies: New
+- A flying one dies: New (note: does a wierd bounce, and stinger twitches for no reason)
+- A ghost is gone: New
+- The plant dies: New
+- Energy sword: New
+- Machine gun: New
+- Laser rifle: New
+- Acid gun: New
+- ghost: Hides, and comes out (note: should swoop down into the coffin)
+- knight: Shield knocked aside (note: should actuvely hold the shield up infront of him when in shield up mode and place it on his back when not)
+- armour: Wakes up (note: should have his head down when asleep and raise his head and sword whe nwoken)
+- armour: Dozes off (note: should do the opposite of the wake up)
+- beetle: Is stunned (note: should be the same as is stunned from a shove)
+- thug: Gets angry (note: head/face should go red and steam come out of ears)
+- thug: Calms down (note: let out a deep breath and no longer be red faced with steam)
+- drone: Walks (note: should be smooth not bouncing)
+- scarabs: Walks (note: be a bit more chaotic in movement rahter than 1 big group)
+- scarabs: Is shoved (note: should move like they walk back)
+- statue: Its eyes light up (note: shoudl sleep like the armour when it doesnt move that turn then wake up like the armour and light up eyes when it wakes up)
+- commander: Reloads (note: needs something)
+- warden: Walks (note: dont liek the side shuffle, should be turning but I know we had issues with that before)
+- warden: Shield knocked aside (note: should put it on his back or hold it down by his side)
+- headliner: Loses his protection (note: needs something)
+- speaker: Falls apart (note: no, needs seomthign else)
+- vine: Withers (note: should be the  same as the vine goes back)

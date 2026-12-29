@@ -35,6 +35,8 @@ Asked for by the owner. One helper does only this, once the new models are in, a
 
 **Hands the right way round**, for everybody, at rest and in every animation: thumbs forwards or inwards when an arm hangs down, palms towards the body, and the thumb towards the head of whatever is held unless it is meant to be the other way. Seen backwards by the owner, and to be fixed with the rest: both hands of the stone figure with the striped cloth and the blue wristbands, and the hand that holds the hammer of the big bearded man in the apron. A left hand used on the right arm, or the other way round, looks just like this, so check that first.
 
+**The owner's picks and notes** for each of them are in [picks.md](picks.md). They are part of this check: every note is done, and every pick is looked at again with the new models.
+
 **2. Sounds.** Every sound that was picked is at the moment of the movement it belongs to, and as often as that happens. The Hive Queen who shoots three eggs is heard three times, once as each egg leaves her, not once for all three. The same goes for bursts, combos, footsteps, reloads, landings and things that break. Where possible the sound starts from the same event as the movement, so that it stays right when an animation is changed or sped up, and a test compares both times.
 
 It keeps a list of all animations with who looked at what, what was wrong and what was done about it.
