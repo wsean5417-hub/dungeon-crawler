@@ -44,7 +44,8 @@ Agreed:
 Agreed: one random player solves it. The others watch, and can mark things.
 
 - Suggested: nobody is picked again until everyone has had one, only players who are alive are picked, and the others stand by the entrance, where they cannot be in the way.
-- Suggested: what a reset costs comes off the solver's health. If they go down or drop out, another player takes over where they were.
+- Agreed: what a reset costs comes off the solver's health only.
+- Suggested: if they go down or drop out, another player takes over where they were.
 
 ## Choosing the next door
 
