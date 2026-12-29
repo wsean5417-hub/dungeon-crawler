@@ -1,0 +1,446 @@
+/* Everything there is to read or press outside a fight, in the light of the helmet: solid mint, large bare numbers and dark see-through strips, as in visor.css. No frames. */
+#overlay,
+#testing {
+  --teal: #7ff0d8;
+  --pale: #e2fdf7;
+  --deep: #02100f;
+  --cell: rgb(9 45 47 / 0.78);
+  --steel: rgb(2 18 20 / 0.9);
+  --plate: var(--cell);
+  --raised: rgb(17 66 66 / 0.9);
+  --well: rgb(2 18 20 / 0.7);
+  --rust: transparent;
+  --ink: var(--pale);
+  --dim: #a9d6cf;
+  --line: rgb(127 240 216 / 0.3);
+  --light: var(--pale);
+  --gold: #ffd166;
+  --warm: var(--teal);
+  scrollbar-width: thin;
+  scrollbar-color: #4fa899 transparent;
+}
+#overlay :is(#shop, #stats, #panel, #ab-side) {
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  text-shadow: none;
+  background: var(--steel);
+  box-shadow: 0 14px 44px #000a;
+}
+#overlay #panel {
+  border-top: 10px solid var(--rust);
+}
+#overlay :is(#shop, #stats, #panel, #ab-side) h1 {
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+#overlay :is(#shop, #stats, #ab-side) h1 {
+  font-size: 25px;
+}
+/* A painted plate across the top, bolted on at both ends. */
+#overlay :is(#shop, #stats, #ab-side) header {
+  border: 0;
+  padding-inline: 26px;
+  background:
+    radial-gradient(circle at 13px 50%, #5e2510 0 3.5px, #0000 4px),
+    radial-gradient(circle at calc(100% - 13px) 50%, #5e2510 0 3.5px, #0000 4px),
+    var(--rust);
+}
+#overlay #ab-side header {
+  position: sticky;
+  margin: 0 -20px 10px;
+}
+#overlay :is(.goods, #stats, #report) h2 {
+  margin: 18px 0 6px;
+  color: var(--ink);
+  font-size: 17px;
+}
+#overlay .goods > :first-child:is(section) h2 {
+  margin-top: 12px;
+}
+#overlay .xp {
+  color: #ffd978;
+}
+
+/* Buttons: a plate that stands out a little, and goes in when pressed. */
+#overlay :where(#shop, #stats, #panel, #ab-side) button {
+  border: 0;
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: inset 0 -3px #0005;
+}
+#overlay :where(#shop, #stats, #panel, #ab-side) button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+#overlay :where(#shop, #stats, #panel, #ab-side) button:active:not(:disabled) {
+  box-shadow: inset 0 3px #0005;
+}
+#overlay :where(#shop, #stats, #panel, #ab-side) button:disabled {
+  background: var(--well);
+  color: #a19f97;
+  opacity: 1;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  #overlay :where(#shop, #stats, #panel, #ab-side) button:hover:not(:disabled) {
+    background: #566068;
+  }
+}
+#overlay :where(#shop, #stats, #panel, #ab-side) button.primary {
+  background: var(--warm);
+  color: #1d0d05;
+  font-weight: 700;
+}
+#overlay :where(#shop, #stats, #panel, #ab-side) button.sure {
+  background: var(--gold);
+  color: #241a02;
+}
+@media (hover: hover) {
+  #overlay :where(#shop, #stats, #panel, #ab-side) button.primary:hover:not(:disabled) {
+    background: #f08a55;
+  }
+}
+/* On the painted plate, the light one is the way out. */
+#overlay header button.primary {
+  background: var(--ink);
+  color: #2b1409;
+}
+#overlay header button:not(.primary) {
+  background: #7c3014;
+}
+#overlay header button:disabled {
+  background: #8f3a1a;
+  color: #e2b9a4;
+}
+@media (hover: hover) {
+  #overlay header button.primary:hover:not(:disabled) {
+    background: #fff;
+  }
+}
+
+/* Which half of the armoury: two flaps, and the open one runs on into what is under it. */
+#overlay .tabs {
+  gap: 5px;
+  padding: 8px 14px 0;
+  background: var(--well);
+}
+#overlay .tabs button {
+  border-radius: 6px 6px 0 0;
+  background: #2b3034;
+  color: var(--dim);
+  font-size: 17px;
+  box-shadow: none;
+}
+#overlay .tabs button[aria-pressed='true'] {
+  background: var(--steel);
+  color: var(--ink);
+}
+/* What can be laid on the bench. */
+.rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 6px;
+  padding: 10px 18px 4px;
+}
+#overlay .rack button {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 14px;
+}
+#overlay .rack button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #1b1e21;
+  font-weight: 700;
+}
+
+/* A plate for each thing. */
+#overlay .good {
+  grid-template-columns: minmax(0, 1fr) 124px;
+  margin-top: 5px;
+  padding: 8px 8px 8px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--plate);
+}
+#overlay .good p {
+  color: #c6c3b8;
+}
+#overlay .good button:not(:disabled):not([aria-pressed]) {
+  background: var(--gold);
+  color: #241a02;
+  font-weight: 700;
+}
+@media (hover: hover) {
+  #overlay .good button:hover:not(:disabled):not([aria-pressed]) {
+    background: #ffd166;
+  }
+}
+#overlay .good button[aria-pressed='true'] {
+  background: #23573f;
+  color: #d9f5e4;
+  box-shadow: none;
+}
+/* Levels are the segments of a health bar. */
+#overlay .good .pips {
+  display: inline-flex;
+  gap: 3px;
+}
+#overlay .good .pips i {
+  width: 16px;
+  height: 8px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--well);
+}
+#overlay .good .pips i.on {
+  background: var(--gold);
+}
+#overlay .goods .note {
+  margin: 14px 0 0;
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: #4a3a17;
+  color: #ffe3a1;
+  font-size: 14px;
+}
+
+/* Settings and friends. */
+#overlay details {
+  margin: 6px 0 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--plate);
+}
+#overlay details:first-child {
+  margin-top: 0;
+}
+#overlay #panel .choices + details {
+  margin-top: 14px;
+}
+#overlay summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+#overlay #ab-more summary,
+#overlay #panel details summary {
+  margin-top: 0;
+  color: var(--ink);
+}
+#overlay summary::-webkit-details-marker {
+  display: none;
+}
+#overlay summary::after {
+  content: '';
+  flex: none;
+  margin-left: 12px;
+  border: 7px solid transparent;
+  border-top: 9px solid var(--dim);
+  border-bottom: 0;
+  transition: transform 0.15s;
+}
+#overlay details[open] > summary::after {
+  transform: rotate(180deg);
+}
+#overlay details > :last-child {
+  margin-bottom: 12px;
+}
+#overlay .line :is(output, input) {
+  border: 0;
+  border-radius: 5px;
+  background: var(--well);
+  color: var(--ink);
+}
+#overlay .crew {
+  display: grid;
+  gap: 5px;
+  margin: 4px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+#overlay .crew li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 5px;
+  background: var(--well);
+  color: #a19f97;
+}
+/* A lamp for each seat. */
+#overlay .crew li::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #3a4046;
+}
+#overlay .crew .here {
+  background: var(--plate);
+  color: var(--ink);
+}
+#overlay .crew .here::before {
+  background: #6fd694;
+}
+#overlay .crew span {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 14px;
+}
+/* Numbers. The large ones stand on plates, and in a list every other line is one. */
+#overlay .tally.large {
+  gap: 5px;
+}
+#overlay .tally.large div {
+  padding: 7px 10px 6px;
+  border-radius: 5px;
+  background: var(--plate);
+}
+#overlay .tally:not(.large) div {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 3px;
+}
+#overlay .tally:not(.large) div:nth-child(odd) {
+  background: var(--plate);
+}
+#overlay #panel.won {
+  border: 0;
+  border-top: 10px solid var(--gold);
+}
+#overlay #panel.won h1 {
+  color: var(--gold);
+}
+@media (max-width: 600px) {
+  #overlay :is(#shop, #stats, #ab-side) h1 {
+    font-size: 21px;
+  }
+  #overlay :is(#shop, #stats, #ab-side) header {
+    padding-inline: 14px;
+    background: var(--rust);
+  }
+  #overlay #shop header {
+    gap: 8px;
+  }
+  #overlay #shop header button {
+    padding: 0 10px;
+  }
+  #overlay #shop .xp {
+    font-size: 17px;
+  }
+  #overlay .goods,
+  #overlay #stats-all {
+    padding-inline: 12px;
+  }
+  #overlay .good {
+    grid-template-columns: minmax(0, 1fr) 104px;
+    gap: 10px;
+    padding: 6px 6px 6px 10px;
+  }
+  .rack {
+    padding: 8px 12px 2px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #overlay :is(#shop, #stats) header {
+    padding: 5px 14px;
+    background: var(--rust);
+  }
+  /* One line, to leave room for what is under it. */
+  .rack {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(max-content, 1fr);
+    overflow-x: auto;
+    padding: 5px 12px 2px;
+  }
+  #overlay .rack button {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  #overlay .tabs {
+    padding-top: 4px;
+  }
+  #overlay .goods {
+    padding-inline: 12px;
+  }
+  #overlay .good {
+    grid-template-columns: minmax(0, 1fr) 104px;
+    padding: 6px 6px 6px 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #overlay summary::after {
+    transition: none;
+  }
+}
+
+/* ---- the helmet ---- */
+#overlay :is(#shop, #stats, #panel, #ab-side) { border-radius: 4px; box-shadow: none; }
+#overlay #panel { border-top: 0; }
+#overlay.aboard :is(#shop, #stats), #ab-side { background: none !important; text-shadow: 0 0 10px rgb(31 195 170 / 0.45), 0 1px 3px #000, 0 0 2px #000 !important; }
+#aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before {
+  background: linear-gradient(270deg, rgb(2 18 20 / 0.95) 34%, rgb(2 18 20 / 0.82) 46%, rgb(2 18 20 / 0) 62%), linear-gradient(0deg, #02090ce6, #02090c00 26%) !important;
+}
+#overlay :is(#shop, #stats, #ab-side) header { background: none !important; padding-inline: 18px !important; align-items: center; }
+#overlay #ab-side header { background: rgb(2 18 20 / 0.95) !important; }
+#overlay :is(#shop, #stats, #ab-side) h1 { font-size: 30px; }
+#overlay :where(#shop, #stats, #panel, #ab-side) button { border-radius: 3px 3px 0 0; background: var(--cell); box-shadow: inset 0 -3px rgb(127 240 216 / 0.55); text-shadow: none; }
+#overlay :where(#shop, #stats, #panel, #ab-side) button:active:not(:disabled) { box-shadow: inset 0 -3px #fff; }
+#overlay :where(#shop, #stats, #panel, #ab-side) button:disabled { background: none; color: #93bdb7; box-shadow: none; }
+#overlay :where(#shop, #stats, #panel, #ab-side) button.primary, #overlay header button.primary { background: var(--teal); color: #061311; box-shadow: none; }
+#overlay header button:not(.primary) { background: none; }
+#overlay header button:disabled { background: none; color: #7ba39d; }
+#overlay .tabs { gap: 26px; padding: 0 18px; background: none; }
+#overlay .tabs button, #overlay .tabs button[aria-pressed='true'] { flex: none; padding: 0; background: none; font-size: 20px; color: var(--dim); }
+#overlay .tabs button[aria-pressed='true'] { color: #fff; box-shadow: inset 0 -4px var(--teal); }
+#overlay .rack button { background: none; font-size: 16px; box-shadow: inset 0 -3px rgb(127 240 216 / 0.25); }
+#overlay .rack button[aria-pressed='true'] { background: var(--teal); color: #061311; box-shadow: none; }
+#overlay .good p { color: #c9ebe5; }
+#overlay .good b { font-size: 18px; }
+#overlay :is(.goods, #stats, #report) h2 { color: var(--teal); }
+#overlay .good button:not(:disabled):not([aria-pressed]) { background: var(--gold); color: #1d1602; box-shadow: none; }
+#overlay .good button[aria-pressed='true'] { background: none; color: var(--teal); box-shadow: none; }
+#overlay .good .pips i { width: 22px; height: 9px; border-radius: 0; background: rgb(214 240 238 / 0.24); }
+#overlay .good .pips i.on { background: var(--teal); }
+#overlay .goods .note { background: none; color: #ffe3a1; padding-inline: 0; }
+#overlay details { background: var(--cell); border-radius: 0; }
+#overlay .crew li { background: none; border-radius: 0; color: #93bdb7; }
+#overlay .crew .here { background: var(--cell); }
+#overlay .xp { font-size: 30px; color: #ffd166; }
+@media (orientation: portrait) {
+  #aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before {
+    background: linear-gradient(0deg, rgb(2 18 20 / 0.96) 56%, rgb(2 18 20 / 0) 74%) !important;
+  }
+  #overlay :is(#shop, #stats, #ab-side) h1 { font-size: 25px; }
+  #overlay #shop .xp { font-size: 25px; }
+  #overlay :is(#shop, #stats, #ab-side) header { padding-inline: 10px !important; }
+  #overlay .tabs { padding-inline: 10px; }
+}
+/* 1: nothing but the words */
+[data-hud='1'] #overlay .good { background: none; margin-top: 10px; padding: 4px 0 4px 0; }
+[data-hud='1'] #overlay .goods > section .good + .good { margin-top: 14px; }
+/* 2: along the curve of the helmet. The gauge beside it is what you have to spend. */
+[data-hud='2'] #overlay .good { background: none; padding: 4px 0; margin-top: 10px; }
+[data-hud='2'] .arc { position: absolute; z-index: 3; pointer-events: none; overflow: visible; }
+[data-hud='2'] .arc path { fill: none; stroke: rgb(214 240 238 / 0.24); stroke-width: 15; }
+[data-hud='2'] .arc path.on { stroke: var(--teal); }
+/* 3: strips, as the buttons in a fight */
+[data-hud='3'] #overlay .good { border-radius: 3px 3px 0 0; background: linear-gradient(90deg, rgb(20 74 74 / 0.85), rgb(9 45 47 / 0.55)); box-shadow: inset 5px 0 var(--mark, rgb(127 240 216 / 0.35)); padding-left: 18px; margin-top: 7px; }
+[data-hud='3'] #overlay .good:has([aria-pressed='true']) { --mark: var(--teal); background: rgb(20 88 84 / 0.9); }
+[data-hud='3'] #overlay .good:has(button:not(:disabled):not([aria-pressed])) { --mark: #ffd166; }
+#overlay.aboard .goods { -webkit-mask: linear-gradient(#000 calc(100% - 36px), #0000); mask: linear-gradient(#000 calc(100% - 36px), #0000); padding-bottom: 36px; }
+#overlay #ab-side header { background: none !important; }
+@media (orientation: portrait) {
+  #aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before { background: linear-gradient(0deg, rgb(2 18 20 / 0.96) 58%, rgb(2 18 20 / 0.86) 68%, rgb(2 18 20 / 0) 79%) !important; }
+}
