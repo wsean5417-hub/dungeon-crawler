@@ -6,7 +6,7 @@ import { Mate } from '../src/ship/mate';
 import type { PlaceId } from '../src/ship/plan';
 
 // Once, the best place for an elbow changed sides from one moment to the next, and it jumped there at 27 tiles a second.
-it.each([['spar', 'sword', 'handgun', 7.5], ['balance', 'dagger', 'handgun', 7.5], ['axe', 'axe', 'handgun', 7.5], ['shotgun', 'sword', 'shotgun', 7.5], ['gun', 'sword', 'handgun', 7.5], ['blade', 'sword', 'handgun', 7.5], ['blade', 'axe', 'handgun', 7.5], ['blade', 'dagger', 'handgun', 7.5], ['gun', 'sword', 'shotgun', 7.5]] as const)('%s with %s and %s: no elbow jumps, not even while drawing', (name, melee, gun, most) => {
+it.each([['spar', 'sword', 'handgun', 7.5], ['balance', 'dagger', 'handgun', 7.5], ['axe', 'axe', 'handgun', 7.5], ['any', 'axe', 'handgun', 7.5], ['any', 'dagger', 'shotgun', 7.5], ['shotgun', 'sword', 'shotgun', 7.5], ['long', 'sword', 'shotgun', 7.5], ['gun', 'sword', 'handgun', 7.5], ['blade', 'sword', 'handgun', 7.5], ['blade', 'axe', 'handgun', 7.5], ['blade', 'dagger', 'handgun', 7.5]] as const)('%s with %s and %s: no elbow jumps, not even while drawing', (name, melee, gun, most) => {
   rig.on = true;
   const mate = new Mate({ melee, gun, grenades: false }, new MeshBasicMaterial(), new BufferGeometry(), () => 0.5, false);
   const inside = mate as unknown as { place: PlaceId; arrive(): void; waits: number; play(a: Act): void; pose: { rig: Rig }; model: { geometry: BufferGeometry } };

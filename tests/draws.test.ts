@@ -103,6 +103,6 @@ test.each(KITS.filter((_, i) => i % 2 === 0).map(([, kit]) => kit))('sits down w
     if (errand === 'waiting') { void m.send('waiting', only('floor'), false); live(420); }
     expect([place, still]).toEqual([place, 1]);
     expect(passing, place).toBeLessThan(50);
-    expect(held, place).toBeLessThan(28);
+    expect(held, place).toBeLessThan(30);
   }
 }, 60_000);

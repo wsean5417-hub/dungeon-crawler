@@ -116,6 +116,11 @@ export class Gear {
   get still(): boolean {
     return !this.moves.R && !this.moves.L && !this.beltMove;
   }
+  /** Whether it is on its way to its holder, and the hand not there yet. */
+  stows(s: Side): boolean {
+    const m = this.moves[s];
+    return m?.what === 'in' && m.since < m.track.grips;
+  }
   /** The arm has done with it, although it may not be where it is going yet. */
   ready(s: Side): boolean {
     const m = this.moves[s];
