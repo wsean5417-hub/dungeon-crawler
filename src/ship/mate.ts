@@ -1,11 +1,12 @@
 /** Somebody aboard. Goes where they are told, and finds something to do when nobody tells them anything. */
 import { type BufferGeometry, Matrix4, Mesh, Object3D, Quaternion, type Material, Vector3 } from 'three';
-import { type Handed, openHanded, PLAYER_BUILD } from '../render/body';
+import { type Handed, handless, openHanded, palmIn, PLAYER_BUILD, spread, spreading } from '../render/body';
+import { atOnce, type Steps } from '../render/steps';
 import { type Body, isLong, type Kind } from '../render/carry';
 import { Gear, HUNG, type Spot as Put } from '../render/gear';
 import { Pose } from '../render/pose';
 import { realUnit } from '../render/real';
-import { between, blend, fistOf, gone, nudge, type Numbers, restOf, type Side, skeletonOf, type Skeleton, stand, type Stance, still, sway } from '../render/rig';
+import { AT, between, blend, fistOf, gone, nudge, type Numbers, restOf, type Side, skeletonOf, type Skeleton, stand, type Stance, still, sway } from '../render/rig';
 import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, CARRIED, DROPPED, EASY, fits, type Hands, idles, type Kit, leansAt, leant, longOnes, SEATS, SHOWS, watch } from './acts';
 import { Stride } from './stride';
 import { DECKS, type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, RACK, type Spot, behind, past, curved, stairsAt, wayTo } from './plan';
@@ -29,6 +30,16 @@ export class Mate {
   /** The left hand, while it is open or on the barrel of a gun, and the body without it. */
   private readonly palm: Mesh;
   private handed: Handed | null = null;
+  /** Hands that let go of something, or are about to take it, and how far open they are. */
+  private readonly fingers: Record<Side, Mesh>;
+  private readonly open = { R: 0, L: 0 };
+  /** Has what it is given, and closes round it. */
+  private readonly shuts = { R: false, L: false };
+  /** Hands that are still to be made, a little at a time. */
+  private making: Steps | null = null;
+  /** What came is not what went, and the hands go over to it in their own time. */
+  private swaps = false;
+  private readonly slips = { R: new Vector3(), L: new Vector3() };
   /** From 0 to 1, how far the left hand is on what the right one holds. */
   private helps = 0;
   private readonly pose = new Pose(PLAYER_BUILD);
@@ -83,12 +94,14 @@ export class Mate {
     this.palm.receiveShadow = true;
     this.palm.frustumCulled = false;
     this.palm.visible = false;
+    const finger = () => { const m = new Mesh(undefined, this.pose.material); m.receiveShadow = true; m.frustumCulled = m.visible = false; return m; };
+    this.fingers = { R: finger(), L: finger() };
     this.pose.held = true;
     this.shadow = new Mesh(shadeShape, shade);
     this.shadow.renderOrder = 1;
     this.gear = new Gear(kindsOf(kit));
     this.gear.grenades = kit.grenades;
-    this.body.add(this.model, this.palm, ...this.gear.meshes);
+    this.body.add(this.model, this.palm, this.fingers.R, this.fingers.L, ...this.gear.meshes);
     this.unfold();
     this.put();
   }
@@ -103,13 +116,54 @@ export class Mate {
     return this.kit;
   }
 
-  /** One of the arms takes what is in that hand, and it gets ready for what comes instead, the way it will hold that: `give` puts it there. */
+  /** One of the arms is off to fetch something: the hands for that are needed first, and soon. */
+  expect(kit: Kit): void {
+    this.making = this.hands(kit);
+    this.hurry = true;
+  }
+  private hurry = false;
+  /** One of the arms has what is in that hand, which opens. */
+  release(side: Side): void {
+    this.gear.lent[side] = this.hold === ARMS_OUT;
+    this.shuts[side] = false;
+  }
+  /** That is gone, and the hand gets ready for what comes instead, the way it will hold that: `give` puts it there. */
   lend(side: Side, kit: Kit): void {
     const from = this.plain && new Float64Array(this.plain);
-    this.carry(kit);
+    const [old, had] = [this.kit, skeletonOf(this.model.geometry)!.arms];
+    this.carry(kit, this.hold === ARMS_OUT);
     if (this.hold !== ARMS_OUT) return;
     this.gear.lent[side] = true;
-    [this.from, this.blend] = [from, from ? 0 : 1];
+    if (!this.still) for (const s of SIDES) atOnce(spreading(s, kit.melee, kit.gun));
+    this.hurry = false;
+    if (!from) return;
+    // They stay where they are, although the new thing lies in them in another way.
+    const { arms } = skeletonOf(this.model.geometry)!;
+    for (const s of SIDES) {
+      const at = new Matrix4().copy(had[s]!.grip!).invert().multiply(palmIn(s, old.melee, old.gun)).multiply(new Matrix4().copy(palmIn(s, kit.melee, kit.gun)).invert()).multiply(arms[s]!.grip!);
+      const n = s === 'R' ? AT.R : AT.L;
+      at.premultiply(new Matrix4().compose(HELD.fromArray(from, n), HELD_TURN.fromArray(from, n + 3), ONE)).decompose(HELD, HELD_TURN, SIZE);
+      // The end of the arm is elsewhere in this hand: the arm stays, and the hand goes over to it.
+      const end = (arm: NonNullable<typeof had.R>, hold: Matrix4) => new Vector3().copy(arm.to).applyMatrix4(new Matrix4().copy(arm.grip!).invert()).applyMatrix4(hold);
+      const was = end(had[s]!, new Matrix4().compose(FROM.fromArray(from, n), FROM_TURN.fromArray(from, n + 3), ONE));
+      const off = end(arms[s]!, at).sub(was);
+      HELD.sub(off);
+      this.slips[s].copy(off).applyQuaternion(FROM_TURN.copy(HELD_TURN).invert());
+      HELD.toArray(from, n);
+      HELD_TURN.toArray(from, n + 3);
+    }
+    [this.from, this.blend, this.swaps] = [from, 0, true];
+  }
+  /** It lies in that hand now, which closes round it. */
+  close(side: Side): void {
+    this.shuts[side] = true;
+  }
+  /** Which way things go out of that hand while it is open, in the world: past the ends of the fingers, on the side of the palm. */
+  clear(side: Side): Vector3 {
+    const { melee, gun } = this.kit;
+    const palm = new Matrix4().copy(this.here).multiply(this.pose.rig!.bone(side === 'R' ? 5 : 8)).multiply(palmIn(side, melee, gun));
+    // The stock of a long gun would come over the wrist.
+    return (side === 'R' && gun === 'shotgun' ? new Vector3(0, 0.5, 0.86) : new Vector3(0, 0.85, 0.53)).transformDirection(palm);
   }
   give(): void {
     this.gear.lent.R = this.gear.lent.L = false;
@@ -118,8 +172,8 @@ export class Mate {
   grip(side: Side): Matrix4 {
     return new Matrix4().copy(this.here).multiply(this.gear.items[side].matrix);
   }
-  carry(kit: Kit): void {
-    this.gear.lent.R = this.gear.lent.L = false;
+  carry(kit: Kit, gently = false): void {
+    this.gear.lent.R = this.gear.lent.L = this.shuts.R = this.shuts.L = false;
     if (kit.melee !== this.kit.melee || kit.gun !== this.kit.gun) {
       this.model.geometry = realUnit('player', kit.melee, kit.gun);
       this.palm.visible = false;
@@ -135,13 +189,15 @@ export class Mate {
       this.blend = 1;
     }
     this.kit = kit;
-    this.gear.carry(kindsOf(kit));
+    this.gear.carry(kindsOf(kit), gently);
+    this.making = null;
     this.gear.grenades = kit.grenades;
   }
 
   /** Off they go. Done when they are there. `quick` is for somebody who is waiting to see it. */
   send(errand: Errand, taken: ReadonlySet<PlaceId>, quick = false): Promise<void> {
     if (errand === this.errand && errand !== 'waiting' && !this.walking) return Promise.resolve();
+    if (errand === 'armoury') this.making = null;
     this.errand = errand;
     this.place = placeFor(errand, taken, this.dice, this.place);
     // Off with one foot, and small steps at first.
@@ -452,6 +508,7 @@ export class Mate {
     this.from = this.plain;
     if (this.from && this.shown) for (const s of SIDES) if (this.gear.goes(s) && !this.gear.stows(s)) this.from = still(this.from, this.shown, s);
     this.blend = this.from ? 0 : 1;
+    this.swaps = false;
   }
 
   /** `others` are the ones not to walk into. */
@@ -468,7 +525,7 @@ export class Mate {
     const { uses } = this.act ?? {};
     if (!uses || this.over || SIDES.every((s, i) => !uses[i] || this.gear.ready(s))) this.since += dt;
     // Nobody jumps out of bed.
-    this.blend = Math.min(1, this.blend + dt * (this.low ? 1.4 : 4));
+    this.blend = Math.min(1, this.blend + dt * (this.low ? 1.4 : this.swaps ? 2.2 : 4));
     if (this.blend === 1) this.low = false;
     const busy = !this.low && this.shift();
     if (this.stop && !this.path.length) {
@@ -698,8 +755,7 @@ export class Mate {
     const t = this.clock;
     const moves = this.path.length > 0 || (!!this.chair && this.sat < 1);
     this.lives += ((moves || this.stop || (this.act?.uses && !this.hold) ? 0.1 : 1) - this.lives) * (1 - Math.exp(-this.dt * 3));
-    // None of it at the start of a new pose, which begins without it.
-    const k = this.lives * (this.from ? soft(this.blend) : 1);
+    const k = this.lives;
     // Hands that rest on something stay there.
     const rests = !!this.chair || this.errand === 'friends' || this.errand === 'settings' || this.errand === 'stats' || (!this.path.length && !!SEATS[this.place]);
     const lies = this.lying ? 0.3 : this.chair ? 0.6 : 1;
@@ -775,16 +831,19 @@ export class Mate {
       this.slack[s] += Math.max(-dt * 6, Math.min(dt * 6, to - this.slack[s]));
       rig.loose[s] = soft(this.slack[s]);
     }
-    rig.calm = dt * 7;
+    const swaps = this.swaps && this.blend < 1;
+    for (const s of SIDES) rig.slips[s].copy(this.slips[s]).multiplyScalar(swaps ? 1 - soft(this.blend) : 0);
+    rig.calm = dt * (this.swaps ? 3.5 : 7);
     rig.limp.value = 1;
     this.help(dt);
+    this.spreads(dt);
     rig.set(sk, n);
     this.shown = new Float64Array(n);
     // What they hold is drawn by itself, wherever it is.
     for (const i of [15, 16]) rig.bones.value.fill(0, i * 12, i * 12 + 12);
     const off = gone(n);
     this.model.position.set(...off);
-    this.palm.position.copy(this.model.position);
+    for (const hand of [this.palm, this.fingers.R, this.fingers.L]) hand.position.copy(this.model.position);
     gear.place(rig, off, this.here, plays ? (s, out) => s === 'L' && this.juggle(act!, out) : this.catches ? (s, out) => s === 'L' && this.catch(out) : undefined);
     if (this.catches) this.catches = Math.max(0, this.catches - dt / 0.4);
     const [out, back] = (!this.walking && act?.grenade) || [0, 0];
@@ -808,13 +867,44 @@ export class Mate {
     this.helps = Math.max(0, Math.min(1, this.helps + (holds ? dt : -dt) / 0.5));
     const { handed } = this;
     helps.much = handed ? soft(this.helps) : 0;
+    this.palm.visible = false;
     if (!handed) return;
     helps.at.copy(handed.at);
     // It opens on the way there, and is right round it when it gets there.
     const open = Math.round(Math.min(1, helps.much * 1.3) * handed.hands.length);
     this.palm.visible = open > 0;
     if (open) this.palm.geometry = handed.hands[open - 1]!;
-    this.model.geometry = open ? handed.body : handed.whole;
+  }
+  /** Fingers open for whatever comes into a hand or leaves it, and close round it. */
+  private spreads(dt: number): void {
+    const { kit: { melee, gun }, gear } = this;
+    if (!this.still) this.make();
+    let without = this.palm.visible ? 'L' : '';
+    for (const s of SIDES) {
+      const to = gear.lent[s] ? (this.shuts[s] ? 0 : 1) : gear.opens(s);
+      this.open[s] += Math.max(-dt * 8, Math.min(dt * 8, to - this.open[s]));
+      const hands = spread(s, melee, gun);
+      const k = hands ? Math.round(this.open[s] * hands.length) : 0;
+      const shown = k > 0 && !(s === 'L' && this.palm.visible);
+      this.fingers[s].visible = shown;
+      if (!shown) continue;
+      this.fingers[s].geometry = hands![k - 1]!;
+      without = s + without;
+    }
+    this.model.geometry = without ? handless(melee, gun, without === 'LR' ? 'RL' : (without as 'R' | 'L')) : realUnit('player', melee, gun);
+  }
+  /** The hands for what they have, and then, for whoever is at the armoury, those for everything else. */
+  private make(): void {
+    this.making ??= this.hands();
+    const until = performance.now() + (this.hurry ? 5 : 1.5);
+    while (performance.now() < until) if (this.making.next().done) return;
+  }
+  private *hands({ melee, gun } = this.kit): Steps {
+    yield* spreading('L', melee, gun);
+    yield* spreading('R', melee, gun);
+    if (this.errand !== 'armoury') return;
+    for (const kind of ['sword', 'dagger', 'axe'] as const) yield* spreading('L', kind, gun);
+    for (const kind of ['handgun', 'shotgun'] as const) yield* spreading('R', melee, kind);
   }
 
   dispose(): void {
@@ -828,6 +918,8 @@ const SOUTH_WEST = -2.2;
 const [AXIS, SPOT, SPIN, FLAT] = [new Vector3(), new Vector3(), new Quaternion(), new Quaternion()];
 /** Where the hand has what it is about to let go of, or has just taken. */
 const [HELD, HELD_TURN] = [new Vector3(), new Quaternion()];
+const [FROM, FROM_TURN] = [new Vector3(), new Quaternion()];
+const [ONE, SIZE] = [new Vector3(1, 1, 1), new Vector3()];
 /** How long something is in one hand and on the other at once, in seconds. */
 const BOTH_HOLD = 0.28;
 /** Flat on its side. */

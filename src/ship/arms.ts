@@ -170,8 +170,12 @@ export interface Hands {
   wait: (ms: number) => Promise<unknown>;
   /** Where that hand holds something, in the world. */
   grip: (side: 'R' | 'L') => Matrix4;
-  /** That hand is empty now, or has what it waited for. */
+  /** That hand lets go, is empty and may get ready for the next, closes round what lies in it, and has it. */
+  opens: (side: 'R' | 'L') => void;
   takes: (side: 'R' | 'L') => void;
+  closes: (side: 'R' | 'L') => void;
+  /** Which way things go out of it while it is open. */
+  clear: (side: 'R' | 'L') => Vector3;
   gives: () => void;
 }
 
@@ -247,7 +251,7 @@ export class Armoury {
    * round the outside of the shoulder: nothing comes near a head. It arrives the way it will be held, handle first, and the hand
    * closes round it there. False if something else came in between.
    */
-  async bring(what: Piece, kit: Kit, { wait, grip, takes, gives }: Hands): Promise<boolean> {
+  async bring(what: Piece, kit: Kit, { wait, grip, opens, takes, closes, gives, clear }: Hands): Promise<boolean> {
     const mine = (this.busy = ++this.turns);
     const late = () => mine !== this.busy;
     this.due = null;
@@ -269,10 +273,12 @@ export class Armoury {
       return true;
     };
     /** Turned the way the hand has it, but out there beside the shoulder, or behind it. */
-    const beside = (ahead: number) => () => {
+    const beside = (ahead: number, up = 0) => () => {
       const m = grip(hand);
-      return m.setPosition(x + out * 0.82, DECKS.armoury + 1.08, z + ahead);
+      return m.setPosition(x + out * 0.82, DECKS.armoury + 1.08 + up, z + ahead);
     };
+    /** The stock of a long gun goes over the wrist, and not through it. */
+    const over = (piece: Piece) => (piece === 'shotgun' ? 0.25 : 0);
     // The other one makes room, and looks on.
     other.take(null);
     other.goal.set(x - out * 1.3, DECKS.armoury + 1.45, z + 0.05);
@@ -286,12 +292,20 @@ export class Armoury {
     arm.open = 0.1;
     await wait(110);
     if (late()) return false;
-    arm.take(old, grip(hand));
+    // The fingers open, and only then it goes, out past the ends of them.
+    const held = grip(hand).clone();
+    arm.take(old, held);
+    arm.reach(old, () => held);
+    opens(hand);
+    await wait(150);
+    if (late()) return false;
+    arm.reach(old, () => held, clear(hand).multiplyScalar(0.24));
+    if (!(await near(0.07))) return false;
     this.kit = kit;
     this.due = what;
     takes(hand);
     this.stock(kit, this.owned);
-    arm.reach(old, beside(0.15));
+    arm.reach(old, beside(0.5, over(old)));
     if (!(await near(0.22))) return false;
     arm.reach(old, beside(-0.75));
     if (!(await near(0.25))) return false;
@@ -310,15 +324,16 @@ export class Armoury {
     this.stock(kit, this.owned);
     arm.reach(what, beside(-0.75));
     if (!(await near(0.3))) return false;
-    arm.reach(what, beside(0.15));
-    if (!(await near(0.22))) return false;
-    // The handle comes into the palm from the outside and a little above.
-    arm.reach(what, () => grip(hand), new Vector3(out * 0.1, 0.07, 0.02));
-    if (!(await near(0.06))) return false;
+    arm.reach(what, beside(0.5, over(what)));
+    if (!(await near(0.2))) return false;
+    // Round in front of the open hand, and then the handle comes into the palm.
+    arm.reach(what, () => grip(hand), clear(hand).multiplyScalar(0.2));
+    if (!(await near(0.05))) return false;
     arm.beside.set(0, 0, 0);
     arm.haste = 17;
     if (!(await near(0.006, 600))) return false;
-    await wait(120);
+    closes(hand);
+    await wait(170);
     if (late()) return false;
     // Both have it for a moment.
     gives();

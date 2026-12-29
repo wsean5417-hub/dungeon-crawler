@@ -2,7 +2,7 @@ import { BufferGeometry, Line3, Matrix4, type Mesh, MeshBasicMaterial, MeshStand
 import { expect, test } from 'vitest';
 import type { Gear } from '../src/render/gear';
 import { realWeapon } from '../src/render/real';
-import { rig } from '../src/render/rig';
+import { type Rig, rig, skeletonOf } from '../src/render/rig';
 import type { Kit } from '../src/ship/acts';
 import { Armoury, type Piece } from '../src/ship/arms';
 import { Mate } from '../src/ship/mate';
@@ -56,7 +56,7 @@ for (const [what, from] of [['axe', START], ['dagger', START], ['shotgun', START
     for (let i = 0; i < 60; i++) await tick();
     let given = false;
     let over = false;
-    const bring = armoury.bring(what, to, { wait, grip: (s) => mate.grip(s), takes: (s) => mate.lend(s, to), gives: () => { given = true; mate.give(); } });
+    const bring = armoury.bring(what, to, { wait, grip: (s) => mate.grip(s), opens: (s) => mate.release(s), takes: (s) => mate.lend(s, to), closes: (s) => mate.close(s), clear: (s) => mate.clear(s), gives: () => { given = true; mate.give(); } });
     void bring.then((done) => (over = done));
     const last = new Map<Piece, Matrix4>();
     const arms = (armoury as unknown as { arms: { upper: Mesh; lower: Mesh }[] }).arms;
@@ -64,7 +64,7 @@ for (const [what, from] of [['axe', START], ['dagger', START], ['shotgun', START
     let near = Infinity;
     const clear = (a: Vector3, b: Vector3) => { near = Math.min(near, line.set(a, b).closestPointToPoint(head, true, end).distanceTo(head)); };
     const [p, q, turn, was, size] = [new Vector3(), new Vector3(), new Quaternion(), new Quaternion(), new Vector3()];
-    for (let i = 0; i < 330; i++) {
+    for (let i = 0; i < 420; i++) {
       const before = given;
       await tick();
       // Neither the arms nor what they carry goes through a head.
@@ -94,3 +94,23 @@ for (const [what, from] of [['axe', START], ['dagger', START], ['shotgun', START
     expect(mate.carried).toEqual(to);
   });
 }
+
+test.each([['shotgun', START], ['handgun', { ...START, gun: 'shotgun' }], ['dagger', START], ['axe', { ...START, melee: 'dagger' }]] as [Piece, Kit][])('nobody jolts when their %s and its holder come', async (what, from) => {
+  const { mate, armoury, tick, wait } = platform(from);
+  const to = { ...from, [what === 'shotgun' || what === 'handgun' ? 'gun' : 'melee']: what } as Kit;
+  for (let i = 0; i < 90; i++) await tick();
+  const inside = mate as unknown as { model: Mesh; pose: { rig: Rig } };
+  const joints = () => {
+    const { arms } = skeletonOf(inside.model.geometry)!;
+    const at = (v: Vector3, i: number) => new Vector3().copy(v).applyMatrix4(inside.pose.rig.bone(i)).add(inside.model.position);
+    return { chest: at(new Vector3(0, 1.1, 0), 1), head: at(new Vector3(0.1, 1.3, 0), 2), elbowR: at(arms.R!.elbow, 3), elbowL: at(arms.L!.elbow, 6), wristR: at(arms.R!.to, 4), wristL: at(arms.L!.to, 7) };
+  };
+  void armoury.bring(what, to, { wait, grip: (s) => mate.grip(s), opens: (s) => mate.release(s), takes: (s) => mate.lend(s, to), closes: (s) => mate.close(s), clear: (s) => mate.clear(s), gives: () => mate.give() });
+  let was = joints();
+  for (let i = 0; i < 330; i++) {
+    await tick();
+    const now = joints();
+    for (const k of Object.keys(now) as (keyof typeof now)[]) expect(now[k].distanceTo(was[k]), `${k} at ${i}`).toBeLessThan(k === 'chest' || k === 'head' ? 0.004 : 0.022);
+    was = now;
+  }
+});

@@ -6,11 +6,11 @@ import { armsOf, newer } from '../real';
 import type { Steps } from '../steps';
 import { body } from './chosen';
 import { build, building, type Piece, RUST } from './kit';
-import { knucklesOf, LEFT_HAND, openHand, suit, underBarrel } from './suit';
+import { HAND, knucklesOf, lettingGo, openHand, palmOf, suit, underBarrel } from './suit';
 import { DRESSES, type Duty, jointsOf as jointsOfTrooper, trooper } from './trooper';
 import { WEAPONS } from './weapons';
 import { grain, V } from './mesh';
-import { bind, rig, type Skeleton } from '../rig';
+import { bind, rig, type Side, type Skeleton } from '../rig';
 
 /** `close` is for a picture that the player fills: about three times as many points. */
 export type Detail = 'room' | 'close';
@@ -60,18 +60,46 @@ export function openHanded(melee: MeleeKind, gun: GunKind): Handed | null {
   const key = `${melee} ${gun}`;
   let made = handed.get(key);
   if (!made) {
-    const whole = playerModel(melee, gun);
-    const [bone, order] = [whole.getAttribute('bone'), whole.index!];
-    const rest = new BufferGeometry();
-    for (const [name, a] of Object.entries(whole.attributes)) rest.setAttribute(name, a);
-    const mine = (i: number) => bone.getX(i) === LEFT_HAND[0] && bone.getZ(i) === 0;
-    const kept: number[] = [];
-    for (let i = 0; i < order.count; i += 3) if (![0, 1, 2].every((k) => mine(order.getX(i + k)))) kept.push(order.getX(i), order.getX(i + 1), order.getX(i + 2));
-    rest.setIndex(kept);
-    rest.userData = whole.userData;
-    handed.set(key, (made = { whole, body: rest, hands: Array.from({ length: OPEN }, (_, i) => build(openHand(melee, (i + 1) / OPEN, FINGERS))), at: underBarrel(melee) }));
+    handed.set(key, (made = { whole: playerModel(melee, gun), body: handless(melee, gun, 'L'), hands: Array.from({ length: OPEN }, (_, i) => build(openHand(melee, (i + 1) / OPEN, FINGERS))), at: underBarrel(melee) }));
   }
   return made;
+}
+
+/** Somebody without that hand, or without both. It uses what the whole one is made of. */
+export const handless = (melee: MeleeKind, gun: GunKind, without: 'R' | 'L' | 'RL') => kept(`${melee} ${gun} without ${without}`, () => {
+  const whole = playerModel(melee, gun);
+  const [bone, order] = [whole.getAttribute('bone'), whole.index!];
+  const rest = new BufferGeometry();
+  for (const [name, a] of Object.entries(whole.attributes)) rest.setAttribute(name, a);
+  const gone = ([...without] as Side[]).map((s) => HAND[s][0]);
+  const mine = (i: number) => bone.getZ(i) === 0 && gone.includes(bone.getX(i));
+  const left: number[] = [];
+  for (let i = 0; i < order.count; i += 3) if (![0, 1, 2].every((k) => mine(order.getX(i + k)))) left.push(order.getX(i), order.getX(i + 1), order.getX(i + 2));
+  rest.setIndex(left);
+  rest.userData = whole.userData;
+  return rest;
+});
+/** A hand that lets go: closed, and then further and further open, `SPREAD` times. Null for the old model. */
+const SPREAD = 4;
+const spreads = new Map<string, BufferGeometry[]>();
+const nameOf = (s: Side, melee: MeleeKind, gun: GunKind) => `${s} ${s === 'L' ? melee : gun}`;
+/** As far as it has been made. */
+export const spread = (s: Side, melee: MeleeKind, gun: GunKind): BufferGeometry[] | null => spreads.get(nameOf(s, melee, gun)) ?? null;
+/** Makes it, a little at a time. */
+export function* spreading(s: Side, melee: MeleeKind, gun: GunKind): Steps {
+  const name = nameOf(s, melee, gun);
+  if (body() !== 'new' || spreads.has(name)) return;
+  const all: BufferGeometry[] = [];
+  for (let i = 1; i <= SPREAD; i++) all.push(yield* building(yield* lettingGo(s, melee, gun, i / SPREAD, FINGERS)));
+  spreads.set(name, all);
+}
+const palms = new Map<string, Matrix4>();
+/** Where the palm of that hand is in the model: see `hand`. */
+export function palmIn(s: Side, melee: MeleeKind, gun: GunKind): Matrix4 {
+  const key = `${s} ${melee} ${gun}`;
+  let m = palms.get(key);
+  if (!m) palms.set(key, (m = palmOf(s, melee, gun)));
+  return m;
 }
 
 /** A trooper, one of `DRESSES` for each nature. A little at a time, so that it can be made while somebody plays. */

@@ -530,7 +530,7 @@ const N = 60;
 /** The same for those who are not like a person. The two are told apart by how long they are. */
 const M = 52;
 const BT = { at: 0, tip: 3, turn: 4, roll: 5, head: 6, headTip: 9, headTurn: 10, jaw: 11, tail: 12, R: 14, L: 17, armR: 20, armL: 22, footR: 24, footL: 27, splay: 30, go: 31, up: 32, aside: 33, fall: 34, tall: 37, fuse: 38, apart: 39, curl: 40, foreR: 41, foreL: 44, outR: 47, outL: 48, bare: 49, open: 50 } as const;
-const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46, apart: 50, empty: 51, on: 53, palms: 56 } as const;
+export const AT = { hip: 0, turn: 3, tip: 4, roll: 5, twist: 6, lean: 7, side: 8, nod: 9, look: 10, tilt: 11, footR: 12, footL: 16, go: 20, up: 21, aside: 22, fall: 23, both: 26, tall: 27, R: 28, L: 35, elbowR: 42, elbowL: 46, apart: 50, empty: 51, on: 53, palms: 56 } as const;
 export type Numbers = Float64Array;
 
 const UP = V(0, 1, 0);
@@ -926,6 +926,8 @@ export class Rig {
   calm: number | null = null;
   /** The left hand helps to hold what the right one has: how far it is there, and where on it, as seen from that. */
   readonly helps = { much: 0, at: new Matrix4() };
+  /** How far a hand is from the end of its arm, along the sides of what it holds, while it goes over from one thing to another. */
+  readonly slips: Record<Side, Vector3> = { R: V(0, 0, 0), L: V(0, 0, 0) };
   private readonly was: Record<Side, Was> = { R: { by: null, share: null, pole: null }, L: { by: null, share: null, pole: null } };
   /** What is solid close by. Whoever moves this body keeps it up to date. */
   near: Side3[] = [];
@@ -1173,6 +1175,11 @@ export class Rig {
       if (left === 2) item.copy(chest);
       else if (!arm.grip) item.copy(hand);
       twist(arm, lower, hand, was, step);
+      const far = this.slips[s].length();
+      if (far > 0) {
+        const v = spare[0]!.copy(this.slips[s]).transformDirection(this.holds[s]).multiplyScalar(far);
+        for (const [k, by] of [v.x, v.y, v.z].entries()) hand.elements[12 + k]! += by;
+      }
       if (left === 1) item.makeScale(0, 0, 0).setPosition(spare[0]!.copy(arm.to).applyMatrix4(hand));
     }
     if (n[AT.apart]! > 0) this.shed(sk, n[AT.apart]!);

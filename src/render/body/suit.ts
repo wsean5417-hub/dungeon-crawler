@@ -6,7 +6,8 @@
 import { Matrix4, Vector3 } from 'three';
 import type { GunKind, MeleeKind } from '../../engine/types';
 import { type Bound, BRASS, but, CLOTH, DARK, GLASS, GUN, lit, type Look, moved, PALE, type Piece, piece, RUBBER, RUST, STEEL, STRAP, type Where } from './kit';
-import { brick, clamp, cone, cut, egg, type Field, grain, hoop, hose, melt, mix, net, plating, type Plating, rod, Shape, smooth, soften, strap, stud, turned, V } from './mesh';
+import { atOnce, type Steps } from '../steps';
+import { brick, clamp, cone, cut, egg, type Field, grain, hoop, hose, melt, mix, net, netting, plating, type Plating, rod, Shape, smooth, soften, strap, stud, turned, V } from './mesh';
 import { WEAPONS } from './weapons';
 
 const [HIPS, CHEST, SKULL] = [0, 1, 2];
@@ -499,7 +500,9 @@ function legParts(s: Side, fine: number): Piece[] {
 interface Around { r: number; across: number; open: number }
 /** Where the middle of that is, as seen from the hand: as near as the palm lets it. */
 const middleOf = ([a, c]: readonly [number, number], { r, across }: Pick<Around, 'r' | 'across'>) => V(0, Math.sqrt((r + 0.0225) ** 2 - (r + 0.0015 - c) ** 2) / Math.cos(across) - a - 0.007, r - 0.0035 - c);
-export function hand([a, c]: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null, round: Around | null = null): { glove: Shape; knuckles: Vector3[]; back: (u: number, v: number) => Vector3; out: Vector3; r: number } {
+interface Hand { glove: Shape; knuckles: Vector3[]; back: (u: number, v: number) => Vector3; out: Vector3; r: number }
+export const hand = (...how: Parameters<typeof handing>): Hand => atOnce(handing(...how));
+function* handing([a, c]: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null, round: Around | null = null, slack = 0): Steps<Hand> {
   const fields: Field[] = [];
   const r = 0.0122;
   const xs = [0.0325, 0.011, -0.0105, -0.031];
@@ -510,12 +513,24 @@ export function hand([a, c]: [number, number], wrist: Vector3, fine: number, tri
     const { y, z } = middleOf([a, c], round);
     return was.lerp(V(x, y + x * Math.tan(round.across) + (Math.cos(turn) * far) / Math.cos(round.across), z + Math.sin(turn) * far), round.open);
   };
+  /** With the fingers out straight and the thumb out of the way, the same for whatever was in it. */
+  const loosen = (was: Vector3, x: number, y: number, z: number): Vector3 => was.lerp(V(x, y, z), slack);
   const knuckles: Vector3[] = [];
   xs.forEach((x, i) => {
     const long = [0.97, 1.04, 1, 0.88][i]!;
-    const k = V(x, a * 0.72 + 0.001, -c - 0.0135);
+    const k = loosen(V(x, a * 0.72 + 0.001, -c - 0.0135), x, 0.017, -0.034);
     knuckles.push(k);
     const size = r * [1, 1.03, 1, 0.92][i]!;
+    // Fanned out a little, and bent a little, as fingers are.
+    const [out, l] = [(x - 0.001) * 0.16, long * (1 - 0.06 * Math.abs(i - 1.2))];
+    const ends = [V(x + out, 0.017 + 0.036 * l, -0.036), V(x + out * 1.7, 0.017 + 0.061 * l, -0.031), V(x + out * 2.2, 0.017 + 0.081 * l, -0.022)] as const;
+    if (trigger && !i && slack) {
+      const mid = V(trigger.x - 0.003, a + 0.03, -c - 0.003);
+      const [p1, p2, p3] = [mid.clone().lerp(ends[0], slack), mid.clone().lerp(trigger, 0.5).lerp(ends[1], slack), trigger.clone().lerp(ends[2], slack)];
+      const [one, two, three] = [cone(k, p1, size, size * 0.98), cone(p1, p2, size * 0.97, size * 0.95), cone(p2, p3, size * 0.93, size * 0.84)];
+      fields.push((p, q, s) => melt(melt(one(p, q, s), two(p, q, s), 0.005), three(p, q, s), 0.005));
+      return;
+    }
     if (trigger && !i) {
       const mid = V(trigger.x - 0.003, a + 0.03, -c - 0.003);
       const one = cone(k, mid, size, size * 0.96);
@@ -526,6 +541,7 @@ export function hand([a, c]: [number, number], wrist: Vector3, fine: number, tri
     const p1 = opened(V(x, a + 0.0135, -c * 0.35), -0.85, size);
     const p2 = opened(V(x - 0.001, a * 0.9 + 0.0045, c + 0.0085), -0.08, size * 0.96);
     const p3 = opened(V(x - 0.002, mix(a * 0.3, -a * 0.75, (long - 0.88) / 0.16), c + 0.0105), 0.5 + (long - 1) * 0.8, size * 0.9);
+    if (slack) [p1, p2, p3].forEach((p, j) => p.lerp(ends[j]!, slack));
     const [one, two, three] = [cone(k, p1, size, size * 0.98), cone(p1, p2, size * 0.97, size * 0.95), cone(p2, p3, size * 0.93, size * 0.84)];
     fields.push((p, q, s) => melt(melt(one(p, q, s), two(p, q, s), 0.005), three(p, q, s), 0.005));
   });
@@ -536,6 +552,11 @@ export function hand([a, c]: [number, number], wrist: Vector3, fine: number, tri
   const [t0, t1, t2] = trigger
     ? [V(0.03, -a - 0.012, c * 0.2), V(0.047, -a * 0.3, c + 0.0095), V(0.05, a + 0.016, c + 0.0085)]
     : [opened(V(0.022, -a - 0.016, c * 0.5), Math.PI + 0.42, 0.0165), opened(V(0.042, -a - 0.002, c + 0.017), Math.PI - 0.12, 0.0145, 0.043), opened(V(0.029, a * 0.75, c + 0.0285), Math.PI - 0.62, 0.0115, 0.058)];
+  if (slack) {
+    loosen(t0, 0.03, -0.034, 0.004);
+    loosen(t1, 0.058, -0.03, 0.008);
+    loosen(t2, 0.08, -0.018, 0.008);
+  }
   const [th0, th1, th2] = [cone(V(0.004, -a - 0.018, -0.006), t0, 0.019, 0.0165), cone(t0, t1, 0.0165, 0.0145), cone(t1, t2, 0.014, 0.0115)];
   const field: Field = (x, y, z) => {
     let palm = Math.min(...bones.map((f) => f(x, y, z)));
@@ -547,7 +568,7 @@ export function hand([a, c]: [number, number], wrist: Vector3, fine: number, tri
     const thumb = melt(melt(th0(x, y, z), th1(x, y, z), 0.008), th2(x, y, z), 0.005);
     return melt(d, thumb, 0.006);
   };
-  const glove = net(field, V(-0.085, -a - 0.085, -c - 0.075), V(0.075, a + (trigger ? 0.075 : round ? 0.1 : 0.045), c + (round ? 0.08 : 0.055)), 0.0092 / skin(fine));
+  const glove = yield* netting(field, V(-0.085, -a - 0.085, -c - 0.075), V(slack ? 0.1 : 0.075, a + (slack ? 0.1 : trigger ? 0.075 : round ? 0.1 : 0.045), c + (round ? 0.08 : 0.055)), 0.0092 / skin(fine));
   const [near, far] = [wrist.clone().lerp(knuckles[1]!.clone().add(knuckles[2]!).multiplyScalar(0.5), 0.28), knuckles[1]!.clone().add(knuckles[2]!).multiplyScalar(0.5).add(V(0, -0.012, 0))];
   const way = far.clone().sub(near).normalize();
   const row = V(1, 0, 0).addScaledVector(way, -way.x).normalize();
@@ -557,8 +578,9 @@ export function hand([a, c]: [number, number], wrist: Vector3, fine: number, tri
   return { glove, knuckles, back, out, r };
 }
 /** The player's: with a plate on the back of the hand, and a cap on every knuckle. */
-function fist(half: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null, round: Around | null = null): Piece[] {
-  const { glove, knuckles, back, out, r } = hand(half, wrist, fine, trigger, round);
+const fist = (...how: Parameters<typeof fisting>): Piece[] => atOnce(fisting(...how));
+function* fisting(half: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null, round: Around | null = null, slack = 0): Steps<Piece[]> {
+  const { glove, knuckles, back, out, r } = yield* handing(half, wrist, fine, trigger, round, slack);
   const GLOVE: Look = { color: '#242322', rough: 0.74, metal: 0, bump: 0.45, kind: RUBBER.kind };
   const parts: Piece[] = [piece(glove, GLOVE)];
   parts.push(piece(plating(back, { nu: Math.round(4 * fine), nv: Math.round(3 * fine), thick: 0.0068, bevel: 0.0045, round: 0.35, sink: 0.007, out }), RUST));
@@ -620,6 +642,28 @@ export function openHand(melee: MeleeKind, open: number, fine: number): Piece[] 
   return moved(fist(half, wrist, fine, null, { r: FOREND.r, across: FOREND.across, open }), behind(how, open)).map((q) => ({ ...q, bone: LEFT_HAND }));
 }
 export const LEFT_HAND: Bound = [ARM.L + 2, 0, 0];
+
+export const HAND: Record<Side, Bound> = { R: [ARM.R + 2, 0, 0], L: LEFT_HAND };
+/** Where a hand is that holds this: the bar in it along x, the knuckles along y, and the palm facing z. */
+function holding(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind): { how: Matrix4; half: readonly [number, number]; trigger: Vector3 | null } {
+  if (hold !== 'handgun' && hold !== 'shotgun') return { how: roundHandle(s, limb, grip), half: THICK[hold], trigger: null };
+  const { at, half, trigger, up: top } = GRIPS[hold];
+  const up = top.clone().transformDirection(grip);
+  const ahead = V(1, 0, 0).transformDirection(grip).addScaledVector(up, -V(1, 0, 0).transformDirection(grip).dot(up)).normalize();
+  // The palm faces the body.
+  return { how: new Matrix4().makeBasis(up, ahead, up.clone().cross(ahead).multiplyScalar(sign(s))).setPosition(at.clone().applyMatrix4(grip)), half, trigger };
+}
+const gripsOf = (melee: MeleeKind, long: boolean) => ({ R: posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0), L: leftGrip(melee) });
+/** The same for somebody with these, in the model. */
+export const palmOf = (s: Side, melee: MeleeKind, gun: GunKind): Matrix4 => holding(s, armOf(s, gun === 'shotgun'), gripsOf(melee, gun === 'shotgun')[s], s === 'R' ? gun : melee).how;
+/** One hand by itself, letting go of what it has: 0 is closed, 1 wide open. */
+export function* lettingGo(s: Side, melee: MeleeKind, gun: GunKind, slack: number, fine: number): Steps<Piece[]> {
+  grain.fine = fine;
+  const limb = armOf(s, gun === 'shotgun');
+  const { how, half, trigger } = holding(s, limb, gripsOf(melee, gun === 'shotgun')[s], s === 'R' ? gun : melee);
+  const parts = yield* fisting(half as [number, number], wristIn(how, half, limb), fine, trigger, null, slack);
+  return moved(parts, how).map((q) => ({ ...q, bone: HAND[s] }));
+}
 
 function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind, fine: number): Piece[] {
   const { from, elbow, to } = limb;
@@ -691,22 +735,8 @@ function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind,
 
   // The hand, and what is in it.
   const middle = new Vector3().setFromMatrixPosition(grip);
-  const onHand: Bound = [ARM[s] + 2, 0, 0];
-  let how: Matrix4;
-  let half: readonly [number, number];
-  let trigger: Vector3 | null = null;
-  if (hold === 'handgun' || hold === 'shotgun') {
-    const g = GRIPS[hold];
-    const up = g.up.clone().transformDirection(grip);
-    const ahead = V(1, 0, 0).transformDirection(grip).addScaledVector(up, -V(1, 0, 0).transformDirection(grip).dot(up)).normalize();
-    // The palm faces the body.
-    how = new Matrix4().makeBasis(up, ahead, up.clone().cross(ahead).multiplyScalar(m)).setPosition(g.at.clone().applyMatrix4(grip));
-    half = g.half;
-    trigger = g.trigger;
-  } else {
-    how = roundHandle(s, limb, grip);
-    half = THICK[hold];
-  }
+  const onHand = HAND[s];
+  const { how, half, trigger } = holding(s, limb, grip, hold);
   const wrist = wristIn(how, half, limb);
   parts.push(...moved(fist(half as [number, number], wrist, fine, trigger), how).map((q) => ({ ...q, bone: onHand, about: middle })));
   parts.push(...moved(WEAPONS[hold](fine), grip).map((q) => ({ ...q, bone: [ITEM[s], 0, 0] as Bound, about: middle })));
@@ -728,7 +758,7 @@ export function suit(melee: MeleeKind, gun: GunKind, fine = 1): Piece[] {
   grain.fine = fine;
   const long = gun === 'shotgun';
   const arms = { R: armOf('R', long), L: armOf('L', long) };
-  const grips = { R: posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0), L: leftGrip(melee) };
+  const grips = gripsOf(melee, long);
   const { all, armFields } = suitField(arms);
   /** How far along a limb a point is, and how far round from the front. */
   const on = (a: Vector3, b: Vector3, front: Vector3) => {

@@ -302,8 +302,10 @@ export class Ship {
       if (!piece) return this.equip(to, all.owned);
       const next: Kit = piece === 'grenade' ? { ...had, grenades: true } : piece === to.melee ? { ...had, melee: to.melee } : { ...had, gun: to.gun };
       this.armoury.stock(had, all.owned);
+      this.me.expect(next);
       const done = await this.armoury.bring(piece, next, {
-        wait: (ms) => this.wait(ms), grip: (side) => this.me.grip(side), takes: (side) => this.me.lend(side, next),
+        wait: (ms) => this.wait(ms), grip: (side) => this.me.grip(side), opens: (side) => this.me.release(side), takes: (side) => this.me.lend(side, next),
+        closes: (side) => this.me.close(side), clear: (side) => this.me.clear(side),
         gives: () => (piece === 'grenade' ? this.me.carry(next) : this.me.give()),
       });
       // Called off: whoever did that has seen to the rest.

@@ -83,6 +83,8 @@ export const soft = (from: number, to: number, t: number) => {
   const k = Math.max(0, Math.min(1, (t - from) / (to - from)));
   return k * k * (3 - 2 * k);
 };
+/** The same, but never as fast in the middle of it. */
+const evenly = (from: number, to: number, t: number) => (soft(from, to, t) + Math.max(0, Math.min(1, (t - from) / (to - from)))) / 2;
 const NONE: Body = [0, 0, 0, 0, 0, 0, 0];
 interface Times { free?: true; grips: number; /** Until it counts in full, and from when on it counts less again. */ full: number; ends: number; takes: boolean; thigh?: (t: number) => number; flips?: (t: number) => number; slow?: number }
 /** Keys are for the right hand: the left one does the same the other way round, apart from what is said about a holder, which is where it is. */
@@ -152,7 +154,7 @@ export function drawing(kind: Kind): Track {
       { at: 0.8, ...held, p: plus(plus(h.p, up, 0.34), s(0.1, 0, 0.07), 1), elbow: [-1, -0.3, 0.35], body: [0.05, 0.02, 0.02, 0.1, 0.12, 0, 0] },
       { at: 1.05, ...fist, p: s(0.27, 1.06, 0.3), elbow: [-0.9, -0.6, 0.4], body: [-0.03, 0.01, 0, 0.05, 0.08, 0, 0] },
       { at: 1.25, p: s(0.31, 1.0, 0.29), elbow: [-0.7, -0.8, 0.4] },
-    ], side, { grips: 0.5, full: 0.18, ends: 0.98, takes: true, thigh: (t) => 1 - soft(0.55, 0.85, t), flips: (t) => Math.PI * (1 - soft(0.78, 1.1, t)), slow: HEFT[kind] });
+    ], side, { grips: 0.5, full: 0.18, ends: 0.98, takes: true, thigh: (t) => 1 - soft(0.55, 0.85, t), flips: (t) => Math.PI * (1 - evenly(0.72, 1.2, t)), slow: HEFT[kind] });
   }
   if (!isLong(kind)) {
     const up = over(h.way);
@@ -204,7 +206,7 @@ export function stowing(kind: Kind): Track {
       { at: 1, p: h.p, elbow: [-1, 0, 0.4], body: [0.09, 0.05, 0.09, 0.15, 0.2, 0.05, 0.02] },
       { at: 1.16, p: s(0.07, 0.82, 0.34), elbow: [-1, 0, 0.4], body: [0.03, 0.02, 0.03, 0.05, 0.05, 0, 0] },
       { at: 1.36, p: s(0.08, 0.7, 0.32), elbow: [-1, 0, 0.35] },
-    ], side, { grips: 0.95, full: 0.3, ends: 1.08, takes: false, thigh: (t) => soft(0.4, 0.62, t), flips: (t) => Math.PI * soft(0.1, 0.44, t), slow: HEFT[kind] });
+    ], side, { grips: 0.95, full: 0.3, ends: 1.08, takes: false, thigh: (t) => soft(0.4, 0.62, t), flips: (t) => Math.PI * evenly(0.04, 0.54, t), slow: HEFT[kind] });
   }
   if (!isLong(kind)) {
     const up = over(h.way);

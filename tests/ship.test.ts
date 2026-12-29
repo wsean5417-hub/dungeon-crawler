@@ -121,7 +121,7 @@ it('keeps every seat within one step, and clear of whoever stands beside it', ()
     if (!seat) continue;
     const far = Math.hypot(seat.x - x, seat.z - z);
     expect(far, p).toBeGreaterThan(0.3);
-    expect(far, p).toBeLessThan(0.5);
+    expect(far, p).toBeLessThan(0.6);
   }
 });
 

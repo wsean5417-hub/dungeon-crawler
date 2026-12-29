@@ -4,11 +4,13 @@
  * things should be, and when: see `goal`.
  */
 import { type BufferGeometry, BufferAttribute, type Material, Matrix4, Mesh, Vector3 } from 'three';
+import { palmIn } from './body';
 import { beltAt, holderOf } from './body/holders';
 import { STRAP } from './body/kit';
 import { strap } from './body/mesh';
 import { build, piece } from './body/kit';
 import { BELT, type Body, boneOf, drawing, gripAt, type Hang, HANGS, isLong, type Kind, laying, lifting, type Reach, soft, stowing, type Sway, type Track, unbuckling } from './carry';
+import type { GunKind, MeleeKind } from '../engine/types';
 import { realWeapon } from './real';
 import { lead, nudge, type Numbers, type P3, Rig, type Side, type Skeleton, sway } from './rig';
 
@@ -49,6 +51,9 @@ export class Gear {
   readonly items: Record<Side, Mesh>;
   readonly holders: Record<Side, Mesh>;
   readonly bombs: Record<Side, Mesh>;
+  /** Which holder is on the body, and how much of it: from 0 to 1, when it comes or goes together with what one of the arms has. */
+  private readonly worn: Record<Side, Kind>;
+  private readonly wears = { R: 1, L: 1 };
   private readonly band: Mesh;
   /** 1 while the belt is off, and on its way in between. */
   belt: 'on' | 'off' = 'on';
@@ -65,21 +70,27 @@ export class Gear {
 
   constructor(kinds: Record<Side, Kind>) {
     this.kinds = kinds;
+    this.worn = { ...kinds };
     const mesh = (g: BufferGeometry) => { const m = new Mesh(g, undefined); m.matrixAutoUpdate = false; m.frustumCulled = false; this.meshes.push(m); return m; };
     this.items = { R: mesh(realWeapon(kinds.R)), L: mesh(realWeapon(kinds.L)) };
     this.holders = { R: mesh(holderOf(kinds.R)), L: mesh(holderOf(kinds.L)) };
     this.bombs = { R: mesh(realWeapon('grenade')), L: mesh(realWeapon('grenade')) };
     this.band = mesh(build([piece(strap(loop(beltAt), 0.034, 0.007), STRAP)]));
   }
-  carry(kinds: Record<Side, Kind>): void {
+  /** `gently`: the old holder goes first, and the new one comes with what is given. */
+  carry(kinds: Record<Side, Kind>, gently = false): void {
     for (const s of SIDES) {
       if (kinds[s] === this.kinds[s]) continue;
       this.items[s].geometry = realWeapon(kinds[s]);
-      this.holders[s].geometry = holderOf(kinds[s]);
+      if (!gently) this.wear(s, kinds[s]);
       // That one has not been off with its holder.
       this.whole[s] = false;
     }
     this.kinds = kinds;
+  }
+  private wear(s: Side, kind: Kind): void {
+    this.worn[s] = kind;
+    this.holders[s].geometry = holderOf(kind);
   }
   /** Everything there at once. */
   put(s: Side, where: Where, spot: Spot | null, body: Matrix4): void {
@@ -184,7 +195,20 @@ export class Gear {
     return false;
   }
 
+  /** How far open a hand is, from 0 to 1, for what it is just about to take, has just let go of, or turns over. */
+  opens(s: Side): number {
+    const m = this.moves[s];
+    if (!m || m.off) return 0;
+    const { grips, flips } = m.track;
+    const t = m.since - grips;
+    const free = m.what === 'out' || m.what === 'lift' ? soft(-0.3, -0.16, t) - soft(-0.05, 0.05, t) : soft(-0.02, 0.1, t) - soft(0.22, 0.4, t);
+    return Math.max(free, 0.75 * Math.sin(flips?.(m.since) ?? 0));
+  }
   tick(dt: number, body: Matrix4): void {
+    for (const s of SIDES) {
+      this.wears[s] = Math.max(0, Math.min(1, this.wears[s] + (this.lent[s] ? -dt : dt) / 0.24));
+      if (this.worn[s] !== this.kinds[s] && (!this.wears[s] || !this.lent[s])) this.wear(s, this.kinds[s]);
+    }
     dt *= this.pace;
     for (const s of SIDES) {
       const m = this.moves[s];
@@ -291,7 +315,8 @@ export class Gear {
       const inHolder = new Matrix4().copy(bone).multiply(gripAt(HANGS[kind], tmp));
       const inHand = to(new Matrix4().copy(r.holds[s]));
       const flip = m?.track.flips?.(m.since);
-      if (flip) inHand.multiply(tmp.makeRotationY(-flip * mirror(s)));
+      if (flip) this.turnOver(r, s, flip, inHand);
+      else this.rolls[s] = null;
       const there = new Matrix4().copy(world).multiply(this.laid[s]);
       const place = (w: Where) => (w === 'slung' ? inHolder : w === 'held' ? inHand : there);
       item.matrix.copy(place(this.where[s]));
@@ -299,13 +324,44 @@ export class Gear {
       if (m) toward(item.matrix, place(m.to), soft(m.track.grips - 0.05, m.track.grips + 0.08, m.since));
       if (free && this.holds(s)) free(s, item.matrix);
       item.visible = !(this.lent[s] && this.holds(s));
-      holder.matrix.copy(this.whole[s] ? tmp.copy(item.matrix).multiply(tmp2.copy(gripAt(HANGS[kind], new Matrix4())).invert()) : bone);
+      holder.matrix.copy(this.whole[s] ? tmp.copy(item.matrix).multiply(tmp2.copy(gripAt(HANGS[kind], new Matrix4())).invert()) : this.worn[s] === kind ? bone : to(boneAt(r, boneOf(this.worn[s]), new Matrix4())));
+      this.slim(holder, isLong(this.worn[s]), s);
       bomb.visible = this.grenades;
       bomb.matrix.copy(hips).multiply(tmp.makeTranslation(HUNG.x, HUNG.y, HUNG.z * mirror(s)).scale(tmpV.set(HUNG.size, HUNG.size, HUNG.size)));
       hung(bomb.matrix, s, [0, 0.2, 0], [0.01, -0.05, 0.07], HUNG.size);
     }
-    this.band.visible = this.grenades || !isLong(this.kinds.R) || !isLong(this.kinds.L);
-    if (this.band.visible) this.bend(hips, mid, slides, falls);
+    const girds = this.grenades ? 1 : Math.max(...SIDES.map((s) => (isLong(this.worn[s]) ? 0 : this.wears[s])));
+    this.band.visible = girds > 0;
+    if (!this.band.visible) return;
+    this.bend(hips, mid, slides, falls);
+    if (girds < 1) { const k = 0.65 + 0.35 * soft(0, 1, girds); this.band.matrix.multiply(tmp.makeScale(k, 1, k)); }
+  }
+  /** A holder that comes or goes does so out of, or into, what it is strapped to. */
+  private slim(holder: Mesh, long: boolean, s: Side): void {
+    const much = soft(0, 1, this.wears[s]);
+    holder.visible = much > 0;
+    if (much === 1) return;
+    const [k, x, y, z] = long ? [0.25 + 0.75 * much, -0.1, 1, 0] : [0.42 + 0.58 * much, 0.045, 0.5, 0.115 * mirror(s)];
+    holder.matrix.multiply(tmp.makeTranslation(x, y, z)).multiply(tmp.makeScale(k, long ? k : 1, k)).multiply(tmp.makeTranslation(-x, -y, -z));
+  }
+  /** How far a handle has rolled so far. */
+  private readonly rolls: Record<Side, number | null> = { R: null, L: null };
+  /**
+   * Over in the open hand, about what the palm faces: the blade goes round by where the fingers point, away from the arm, and the
+   * handle rolls over the fingers meanwhile, so that its edge ends up on the right side.
+   */
+  private turnOver(r: Rig, s: Side, by: number, out: Matrix4): void {
+    const inPalm = new Matrix4().copy(r.holds[s]).invert().multiply(r.bone(s === 'R' ? 5 : 8)).multiply(palmIn(s, this.kinds.L as MeleeKind, this.kinds.R as GunKind)).setPosition(0, 0, 0);
+    const back = new Matrix4().copy(inPalm).invert();
+    const about = (a: number) => new Matrix4().copy(inPalm).multiply(tmp.makeRotationZ(a)).multiply(back);
+    // What is left to get to the other way round, all of it about the handle.
+    const e = about(Math.PI).invert().multiply(tmp.makeRotationY(Math.PI)).elements;
+    // The hand slides about the handle meanwhile, so it goes on from what it was, and never the other way round all at once.
+    const left = Math.atan2(e[6]!, e[5]!);
+    const roll = (this.rolls[s] = left + Math.PI * 2 * Math.round(((this.rolls[s] ?? 1.7) - left) / (Math.PI * 2)));
+    const high = Math.sin(by);
+    const off = new Vector3(0, 0.012 * high, 0.03 * high).applyMatrix4(inPalm);
+    out.multiply(tmp.makeTranslation(off.x, off.y, off.z)).multiply(about(by)).multiply(tmp.makeRotationX((roll * by) / Math.PI));
   }
   private bent = -1;
   private bend(hips: Matrix4, mid: Matrix4, slides: number, falls: number): void {
