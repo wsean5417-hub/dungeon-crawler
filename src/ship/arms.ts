@@ -1,5 +1,5 @@
 /** The weapon wall, and the two arms on a rail in front of it that bring what you pick and take back what you had. */
-import { type Material, Mesh, type MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
+import { type Material, Matrix4, Mesh, type MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import { forge, realWeapon } from '../render/real';
 import { DECKS, placeOf } from './plan';
 import { robotArm } from './set';
@@ -14,6 +14,12 @@ const SLOTS: Record<Piece, [x: number, y: number, tilt: number, size: number][]>
 };
 const RAIL = { y: DECKS.armoury + 1.86, z: WALL.z + 0.75 };
 const X = new Vector3(1, 0, 0);
+const [NONE, UPRIGHT] = [new Vector3(), new Vector3(0, 0, 1)];
+/** Where a claw takes hold of each: well clear of the handle, which is for the hand. */
+const GRASPS: Record<Piece, Vector3> = {
+  sword: new Vector3(0.34, 0, 0), dagger: new Vector3(0.2, 0, 0), axe: new Vector3(0.3, 0, 0), handgun: new Vector3(0.15, 0.06, 0), shotgun: new Vector3(0.27, 0.04, 0), grenade: new Vector3(),
+};
+const [spot, size, facing] = [new Vector3(), new Vector3(), new Quaternion()];
 const v = Array.from({ length: 5 }, () => new Vector3());
 
 class RobotArm {
@@ -31,6 +37,19 @@ class RobotArm {
   /** Where its claw is, and where it is going. */
   readonly at = new Vector3();
   readonly goal = new Vector3();
+  /** Where what it holds, or is about to take hold of, has to end up. It may be on the move, as hands are. `beside` is how far from there it still waits. */
+  to: (() => Matrix4) | null = null;
+  readonly beside = new Vector3();
+  /** How fast it gets there. */
+  haste = 9;
+  /** What it holds: how that is turned, how large it is, and where the claw has hold of it. It was not quite there when it closed, which goes away on the way. */
+  private readonly turn = new Quaternion();
+  private large = 1;
+  private grasp = NONE;
+  private readonly slip = new Vector3();
+  private calm = 0;
+  /** How long ago it closed round something: it sets off gently with that. */
+  private since = 9;
   private rail: number;
   private readonly tilt = new Quaternion();
 
@@ -62,15 +81,49 @@ class RobotArm {
   get home(): Vector3 {
     return new Vector3(WALL.x + this.side * 1.2, DECKS.armoury + 1.38, WALL.z + 0.95);
   }
-  take(what: Piece | null): void {
+  /** Closes round something, which is at `from` in the world, or lets go. */
+  take(what: Piece | null, from?: Matrix4): void {
     this.holds.visible = what !== null;
-    if (what) this.holds.geometry = realWeapon(what);
+    this.to = null;
+    this.haste = 9;
+    if (!what) return;
+    this.holds.geometry = realWeapon(what);
+    this.grasp = GRASPS[what];
+    this.slip.set(0, 0, 0);
+    this.since = 0;
+    this.large = 1;
+    this.hang(0, this.turn);
+    if (!from) return;
+    from.decompose(spot, this.turn, size);
+    this.large = size.x;
+    this.slip.copy(this.grasp).multiplyScalar(size.x).applyQuaternion(this.turn).add(spot).sub(this.at);
+  }
+  /** Goes to where this piece is, or belongs. */
+  reach(what: Piece, to: () => Matrix4, beside: Vector3 = NONE): void {
+    this.grasp = GRASPS[what];
+    this.to = to;
+    this.beside.copy(beside);
+  }
+  /** How things hang from the claw on the way. */
+  private hang(hum: number, out: Quaternion): Quaternion {
+    return out.setFromAxisAngle(UPRIGHT, this.side < 0 ? 0.5 : Math.PI - 0.35).premultiply(this.tilt.setFromAxisAngle(v[2]!.set(0, 1, 0), -0.25 * this.side + hum * 6));
   }
   tick(now: number, dt: number): boolean {
+    this.since += dt;
+    const k = 1 - Math.exp(-dt * this.haste * (this.holds.visible ? Math.min(1, 0.2 + this.since * 5) : 1));
+    this.calm += ((this.to ? 1 : 0) - this.calm) * k;
+    // Never quite still, like anything held by motors, but steady while it hands something over.
+    const hum = Math.sin(now * 1.3 + this.side) * 0.012 * (1 - this.calm);
+    if (this.to) {
+      this.to().decompose(spot, facing, size);
+      this.goal.copy(this.grasp).multiplyScalar(size.x).applyQuaternion(facing).add(spot).add(this.beside);
+    } else this.hang(hum, facing);
+    // No faster than something with a weight to it would.
+    this.turn.rotateTowards(facing, Math.min(this.turn.angleTo(facing) * k, dt * 10));
+    this.large += ((this.to ? size.x : 1) - this.large) * k;
+    this.slip.multiplyScalar(1 - k);
     const far = this.at.distanceTo(this.goal);
-    this.at.lerp(this.goal, 1 - Math.exp(-dt * 9));
-    // Never quite still, like anything held by motors.
-    const hum = Math.sin(now * 1.3 + this.side) * 0.012;
+    this.at.lerp(this.goal, Math.min(k, (dt * 5) / (far || 1)));
     const end = v[0]!.copy(this.at).setY(this.at.y + hum);
     this.rail += (Math.max(WALL.x - 1.45, Math.min(WALL.x + 1.45, end.x + this.side * 0.16)) - this.rail) * (1 - Math.exp(-dt * 7));
     // Down on a pole for what is near the floor.
@@ -96,10 +149,21 @@ class RobotArm {
     this.upper.quaternion.setFromUnitVectors(X, out.subVectors(elbow, from).normalize());
     this.lower.position.copy(elbow);
     this.lower.quaternion.setFromUnitVectors(X, out.copy(from).addScaledVector(way, d).sub(elbow).normalize());
-    this.holds.position.copy(from).addScaledVector(way, d).y -= 0.03;
-    this.holds.quaternion.setFromAxisAngle(v[2]!.set(0, 0, 1), this.side < 0 ? 0.5 : Math.PI - 0.35).premultiply(this.tilt.setFromAxisAngle(v[2]!.set(0, 1, 0), -0.25 * this.side + hum * 6));
+    this.holds.quaternion.copy(this.turn);
+    this.holds.scale.setScalar(this.large);
+    this.holds.position.copy(from).addScaledVector(way, d).add(this.slip).sub(spot.copy(this.grasp).multiplyScalar(this.large).applyQuaternion(this.turn));
     return far > 0.02;
   }
+}
+
+/** What the arms have to know of whoever stands there, and tell them. */
+export interface Hands {
+  wait: (ms: number) => Promise<unknown>;
+  /** Where that hand holds something, in the world. */
+  grip: (side: 'R' | 'L') => Matrix4;
+  /** That hand is empty now, or has what it waited for. */
+  takes: (side: 'R' | 'L') => void;
+  gives: () => void;
 }
 
 export class Armoury {
@@ -149,10 +213,11 @@ export class Armoury {
     const [x, y] = SLOTS[piece][0]!;
     return new Vector3(WALL.x + x, WALL.y + y + 0.12, WALL.z + 0.4);
   }
-  /** One of the hands of whoever is on the platform. They face the camera, so their right is on its left. */
-  private hand(side: 1 | -1): Vector3 {
-    const { x, z } = placeOf('weapons');
-    return new Vector3(x + side * 0.46, DECKS.armoury + 1.18, z + 0.3);
+  /** Where one hangs on the wall. */
+  private hook(piece: Piece): Matrix4 {
+    const m = this.wall.get(piece)![0]!;
+    m.updateMatrix();
+    return m.matrix;
   }
 
   /** The arms wait up there with empty claws, and everything that is not carried hangs on the wall. They fetch it when it is asked for. `on` is for somebody being there: then they look on from a little nearer. */
@@ -165,67 +230,83 @@ export class Armoury {
     this.stock(this.kit, this.owned);
   }
 
-  /** Brings it to the hand it goes in. `swap` is called as it arrives, and what was there goes back to the wall. */
-  async bring(what: Piece, wait: (ms: number) => Promise<unknown>, takes: (side: 'R' | 'L') => void, swap: () => void): Promise<void> {
-    if (what === 'grenade') return this.hang(wait, swap);
+  /**
+   * Brings a weapon to the hand it goes in, and takes what was there back to the wall: one arm for each. It arrives the way it will be
+   * held, handle first, and the hand closes round it there. False if something else came in between.
+   */
+  async bring(what: Piece, kit: Kit, { wait, grip, takes, gives }: Hands): Promise<boolean> {
     const mine = (this.busy = ++this.turns);
-    const old = SLOTS[what][0]![1] > 0.8 ? this.kit.melee : this.kit.gun;
-    // The gun is in the right hand.
-    const side = what === 'handgun' || what === 'shotgun' ? -1 : 1;
-    const arm = this.arms[side < 0 ? 0 : 1];
-    // One takes the old one away, the other gives the new one.
-    const taker = this.arms[side < 0 ? 1 : 0];
     const late = () => mine !== this.busy;
-    const swaps = old !== what;
-    if (swaps) {
-      taker.take(null);
-      taker.open = 1;
-      taker.goal.copy(this.hand(side));
-    }
-    if (!arm.holds.visible || arm.holds.geometry !== realWeapon(what)) {
-      arm.take(null);
-      arm.goal.copy(this.slot(what));
-      await wait(380);
-      if (late()) return swap();
-      arm.take(what);
-      this.stock(this.kit, this.owned);
-    }
-    // Holds it ready, out of the way of the other.
-    arm.goal.copy(this.hand(side)).add(new Vector3(side * 0.42, 0.22, 0.05));
-    await wait(420);
-    if (late()) return swap();
-    if (swaps) {
-      taker.open = 0.1;
-      await wait(160);
-      if (late()) return swap();
-      takes(side < 0 ? 'R' : 'L');
-      taker.take(old);
-      // Up and over the head with it.
-      taker.goal.set(placeOf('weapons').x + taker.side * 0.5, DECKS.armoury + 1.72, WALL.z + 0.95);
-      await wait(300);
-      if (late()) return swap();
-      taker.goal.copy(this.slot(old));
-    }
-    arm.goal.copy(this.hand(side));
-    await wait(380);
-    swap();
-    if (late()) return;
+    if (what === 'grenade') return this.hang(wait, gives, late);
+    // The gun is in the right hand, and they face the camera, so that is on its left.
+    const right = what === 'handgun' || what === 'shotgun';
+    const hand = right ? 'R' : 'L';
+    const old: Piece = right ? this.kit.gun : this.kit.melee;
+    const out = right ? -1 : 1;
+    const [arm, taker] = right ? this.arms : [this.arms[1], this.arms[0]];
+    const inHand = () => grip(hand);
+    taker.take(null);
+    taker.open = 1;
+    taker.reach(old, inHand);
     arm.take(null);
     arm.open = 1;
-    await wait(140);
-    if (late()) return;
-    arm.goal.copy(arm.home);
-    await wait(320);
-    if (late()) return;
+    arm.reach(what, () => this.hook(what));
+    await wait(430);
+    if (late()) return false;
+    arm.take(what, this.hook(what));
+    arm.open = 0.1;
+    this.stock(this.kit, this.owned);
+    // Holds it ready, out of the way of the other, and already the right way up.
+    arm.reach(what, inHand, new Vector3(out * 0.4, 0.2, 0.05));
+    await wait(160);
+    if (late()) return false;
+    taker.open = 0.1;
+    await wait(130);
+    if (late()) return false;
+    taker.take(old, inHand());
+    this.kit = kit;
+    takes(hand);
+    this.stock(kit, this.owned);
+    // Out of the hand, and up and over the head with it.
+    taker.goal.copy(taker.at).add(new Vector3(out * 0.08, 0.34, 0.12));
+    await wait(220);
+    if (late()) return false;
+    taker.goal.set(placeOf('weapons').x + taker.side * 0.5, DECKS.armoury + 1.72, WALL.z + 0.95);
+    await wait(260);
+    if (late()) return false;
+    taker.reach(old, () => this.hook(old));
+    // The handle comes into the palm from above.
+    arm.beside.set(out * 0.05, 0.16, 0.02);
+    await wait(330);
+    if (late()) return false;
+    arm.beside.set(0, 0, 0);
+    arm.haste = 17;
+    await wait(420);
+    if (late()) return false;
+    // Both have it for a moment.
+    gives();
+    arm.take(null);
+    arm.open = 1;
+    await wait(160);
+    if (late()) return false;
     taker.take(null);
+    this.stock(kit, this.owned);
+    arm.goal.copy(arm.at).add(new Vector3(out * 0.22, 0.12, 0));
+    await wait(200);
+    if (late()) return false;
+    arm.goal.copy(arm.home);
+    await wait(200);
+    if (late()) return false;
+    return this.done();
+  }
+  private done(): true {
     this.arms.forEach((a) => (a.open = 0.3));
     this.busy = 0;
     this.offer(true);
+    return true;
   }
   /** Grenades: each arm fetches one, hangs it on that side of the belt, and gives it a pat. */
-  private async hang(wait: (ms: number) => Promise<unknown>, swap: () => void): Promise<void> {
-    const mine = (this.busy = ++this.turns);
-    const late = () => mine !== this.busy;
+  private async hang(wait: Hands['wait'], gives: () => void, late: () => boolean): Promise<boolean> {
     const { x, z } = placeOf('weapons');
     const hip = (a: RobotArm, out = 0, up = 0) => a.goal.set(x + a.side * (0.27 + out), DECKS.armoury + 0.86 + up, z - 0.1);
     for (const a of this.arms) {
@@ -234,7 +315,7 @@ export class Armoury {
       a.goal.copy(this.slot('grenade')).add(new Vector3(a.side * 0.12, 0, 0));
     }
     await wait(480);
-    if (late()) return swap();
+    if (late()) return false;
     for (const a of this.arms) {
       a.take('grenade');
       a.open = 0.4;
@@ -242,20 +323,19 @@ export class Armoury {
     }
     this.stock(this.kit, this.owned);
     await wait(380);
-    if (late()) return swap();
+    if (late()) return false;
     for (const a of this.arms) hip(a);
     await wait(380);
+    if (late()) return false;
     for (const a of this.arms) a.take(null);
-    swap();
+    gives();
     for (const out of [0.12, 0.02, 0.12, 0.02]) {
-      if (late()) return;
+      if (late()) return false;
       for (const a of this.arms) hip(a, out);
       await wait(130);
     }
-    if (late()) return;
-    for (const a of this.arms) a.open = 0.3;
-    this.busy = 0;
-    this.offer(true);
+    if (late()) return false;
+    return this.done();
   }
   /** Somebody stands there who wants nothing. The arms come down, look them over, look at each other, and give up. */
   muddle(t: number, prank = 0): void {

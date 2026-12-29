@@ -103,9 +103,20 @@ export class Mate {
     return this.kit;
   }
 
-  /** One of the arms takes what is in that hand. It is full again as soon as something else is given. */
-  lend(side: 'R' | 'L'): void {
-    if (this.hold === ARMS_OUT) this.gear.lent[side] = true;
+  /** One of the arms takes what is in that hand, and it gets ready for what comes instead, the way it will hold that: `give` puts it there. */
+  lend(side: Side, kit: Kit): void {
+    const from = this.shown && new Float64Array(this.shown);
+    this.carry(kit);
+    if (this.hold !== ARMS_OUT) return;
+    this.gear.lent[side] = true;
+    [this.from, this.blend] = [from, from ? 0 : 1];
+  }
+  give(): void {
+    this.gear.lent.R = this.gear.lent.L = false;
+  }
+  /** Where that hand has what it holds, or where it would have what it waits for. */
+  grip(side: Side): Matrix4 {
+    return new Matrix4().copy(this.here).multiply(this.gear.items[side].matrix);
   }
   carry(kit: Kit): void {
     this.gear.lent.R = this.gear.lent.L = false;

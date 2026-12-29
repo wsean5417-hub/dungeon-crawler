@@ -83,7 +83,9 @@ export class Ship {
     /** Taking one thing off the bench and laying down another. `lift` is 0 when it lies there and 1 when it is out of sight, and `reach` the same for the arm. */
     arm: new Mesh<BufferGeometry, Material>(), high: 0, lift: 0, reach: 1, byArm: false, next: null as Work | null,
     /** 1 before your hands are there, and 0 once they are. */
-    come: 0 };
+    come: 0,
+    /** The same for the left one while something is on the move that would go right through it. */
+    aside: 0 };
   private kit: Kit | null = null;
   private shot: Scene_ = 'home';
   private readonly eye = new Vector3();
@@ -276,22 +278,45 @@ export class Ship {
     this.scene.environment = sky;
   }
   equip(kit: Kit, owned: ReadonlySet<Piece>): void {
+    this.wants = null;
     this.kit = kit;
     this.armoury.stop();
     this.me.carry(kit);
     this.armoury.stock(kit, owned);
     if (this.shot === 'armoury') this.armoury.offer(!this.me.walking);
   }
+  /** What the arms are at, and what comes after that. */
+  private wants: { kit: Kit; owned: ReadonlySet<Piece>; fresh: Piece | null } | null = null;
   /** An arm brings it. If it is new, nobody has shown you which way up it goes. */
   async bring(what: Piece, kit: Kit, owned: ReadonlySet<Piece>, fresh: boolean): Promise<void> {
-    if (this.still || this.me.walking || this.shot !== 'armoury') return this.equip(kit, owned);
-    await this.armoury.bring(what, (ms) => this.wait(ms), (side) => this.me.lend(side), () => {
-      this.kit = kit;
-      this.me.carry(kit);
-      this.armoury.stock(kit, owned);
+    if (this.still || this.me.walking || this.shot !== 'armoury' || !this.kit) return this.equip(kit, owned);
+    const more = !!this.wants;
+    const wants = (this.wants = { kit, owned, fresh: fresh ? what : null });
+    // They finish what they are at first, and then see what else there is.
+    if (more) return;
+    let all = wants;
+    while (all) {
+      const [had, { kit: to }]: [Kit, typeof wants] = [this.kit, all];
+      const piece: Piece | null = to.melee !== had.melee ? to.melee : to.gun !== had.gun ? to.gun : to.grenades && !had.grenades ? 'grenade' : null;
+      // Something was left behind as well, or there is nothing more to do.
+      if (!piece) return this.equip(to, all.owned);
+      const next: Kit = piece === 'grenade' ? { ...had, grenades: true } : piece === to.melee ? { ...had, melee: to.melee } : { ...had, gun: to.gun };
+      this.armoury.stock(had, all.owned);
+      const done = await this.armoury.bring(piece, next, {
+        wait: (ms) => this.wait(ms), grip: (side) => this.me.grip(side), takes: (side) => this.me.lend(side, next),
+        gives: () => (piece === 'grenade' ? this.me.carry(next) : this.me.give()),
+      });
+      // Called off: whoever did that has seen to the rest.
+      if (!done || !this.wants) return;
+      this.kit = next;
+      all = this.wants;
+      if (all.kit.melee !== next.melee || all.kit.gun !== next.gun || all.kit.grenades !== next.grenades) continue;
+      this.wants = null;
+      this.armoury.stock(next, all.owned);
       // The arms have already made enough of a grenade.
-      if (fresh && what !== 'grenade') this.me.play(puzzledBy(what));
-    });
+      if (all.fresh === piece && piece !== 'grenade') this.me.play(puzzledBy(piece));
+      return;
+    }
   }
   /** What lies in front of you on the bench. `fitted` is for a new upgrade. */
   work(what: Work, fitted = false): void {
@@ -339,7 +364,12 @@ export class Ship {
 
   /** The camera goes there and so do you. Done when you are there. */
   async go(to: Exclude<Scene_, 'through'>): Promise<void> {
-    if (to !== 'armoury') this.armoury.offer(false);
+    if (to !== this.shot) this.away = Infinity;
+    if (to !== 'armoury') {
+      // Nobody walks off with half of it.
+      if (this.wants) this.equip(this.wants.kit, this.wants.owned);
+      this.armoury.offer(false);
+    }
     // From one close look to another it draws back a little on the way. The bench is right beside the armoury.
     const near = (s: Scene_) => s === 'armoury' || s === 'bench';
     if (to !== this.shot && to !== 'home' && this.shot !== 'home' && !(near(to) && near(this.shot))) this.hop = 1;
@@ -430,7 +460,8 @@ export class Ship {
     this.quiet += dt;
     if (this.quiet > WAITS && !this.still && this.shot === 'home' && this.me.wait()) this.quiet = -WAITS;
     // Your own hands are at the bench, and the rest of you would be in the way.
-    const inside = this.shot === 'bench' && !this.me.walking;
+    // Not before the camera is nearly there: from anywhere else they would hang in the air.
+    const inside = this.shot === 'bench' && !this.me.walking && (this.desk.all.visible || this.away < 0.4);
     // Nor just before that, when you would come right through the camera.
     const close = this.shot === 'bench' && this.away < 0.6 && Math.hypot(this.me.x - this.eye.x, this.me.z - this.eye.z) < 0.75;
     this.me.body.visible = this.me.shadow.visible = !inside && !close;
@@ -486,7 +517,7 @@ export class Ship {
     const { desk } = this;
     if (this.still || !desk.what) return;
     desk.byArm = !this.mine(desk.what);
-    Object.assign(desk, { come: 1, lift: 1, reach: desk.byArm ? 0 : 1 });
+    Object.assign(desk, { come: 1, aside: 1, lift: 1, reach: desk.byArm ? 0 : 1 });
   }
   /** Turns the thing over, thinks, and puts it down again. */
   private tickDesk(dt: number): void {
@@ -495,12 +526,12 @@ export class Ship {
     desk.lit = Math.max(0, desk.lit - dt * 0.8);
     const t = this.still ? 0 : this.clock;
     const step = (v: number, to: number, a: number) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), dt * a);
-    // Not before the camera is nearly there, or nobody sees it.
     const first = desk.come > 0;
-    if (first && this.away > 0.4) dt = 0;
     desk.come = step(desk.come, 0, 1.5);
+    // The left hand is out of the way before anything is taken up or put down, and comes back once it lies there.
+    desk.aside = step(desk.aside, desk.next || desk.lift > 0.03 ? 1 : 0, desk.next ? 6 : 2.6);
     if (desk.next && desk.byArm && desk.reach > 0) desk.reach = step(desk.reach, 0, 2.6);
-    else if (desk.next && desk.lift < 1) desk.lift = step(desk.lift, 1, desk.byArm ? 3 : 4);
+    else if (desk.next && desk.lift < 1) desk.lift = desk.aside < 0.8 ? desk.lift : step(desk.lift, 1, desk.byArm ? 3 : 4);
     else if (desk.next) {
       desk.byArm = !this.mine(desk.next);
       this.lay(desk.next);
@@ -534,7 +565,9 @@ export class Ship {
     right.position.add(drift.set(farR * 0.2, farR * 0.05, farR * 0.62));
     right.rotation.set(0, 0.35 + Math.sin(t * 1.7) * 0.04 + busy * Math.sin(t * 22) * 0.15 + k * 0.25, 0);
     left.position.set(-0.24 - clear * 0.13, low(desk.tops[1]), 0.15 + clear * 0.1);
-    left.position.add(drift.set(-far * 0.2, far * 0.05, far * 0.62));
+    // Round the end of whatever lies there, and over it.
+    const off = smooth(desk.aside);
+    left.position.add(drift.set(-far * 0.2 - off * 0.36, far * 0.05 + Math.sin(off * Math.PI) * 0.06, far * 0.62 + off * 0.16));
     left.rotation.set(0, -0.35 + Math.sin(t * 1.3 + 1) * 0.04, 0);
     desk.flash!.intensity = busy ? (0.4 + 0.6 * Math.abs(Math.sin(t * 40))) * 5 * desk.lit : 0;
   }
@@ -578,7 +611,8 @@ export class Ship {
     }
     const k = this.cut ? 1 : 1 - Math.exp(-dt * (this.shot === 'through' ? 7 : 3.4));
     this.cut = false;
-    const far = (this.away = eye.distanceTo(goal));
+    const far = eye.distanceTo(goal);
+    this.away = far * (1 - k);
     eye.lerp(goal, k);
     target.lerp(look, k);
     aim.fov += (fov - aim.fov) * k;
