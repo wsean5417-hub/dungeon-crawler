@@ -45,8 +45,8 @@ Agreed: everyone can mark things for the team, alive, down or dead, for the whol
 
 - At any time, also while others have their turn. It costs nothing and changes nothing in the fight.
 - Hold a finger on something, or right-click it, so that it can never be mistaken for a move or an attack. Check that neither is in use for anything else.
-- What it means follows from what is marked, with a small symbol and no menu: an enemy is "attack this one", an empty tile "go here", a barrel, fire or acid "careful", someone who is down "help them", a door "this way", and a thing in a puzzle room "try this".
-- In the colour of the player's suit with their name, so the symbol is never told by colour alone. A short sound, and an arrow at the edge of the screen if it is out of the picture.
+- It only highlights the tile, enemy or thing in the colour of the player's suit: no words, symbols or name (the user). The four suit colours must be easy to tell apart, also for colour-blind players, and must not look like the highlights for moving, attacking and danger.
+- A short sound, and an arrow in the same colour at the edge of the screen if it is out of the picture.
 - One mark for each player: a new one replaces the old one, and marking the same thing again takes it away. It goes after two rounds, or as soon as it makes no sense any more, such as when the enemy is dead.
 - At most one a second for each player, and anyone can mute the marks of someone else.
 - Not there when playing alone.
