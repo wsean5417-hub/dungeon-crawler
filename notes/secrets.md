@@ -1,0 +1,24 @@
+# Secret rooms
+
+Agreed with the user on 29 December, from a picture they drew on. Nothing is built yet.
+
+- **The wall.** One section of the back wall, one tile wide, is cracked, with a little light coming through. The game never points it out.
+- **Opening it.** A fuel barrel that goes off on one of four tiles brings it down: the tile in front of the cracks, the ones left and right of that along the wall, and the one straight out from the middle.
+
+  ```
+      [cracks]
+   x     x     x
+         x
+  ```
+
+  Any weapon sets the barrel off, and so can an enemy. It works during a fight and after it, when barrels cost nothing and cannot put anyone down.
+- **There is always a fuel barrel on one of the four** in a room with a cracked wall, so nobody needs to own grenades. The barrel is still a weapon: using it on an enemy there opens the wall too.
+- A grenade opens it as well, landing on the same four tiles, and is used up.
+- **Inside:** a small room with one good thing, such as an extra life, XP or a med cell. Then back out, and choose a door as always. In multiplayer an extra life goes to the team's.
+- **How often:** about one in each world, never in the first room.
+
+To watch when building:
+
+- The four tiles must be free of crates, and reachable. The barrel must not be somewhere that makes the start of the fight unfair.
+- Leaving a room always walks to the right; this needs its own direction (see the README).
+- A restarted room gets its wall and its barrel back, but what was inside is only given once.
