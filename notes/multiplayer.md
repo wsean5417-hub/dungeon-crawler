@@ -25,9 +25,19 @@ Agreed: with no lives left the run goes on, but whoever dies stays out until the
   - The team stops in the corridor, the camera zooms in on the one lying there, and everyone who can pay sees the box: "Revive <name>? Costs <n> health", with "Revive" and "Leave".
   - The first to press "Revive" pays, kneels and helps them up, and the camera goes back out while everyone walks on.
   - It goes on without them once everyone who can pay has pressed "Leave", or after about 15 seconds. It is asked again in the next corridor.
-  - More than one out: one box after another, in the same zoom.
+  - More than one out: one box after another, in the same zoom. Whoever died first is asked about first (the user).
   - Someone who comes back for a life gets up in the corridor as the team passes, without a box or a stop.
 - Lives at the start of a world: 3 for two players, 4 for three, 5 for four. To be tested.
+
+## What a dead player sees
+
+Suggested, not agreed yet:
+
+- The same room, live, through their own helmet: the colours faded, the visor cracked, and a faint pulse line where their health was. Nothing covers the room.
+- They can move the camera freely, or press a teammate to follow them.
+- They can mark one tile or enemy at a time, in the colour of their suit, for everyone to see. It changes nothing in the fight. It works in puzzle rooms too.
+- A line says how they come back: in the next corridor, when a teammate revives them, or at the end of the world.
+- They are skipped in the turn order, and still earn the full XP.
 
 ## Build in this order
 
