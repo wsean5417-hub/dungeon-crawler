@@ -155,6 +155,8 @@ Enemies grow with every world (`LEVELS` in `src/engine/scaling.ts`), and make up
 
 ## Notes for later stages
 
+The rules for playing together are in `notes/multiplayer.md`.
+
 **Stage 4 (multiplayer)**
 - **The lobby is your ship, a slightly bigger one** (the user's idea). Whoever joins comes in through the airlock and potters about with you. Everyone is seen going where they went: to the racks for the armoury, to the door when they are ready. Whoever leaves walks to the airlock and out. Only "where they are off to" and their kit need sending, not every step. Somebody whose connection drops waits a while before they walk off, so that they can come back.
 - Recovery codes and saves come from the browser, so the server needs its own record of XP and purchases.
