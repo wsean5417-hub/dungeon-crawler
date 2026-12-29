@@ -11,9 +11,16 @@
 #overlay.aboard {
   display: block;
   padding: 0;
-  overflow: hidden;
+  /* Not `hidden`: that can still be moved by whatever slides in with the focus. */
+  overflow: clip;
   background: none;
   --visor: #9df3ff;
+}
+/* How dark it is behind the title. */
+@property --title {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
 }
 #aboard {
   position: absolute;
@@ -28,8 +35,9 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(70% 42% at 14% 12%, #02090cd9, #02090c00 75%),
+    radial-gradient(70% 42% at 14% 12%, rgb(2 9 12 / calc(0.85 * var(--title))), #02090c00 75%),
     linear-gradient(0deg, #02090ce6, #02090c00 26%);
+  transition: --title 0.3s;
   pointer-events: none;
 }
 #aboard::after {
@@ -262,10 +270,13 @@
 #aboard:not([data-page='home']) :is(#ab-title, #ab-reads) {
   opacity: 0;
 }
+#aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before {
+  --title: 0;
+}
 @media (orientation: portrait) {
   #aboard::before {
     background:
-      linear-gradient(180deg, #02090ce0, #02090c00 34%),
+      linear-gradient(180deg, rgb(2 9 12 / calc(0.88 * var(--title))), #02090c00 34%),
       linear-gradient(0deg, #02090cf2 12%, #02090c00 48%);
   }
   #ab-title {

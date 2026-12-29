@@ -50,7 +50,7 @@ function band(round: XZ[], y: number): BufferGeometry {
 /** A line round what the mouse is on, if it can be pressed. The rest have none: the user, 28 December. The same as round the tiles you can move to in a room. */
 export class Marks {
   readonly all = new Object3D();
-  /** Whether any can be pressed now, which ones cannot, and which one the mouse is on. */
+  /** Whether any can be pressed now, which ones cannot, and which one has the line: what the mouse is on, or where you are going. */
   on = false;
   without = new Set<Mark>();
   over: Mark | null = null;
@@ -86,7 +86,7 @@ export class Marks {
   /** Comes and goes slowly. `still` for people who want no movement. */
   tick(dt: number, still: boolean): void {
     for (const { id, mesh } of this.lines) {
-      const to = !this.on || this.without.has(id) || this.over !== id ? 0 : 1;
+      const to = this.over === id && !this.without.has(id) ? 1 : 0;
       const m = mesh.material;
       m.opacity = still ? to : m.opacity + (to - m.opacity) * Math.min(1, dt * (this.on ? 7 : 14));
       mesh.visible = m.opacity > 0.01;

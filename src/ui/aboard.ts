@@ -3,6 +3,7 @@ import { type Profile, xpOf } from '../engine/profile';
 import { UPGRADES, type UpgradeId } from '../engine/upgrades';
 import type { WorldId } from '../engine/worlds';
 import type { Piece } from '../ship/arms';
+import type { Mark } from '../ship/marks';
 import type { Ship, Work } from '../ship/ship';
 import { gossip } from './gossip';
 import { beatPath } from './pulse';
@@ -51,6 +52,9 @@ export class Home {
   private seen: Profile | null = null;
   private talk?: ReturnType<typeof setTimeout>;
   open = false;
+  /** Whether the mouse is on the ship itself, or the last tap was, and which of the two it is. */
+  private pointed = false;
+  private touch = false;
 
   constructor(
     private readonly ship: Ship,
@@ -75,8 +79,9 @@ export class Home {
       return ship.under(e.clientX - left, e.clientY - top);
     };
     const look = (e: PointerEvent, on = true) => {
-      ship.marks.over = on ? spot(e) : null;
-      at.style.cursor = ship.marks.over && e.pointerType !== 'touch' ? 'pointer' : '';
+      this.pointed = on && e.target === at;
+      this.touch = e.pointerType === 'touch';
+      this.line(on ? spot(e) : null);
     };
     at.addEventListener('pointermove', (e) => look(e));
     at.addEventListener('pointerdown', (e) => look(e));
@@ -87,6 +92,7 @@ export class Home {
     at.addEventListener('click', (e) => {
       if (e.target !== at) return;
       const place = this.going && this.page !== 'home' ? this.page : spot(e);
+      this.pointed = true;
       if (place) void (place === 'door' ? this.run() : this.visit(place));
     });
     // Left and right go along the choices, as in any film menu.
@@ -162,14 +168,19 @@ export class Home {
   private markUp(): void {
     const { marks } = this.ship;
     marks.on = this.open && this.page === 'home' && !$('aboard').classList.contains('arriving');
-    if (!marks.on) {
-      marks.over = null;
-      $('aboard').style.cursor = '';
-    }
+    if (!marks.on) this.line(null);
+  }
+  /** Draws the line round one place. On the way it is round where you are going, as another press on the ship takes you there at once. */
+  private line(over: Mark | null): void {
+    const { marks } = this.ship;
+    if (this.going && this.page !== 'home') over = this.pointed ? this.page : null;
+    marks.over = over;
+    $('aboard').style.cursor = over && !this.touch ? 'pointer' : '';
   }
   hide(): void {
     this.open = false;
     this.ship.marks.on = false;
+    this.ship.marks.over = null;
     clearTimeout(this.talk);
     this.going = false;
     this.page = 'home';

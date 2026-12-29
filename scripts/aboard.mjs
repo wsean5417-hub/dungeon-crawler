@@ -34,7 +34,8 @@ async function go([name, options]) {
   });
   const press = (sel) => (options.hasTouch ? page.tap(sel) : page.click(sel));
   const need = (ok, what) => ok || errors.push(what);
-  const sees = (sel) => page.locator(sel).isVisible();
+  // What is on its way out is still drawn for a moment.
+  const sees = (sel) => page.locator(sel).evaluate((e) => !e.closest('[hidden]') && e.checkVisibility());
   const at = (p) => page.waitForFunction((p) => document.getElementById('aboard').dataset.page === p, p);
   // Time only goes by when the script says so: drawing is slow here.
   const steps = (n) => page.evaluate((n) => {
@@ -101,6 +102,7 @@ async function go([name, options]) {
   await until('settings');
   need(await sees('#progress'), 'No settings');
   need(!(await sees('#ab-friends-page')), 'Friends in the settings');
+  need((await page.evaluate(() => document.getElementById('overlay').scrollLeft)) === 0, 'What slides in moves the whole screen');
   await press('#ab-back');
   await at('home');
   await press('#ab-friends');
@@ -128,9 +130,11 @@ async function go([name, options]) {
     const hit = () => (options.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
     await hit();
     await steps(2);
+    need(name === 'less-motion' || (await page.evaluate(() => window.__game.ship.marks.over)) === where, 'No line round where you are going');
     await hit();
     await steps(2);
     need((await page.evaluate(() => document.getElementById('aboard').dataset.page)) === where, `Twice on a place aboard is not at once: ${await page.evaluate(() => document.getElementById('aboard').dataset.page)} instead of ${where}`);
+    need(!(await page.evaluate(() => window.__game.ship.marks.over)), 'The line is still there');
     await page.keyboard.press('Escape');
     await at('home');
   } else if (!options.hasTouch) errors.push('Nothing aboard can be pressed');

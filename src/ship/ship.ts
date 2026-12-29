@@ -81,7 +81,9 @@ export class Ship {
   private readonly keeper = { all: new Object3D(), head: new Object3D(), left: new Object3D(), right: new Object3D(), nod: 0, look: 0 };
   private readonly desk = { all: new Object3D(), hands: [] as Mesh[], thing: new Mesh<BufferGeometry, Material>(), what: '' as Work | '', shown: 0, flash: null as PointLight | null, lit: 0, tops: [0.035, 0.035] as [number, number], back: 0, grip: [0.21, 0.035] as [number, number],
     /** Taking one thing off the bench and laying down another. `lift` is 0 when it lies there and 1 when it is out of sight, and `reach` the same for the arm. */
-    arm: new Mesh<BufferGeometry, Material>(), high: 0, lift: 0, reach: 1, byArm: false, next: null as Work | null };
+    arm: new Mesh<BufferGeometry, Material>(), high: 0, lift: 0, reach: 1, byArm: false, next: null as Work | null,
+    /** 1 before your hands are there, and 0 once they are. */
+    come: 0 };
   private kit: Kit | null = null;
   private shot: Scene_ = 'home';
   private readonly eye = new Vector3();
@@ -252,6 +254,8 @@ export class Ship {
   private taken(but: Mate): Set<PlaceId> {
     return new Set([...this.crew.values()].filter((m) => m !== but).map((m) => m.place));
   }
+  /** How far the camera still has to go. */
+  private away = 0;
   /** How long nobody has touched anything. */
   private quiet = 0;
   awake(): void {
@@ -427,7 +431,10 @@ export class Ship {
     if (this.quiet > WAITS && !this.still && this.shot === 'home' && this.me.wait()) this.quiet = -WAITS;
     // Your own hands are at the bench, and the rest of you would be in the way.
     const inside = this.shot === 'bench' && !this.me.walking;
-    this.me.body.visible = this.me.shadow.visible = !inside;
+    // Nor just before that, when you would come right through the camera.
+    const close = this.shot === 'bench' && this.away < 0.6 && Math.hypot(this.me.x - this.eye.x, this.me.z - this.eye.z) < 0.75;
+    this.me.body.visible = this.me.shadow.visible = !inside && !close;
+    if (inside && !this.desk.all.visible) this.sitDown();
     this.desk.all.visible = inside;
     if (inside) this.tickDesk(dt);
     const victim = all.find((m) => m.doing('muddle') !== null);
@@ -474,6 +481,13 @@ export class Ship {
     k.all.rotation.y = k.look * 0.25;
   }
 
+  /** The bench is still empty: you put down what you have on you, and the arm brings anything else. */
+  private sitDown(): void {
+    const { desk } = this;
+    if (this.still || !desk.what) return;
+    desk.byArm = !this.mine(desk.what);
+    Object.assign(desk, { come: 1, lift: 1, reach: desk.byArm ? 0 : 1 });
+  }
   /** Turns the thing over, thinks, and puts it down again. */
   private tickDesk(dt: number): void {
     const { desk } = this;
@@ -481,6 +495,10 @@ export class Ship {
     desk.lit = Math.max(0, desk.lit - dt * 0.8);
     const t = this.still ? 0 : this.clock;
     const step = (v: number, to: number, a: number) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), dt * a);
+    // Not before the camera is nearly there, or nobody sees it.
+    const first = desk.come > 0;
+    if (first && this.away > 0.4) dt = 0;
+    desk.come = step(desk.come, 0, 1.5);
     if (desk.next && desk.byArm && desk.reach > 0) desk.reach = step(desk.reach, 0, 2.6);
     else if (desk.next && desk.lift < 1) desk.lift = step(desk.lift, 1, desk.byArm ? 3 : 4);
     else if (desk.next) {
@@ -488,7 +506,7 @@ export class Ship {
       this.lay(desk.next);
       desk.next = null;
       desk.reach = desk.byArm ? 0 : 1;
-    } else if (desk.lift > 0) desk.lift = step(desk.lift, 0, 2.6);
+    } else if (desk.lift > 0) desk.lift = step(desk.lift, 0, first ? 1.7 : 2.6);
     else desk.reach = step(desk.reach, 1, 2.2);
     const smooth = (v: number) => v * v * (3 - 2 * v);
     const up = smooth(desk.lift);
@@ -507,12 +525,16 @@ export class Ship {
     const clear = desk.byArm ? 1 - away : 0;
     const low = (top: number) => 0.035 + (top - 0.035) * (1 - Math.max(clear, up));
     const [right, left] = desk.hands as [Mesh, Mesh];
+    // From below and beside you.
+    const [far, farR] = [smooth(desk.come), desk.byArm ? smooth(desk.come) : 0];
     // Around it while it is on the move, and beside it after that.
     const holds = Math.min(1, byHand * 12);
     const [hx, hy] = [0.24 + (desk.grip[0] + 0.03 - 0.24) * holds, desk.tops[0] + (desk.grip[1] - desk.tops[0]) * holds];
     right.position.set(hx - busy * 0.08 - k * 0.09 + gx + clear * 0.13, (desk.byArm ? low(desk.tops[0]) : hy + gy) + Math.abs(Math.sin(t * 22)) * 0.02 * busy, 0.14 + (desk.byArm ? 0 : gz) + clear * 0.1);
+    right.position.add(drift.set(farR * 0.2, farR * 0.05, farR * 0.62));
     right.rotation.set(0, 0.35 + Math.sin(t * 1.7) * 0.04 + busy * Math.sin(t * 22) * 0.15 + k * 0.25, 0);
     left.position.set(-0.24 - clear * 0.13, low(desk.tops[1]), 0.15 + clear * 0.1);
+    left.position.add(drift.set(-far * 0.2, far * 0.05, far * 0.62));
     left.rotation.set(0, -0.35 + Math.sin(t * 1.3 + 1) * 0.04, 0);
     desk.flash!.intensity = busy ? (0.4 + 0.6 * Math.abs(Math.sin(t * 40))) * 5 * desk.lit : 0;
   }
@@ -556,7 +578,7 @@ export class Ship {
     }
     const k = this.cut ? 1 : 1 - Math.exp(-dt * (this.shot === 'through' ? 7 : 3.4));
     this.cut = false;
-    const far = eye.distanceTo(goal);
+    const far = (this.away = eye.distanceTo(goal));
     eye.lerp(goal, k);
     target.lerp(look, k);
     aim.fov += (fov - aim.fov) * k;

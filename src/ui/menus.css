@@ -38,8 +38,36 @@
   text-shadow: var(--shine);
 }
 /* The side of the visor behind them goes dark, and the rest shows the ship. */
-#aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before {
-  background: linear-gradient(270deg, #02090cf2 34%, #02090cd4 46%, #02090c00 62%), linear-gradient(0deg, #02090ce6, #02090c00 26%);
+#overlay.aboard::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(270deg, #02090cf2 34%, #02090cd4 46%, #02090c00 62%);
+  opacity: 0;
+  transform: translateX(24%);
+  transition: opacity 0.34s, transform 0.42s cubic-bezier(0.2, 0.8, 0.3, 1);
+  pointer-events: none;
+}
+#overlay.aboard:has(> #aboard:not([data-page='home'], [data-page='way'], [data-page='door']))::before {
+  opacity: 1;
+  transform: none;
+}
+/* In from the right, and out again. Where a browser cannot do that from nothing, they are just there. */
+#overlay :is(#shop, #stats, #ab-side) {
+  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.3s, display 0.42s allow-discrete;
+}
+#overlay :is(#shop, #stats, #ab-side)[hidden] {
+  opacity: 0;
+  transform: translateX(70%);
+  transition-duration: 0.24s;
+  transition-timing-function: ease-in;
+  pointer-events: none;
+}
+@starting-style {
+  #overlay :is(#shop, #stats, #ab-side):not([hidden]) {
+    opacity: 0;
+    transform: translateX(70%);
+  }
 }
 #overlay :is(#shop, #stats, #panel, #ab-side) h1 {
   color: var(--ink);
@@ -389,8 +417,10 @@
 }
 
 @media (orientation: portrait) {
-  #aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before {
+  /* It is as wide as the screen, so it only fades in. */
+  #overlay.aboard::before {
     background: linear-gradient(0deg, #02090cf5 58%, #02090cdb 68%, #02090c00 79%);
+    transform: none;
   }
 }
 @media (max-width: 600px) {
@@ -414,8 +444,8 @@
 }
 @media (max-height: 520px) and (orientation: landscape) {
   /* What is open is wider here. */
-  #aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before {
-    background: linear-gradient(270deg, #02090cf2 48%, #02090cd4 58%, #02090c00 72%), linear-gradient(0deg, #02090ce6, #02090c00 26%);
+  #overlay.aboard::before {
+    background: linear-gradient(270deg, #02090cf2 48%, #02090cd4 58%, #02090c00 72%);
   }
   #overlay :is(#shop, #stats, #ab-side) header {
     padding-block: 0;
@@ -439,6 +469,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  #overlay.aboard::before,
+  #overlay :is(#shop, #stats, #ab-side) {
+    transform: none !important;
+    transition: opacity 0.2s, display 0.2s allow-discrete;
+  }
   #overlay summary::after,
   #overlay button::after {
     transition: none !important;
