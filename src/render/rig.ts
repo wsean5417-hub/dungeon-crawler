@@ -536,6 +536,7 @@ export type Numbers = Float64Array;
 const UP = V(0, 1, 0);
 const m1 = new Matrix4();
 const m2 = new Matrix4();
+const m3 = new Matrix4();
 const q1 = new Quaternion();
 const q2 = new Quaternion();
 const spare = Array.from({ length: 14 }, () => V(0, 0, 0));
@@ -657,6 +658,12 @@ export function blend(a: Numbers, b: Numbers, kR: number, kL: number): Numbers {
   const out = between(a, b, Math.max(kR, kL), new Float64Array(a));
   const arms = [between(a, b, kR, new Float64Array(a)), between(a, b, kL, new Float64Array(a))];
   for (const [n, s] of (['R', 'L'] as const).entries()) for (const [i, wide] of [[AT[s], 7], [AT[s === 'R' ? 'elbowR' : 'elbowL'], 4]] as const) out.set(arms[n]!.subarray(i, i + wide), i);
+  return out;
+}
+/** The same, with one arm the way it is in `from`. */
+export function still(n: Numbers, from: Numbers, s: Side): Numbers {
+  const out = new Float64Array(n);
+  for (const [i, wide] of [[AT[s], 7], [AT[s === 'R' ? 'elbowR' : 'elbowL'], 4]] as const) out.set(from.subarray(i, i + wide), i);
   return out;
 }
 /** Leads a hand, `k` of the way, to where `to` has what it holds, with its elbow towards `elbow`. Both as seen from the body, not from the chest. */
@@ -917,6 +924,8 @@ export class Rig {
    * moment to the next, and without this it would jump there. Null: every stance stands by itself, as in a fight.
    */
   calm: number | null = null;
+  /** The left hand helps to hold what the right one has: how far it is there, and where on it, as seen from that. */
+  readonly helps = { much: 0, at: new Matrix4() };
   private readonly was: Record<Side, Was> = { R: { by: null, share: null, pole: null }, L: { by: null, share: null, pole: null } };
   /** What is solid close by. Whoever moves this body keeps it up to date. */
   near: Side3[] = [];
@@ -942,6 +951,7 @@ export class Rig {
   rest(): void {
     this.near = [];
     this.calm = null;
+    this.helps.much = 0;
     for (const w of Object.values(this.was)) w.by = w.share = w.pole = null;
     this.rigged.value = 0;
     this.fade.value = 0;
@@ -1036,6 +1046,9 @@ export class Rig {
         joins.addScaledVector(spare[0]!.subVectors(joins, start).normalize(), -behind);
         end.lerp(joins, shared);
       } else if (shared > 0) end.lerp(V(0, 0, 0).copy(arm.to).applyMatrix4(this.led), shared);
+      const joined = s === 'L' && arm.grip && sk.arms.R?.grip ? this.helps.much : 0;
+      const under = joined ? V(0, 0, 0).copy(arm.to).applyMatrix4(m3.multiplyMatrices(this.holds.R, this.helps.at)) : end;
+      if (joined) end.lerp(under.addScaledVector(spare[0]!.setFromMatrixColumn(this.holds.R, 1), -0.1 * (1 - joined)), joined);
       const pole = V(0, 0, 0);
       const k = AT[s === 'R' ? 'elbowR' : 'elbowL'];
       // As it was drawn, as far as nothing else is said.
@@ -1099,6 +1112,11 @@ export class Rig {
         for (const [k, v] of [got.x, got.y, got.z].entries()) {
           hand.elements[12 + k]! += v;
           item.elements[12 + k]! += v;
+        }
+        if (joined) {
+          mix(hand, m3, joined, arm.to);
+          const at = V(0, 0, 0).copy(arm.to).applyMatrix4(lower).sub(V(0, 0, 0).copy(arm.to).applyMatrix4(hand));
+          for (const [k, v] of [at.x, at.y, at.z].entries()) hand.elements[12 + k]! += v;
         }
         if (stands && !loose) rest(arm, item, floor, this.near, hand);
         this.holds[s].multiplyMatrices(item, arm.grip);

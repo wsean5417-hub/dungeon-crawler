@@ -495,10 +495,21 @@ function legParts(s: Side, fine: number): Piece[] {
  * A closed hand. The bar it is round runs along x, with the thumb towards positive x. Knuckles are ahead, along y, and the
  * palm faces z. `half` is half the thickness of that bar, along y and z, and `wrist` where the arm comes from.
  */
-export function hand([a, c]: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null): { glove: Shape; knuckles: Vector3[]; back: (u: number, v: number) => Vector3; out: Vector3; r: number } {
+/** Something thicker than a handle that a hand is held under: how thick, how far it runs across the hand, and how far open that is, from 0 (closed) to 1. */
+interface Around { r: number; across: number; open: number }
+/** Where the middle of that is, as seen from the hand: as near as the palm lets it. */
+const middleOf = ([a, c]: readonly [number, number], { r, across }: Pick<Around, 'r' | 'across'>) => V(0, Math.sqrt((r + 0.0225) ** 2 - (r + 0.0015 - c) ** 2) / Math.cos(across) - a - 0.007, r - 0.0035 - c);
+export function hand([a, c]: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null, round: Around | null = null): { glove: Shape; knuckles: Vector3[]; back: (u: number, v: number) => Vector3; out: Vector3; r: number } {
   const fields: Field[] = [];
   const r = 0.0122;
   const xs = [0.0325, 0.011, -0.0105, -0.031];
+  /** That far round it, from straight ahead of the hand towards what the palm faces, instead of where it was. */
+  const opened = (was: Vector3, turn: number, thick: number, x = was.x): Vector3 => {
+    if (!round) return was;
+    const far = (round.r + thick) * 1.075;
+    const { y, z } = middleOf([a, c], round);
+    return was.lerp(V(x, y + x * Math.tan(round.across) + (Math.cos(turn) * far) / Math.cos(round.across), z + Math.sin(turn) * far), round.open);
+  };
   const knuckles: Vector3[] = [];
   xs.forEach((x, i) => {
     const long = [0.97, 1.04, 1, 0.88][i]!;
@@ -512,9 +523,9 @@ export function hand([a, c]: [number, number], wrist: Vector3, fine: number, tri
       fields.push((p, q, s) => melt(one(p, q, s), two(p, q, s), 0.006));
       return;
     }
-    const p1 = V(x, a + 0.0135, -c * 0.35);
-    const p2 = V(x - 0.001, a * 0.9 + 0.0045, c + 0.0085);
-    const p3 = V(x - 0.002, mix(a * 0.3, -a * 0.75, (long - 0.88) / 0.16), c + 0.0105);
+    const p1 = opened(V(x, a + 0.0135, -c * 0.35), -0.85, size);
+    const p2 = opened(V(x - 0.001, a * 0.9 + 0.0045, c + 0.0085), -0.08, size * 0.96);
+    const p3 = opened(V(x - 0.002, mix(a * 0.3, -a * 0.75, (long - 0.88) / 0.16), c + 0.0105), 0.5 + (long - 1) * 0.8, size * 0.9);
     const [one, two, three] = [cone(k, p1, size, size * 0.98), cone(p1, p2, size * 0.97, size * 0.95), cone(p2, p3, size * 0.93, size * 0.84)];
     fields.push((p, q, s) => melt(melt(one(p, q, s), two(p, q, s), 0.005), three(p, q, s), 0.005));
   });
@@ -524,7 +535,7 @@ export function hand([a, c]: [number, number], wrist: Vector3, fine: number, tri
   const heel = cone(wrist, V(-0.004, -a - 0.008, 0), 0.026, 0.021);
   const [t0, t1, t2] = trigger
     ? [V(0.03, -a - 0.012, c * 0.2), V(0.047, -a * 0.3, c + 0.0095), V(0.05, a + 0.016, c + 0.0085)]
-    : [V(0.022, -a - 0.016, c * 0.5), V(0.042, -a - 0.002, c + 0.017), V(0.029, a * 0.75, c + 0.0285)];
+    : [opened(V(0.022, -a - 0.016, c * 0.5), Math.PI + 0.42, 0.0165), opened(V(0.042, -a - 0.002, c + 0.017), Math.PI - 0.12, 0.0145, 0.043), opened(V(0.029, a * 0.75, c + 0.0285), Math.PI - 0.62, 0.0115, 0.058)];
   const [th0, th1, th2] = [cone(V(0.004, -a - 0.018, -0.006), t0, 0.019, 0.0165), cone(t0, t1, 0.0165, 0.0145), cone(t1, t2, 0.014, 0.0115)];
   const field: Field = (x, y, z) => {
     let palm = Math.min(...bones.map((f) => f(x, y, z)));
@@ -536,7 +547,7 @@ export function hand([a, c]: [number, number], wrist: Vector3, fine: number, tri
     const thumb = melt(melt(th0(x, y, z), th1(x, y, z), 0.008), th2(x, y, z), 0.005);
     return melt(d, thumb, 0.006);
   };
-  const glove = net(field, V(-0.085, -a - 0.085, -c - 0.075), V(0.075, a + (trigger ? 0.075 : 0.045), c + 0.055), 0.0092 / skin(fine));
+  const glove = net(field, V(-0.085, -a - 0.085, -c - 0.075), V(0.075, a + (trigger ? 0.075 : round ? 0.1 : 0.045), c + (round ? 0.08 : 0.055)), 0.0092 / skin(fine));
   const [near, far] = [wrist.clone().lerp(knuckles[1]!.clone().add(knuckles[2]!).multiplyScalar(0.5), 0.28), knuckles[1]!.clone().add(knuckles[2]!).multiplyScalar(0.5).add(V(0, -0.012, 0))];
   const way = far.clone().sub(near).normalize();
   const row = V(1, 0, 0).addScaledVector(way, -way.x).normalize();
@@ -546,8 +557,8 @@ export function hand([a, c]: [number, number], wrist: Vector3, fine: number, tri
   return { glove, knuckles, back, out, r };
 }
 /** The player's: with a plate on the back of the hand, and a cap on every knuckle. */
-function fist(half: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null): Piece[] {
-  const { glove, knuckles, back, out, r } = hand(half, wrist, fine, trigger);
+function fist(half: [number, number], wrist: Vector3, fine: number, trigger: Vector3 | null, round: Around | null = null): Piece[] {
+  const { glove, knuckles, back, out, r } = hand(half, wrist, fine, trigger, round);
   const GLOVE: Look = { color: '#242322', rough: 0.74, metal: 0, bump: 0.45, kind: RUBBER.kind };
   const parts: Piece[] = [piece(glove, GLOVE)];
   parts.push(piece(plating(back, { nu: Math.round(4 * fine), nv: Math.round(3 * fine), thick: 0.0068, bevel: 0.0045, round: 0.35, sink: 0.007, out }), RUST));
@@ -572,6 +583,43 @@ const GRIPS = {
   shotgun: { at: V(-0.027, -0.066, 0), up: V(0.1, 1, 0), half: [0.029, 0.02], trigger: V(0.022, 0.062, 0.002) },
 } as const;
 const THICK: Record<MeleeKind, [number, number]> = { sword: [0.021, 0.019], dagger: [0.0215, 0.018], axe: [0.024, 0.024] };
+
+/** Where a hand is that is closed round a handle: see `hand`. */
+function roundHandle(s: Side, { elbow, to }: Limb, grip: Matrix4): Matrix4 {
+  const along = V(1, 0, 0).transformDirection(grip);
+  const y = knucklesOf(along, to.clone().sub(elbow).normalize(), V(0, -1, 0));
+  return new Matrix4().makeBasis(along, y, along.clone().cross(y).multiplyScalar(sign(s))).setPosition(new Vector3().setFromMatrixPosition(grip));
+}
+/** The wrist, seen from the hand. Close to it, so that a hand that is turned far does not leave it behind. */
+function wristIn(how: Matrix4, half: readonly [number, number], { elbow, to }: Limb): Vector3 {
+  const wrist = to.clone().addScaledVector(to.clone().sub(elbow).normalize(), -0.05).applyMatrix4(how.clone().invert());
+  const most = half[0] + 0.036;
+  return wrist.set(clamp(wrist.x, -0.052, 0.02), clamp(wrist.y, -most, -0.012), clamp(wrist.z, -half[1] - 0.012, half[1]));
+}
+const leftGrip = (melee: MeleeKind) => posed(0.32, 0.88, -0.33, melee === 'axe' ? 0.9 : 0.35);
+/** The wood under the barrel of a shotgun: where a hand takes hold of it, how thick it is, and how that hand lies on it: at a slant, and a little from the outside. */
+const FOREND = { at: V(0.35, 0.004, 0), r: 0.035, across: 0.35, roll: 0.35 };
+/** Where the end of the arm is then, as seen from the hand: behind the palm, and not beside it as with a handle that runs along the arm. */
+const HEEL = V(-0.008, -0.05, -0.014);
+const behind = (how: Matrix4, open: number) => how.clone().multiply(new Matrix4().setPosition(armOf('L', true).to.applyMatrix4(how.clone().invert()).sub(HEEL).multiplyScalar(open)));
+/** Where the left hand goes on a shotgun: from its own place in the model to that of the gun. */
+export function underBarrel(melee: MeleeKind): Matrix4 {
+  const { at, across, roll } = FOREND;
+  const [x, right] = [V(Math.cos(across), Math.sin(across), 0), V(-Math.sin(across), Math.cos(across), 0)];
+  const [up, side] = [V(0, 0, Math.cos(roll)).addScaledVector(right, -Math.sin(roll)), V(0, 0, Math.sin(roll)).addScaledVector(right, Math.cos(roll))];
+  const inHand = new Matrix4().makeBasis(x, up, side);
+  const [to, from] = [middleOf(THICK[melee], FOREND), at.clone().applyMatrix4(inHand)];
+  return behind(roundHandle('L', armOf('L', true), leftGrip(melee)), 1).multiply(inHand.setPosition(to.sub(from))).invert();
+}
+/** The left hand by itself, that far open. */
+export function openHand(melee: MeleeKind, open: number, fine: number): Piece[] {
+  grain.fine = fine;
+  const [limb, half] = [armOf('L', true), THICK[melee]];
+  const how = roundHandle('L', limb, leftGrip(melee));
+  const wrist = wristIn(how, half, limb).lerp(V(0, -0.035, -0.004).add(HEEL), open);
+  return moved(fist(half, wrist, fine, null, { r: FOREND.r, across: FOREND.across, open }), behind(how, open)).map((q) => ({ ...q, bone: LEFT_HAND }));
+}
+export const LEFT_HAND: Bound = [ARM.L + 2, 0, 0];
 
 function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind, fine: number): Piece[] {
   const { from, elbow, to } = limb;
@@ -656,15 +704,10 @@ function armParts(s: Side, limb: Limb, grip: Matrix4, hold: GunKind | MeleeKind,
     half = g.half;
     trigger = g.trigger;
   } else {
-    const along = V(1, 0, 0).transformDirection(grip);
-    const y = knucklesOf(along, way, V(0, -1, 0));
-    how = new Matrix4().makeBasis(along, y, along.clone().cross(y).multiplyScalar(m)).setPosition(middle);
+    how = roundHandle(s, limb, grip);
     half = THICK[hold];
   }
-  // The wrist, seen from the hand. Close to it, so that a hand that is turned far does not leave it behind.
-  const wrist = p(0.05).applyMatrix4(how.clone().invert());
-  const most = half[0] + 0.036;
-  wrist.set(clamp(wrist.x, -0.052, 0.02), clamp(wrist.y, -most, -0.012), clamp(wrist.z, -half[1] - 0.012, half[1]));
+  const wrist = wristIn(how, half, limb);
   parts.push(...moved(fist(half as [number, number], wrist, fine, trigger), how).map((q) => ({ ...q, bone: onHand, about: middle })));
   parts.push(...moved(WEAPONS[hold](fine), grip).map((q) => ({ ...q, bone: [ITEM[s], 0, 0] as Bound, about: middle })));
   return parts;
@@ -685,7 +728,7 @@ export function suit(melee: MeleeKind, gun: GunKind, fine = 1): Piece[] {
   grain.fine = fine;
   const long = gun === 'shotgun';
   const arms = { R: armOf('R', long), L: armOf('L', long) };
-  const grips = { R: posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0), L: posed(0.32, 0.88, -0.33, melee === 'axe' ? 0.9 : 0.35) };
+  const grips = { R: posed(0.33, long ? 0.88 : 1.03, 0.24, long ? 0.1 : 0), L: leftGrip(melee) };
   const { all, armFields } = suitField(arms);
   /** How far along a limb a point is, and how far round from the front. */
   const on = (a: Vector3, b: Vector3, front: Vector3) => {

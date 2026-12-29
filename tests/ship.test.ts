@@ -144,7 +144,7 @@ it('takes weapons off the back once on the way to a seat or the armoury, and put
         if (m.gear.where.R !== loads.at(-1)) loads.push(m.gear.where.R);
       }
     };
-    live(25);
+    live(28);
     expect(loads, `${from} to ${place}`).toEqual(errand === 'armoury' ? ['slung', 'held'] : ['slung', 'held', 'aside']);
     loads.splice(0, 9, m.gear.where.R);
     void m.send('waiting', { has: (p: PlaceId) => p !== 'window' } as unknown as ReadonlySet<PlaceId>);

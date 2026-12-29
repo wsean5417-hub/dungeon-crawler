@@ -1,12 +1,12 @@
 /** The player's new model. Importing this puts it in place of the old one everywhere, unless the old one is chosen: see `chosen.ts`. */
-import { BufferAttribute, BufferGeometry, Color } from 'three';
+import { BufferAttribute, BufferGeometry, Color, type Matrix4 } from 'three';
 import type { GunKind, MeleeKind } from '../../engine/types';
 import type { Build } from '../pose';
 import { armsOf, newer } from '../real';
 import type { Steps } from '../steps';
 import { body } from './chosen';
 import { build, building, type Piece, RUST } from './kit';
-import { knucklesOf, suit } from './suit';
+import { knucklesOf, LEFT_HAND, openHand, suit, underBarrel } from './suit';
 import { DRESSES, type Duty, jointsOf as jointsOfTrooper, trooper } from './trooper';
 import { WEAPONS } from './weapons';
 import { grain, V } from './mesh';
@@ -48,6 +48,31 @@ export const playerWeapon = (kind: MeleeKind | GunKind | 'grenade', detail: Deta
   grain.fine = FINE[detail];
   return build(WEAPONS[kind](FINE[detail]));
 });
+
+/** The same without its left hand, and that hand by itself, further and further open. Both use what the whole one is made of. */
+const OPEN = 2;
+/** Fingers that far apart need smaller pieces than a fist does. */
+const FINGERS = 0.8;
+export interface Handed { whole: BufferGeometry; body: BufferGeometry; hands: BufferGeometry[]; /** Where that hand goes on a shotgun, as seen from the gun. */ at: Matrix4 }
+const handed = new Map<string, Handed>();
+export function openHanded(melee: MeleeKind, gun: GunKind): Handed | null {
+  if (body() !== 'new') return null;
+  const key = `${melee} ${gun}`;
+  let made = handed.get(key);
+  if (!made) {
+    const whole = playerModel(melee, gun);
+    const [bone, order] = [whole.getAttribute('bone'), whole.index!];
+    const rest = new BufferGeometry();
+    for (const [name, a] of Object.entries(whole.attributes)) rest.setAttribute(name, a);
+    const mine = (i: number) => bone.getX(i) === LEFT_HAND[0] && bone.getZ(i) === 0;
+    const kept: number[] = [];
+    for (let i = 0; i < order.count; i += 3) if (![0, 1, 2].every((k) => mine(order.getX(i + k)))) kept.push(order.getX(i), order.getX(i + 1), order.getX(i + 2));
+    rest.setIndex(kept);
+    rest.userData = whole.userData;
+    handed.set(key, (made = { whole, body: rest, hands: Array.from({ length: OPEN }, (_, i) => build(openHand(melee, (i + 1) / OPEN, FINGERS))), at: underBarrel(melee) }));
+  }
+  return made;
+}
 
 /** A trooper, one of `DRESSES` for each nature. A little at a time, so that it can be made while somebody plays. */
 export function* trooperSteps(duty: Duty, which = 0, detail: Detail = 'room'): Steps<BufferGeometry> {

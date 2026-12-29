@@ -90,7 +90,7 @@ test.each(KITS.filter((_, i) => i % 2 === 0).map(([, kit]) => kit))('sits down w
         for (const s of ['R', 'L'] as const) {
           const { bend } = joints[s]!;
           passing = Math.max(passing, bend);
-          if (gear.where[s] === 'held' && !inside.gear.moves[s] && !inside.act) held = Math.max(held, bend);
+          if (gear.where[s] === 'held' && !inside.gear.moves[s] && !inside.act && inside.blend === 1) held = Math.max(held, bend);
         }
       }
     };

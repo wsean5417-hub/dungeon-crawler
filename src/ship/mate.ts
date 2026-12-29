@@ -1,11 +1,11 @@
 /** Somebody aboard. Goes where they are told, and finds something to do when nobody tells them anything. */
 import { type BufferGeometry, Matrix4, Mesh, Object3D, Quaternion, type Material, Vector3 } from 'three';
-import { PLAYER_BUILD } from '../render/body';
+import { type Handed, openHanded, PLAYER_BUILD } from '../render/body';
 import { type Body, isLong, type Kind } from '../render/carry';
 import { Gear, HUNG, type Spot as Put } from '../render/gear';
 import { Pose } from '../render/pose';
 import { realUnit } from '../render/real';
-import { between, blend, fistOf, gone, type Numbers, restOf, type Side, skeletonOf, stand, type Stance } from '../render/rig';
+import { between, blend, fistOf, gone, type Numbers, restOf, type Side, skeletonOf, stand, type Stance, still } from '../render/rig';
 import { type Act, ARMED, ARMS_OUT, type Beat, BUSY, CARRIED, DROPPED, EASY, fits, type Hands, idles, type Kit, leansAt, leant, longOnes, SEATS, SHOWS, watch } from './acts';
 import { Stride } from './stride';
 import { DECKS, type Errand, floorAt, footing, lengthOf, placeFor, type PlaceId, placeOf, RACK, type Spot, behind, past, curved, stairsAt, wayTo } from './plan';
@@ -26,6 +26,11 @@ export class Mate {
   readonly body = new Object3D();
   readonly shadow: Mesh;
   private readonly model: Mesh;
+  /** The left hand, while it is open or on the barrel of a gun, and the body without it. */
+  private readonly palm: Mesh;
+  private handed: Handed | null = null;
+  /** From 0 to 1, how far the left hand is on what the right one holds. */
+  private helps = 0;
   private readonly pose = new Pose(PLAYER_BUILD);
   /** Where their feet go on the way they are on, and how far along it they are. */
   private steps: { way: Spot[]; plan: Stride; at: number; past: number } | null = null;
@@ -60,6 +65,8 @@ export class Mate {
   private from: Numbers | null = null;
   private blend = 1;
   private shown: Numbers | null = null;
+  /** The same without what they do to get at their things, which goes on whatever else they are at. */
+  private plain: Numbers | null = null;
   private clock = 0;
   /** Another pose instead of everything else, such as arms out. */
   private hold: Stance | null = null;
@@ -72,12 +79,17 @@ export class Mate {
   constructor(private kit: Kit, shade: Material, shadeShape: BufferGeometry, private readonly dice: () => number, private readonly still: boolean) {
     this.model = new Mesh(realUnit('player', kit.melee, kit.gun), this.pose.material);
     this.model.receiveShadow = true;
+    this.palm = new Mesh(undefined, this.pose.material);
+    this.palm.receiveShadow = true;
+    this.palm.frustumCulled = false;
+    this.palm.visible = false;
     this.pose.held = true;
     this.shadow = new Mesh(shadeShape, shade);
     this.shadow.renderOrder = 1;
     this.gear = new Gear(kindsOf(kit));
     this.gear.grenades = kit.grenades;
-    this.body.add(this.model, ...this.gear.meshes);
+    this.body.add(this.model, this.palm, ...this.gear.meshes);
+    this.unfold();
     this.put();
   }
   /** Its look, for what a hand holds. */
@@ -99,8 +111,16 @@ export class Mate {
     this.gear.lent.R = this.gear.lent.L = false;
     if (kit.melee !== this.kit.melee || kit.gun !== this.kit.gun) {
       this.model.geometry = realUnit('player', kit.melee, kit.gun);
+      this.palm.visible = false;
+      this.helps = 0;
+      this.unfold(kit);
+      // What was at the rack was the other one, and this one comes with a holder on the body.
+      for (const s of SIDES) if (kindsOf(kit)[s] !== kindsOf(this.kit)[s] && this.racked[s]) {
+        this.racked[s] = false;
+        this.gear.put(s, 'slung', null, this.here);
+      }
       // Its joints may be elsewhere.
-      this.from = this.shown = null;
+      this.from = this.shown = this.plain = null;
       this.blend = 1;
     }
     this.kit = kit;
@@ -116,6 +136,7 @@ export class Mate {
     // Off with one foot, and small steps at first.
     // Off gently.
     if (!this.path.length) this.going = 0;
+    this.leaving ||= !this.path.length;
     // Nobody goes to bed with all that on, or anywhere else without it.
     this.stop = this.errand === 'waiting' && this.place === 'bunk' ? 'strip' : this.bare ? 'dress' : null;
     this.head(this.stop ? 'rack' : this.place);
@@ -136,9 +157,11 @@ export class Mate {
   private head(place: PlaceId): void {
     this.path = curved(this, this.yaw, wayTo(this, place), placeOf(place).yaw);
   }
+  /** They have been told to go, but put away first what they have in their hands, and only then turn round. */
+  private leaving = false;
   /** Something of theirs is at the rack. */
   private get bare(): boolean {
-    return this.gear.belt === 'off' || SIDES.some((s) => this.racked[s]);
+    return this.gear.unbelted || SIDES.some((s) => this.racked[s]);
   }
   private readonly racked = { R: false, L: false };
   /** In through the airlock, which starts there, and on to wherever they like. */
@@ -155,11 +178,13 @@ export class Mate {
     this.steps = null;
     this.place = 'door';
     this.path = [];
+    this.leaving = false;
     const there = this.send(errand === 'gone' ? 'waiting' : errand, new Set(), false);
     // Straight in first, whatever is next to the door or above it.
     this.path = [{ x: 3.1, z }, ...curved({ x: 3.1, z }, Math.PI, wayTo({ x: 3.1, z }, this.place), placeOf(this.place).yaw)];
     this.speed = 1.5;
     this.going = 0;
+    this.leaving = false;
     return there;
   }
   /** In the airlock, which is under the cockpit. */
@@ -175,6 +200,7 @@ export class Mate {
     const { x, z, yaw } = placeOf(this.place);
     Object.assign(this, { x, z, yaw: yaw ?? this.yaw });
     this.path = [];
+    this.leaving = false;
     this.below = false;
     this.high = floorAt(x, z);
     this.chair = null;
@@ -257,7 +283,8 @@ export class Mate {
     const left = lengthOf(this, this.path) / this.speed;
     const soon = !past(this.x, this.z) ? 0.5 : wants?.[0] && wants[1] && this.roomy ? 2.2 : 1.3;
     const near = !this.stop && (left < soon || (left < 2.2 && gear.takes));
-    let busy = false;
+    let [busy, away] = [false, false];
+    const spins = this.spins;
     for (const [i, s] of SIDES.entries()) {
       if (this.racked[s]) continue;
       const uses = (this.ahead?.act ?? this.act)?.uses?.[i];
@@ -268,13 +295,19 @@ export class Mate {
       // Nobody puts away what they need again in a moment, or swings it at a wall behind them.
       if (where === 'slung' && this.path.length && gear.where[s] === 'held' && (wants?.[i] || (this.stop === 'strip' && gear.whole[s]) || (isLong(gear.kinds[s]) && !this.roomy))) where = 'held';
       if (where === 'aside') this.place0 = this.place;
+      // Nothing is taken or put away while they turn round.
+      if (spins && where !== 'aside' && !gear.goes(s) && gear.where[s] !== 'aside') where = gear.where[s] as 'slung' | 'held';
       if (where === 'held' && gear.where[s] === 'slung' && !this.handy(s)) where = 'slung';
       // Whatever is put down goes with its holder, or that would be in the cushions.
-      const done = gear.goal(s, where, this.here, where === 'aside' ? this.spot(s) : null, !!wants?.[i] && this.errand === 'waiting');
+      // It takes its holder along where both are put down, and else only until there is room to put it back.
+      const whole = (!!wants?.[i] && this.errand === 'waiting') || this.stop === 'strip' || (isLong(gear.kinds[s]) && !!this.path.length && (!!this.chair || spins || !this.roomy));
+      const done = gear.goal(s, where, this.here, where === 'aside' ? this.spot(s) : null, whole);
+      if (!done && where === 'slung') away = true;
       // Nobody gets up or sits down before the hands are free for it.
       // Once it is nearly where they carry it, the legs begin, and so does the hand while they still settle.
       if (!done && (this.chair || wants?.[i]) && !(this.walking && !this.chair) && !(where === 'held' && gear.ready(s)) && !(this.sat < 1 && where === 'aside')) busy = true;
     }
+    if (!away && !this.chair) this.leaving = false;
     return busy;
   }
   /** A dagger comes off the thigh as that leg goes back: while it swings forward, the wrist would have to fold up for it. */
@@ -287,10 +320,16 @@ export class Mate {
     const [{ x, z, yaw }, foot] = [steps.plan.place(at), steps.plan.feet(at)[1]!];
     return (foot.x - x) * Math.cos(yaw) - (foot.z - z) * Math.sin(yaw) < LEG_BACK;
   }
+  /** Whether they are turning on the spot, on the way somewhere. */
+  private get spins(): boolean {
+    const { steps } = this;
+    return !!this.path.length && steps?.way === this.path && steps.at > steps.plan.turn(steps.at) + 1e-6;
+  }
   /** Whether there is nothing behind them to swing anything at, here or where they get to meanwhile. */
   private get roomy(): boolean {
     let [x, z, yaw, left] = [this.x, this.z, this.yaw, this.speed * 1.3 / this.gear.pace];
     if (!behind(x, z, yaw)) return false;
+    if (this.leaving) return true;
     for (const p of this.path) {
       const d = Math.hypot(p.x - x, p.z - z);
       if (d < 1e-3) continue;
@@ -309,8 +348,13 @@ export class Mate {
   private juggle({ balance }: Act, out: Matrix4): boolean {
     const t = this.since;
     const { from, to, falls } = balance!;
-    if (t < from || t > (falls ? DROPPED.picked : to)) return false;
-    const wobble = Math.min(1, (t - from) * 1.5) * (falls ? 1 + Math.max(0, t - to + 1) * 1.6 : 1);
+    const end = falls ? DROPPED.picked : to;
+    this.flies = false;
+    if (t < from || t > end) return false;
+    // Both hands have it for a moment, at either end of this.
+    const own = soft(Math.min(1, (t - from) / BOTH_HOLD, (end - t) / BOTH_HOLD));
+    out.decompose(HELD, HELD_TURN, AXIS);
+    const wobble = Math.min(1, (t - from) * 1.5, falls ? 1 : (end - t) * 1.5) * (falls ? 1 + Math.max(0, t - to + 1) * 1.6 : 1);
     const lean = (at: number): [number, number] => [(Math.sin(at * 2.6) * 0.09 + Math.sin(at * 5.3) * 0.05) * wobble, (Math.cos(at * 2.1) * 0.08 + Math.sin(at * 4.4 + 1) * 0.05) * wobble];
     if (t <= to) {
       const [a, b] = lean(t);
@@ -323,20 +367,21 @@ export class Mate {
     } else {
       const fall = t - to;
       // Down on to the toe, a hop off it, and flat on the floor.
-      const [toe, end] = [0.42, 0.75];
+      const [toe, rests] = [0.42, 0.75];
       if (fall < toe) {
         const k = fall / toe;
-        SPOT.copy(this.stood).lerp(AXIS.set(0.2, 0.2, -0.12), k).setY(this.stood.y + 0.1 + (0.2 - this.stood.y - 0.1) * k * k);
+        SPOT.copy(this.stood).lerp(AXIS.set(0.26, 0.2, -0.13), k).setY(this.stood.y + 0.1 + (0.2 - this.stood.y - 0.1) * k * k);
       } else {
-        const k = Math.min(1, (fall - toe) / (end - toe));
-        SPOT.set(0.2 + 0.22 * k, 0.2 + (0.05 - 0.2) * k + Math.sin(k * Math.PI) * 0.1, -0.12 - 0.18 * k);
+        const k = Math.min(1, (fall - toe) / (rests - toe));
+        SPOT.set(0.26 + 0.16 * k, 0.2 + (0.05 - 0.2) * k + Math.sin(k * Math.PI) * 0.1, -0.13 - 0.17 * k);
       }
-      const k = Math.min(1, fall / end);
-      FLAT.setFromAxisAngle(AXIS.set(0, 1, 0), 2.2).multiply(LYING);
+      const k = Math.min(1, fall / rests);
+      FLAT.setFromAxisAngle(AXIS.set(0, 1, 0), 1).multiply(LYING);
       SPIN.copy(this.stands).slerp(FLAT, k);
     }
-    out.compose(SPOT, SPIN, AXIS.set(1, 1, 1));
-    return true;
+    this.flown.compose(HELD.lerp(SPOT, own), HELD_TURN.slerp(SPIN, own), AXIS.set(1, 1, 1));
+    out.copy(this.flown);
+    return (this.flies = true);
   }
   private readonly stood = new Vector3();
   private readonly stands = new Quaternion();
@@ -355,11 +400,35 @@ export class Mate {
     return true;
   }
   private low = false;
+  /** How they stood when they were called off, and for how long they have been. */
+  private off: Numbers | null = null;
+  private offFor = 0;
+  /** What stands on a finger or falls off it: whether there is something, where it was last, and how far that still is from the hand. */
+  private flies = false;
+  private readonly flown = new Matrix4();
+  private catches = 0;
+  /** Out of the air and into the hand: every time a bit of what is left of the way, wherever the hand is by now. */
+  private catch(out: Matrix4): boolean {
+    const [was, now] = [soft(1 - this.catches), soft(1 - Math.max(0, this.catches - this.dt / 0.4))];
+    const k = was < 1 ? Math.min(1, (now - was) / (1 - was)) : 1;
+    out.decompose(HELD, HELD_TURN, AXIS);
+    this.flown.decompose(SPOT, SPIN, AXIS);
+    this.flown.compose(SPOT.lerp(HELD, k), SPIN.slerp(HELD_TURN, k), AXIS.set(1, 1, 1));
+    out.copy(this.flown);
+    return true;
+  }
   private begin(act: Act | null): void {
     this.low = !!this.act && !act && this.shown !== null && this.lying;
+    // Called off in the middle of it: something in the air is caught first.
+    this.catches = this.flies && this.shown ? 1 : 0;
+    this.flies = false;
+    this.off = act ? null : this.plain;
+    this.offFor = 0;
     this.act = act;
     this.since = begins(act);
-    this.from = this.shown;
+    // What a hand has just fetched it brings along.
+    this.from = this.plain;
+    if (this.from && this.shown) for (const s of SIDES) if (this.gear.goes(s) && !this.gear.stows(s)) this.from = still(this.from, this.shown, s);
     this.blend = this.from ? 0 : 1;
   }
 
@@ -392,7 +461,7 @@ export class Mate {
       // First on their feet, then off.
       if (this.chair && !this.low && !busy) this.sat = Math.max(0, this.sat - dt * (this.speed > 1.8 ? 2.4 : 1.5));
       if (!this.sat) this.chair = null;
-      if (!this.chair) this.walk(dt, others);
+      if (!this.chair && !this.leaving) this.walk(dt, others);
     } else {
       const { yaw } = placeOf(this.place);
       if (yaw !== null) this.turn(yaw, dt * 6);
@@ -432,24 +501,31 @@ export class Mate {
     // Never more steps in a second than legs can do, up to speed in a moment, and slower on the last bit.
     const slope = plan.slope(steps.at);
     const round = plan.place(steps.at).turns;
-    const most = round || Math.abs(slope) > 0.2 ? plan.step(steps.at) * (quick ? 4 : 2.5) : Infinity;
-    const want = Math.min(this.speed, most) * Math.min(1, (round ? 0.75 : 0.5) + left * 1.3);
+    const most = round ? plan.step(steps.at) * (quick ? 5 : 4) : Math.abs(slope) > 0.2 ? plan.step(steps.at) * (quick ? 4 : 2.5) : Infinity;
+    let want = Math.min(this.speed, most) * (round ? 1 : Math.min(1, 0.5 + left * 1.3));
+    // Both hands are done before they turn on the spot.
+    const turn = plan.turn(steps.at);
+    const waits = turn >= steps.at && !this.gear.still;
+    if (waits) want = Math.min(want, (turn - steps.at) * 4);
     this.going += (want - this.going) * (1 - Math.exp(-dt * (want < this.going ? 14 : 7)));
     const go = this.going * dt;
     this.steep += (slope - this.steep) * (1 - Math.exp(-dt * 7));
     if (this.errand === 'waiting' && !this.still && !this.next) {
-      if (!this.ahead && left < this.speed * 0.8 && !placeOf(this.place).seat && this.place !== 'weapons' && !this.stop && this.gear.still) {
+      if (!this.ahead && left < this.speed * 0.8 && !placeOf(this.place).seat && this.place !== 'weapons' && !this.stop && this.gear.still && turn === Infinity && Math.abs(Math.sin((plan.facing - this.yaw) / 2)) < 1e-4) {
         const act = this.idea();
         this.ahead = { act, since: begins(act) };
       } else if (this.ahead && !this.ahead.act.uses) this.ahead.since += dt;
     }
-    steps.at = Math.min(plan.long, steps.at + go);
+    steps.at = Math.min(waits ? turn : plan.long, steps.at + go);
     const { x, z, yaw, past, turns } = plan.place(steps.at);
-    Object.assign(this, { x, z });
-    this.path.splice(0, past - steps.past);
-    steps.past = past;
+    this.x = x;
+    this.z = z;
     this.turn(yaw, turns ? dt * 14 : dt * 7);
     this.high = plan.high(steps.at);
+    // They are not there before they face the right way, so nothing else begins until then.
+    if (steps.at === plan.long && Math.abs(Math.sin((yaw - this.yaw) / 2)) > 1e-4) return;
+    this.path.splice(0, past - steps.past);
+    steps.past = past;
     if (!this.path.length) {
       this.steps = null;
       if (!this.stop) this.settle();
@@ -584,6 +660,8 @@ export class Mate {
   }
 
   private readonly slack = { R: 0, L: 0 };
+  /** How much the trunk goes along with a hand that gets at something: less on the way somewhere. */
+  private sways = 1;
   private show(dt: number): void {
     const sk = skeletonOf(this.model.geometry);
     const { rig } = this.pose;
@@ -593,7 +671,7 @@ export class Mate {
     const pose = (s: Stance) => stand(sk, rest, s === ARMED ? fits(s, this.kit) : { ...EASY, ...elbows(s), ...fits(s, this.kit) });
     const full = [gear.has('R'), gear.has('L')] as const;
     /** With both arms empty, and with them as they are when there is something in them: each arm is somewhere between the two. */
-    const arms = (empty: Numbers, held: Numbers) => (full[0] || full[1] ? blend(empty, held, ...full) : empty);
+    const arms = (empty: Numbers, held: Numbers, [r, l]: readonly [number, number] = full) => (r || l ? blend(empty, held, r, l) : empty);
     const dress = (s: Stance): Numbers => arms(pose(s), pose({ ...s, ...CARRIED, elbowR: undefined, elbowL: undefined }));
     let n: Numbers;
     const rests = this.chair?.pose ?? (this.errand === 'waiting' && !this.stop ? SEATS[this.place] : null) ?? EASY;
@@ -605,28 +683,41 @@ export class Mate {
       // Only what does not get in the way of the legs.
       n = arms(sample(act.beats, since, (b) => pose({ ...legs, ...upper(b) }), pose(legs)), pose({ ...legs, ...CARRIED }));
     } else if (this.path.length) n = dress(this.gait());
-    else if (act?.uses) n = arms(pose(this.hold ?? rests), sample(act.beats, this.since, pose, pose(act.beats[0]![1])));
+    else if (act?.uses) {
+      // A hand that has nothing to fetch joins in as soon as the other one is ready.
+      const both = Math.max(...full.map((k, i) => (act.uses![i] ? k : 0)));
+      n = arms(pose(this.hold ?? rests), sample(act.beats, this.since, pose, pose(act.beats[0]![1])), full.map((k, i) => (act.uses![i] ? k : Math.max(k, both))) as [number, number]);
+    }
     else if (act) n = sample(act.beats, this.since, pose, pose(this.hold ?? rests));
     else if (this.hold) n = arms(pose(EASY), pose(this.hold));
     else n = dress(rests);
     if (this.from && this.blend < 1) n = between(this.from, n, soft(this.blend), new Float64Array(n));
-    n = gear.pose(sk, n, this.path.length ? 0.6 : 1);
+    // An arm goes from where it was straight to where it puts things away, and does not begin to hang first: that would be the other way round the wrist.
+    this.offFor += dt;
+    if (this.offFor > 0.8 || (this.offFor > 0.1 && !SIDES.some((s) => gear.stows(s)))) this.off = null;
+    if (this.off) for (const s of SIDES) if (gear.stows(s)) n = still(n, this.off, s);
+    this.plain = n;
+    this.sways += Math.max(-dt, Math.min(dt, (this.path.length ? 0.6 : 1) - this.sways));
+    n = gear.pose(sk, n, this.sways);
     // Lets go of what is put away, and closes round it again just as it is drawn.
     const plays = act?.balance;
-    const juggles = !!plays && this.since > plays.from && this.since < (plays.falls ? DROPPED.picked : plays.to);
+    const juggles = !!plays && this.since > plays.from + BOTH_HOLD && this.since < (plays.falls ? DROPPED.picked : plays.to) - BOTH_HOLD * 1.5;
     for (const s of SIDES) {
       const to = s === 'L' && juggles ? 1 : gear.loose(s);
       this.slack[s] += Math.max(-dt * 6, Math.min(dt * 6, to - this.slack[s]));
       rig.loose[s] = soft(this.slack[s]);
     }
     rig.calm = dt * 7;
+    this.help(dt);
     rig.set(sk, n);
     this.shown = new Float64Array(n);
     // What they hold is drawn by itself, wherever it is.
     for (const i of [15, 16]) rig.bones.value.fill(0, i * 12, i * 12 + 12);
     const off = gone(n);
     this.model.position.set(...off);
-    gear.place(rig, off, this.here, plays ? (s, out) => s === 'L' && this.juggle(act!, out) : undefined);
+    this.palm.position.copy(this.model.position);
+    gear.place(rig, off, this.here, plays ? (s, out) => s === 'L' && this.juggle(act!, out) : this.catches ? (s, out) => s === 'L' && this.catch(out) : undefined);
+    if (this.catches) this.catches = Math.max(0, this.catches - dt / 0.4);
     const [out, back] = (!this.walking && act?.grenade) || [0, 0];
     // Off the belt into the palm, and back on to it: always the same one.
     const k = back ? soft(Math.max(0, Math.min(1, (this.since - out) * 4, (back - this.since) * 4))) : 0;
@@ -634,6 +725,27 @@ export class Mate {
       const [a, b] = [gear.bombs.R.matrix.elements, IN_HAND.copy(rig.holds.R).multiply(PALM).premultiply(OFF.makeTranslation(...off)).elements];
       for (let i = 0; i < 16; i++) a[i]! += (b[i]! - a[i]!) * k;
     }
+  }
+
+  /** The hand that goes under a long gun, made together with everything else, so that nothing stops when it is needed. */
+  private unfold({ melee, gun } = this.kit): void {
+    this.handed = gun === 'shotgun' && !this.still ? openHanded(melee, gun) : null;
+  }
+  /** A long gun is for two hands, whenever the left one has nothing else to do. */
+  private help(dt: number): void {
+    const { gear, act, kit } = this;
+    const { helps } = this.pose.rig!;
+    const holds = kit.gun === 'shotgun' && !!act?.uses?.[0] && !act.uses[1] && !this.over && gear.ready('R') && gear.where.L === 'slung' && !gear.goes('L');
+    this.helps = Math.max(0, Math.min(1, this.helps + (holds ? dt : -dt) / 0.5));
+    const { handed } = this;
+    helps.much = handed ? soft(this.helps) : 0;
+    if (!handed) return;
+    helps.at.copy(handed.at);
+    // It opens on the way there, and is right round it when it gets there.
+    const open = Math.round(Math.min(1, helps.much * 1.3) * handed.hands.length);
+    this.palm.visible = open > 0;
+    if (open) this.palm.geometry = handed.hands[open - 1]!;
+    this.model.geometry = open ? handed.body : handed.whole;
   }
 
   dispose(): void {
@@ -645,6 +757,10 @@ export class Mate {
 }
 const SOUTH_WEST = -2.2;
 const [AXIS, SPOT, SPIN, FLAT] = [new Vector3(), new Vector3(), new Quaternion(), new Quaternion()];
+/** Where the hand has what it is about to let go of, or has just taken. */
+const [HELD, HELD_TURN] = [new Vector3(), new Quaternion()];
+/** How long something is in one hand and on the other at once, in seconds. */
+const BOTH_HOLD = 0.28;
 /** Flat on its side. */
 const LYING = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
 const UPWARDS = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
