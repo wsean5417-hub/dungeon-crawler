@@ -1,4 +1,4 @@
-/* The testing area on the plates of the menus (`menus.css` has the colours): its tabs, and the lists of sounds and animations to choose from. Only for testing. */
+/* The testing area in the colours of the menus (`menus.css`): its tabs, and the lists of sounds and animations to choose from. Only for testing. */
 #testing {
   container-type: inline-size;
   color: var(--ink);
@@ -17,7 +17,7 @@
 }
 @media (hover: hover) {
   #testing button:hover:enabled {
-    background: #566068;
+    background: #1c4b58;
   }
 }
 #testing button:focus-visible {
@@ -25,17 +25,17 @@
 }
 #testing button:disabled {
   background: var(--well);
-  color: #a19f97;
+  color: #8fb9bf;
   opacity: 1;
   box-shadow: none;
 }
 #testing button[aria-pressed='true'] {
   background: var(--ink);
-  color: #1b1e21;
+  color: #06181d;
 }
 #testing button.primary {
   background: var(--warm);
-  color: #1d0d05;
+  color: #1f0d03;
   font-weight: 700;
 }
 #testing-tabs {

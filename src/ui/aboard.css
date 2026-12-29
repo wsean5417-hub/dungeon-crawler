@@ -229,20 +229,10 @@
 #overlay.aboard #stats {
   width: min(640px, 50vw);
 }
-#ab-side {
-  overflow-y: auto;
-  padding: 0 20px 18px;
-  touch-action: pan-y;
-}
 #ab-side header {
-  position: sticky;
-  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 -20px;
-  padding: 14px 20px;
-  z-index: 1;
 }
 #ab-side h1 {
   margin: 0;
@@ -268,9 +258,6 @@
   flex: 1;
   min-height: 44px;
 }
-#overlay.aboard :is(#shop, #stats) header {
-  padding: 10px 16px;
-}
 /* The film title makes room for what is open. */
 #aboard:not([data-page='home']) :is(#ab-title, #ab-reads) {
   opacity: 0;
@@ -280,10 +267,6 @@
     background:
       linear-gradient(180deg, #02090ce0, #02090c00 34%),
       linear-gradient(0deg, #02090cf2 12%, #02090c00 48%);
-  }
-  /* Nothing to read over the ship once something is open. */
-  #aboard:not([data-page='home'], [data-page='way'], [data-page='door'])::before {
-    background: linear-gradient(0deg, #02090cf2 12%, #02090c00 48%);
   }
   #ab-title {
     left: 7vw;
@@ -321,9 +304,6 @@
     bottom: max(3.5vh, env(safe-area-inset-bottom) + 8px);
     width: auto !important;
   }
-  #overlay.aboard #shop header button {
-    padding: 0 12px;
-  }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #ab-title {
@@ -353,13 +333,6 @@
     top: 5vh;
     bottom: calc(max(5vh, env(safe-area-inset-bottom) + 4px) + 50px);
     width: 52vw;
-  }
-  #overlay.aboard #shop header button {
-    min-height: 40px;
-    padding: 0 12px;
-  }
-  #overlay.aboard .good {
-    grid-template-columns: minmax(0, 1fr) 104px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

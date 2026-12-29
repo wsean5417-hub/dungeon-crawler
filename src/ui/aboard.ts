@@ -188,7 +188,7 @@ export class Home {
     $('ab-more').hidden = page !== 'settings';
     if (side) {
       $('ab-side-title').textContent = page === 'friends' ? 'Friends' : 'Settings';
-      $('ab-side').scrollTop = 0;
+      $(page === 'friends' ? 'ab-friends-page' : 'ab-more').scrollTop = 0;
     }
     $('shop').hidden = !(page === 'armoury' || page === 'bench');
     if (page !== 'stats') $('stats').hidden = true;

@@ -158,6 +158,13 @@ export class Shop {
     return b;
   }
 
+  /** What it costs, or that it is still too dear. */
+  private price(id: string, xp: number, press: () => void): HTMLButtonElement {
+    const b = this.button(id, xpOf(this.profile) < xp ? 'Needs ' : 'Buy ', press);
+    b.append(el('small', '', `${xp} XP`));
+    return b;
+  }
+
   private group(title: string, rows: HTMLElement[]): HTMLElement {
     const box = el('section');
     box.append(el('h2', '', title), ...rows);
@@ -187,7 +194,7 @@ export class Shop {
     const id = `buy-${item}`;
     const b = mine
       ? this.button(id, held ? 'Equipped' : this.shut ? 'Locked' : 'Equip', () => this.set(carry(this.profile, item), id))
-      : this.button(id, `${itemPrice(item as Item)} XP`, () => this.set(buyItem(this.profile, item as Item), id));
+      : this.price(id, itemPrice(item as Item), () => this.set(buyItem(this.profile, item as Item), id));
     if (mine) b.setAttribute('aria-pressed', String(held));
     // Only grenades can be left behind.
     b.disabled = !!this.shut || (mine ? held && item !== 'grenades' : xpOf(p) < itemPrice(item as Item));
@@ -203,7 +210,8 @@ export class Shop {
     const why = cannotBuy(p, id);
     // Some are called the same as the weapon right above them.
     const key = id in NAMES ? `fit-${id}` : `buy-${id}`;
-    const b = this.button(key, why && why !== 'Not enough XP' ? why : `${upgradePrice(p.upgrades)} XP`, () => this.set(buy(this.profile, id), key));
+    const press = () => this.set(buy(this.profile, id), key);
+    const b = why && why !== 'Not enough XP' ? this.button(key, why, press) : this.price(key, upgradePrice(p.upgrades), press);
     b.disabled = !!this.shut || why !== null;
     b.setAttribute('aria-label', `${name}: ${why === 'Not enough XP' ? `${upgradePrice(p.upgrades)} XP, not enough` : (why ?? `buy for ${upgradePrice(p.upgrades)} XP`)}`);
     return this.row(name, about, b, [has, max]);
