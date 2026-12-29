@@ -31,17 +31,29 @@ Agreed: with no lives left the run goes on, but whoever dies stays out until the
 
 ## What a dead player sees
 
-Suggested, not agreed yet:
+Agreed:
 
 - The same room, live, through their own helmet: the colours faded, the visor cracked, and a faint pulse line where their health was. Nothing covers the room.
 - They can move the camera freely, or press a teammate to follow them.
-- They can mark one tile or enemy at a time, in the colour of their suit, for everyone to see. It changes nothing in the fight. It works in puzzle rooms too.
+- They can place marks like everyone else, see below.
 - A line says how they come back: in the next corridor, when a teammate revives them, or at the end of the world.
 - They are skipped in the turn order, and still earn the full XP.
 
+## Marks
+
+Agreed: everyone can mark things for the team, alive, down or dead, for the whole run. Details are our suggestion:
+
+- At any time, also while others have their turn. It costs nothing and changes nothing in the fight.
+- Hold a finger on something, or right-click it, so that it can never be mistaken for a move or an attack. Check that neither is in use for anything else.
+- What it means follows from what is marked, with a small symbol and no menu: an enemy is "attack this one", an empty tile "go here", a barrel, fire or acid "careful", someone who is down "help them", a door "this way", and a thing in a puzzle room "try this".
+- In the colour of the player's suit with their name, so the symbol is never told by colour alone. A short sound, and an arrow at the edge of the screen if it is out of the picture.
+- One mark for each player: a new one replaces the old one, and marking the same thing again takes it away. It goes after two rounds, or as soon as it makes no sense any more, such as when the enemy is dead.
+- At most one a second for each player, and anyone can mute the marks of someone else.
+- Not there when playing alone.
+
 ## Build in this order
 
-1. Two players in one fight with a room code.
+1. Two players in one fight with a room code, and marks.
 2. A whole run together: doors, puzzles, going down, rejoining.
 3. Up to four players: balance and stealth rooms.
 4. Lobby ship with its airlock, suit colours, accolades.
