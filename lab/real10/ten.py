@@ -149,11 +149,11 @@ if a.set and not a.nowall:
             r = lo + (hi - lo) * rng.random() ** 3; g = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r); [setattr(v, 'co', Vector(v.co * (.6 + rng.random() * .7))) for v in g['verts']]; side = rng.random(); x = rng.random() * W_; z = (rng.random() ** 2.2) * D_ if side < .6 else rng.random() * D_; bmesh.ops.scale(bm, vec=(1, .6 + rng.random() * .6, .5), verts=g['verts']); bmesh.ops.translate(bm, vec=(x, -z, r * .25), verts=g['verts'])
         me = bpy.data.meshes.new('r'); bm.to_mesh(me); bm.free(); give(me, tone, .8, metal); sc.collection.objects.link(bpy.data.objects.new('r', me))
     rubble(700, (.05, .05, .05), .1); rubble(160, (.16, .15, .14), .8, .006, .02)
-if a.set == 'castle': exec(open('haunt.py').read())
-# A warm light from behind, and shafts from holes in a roof nobody sees.
 from mathutils import Vector as V3, Matrix
 def spot(at, to, col, power, size=.5, blur=.25, r=.12):
     L_ = bpy.data.lights.new('sp', 'SPOT'); L_.energy = power; L_.color = col; L_.spot_size = size; L_.spot_blend = blur; L_.shadow_soft_size = r; o = bpy.data.objects.new('sp', L_); o.location = (at[0], -at[2], at[1]); o.rotation_euler = (V3((to[0], -to[2], to[1])) - o.location).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o)
+if a.set == 'castle': exec(open('haunt.py').read())
+# A warm light from behind, and shafts from holes in a roof nobody sees.
 for k_ in filter(None, a.key.split(';')): q = list(map(float, k_.split(','))); spot(q[4:7], q[7:10], q[:3], q[3], q[10], .8, .5)
 rc = list(map(float, a.rim.split(',')))
 if len(rc) > 4: spot(rc[4:7], rc[7:10], rc[:3], rc[3], rc[10] if len(rc) > 10 else .9, .5, .25)
