@@ -362,4 +362,15 @@ export function shining(world: WorldId, job: Job, { w }: Plan): BufferGeometry {
   const works = WORKS[world];
   return forge([...put(middleOf(w), 0, 0, works.lights()), ...links(job.lamps).flatMap(([a, b]) => along(works.core(2), a, b))]);
 }
+/** The whole machine as it looks while it runs, by itself. */
+export const machineOf = (world: WorldId): BufferGeometry => kept(`${world} machine`, () => {
+  const { body, lights, wheel } = WORKS[world];
+  return [...body(), ...lights(), ...WHEELS.flatMap(({ x, y, size }) => move(wheel(), new Matrix4().makeTranslation(x, y, 0.06).multiply(new Matrix4().makeScale(size, size, size))))];
+});
+/** Whatever else lies about in the puzzle rooms: small things along the walls, flat ones on the floor, and larger ones outside. */
+export const litterOf = (world: WorldId): { small: BufferGeometry[]; large: BufferGeometry[] } => {
+  const { bits, loose, stock } = WORKS[world];
+  const all = (what: string, made: (() => Part[])[]) => made.map((make, i) => kept(`${world} ${what} ${i}`, make));
+  return { small: [...all('bit', bits), ...all('loose', loose)], large: all('stock', stock) };
+};
 export const wheelOf = (world: WorldId): BufferGeometry => kept(`${world} wheel`, WORKS[world].wheel);

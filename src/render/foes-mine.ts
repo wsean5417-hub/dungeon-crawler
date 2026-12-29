@@ -115,7 +115,7 @@ function miner(bones: boolean, armed = true): Part[] {
       [loft([[0.02, 1.4, 0, 0.12, 0.137], [0.016, 1.45, 0, 0.114, 0.13], [0.008, 1.5, 0, 0.082, 0.092], [0.005, 1.52, 0, 0.02]], { sides: 22, shape: (a) => 1 + 0.02 * Math.cos(a * 2) }), ['#c9961e', 0.4, 0.25, 0, 0.8]],
       [loft([[0.03, 1.398, 0, 0.152, 0.178], [0.03, 1.41, 0, 0.142, 0.166]], { sides: 24, fine: 1, ends: 'flat' }), ['#c9961e', 0.4, 0.25, 0, 0.8]], [loft([[0.08, 1.49, 0, 0.02, 0.02], [-0.02, 1.525, 0, 0.02, 0.014], [-0.1, 1.48, 0, 0.02, 0.014]], { sides: 7 }), ['#a87a14', 0.4, 0.3, 0, 0.6]],
       [taper(V(0.12, 1.455, 0), V(0.185, 1.455, 0), 0.036, 0.045, 14), STEEL], [ball(0.038, 0.18, 1.455, 0, [0.5, 1, 1], 11), glow('#ffe08a', 4)],
-      ...fist(V(0.28, 0.975, -0.27), V(0.4, 1, 0), elbow, cold), ...(armed ? held(pick(), posed(0.28, 0.975, -0.27, 1.2, 0.15)) : []),
+      ...fist(V(0.28, 0.975, -0.27), V(0.4, 1, 0), elbow, cold), ...(armed ? held(pick(), posed(0.28, 0.975, -0.27, 1.2, 0.15), 'Pickaxe') : []),
       ...hand(V(0.29, 0.9, 0.245), V(1, 0.15, -0.1), V(0, 0.4, -1), cold, { size: 1.15, curl: 0.6 }));
   } else {
     // Only bones, in a good coat.
@@ -150,7 +150,7 @@ function miner(bones: boolean, armed = true): Part[] {
     for (const i of range(3)) { const a = i * 2.09; const [dx, dz] = [Math.cos(a) * 0.024, Math.sin(a) * 0.024]; sticks.push([taper(V(0.295 + dx, 0.85, -0.285 + dz), V(0.335 + dx, 1.09, -0.26 + dz), 0.022, 0.022, 9), ['#b02a1e', 0.7, 0, 0, 0.7]]); }
     sticks.push([taper(V(0.318, 0.99, -0.27), V(0.324, 1.02, -0.267), 0.05, 0.05, 12), LEATHER], [tube([V(0.335, 1.09, -0.26), V(0.35, 1.15, -0.25), V(0.33, 1.2, -0.24), V(0.36, 1.24, -0.25)], 0.006, 0.005, 5), ['#cfc6a8', 0.9, 0, 0, 0.5]], [ball(0.018, 0.362, 1.245, -0.25, [1, 1, 1], 8), glow('#ffb02e', 5)]);
     const bundle = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(V(1, 0, 0), V(0.04, 0.24, 0.025).normalize())).setPosition(0.31, 0.94, -0.275);
-    parts.push(...held(move(sticks, bundle.clone().invert()), bundle));
+    parts.push(...held(move(sticks, bundle.clone().invert()), bundle, 'Dynamite'));
   }
   // Frozen where it settled: snow on the shoulders, ice on the back.
   parts.push(...both((s): Part[] => [[flesh(0.07, -0.02, 1.145, 0.19 * s, [1.1, 0.4, 0.9], 0, 12), snow], ...range(3).map((i): Part => [taper(V(-0.05 + i * 0.035, 1.02 - i * 0.02, 0.265 * s), V(-0.05 + i * 0.035, 0.9 - (i % 2) * 0.04, 0.275 * s), 0.013, 0.001, 6), ICE])]));

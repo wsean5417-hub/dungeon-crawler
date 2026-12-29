@@ -30,7 +30,7 @@ import type { WorldId } from '../engine/worlds';
 import { Effects } from './effects';
 import { Backdrop } from './outside';
 import { Beams } from './beams';
-import { clearTop, haloMaterial, kept, type Prop, realMaterial, realWeapon, shaftGeometry, spot } from './real';
+import { clearTop, haloMaterial, kept, type Prop, realMaterial, shaftGeometry, spot } from './real';
 import { type Drawn, groundSteps, lay, type Plan, leaner, spread } from './ground';
 import { atOnce, type Steps } from './steps';
 import { lockHall } from '../ship/set';
@@ -44,11 +44,15 @@ const flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
 /** Something to look at in the showroom. */
 export interface Exhibit extends Vec {
-  what: Prop | MeleeKind | GunKind | 'grenade';
+  what: Prop | MeleeKind | GunKind | 'grenade' | 'other';
   /** Which of the world's kinds of cover. */
   style?: number;
+  /** Something made for the occasion, and how it stands there. On a stand if `stand`. */
+  shape?: BufferGeometry;
+  how?: Matrix4;
+  stand?: boolean;
+  small?: boolean;
 }
-const isWeapon = (what: Exhibit['what']): what is MeleeKind | GunKind | 'grenade' => ['sword', 'dagger', 'axe', 'handgun', 'shotgun', 'grenade'].includes(what);
 
 const lockOf = (out: boolean): BufferGeometry => kept(`airlock ${out}`, () => lockHall(HALL, out));
 const groundKey = (look: Look, plan: Plan) => JSON.stringify([{ ...look, ship: undefined }, plan]);
@@ -157,8 +161,8 @@ export class StageSet {
   }
   private draw(look: Look, plan: Plan): Steps<Drawn> {
     const { floors, ground } = THEMES[look.world];
-    const all = look.floor === 'all';
-    const coats = all ? [{ floor: floors[0]! }] : lay(floors, look.floor as number, look.seed, plan, look.also);
+    const all = look.samples ? (look.floor as number) : null;
+    const coats = all !== null ? [{ floor: floors[all]! }] : lay(floors, look.floor as number, look.seed, plan, look.also);
     return groundSteps(floors, ground, coats, plan, look.seed ?? 0, all);
   }
 
@@ -275,6 +279,13 @@ export class StageSet {
     this.sun.intensity = mood.sun;
     this.sun.position.set(w / 2 - 5, 10, h / 2 + 4);
     this.sun.target.position.set(w / 2, 0, h / 2);
+    // The testing area is far larger than a room.
+    const reach = Math.max(9, Math.hypot(w, h) / 2 + 1);
+    const { shadow } = this.sun;
+    if (shadow.camera.right !== reach) {
+      Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+      shadow.camera.updateProjectionMatrix();
+    }
     this.rim.position.set(w / 2 + 5, 5, -7);
     this.rim.target.position.set(w / 2, 0, h / 2);
     this.scene.environmentIntensity = mood.air;
@@ -282,29 +293,24 @@ export class StageSet {
     this.effects.reset(w, h, standing, colours.map((c) => new Color(c.lamp).multiplyScalar(c.power * 0.12)));
 
     this.contacts.count = 0;
-    for (const t of [...standing, ...exhibits]) this.contacts.setMatrixAt(this.contacts.count++, matrix.makeScale(1.55, 1, 1.55).setPosition(t.x + 0.5, 0.006, t.y + 0.5));
+    for (const t of [...standing, ...exhibits]) this.contacts.setMatrixAt(this.contacts.count++, matrix.makeScale(('small' in t && t.small ? 0.8 : 1.55), 1, ('small' in t && t.small ? 0.8 : 1.55)).setPosition(t.x + 0.5, 0.006, t.y + 0.5));
     this.contacts.instanceMatrix.needsUpdate = true;
 
     for (const o of this.exhibits.children) if (o instanceof InstancedMesh) o.dispose();
     this.exhibits.clear();
-    for (const { what, x, y, style } of exhibits) {
-      const o = new InstancedMesh(isWeapon(what) ? realWeapon(what) : propOf(look.world, what, style), this.solid, 1);
-      o.setMatrixAt(0, matrix.identity());
+    for (const { what, x, y, style, shape, how, stand } of exhibits) {
+      const o = new InstancedMesh(shape ?? propOf(look.world, what as Prop, style), this.solid, 1);
+      o.setMatrixAt(0, how ?? matrix.identity());
       o.setColorAt(0, new Color(what === 'plate' || what === 'lamp' ? 0xff9a3d : 0xffffff));
       o.position.set(x + 0.5, 0, y + 0.5);
       o.castShadow = o.receiveShadow = true;
       this.exhibits.add(o);
       if (what === 'mirror') o.rotation.y = -0.4;
-      if (!isWeapon(what)) continue;
-      // Held up over a stand, larger than life.
-      const stand = new Mesh(propOf(look.world, 'stand'), this.solid);
-      stand.position.copy(o.position);
-      stand.receiveShadow = true;
-      this.exhibits.add(stand);
-      o.scale.setScalar(what === 'grenade' ? 2 : 1.45);
-      const long = what === 'sword' || what === 'axe' || what === 'shotgun';
-      o.position.add(new Vector3(what === 'grenade' ? 0 : what === 'handgun' ? -0.15 : what === 'axe' ? -0.05 : long ? -0.32 : -0.2, what === 'grenade' ? 0.14 : 0.42, 0));
-      o.rotation.z = what === 'grenade' ? 0 : long ? 0.5 : 0.35;
+      if (!stand) continue;
+      const under = new Mesh(propOf(look.world, 'stand'), this.solid);
+      under.position.copy(o.position);
+      under.receiveShadow = true;
+      this.exhibits.add(under);
     }
   }
 

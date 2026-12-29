@@ -62,8 +62,17 @@ async function playOn([name, options, kit]) {
   await page.waitForSelector('#testing:not([hidden])');
   await fits('#testing-top button, #tour');
   await shot('all');
+  // Go round all of it, and end at the enemies.
+  for (const area of ['floors', 'props', 'weapons', 'boss', 'enemies']) {
+    await press(`#area-${area}`);
+    if ((await page.getAttribute(`#area-${area}`, 'aria-pressed')) !== 'true') errors.push(`Did not go to the ${area}`);
+    await page.evaluate(() => window.__game.view.step(16));
+    if (!(await page.$$eval('.pin', (all) => all.filter((p) => !p.hidden).length))) errors.push(`Nothing has a name among the ${area}`);
+    await shot(area);
+  }
   // Press the brute for a close look, then step back.
-  await point(10.17, 4.9, 0.7);
+  const brute = await page.evaluate(() => window.__game.tour().find('Brute'));
+  await point(brute.x, brute.y, 0.7);
   await page.waitForSelector('#tour-back:not([hidden])');
   if ((await page.textContent('#tour-text')) !== 'Brute') errors.push('Pressing the brute did not go up to it');
   await shot('close');

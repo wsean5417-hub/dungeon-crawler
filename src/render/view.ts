@@ -443,6 +443,13 @@ void main() {
     this.set.show(look, state.w, state.h, this.doorAt, exhibits.length ? null : state.entry, standing, exhibits, jobOf(state.puzzle, state.puzzle?.start.crates ?? [], state.floor));
   }
 
+  /** Everybody but these is out of the picture. Only for the showroom. */
+  hide(ids: Set<string>): void {
+    for (const [id, u] of this.units) u.body.visible = u.shadow.visible = !ids.has(id);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+
   /** Moves the showroom's camera. */
   aimCamera(orbit: NonNullable<View['orbit']>): void {
     this.orbit = orbit;

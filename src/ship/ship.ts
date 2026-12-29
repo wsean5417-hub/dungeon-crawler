@@ -173,7 +173,7 @@ export class Ship {
     const [main, ...others] = [...new Set(FLOORS.map((f) => f[4]))].sort((a, b) => a - b);
     const inside = (kind: number) => (x: number, y: number) => Math.max(...FLOORS.filter((f) => f[4] === kind).map(([a, b, wide, deep]) => Math.min(x + x0 - a, a + wide - x - x0, y + z0 - b + 1, b + deep + 1 - y - z0)));
     const coats = [{ floor: floors[main!]! }, ...others.map((kind) => ({ floor: floors[kind]!, at: inside(kind) }))];
-    const mesh = groundOf(floors, ground, coats, { w, h, doors: [], entry: null }, 11, false, true);
+    const mesh = groundOf(floors, ground, coats, { w, h, doors: [], entry: null }, 11, null, true);
     // Only where there is a deck, and as high as that is.
     const [at, up, index]: [number[], number[], number[]] = [[], [], []];
     for (const [x, z, wide, deep, , y] of FLOORS) {

@@ -459,8 +459,14 @@ function joints(share: number, w: number, h: number, roll: Roll): { sides: Uint8
   return { sides, plate };
 }
 
-/** Makes the floor of a room. `all` lays one of each kind side by side, to look at. `own` is for a floor that stays while rooms come and go. */
-export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: Plan, seed: number, all = false, own = false): Mesh<PlaneGeometry, MeshStandardMaterial> {
+/** Where the samples of every floor are, each two tiles square: the back left tile of each. */
+export function samplesOf(many: number, w: number, h: number): { x: number; y: number }[] {
+  const columns = Math.floor(w / 2);
+  const rows = Math.ceil(many / columns);
+  return Array.from({ length: many }, (_, i) => ({ x: (i % columns) * 2, y: h - (rows - Math.floor(i / columns)) * 2 }));
+}
+/** Makes the floor of a room. With `all` there is one of each kind to look at along the front, and the rest is that one. `own` is for a floor that stays while rooms come and go. */
+export function groundOf(floors: Floor[], ground: Ground, coats: Coat[], plan: Plan, seed: number, all: number | null = null, own = false): Mesh<PlaneGeometry, MeshStandardMaterial> {
   return spread(atOnce(groundSteps(floors, ground, coats, plan, seed, all)), own);
 }
 /** Everything about a floor that takes long, before it is on one. */
@@ -481,7 +487,7 @@ export function spread({ w, h, values, textures }: Drawn, own = false): Mesh<Pla
   mesh.receiveShadow = true;
   return mesh;
 }
-export function* groundSteps(floors: Floor[], ground: Ground, coats: Coat[], plan: Plan, seed: number, all = false): Steps<Drawn> {
+export function* groundSteps(floors: Floor[], ground: Ground, coats: Coat[], plan: Plan, seed: number, all: number | null = null): Steps<Drawn> {
   const { w, h } = plan;
   const roll = dice(mix(seed, 55));
 
@@ -496,7 +502,7 @@ export function* groundSteps(floors: Floor[], ground: Ground, coats: Coat[], pla
     for (let version = 0; version < many; version++) layers.push({ floor, version });
   };
   const seamless = (f: Floor) => f.soft === true || f.seamless === true;
-  if (all) for (const f of floors) want(f, seamless(f) ? 2 : 1);
+  if (all !== null) for (const f of floors) want(f, seamless(f) ? 2 : 1);
   else coats.forEach(({ floor }, i) => want(floor, seamless(floor) ? 2 : i ? 3 : 4));
   const paint = new Uint8Array(layers.length * SIZE * SIZE * 4);
   const shape = new Uint8Array(layers.length * SIZE * SIZE * 2);
@@ -537,14 +543,13 @@ export function* groundSteps(floors: Floor[], ground: Ground, coats: Coat[], pla
       tint.setScalar(seamless(floor) ? 1 : tones[plate[y * w + x]!]!);
       if (floor.tint) tint.set(floor.tint(x, y));
       tint.toArray(cells, at);
-      cells[at + 3] = layer * 256 + turn * 16 + (all ? 15 : sides[y * w + x]!);
+      cells[at + 3] = layer * 256 + turn * 16 + (all !== null ? 15 : sides[y * w + x]!);
     }
   };
-  // Two rows of columns, each two tiles wide.
-  const columns = Math.ceil(w / 2);
-  const rows = Math.ceil(floors.length / columns);
-  const shown = (x: number, y: number) => floors[(Math.floor((y * rows) / h) * columns + Math.floor(x / 2)) % floors.length]!;
-  if (all) fill1(0, shown);
+  if (all !== null) {
+    const samples = new Map(samplesOf(floors.length, w, h).flatMap(({ x, y }, i) => [0, 1, w, w + 1].map((more): [number, Floor] => [y * w + x + more, floors[i]!])));
+    fill1(0, (x, y) => samples.get(y * w + x) ?? floors[all]!);
+  }
   else coats.forEach(({ floor }, i) => fill1(i, () => floor));
   const cellMap = new DataTexture(cells, row, GRID_H * MOST, RGBAFormat, FloatType);
   cellMap.magFilter = cellMap.minFilter = NearestFilter;

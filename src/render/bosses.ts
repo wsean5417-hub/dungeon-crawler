@@ -165,7 +165,7 @@ function commander(): Part[] {
   parts.push(...arm(V(-0.015, chin - 0.045, -0.115), V(-0.01, chin - 0.19, -0.2), V(0.1, chin - 0.17, -0.09)), [taper(V(0.075, chin - 0.176, -0.11), V(0.105, chin - 0.168, -0.085), 0.034, 0.032, 11), red], [ball(0.032, 0.115, chin - 0.165, -0.06, [0.7, 0.9, 1.3], 10), [skin, 0.62, 0, 0, 0.9]]);
   const [out, tip, grip] = [V(0.07, chin - 0.13, 0.23), V(0.2, chin - 0.02, 0.24), V(0.235, chin + 0.008, 0.242)];
   parts.push(...arm(V(-0.01, chin - 0.045, 0.12), out, tip), ...fist(grip, V(1, 0.45, -0.05), out, white, 0.72), [taper(tip.clone().lerp(out, 0.2), tip, 0.035, 0.037, 12), red],
-    ...held([[taper(V(-0.1, 0, 0), V(0.32, 0, 0), 0.013, 0.013, 10), ['#2a1710', 0.25, 0.1, 0, 0.4]], [ball(0.022, -0.105, 0, 0, [1, 1, 1], 11), GOLD], [taper(V(0.27, 0, 0), V(0.335, 0, 0), 0.0175, 0.0175, 10), GOLD]], posed(grip.x, grip.y, grip.z, 0.42)));
+    ...held([[taper(V(-0.1, 0, 0), V(0.32, 0, 0), 0.013, 0.013, 10), ['#2a1710', 0.25, 0.1, 0, 0.4]], [ball(0.022, -0.105, 0, 0, [1, 1, 1], 11), GOLD], [taper(V(0.27, 0, 0), V(0.335, 0, 0), 0.0175, 0.0175, 10), GOLD]], posed(grip.x, grip.y, grip.z, 0.42), 'Commander’s baton'));
   // A large, cross head under a hat as wide as the machine.
   const up = new Matrix4().makeTranslation(0.0, chin + 0.125, 0).multiply(new Matrix4().makeScale(0.92, 0.86, 0.98)).multiply(new Matrix4().makeTranslation(-HEAD.x, -HEAD.y, 0));
   const hat = lump([0.135, 0.15, 0.34], [], { around: 40, up: 26, before: (p) => { if (p.y < 0) p.y *= 0.2; p.y -= p.z * p.z * 0.52; p.x *= 1 - 0.35 * p.z * p.z; } });
@@ -270,7 +270,7 @@ function warden(armed: boolean): Part[] {
     ];
     return [...legs, ...arms];
   }));
-  if (armed) parts.push(...held(move(tombShield(), new Matrix4().makeTranslation(0.2, 0.22, -0.01).multiply(new Matrix4().makeRotationY(0.2)).multiply(new Matrix4().makeTranslation(-0.44, -0.665, -0.14))), new Matrix4().setPosition(0.3, 0.42, 0.49)));
+  if (armed) parts.push(...held(move(tombShield(), new Matrix4().makeTranslation(0.2, 0.22, -0.01).multiply(new Matrix4().makeRotationY(0.2)).multiply(new Matrix4().makeTranslation(-0.44, -0.665, -0.14))), new Matrix4().setPosition(0.3, 0.42, 0.49), 'Warden’s shield'));
   return parts;
 }
 
@@ -388,7 +388,7 @@ function twin(heads: boolean): Part[] {
     ];
     const lined = V(way.x, way.y, way.z).normalize();
     const z = V(0, 0, 1).addScaledVector(lined, -lined.z).normalize();
-    return [...list, ...held(club, new Matrix4().makeBasis(lined, z.clone().cross(lined), z).setPosition(grip))];
+    return [...list, ...held(club, new Matrix4().makeBasis(lined, z.clone().cross(lined), z).setPosition(grip), heads ? 'Fire mace' : 'Ice mace')];
   }));
   return parts;
 }
@@ -433,14 +433,14 @@ function foreman(): Part[] {
   const drags = new Matrix4().makeRotationZ(Math.PI + 0.4).setPosition(grip);
   parts.push(...rolled(elbow, wrist, -1), ...fist(grip, V(-1, -0.42, 0), elbow, hide, 1.5),
     ...held([[taper(V(-0.2, 0, 0), V(0.6, 0, 0), 0.026, 0.031, 10), ['#6b4a2c', 0.6, 0, 0, 1]], [taper(V(0.44, 0, 0), V(0.66, 0, 0), 0.052, 0.056, 8), iron], [slab(0.3, 0.4, 0.3, 0.63, 0, 0, 0.045), iron],
-      ...both((s): Part[] => [[loft([[0.63, 0.19 * s, 0, 0.145], [0.63, 0.24 * s, 0, 0.185], [0.63, 0.3 * s, 0, 0.185]], { sides: 8, fine: 1, ends: 'flat' }), STEEL], [slab(0.312, 0.03, 0.312, 0.63, 0.12 * s, 0, 0.01), GOLD]]), ...range(4).map((i): Part => [ball(0.02, 0.63 + (i % 2 ? 0.1 : -0.1), i > 1 ? 0.05 : -0.05, 0.15, [1, 1, 0.6], 7), GOLD])], drags));
+      ...both((s): Part[] => [[loft([[0.63, 0.19 * s, 0, 0.145], [0.63, 0.24 * s, 0, 0.185], [0.63, 0.3 * s, 0, 0.185]], { sides: 8, fine: 1, ends: 'flat' }), STEEL], [slab(0.312, 0.03, 0.312, 0.63, 0.12 * s, 0, 0.01), GOLD]]), ...range(4).map((i): Part => [ball(0.02, 0.63 + (i % 2 ? 0.1 : -0.1), i > 1 ? 0.05 : -0.05, 0.15, [1, 1, 0.6], 7), GOLD])], drags, 'Foreman’s hammer'));
   // The other has a barrel on its shoulder, ready to throw.
   const [up, palm] = [V(0.12, 0.98, 0.5), V(0.13, 1.2, 0.49)];
   parts.push(...rolled(up, palm, 1), ...hand(V(0.12, 1.22, 0.49), V(-0.45, 1, 0.05), V(0, 0.2, -1), hide, { size: 1.5, curl: 0.4 }));
   const [bx, by, bz] = [-0.13, 1.33, 0.36];
   const staves = loft([[bx - 0.25, by, bz, 0.115], [bx - 0.12, by, bz, 0.145], [bx + 0.0, by, bz, 0.152], [bx + 0.12, by, bz, 0.145], [bx + 0.25, by, bz, 0.115]], { sides: 28, fine: 2, ends: 'flat', shape: (a) => 1 - 0.03 * (Math.abs(Math.sin(a * 7)) < 0.25 ? 1 : 0) });
   parts.push(...held(move([[paint(staves, '#a8331c', ['#4a160c', (p) => (Math.sin(Math.atan2(p.y - by, p.z - bz) * 14) > 0.75 ? 0.8 : 0)]), ['#fff', 0.6, 0.05, 0, 1]], ...[-0.2, -0.07, 0.07, 0.2].map((x): Part => [loft([[bx + x - 0.014, by, bz, 0.133 + (0.2 - Math.abs(x)) * 0.17], [bx + x + 0.014, by, bz, 0.133 + (0.2 - Math.abs(x)) * 0.17]], { sides: 22, fine: 1, ends: 'flat' }), iron]),
-    [taper(V(bx + 0.245, by + 0.05, bz), V(bx + 0.275, by + 0.05, bz), 0.028, 0.024, 9), ['#8a6a44', 0.8, 0, 0, 1]], [tube([V(bx + 0.27, by + 0.05, bz), V(bx + 0.33, by + 0.07, bz + 0.01), V(bx + 0.34, by + 0.12, bz)], 0.009, 0.007, 5), ['#cfc4a8', 0.9, 0, 0, 1]], [ball(0.022, bx + 0.342, by + 0.135, bz, [1, 1.3, 1], 8), glow('#ffb02e', 4)]], new Matrix4().makeTranslation(-0.12, -1.22, -0.49)), new Matrix4().setPosition(0.12, 1.22, 0.49)));
+    [taper(V(bx + 0.245, by + 0.05, bz), V(bx + 0.275, by + 0.05, bz), 0.028, 0.024, 9), ['#8a6a44', 0.8, 0, 0, 1]], [tube([V(bx + 0.27, by + 0.05, bz), V(bx + 0.33, by + 0.07, bz + 0.01), V(bx + 0.34, by + 0.12, bz)], 0.009, 0.007, 5), ['#cfc4a8', 0.9, 0, 0, 1]], [ball(0.022, bx + 0.342, by + 0.135, bz, [1, 1.3, 1], 8), glow('#ffb02e', 4)]], new Matrix4().makeTranslation(-0.12, -1.22, -0.49)), new Matrix4().setPosition(0.12, 1.22, 0.49), 'Keg'));
   // Work under the nails: soot, burns, and a mended elbow.
   parts.push(...range(5).map((i): Part => { const p = elbow.clone().lerp(wrist, 0.35 + i * 0.12).add(V(0, 0.077 - i * 0.004, (i % 2 ? 0.01 : -0.012))); return [ball(0.013, p.x, p.y, p.z, [1.6, 0.35, 1], 7), ['#4a1c12', 0.6, 0, 0, 0.6]]; }));
   return parts;

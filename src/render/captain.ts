@@ -174,7 +174,7 @@ function captain(armed: boolean): Part[] {
     [slab(0.12, 0.076, 0.065, 0.43, 0, 0, 0.01), IRON],
     [loft([[0.43, -0.027, 0, 0.05, 0.024], [0.42, -0.11, 0, 0.066, 0.016], [0.4, -0.195, 0, 0.12, 0.003]], { sides: 10, fine: 3 }), BLADE],
     [taper(V(0.43, 0.03, 0), V(0.445, 0.13, 0), 0.025, 0.004, 6), BLADE],
-  ], new Matrix4().makeRotationZ(Math.PI / 2 - 0.1).setPosition(AXE));
+  ], new Matrix4().makeRotationZ(Math.PI / 2 - 0.1).setPosition(AXE), 'Captain’s axe');
   return [
     ...ship, ...legs, ...skull, pin([neck('#8a9a86', 1.7)], V(0.05, 1.1, 0))[0]!,
     ...sleeve(V(0, 1.03, 0.385), elbowR, V(WINCH.x - 0.09, WINCH.y + 0.012, WINCH.z + 0.006), cloth, { size: 1.12 }), ...crane, ...hung,

@@ -133,8 +133,8 @@ function knight(lion: boolean): Part[] {
   const [elbow, wrist] = [V(0.03, 0.87, -0.33), V(0.25, 0.9, -0.33)];
   parts.push(...plateArm(V(-0.01, 1.09, -0.2), elbow, wrist, lion ? V(0.45, 1, 0.05) : V(1, 0.1, 0), suit));
   // A sword for standing behind a shield, a lance for coming at you.
-  if (lion) parts.push(...held(sword(0.72), posed(0.3, 0.907, -0.33, 1.05)));
-  else parts.push(...held(lance(main, other), posed(0.3, 0.907, -0.33, 0.1)));
+  if (lion) parts.push(...held(sword(0.72), posed(0.3, 0.907, -0.33, 1.05), 'Knight’s sword'));
+  else parts.push(...held(lance(main, other), posed(0.3, 0.907, -0.33, 0.1), 'Lance'));
   // Shield arm.
   parts.push(...plateArm(V(-0.01, 1.09, 0.2), V(0.07, 0.86, 0.32), V(0.24, 0.9, 0.24), V(0, 1, 0), suit));
   const shield = parts.length;
@@ -195,11 +195,11 @@ function armour(awake: boolean): Part[] {
   if (awake) {
     parts.push(...plateArm(V(-0.01, 1.1, 0.215), V(0.1, 0.9, 0.34), V(0.27, 1.04, 0.24), V(0.1, 1, 0.3), suit, 1.12), ...plateArm(V(-0.01, 1.1, -0.215), V(0.1, 0.85, -0.3), V(0.29, 0.9, -0.12), V(0.1, 1, 0.3), suit, 1.12));
     const how = posed(0.33, 1.06, 0.2, 1.3, 0);
-    parts.push(...held(tall, how));
+    parts.push(...held(tall, how, 'Greatsword'));
   } else {
     parts.push(...plateArm(V(-0.01, 1.1, 0.215), V(0.06, 0.88, 0.33), V(0.25, 0.94, 0.09), V(0, 0, 1), suit, 1.12), ...plateArm(V(-0.01, 1.1, -0.215), V(0.06, 0.86, -0.33), V(0.25, 0.92, -0.09), V(0, 0, 1), suit, 1.12));
     const how = posed(0.3, 0.99, 0, -Math.PI / 2, Math.PI / 2);
-    parts.push(...held(tall, how));
+    parts.push(...held(tall, how, 'Greatsword'));
   }
   return parts;
 }

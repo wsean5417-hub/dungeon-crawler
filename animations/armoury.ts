@@ -1,6 +1,6 @@
 /** Rough models of weapons that are only ideas so far, so that their attacks can be looked at. */
 import { V } from '../src/render/real';
-import { ball, glow, type Part, plain, realWith, slab, taper } from '../src/render/real';
+import { ball, forge, glow, type Part, plain, realWith, slab, taper } from '../src/render/real';
 
 type Stuff = Part[1];
 const METAL: Stuff = ['#3a3f44', 0.4, 0.8, 0, 0.6];
@@ -43,3 +43,9 @@ const MAKE: Record<string, { melee?: () => Part[]; gun?: () => Part[] }> = {
 };
 export const madeUp = (what: string) => realWith(what, MAKE[what]!.melee ?? null, MAKE[what]!.gun ?? null);
 export const isBlade = (what: string) => !!MAKE[what]!.melee;
+const alone = new Map<string, ReturnType<typeof forge>>();
+/** Nobody holds it. */
+export function byItself(what: string) {
+  if (!alone.has(what)) alone.set(what, forge((MAKE[what]!.melee ?? MAKE[what]!.gun)!()));
+  return alone.get(what)!;
+}

@@ -204,10 +204,13 @@ export const pin = (parts: Part[], about: Vector3): Part[] => {
   for (const [g] of parts) g.userData.about = about.clone();
   return parts;
 };
-/** Something solid in a hand, which is where `how` puts its middle. */
-export const held = (parts: Part[], how: Matrix4): Part[] => {
+/** Something solid in a hand, which is where `how` puts its middle. A weapon has a name, so that it can be shown by itself: see `weaponsOf`. */
+export const held = (parts: Part[], how: Matrix4, weapon?: string): Part[] => {
   const all = pin(move(parts, how), new Vector3().setFromMatrixPosition(how));
-  for (const [g] of all) g.userData.grip = how.clone();
+  for (const [g] of all) {
+    g.userData.grip = how.clone();
+    if (weapon) g.userData.weapon = weapon;
+  }
   return all;
 };
 /** Notes that these parts are an arm, or the hand at the end of one, and where it bends: see `rig.ts`. */

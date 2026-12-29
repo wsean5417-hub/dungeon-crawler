@@ -667,12 +667,20 @@ function openTesting() {
   $('app').inert = false;
   showChoices();
   furnish();
-  tour.seeAll();
+  tour.see('all');
   button('testing-fight').focus({ preventScroll: true });
 }
 const showChoices = () => {
   setTab('room');
-  fillPanel($('testing-panel'), setup, (what) => what !== 'fight' && furnish());
+  fillPanel($('testing-panel'), setup, (what) => {
+    if (typeof what !== 'object') {
+      if (what !== 'fight') furnish();
+      return;
+    }
+    tour.see(what.area);
+    showChoices();
+    $(`area-${what.area}`).focus({ preventScroll: true });
+  }, tour.area);
 };
 type TestTab = 'room' | 'moves' | 'sounds';
 /** The sounds take the whole screen, as nothing plays in the room behind them. */
@@ -705,24 +713,24 @@ function openTab(tab: TestTab) {
     return;
   }
   furnish();
-  tour.seeAll();
+  tour.see('all');
   theatre.list($('testing-panel'), myself(), lookOf, watching);
 }
 /** From a close look, or something being played, back to the whole showroom. */
 function seeEverything() {
   theatre.stop();
-  showChoices();
   furnish();
-  tour.seeAll();
+  tour.see(tour.area);
+  showChoices();
 }
 function furnish() {
-  const { state: shown, exhibits, pins } = showroom(setup);
+  const { state: shown, exhibits, pins, look: hall, high } = showroom(setup);
   state = shown;
   reach = null;
   named = '';
-  view.load(shown, setup.look, exhibits);
+  view.load(shown, hall, exhibits);
   view.paint(() => false, () => null, [], -1);
-  tour.start(pins);
+  tour.start(pins, high);
 }
 function closeTesting() {
   theatre.stop();

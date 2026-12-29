@@ -24,6 +24,8 @@ export interface Look {
   floor: number | 'all';
   wall: number | 'all';
   light: number | 'all';
+  /** One of every floor along the front, to look at. */
+  samples?: true;
   /** What the mix of floors is rolled from. Without it the room is all one floor. */
   seed?: number;
   /** A bold floor to lay into it, by number, for rooms that always have one. */
