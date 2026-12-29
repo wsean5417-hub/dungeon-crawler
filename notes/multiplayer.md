@@ -14,13 +14,12 @@ This replaces what the README says about downed players and lives where the two 
 - **XP and upgrades.** Everyone earns the full amount and keeps their own upgrades.
 - **Difficulty.** More enemies for more players, not more health.
 
-## Still open: what happens without lives
+## Lives
 
-The user: a team of four could lose all its lives while some are still standing, and so lose the run. Suggested, not agreed yet:
+Agreed: with no lives left the run goes on, but whoever dies stays out until the end of the world. Med cells are never carried, so they cannot bring anyone back.
 
-- Running out of lives does not end the run. It only means that nobody comes back for free any more.
 - The run ends when everyone is down or dead at once and there is no life left. With a life left, that costs one life for the whole team, and the room starts again.
-- Without lives, someone who dies is out until the next world, unless a teammate spends a med cell on them in a corridor.
+- **Bringing someone back sooner costs health** (the user wanted health or XP; health is our pick, the numbers are to be tested). In a corridor, a teammate with at least half of their full health gives up half of what they have, and the other comes back with a quarter of theirs. It costs more than it gives, so it is a real choice.
 - Lives at the start of a world: 3 for two players, 4 for three, 5 for four. To be tested.
 
 ## Build in this order
