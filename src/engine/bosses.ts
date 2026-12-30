@@ -720,7 +720,7 @@ export function vine(turn: Turn): void {
 
 // ---- Hooks ----
 
-export function BOSSES_ACT(): Record<Exclude<BossKind, 'claude'>, (turn: Turn) => void> {
+export function BOSSES_ACT(): Record<Exclude<BossKind, 'caret'>, (turn: Turn) => void> {
   return { queen, commander, warden, twin, foreman, captain, headliner, root };
 }
 
@@ -757,7 +757,7 @@ export interface Reach {
 export function bossReach(me: Enemy, { walk, melee, mark }: Reach): boolean {
   const { move, range = 0 } = ENEMY[me.kind];
   if (!isBoss(me.kind)) return false;
-  if (me.kind === 'claude') return true;
+  if (me.kind === 'caret') return true;
   // His ship reaches every row there is, and her roots every tile.
   if (me.kind === 'captain' || me.kind === 'headliner' || me.kind === 'root') return mark(() => true), true;
   if (me.kind === 'warden') {
@@ -774,7 +774,7 @@ export function bossReach(me: Enemy, { walk, melee, mark }: Reach): boolean {
 export function bossStrikes(me: Enemy, { walk, melee, shot, mark, flown, sees }: Reach & { flown: (steps: number) => Vec[]; sees: (from: Vec, to: Vec) => boolean }): void {
   const { move, range = 0 } = ENEMY[me.kind];
   const beside = (from: Vec[]) => mark((t) => from.some((f) => rings(f, t) <= 1));
-  if (me.kind === 'claude') return;
+  if (me.kind === 'caret') return;
   const angry = me.angry === true || me.hp * 2 <= me.maxHp;
   if (me.kind === 'queen') {
     // Angry, she stings whoever is next to where she lands.

@@ -226,7 +226,7 @@ export interface Aboard {
 }
 
 /** Those who fly, those who are too light for it, and those who do not care. */
-const DRY_FEET = new Set<string>(['scarabs', 'statue', 'ghost', 'wasp', 'drone', 'queen', 'claude']);
+const DRY_FEET = new Set<string>(['scarabs', 'statue', 'ghost', 'wasp', 'drone', 'queen', 'caret']);
 
 export class View {
   readonly units = new Map<string, UnitView>();

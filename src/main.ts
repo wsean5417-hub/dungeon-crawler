@@ -1133,7 +1133,7 @@ const bossName = (now: Run) => bossInfo(bossOf(now)).name.replace(/^The /, '');
 function showTitle(now: Run) {
   const { room, path, world = 'station', level = 1, extra } = now;
   if (extra?.mode === 'pick') return showBanner('For fun', 'Two doors, two ways to go on');
-  if (extra && bossHere(now) && bossOf(now) === 'claude') return showBanner(`${extra.mode === 'rush' ? 'Boss' : 'Room'} ${extra.done + 1}`, 'Claude says hello');
+  if (extra && bossHere(now) && bossOf(now) === 'caret') return showBanner(`${extra.mode === 'rush' ? 'Boss' : 'Room'} ${extra.done + 1}`, 'Caret says hello');
   if (extra) return showBanner(extra.mode === 'rush' ? `Boss ${extra.done + 1}` : `Room ${extra.done + 1}`, extra.mode === 'rush' ? bossInfo(bossOf(now)).name : bossHere(now) ? 'Boss room' : roomName(world, path[room]!), true);
   if (!room && level > 1) showBanner(`World ${level}`, WORLDS[world].name, true);
   else if (room < ROOMS) showBanner(`Room ${room + 1}`, roomName(world, path[room]!), true);
@@ -1150,7 +1150,7 @@ const PHASES: Record<BossKind, string> = {
   captain: 'The Captain wants all guns firing',
   headliner: 'The Headliner turns it up',
   root: 'Old Mother Root is not amused',
-  claude: 'Claude has no second phase',
+  caret: 'Caret has no second phase',
 };
 
 function showPhase(id: string) {

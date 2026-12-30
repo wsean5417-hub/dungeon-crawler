@@ -29,7 +29,7 @@ export const BOSSES: { kind: BossKind; name: string; count: number; home: WorldI
 ];
 
 /** Its name, and how many of it there are. Not everyone is on the list. */
-export const bossInfo = (kind: BossKind): { name: string; count: number } => BOSSES.find((b) => b.kind === kind) ?? { name: 'Claude', count: 1 };
+export const bossInfo = (kind: BossKind): { name: string; count: number } => BOSSES.find((b) => b.kind === kind) ?? { name: 'Caret', count: 1 };
 export const isHeavy = (kind: EnemyKind) => ENEMY[kind].heavy === true;
 /** What stands in the room with a boss: how many, for that many players. */
 export const PARTS: Partial<Record<EnemyKind, { kind: EnemyKind; count: (players: number) => number }>> = { headliner: { kind: 'speaker', count: (players) => players + 1 } };
@@ -73,5 +73,5 @@ export const ABOUT: Record<EnemyKind, string> = {
   root: 'Never moves. Vines burst out of the red tiles and lash out from there. Attacks deal half damage to her until you have cut enough of them to open her heart. Weak to fire.',
   vine: 'One of Mother Root’s. Hits the red tiles a turn later, and goes back into the ground if nobody is near. Weak to fire.',
   speaker: 'Protects the Headliner for as long as it stands. It does nothing else, so smash it.',
-  claude: 'Would rather help you than fight you.',
+  caret: 'Would rather help you than fight you.',
 };

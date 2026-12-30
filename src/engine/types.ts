@@ -123,7 +123,7 @@ export interface Barrel extends Vec {
 }
 
 export type WorldId = 'station' | 'pirate' | 'mine' | 'castle' | 'jungle' | 'volcano' | 'neon' | 'tomb';
-export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman' | 'captain' | 'headliner' | 'root' | 'claude';
+export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman' | 'captain' | 'headliner' | 'root' | 'caret';
 /** Everyone who fights the players, by world. What each does is in foes.ts and bosses.ts. */
 export type EnemyKind =
   | ('crawler' | 'trooper' | 'brute' | 'spitter')

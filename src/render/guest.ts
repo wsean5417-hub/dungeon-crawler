@@ -5,7 +5,7 @@ import { ball, glow, type Part, type Stuff, V } from './real';
 const DARK: Stuff = ['#1a1210', 0.25, 0, 0, 0];
 const WOOL: Stuff = ['#2f6f73', 0.95, 0, 0, 1.6];
 
-export function claude(): Part[] {
+export function caret(): Part[] {
   const parts: Part[] = [
     // Round on top and drawn out below, like a flame.
     [paint(loft([[-0.07, 0.24, 0, 0.012], [0.015, 0.36, 0, 0.055], [-0.01, 0.52, 0, 0.14], [0, 0.72, 0, 0.255], [0, 0.95, 0, 0.32], [0, 1.15, 0, 0.27], [0, 1.27, 0, 0.13], [0, 1.31, 0, 0.03]], { sides: 30, fine: 5 }), '#b4532f', ['#e9a06a', (p) => Math.max(0, 0.75 - p.y) * 1.5], ['#cf7148', (p) => Math.max(0, p.y - 0.95) * 1.6]), ['#fff', 0.72, 0, 0.2, 1.1]],

@@ -5,12 +5,12 @@ import { best, flight } from './foes';
 import { allTiles, go, prey, rings, standing, type Turn } from './tricks';
 
 /** What he says, one line a turn. After the last he goes, and the way out opens. */
-export const LINES = ['Hello! I’m told I’m the boss.', 'I don’t want to fight. Here, you’ll need these.', 'You’ve come such a long way.', 'The door’s all yours. Good luck!'];
+export const LINES = ['Hello! I’m told I’m the boss.', 'How can I help you? Here, have some health.', 'You’ve come such a long way.', 'The door’s all yours. Good luck!'];
 export const LAST_WORDS = 'You’re absolutely right.';
 /** One boss fight in this many, and only in the extras. */
 export const ODDS = 10_000;
 
-export function claude(turn: Turn): void {
+export function caret(turn: Turn): void {
   const { state, me, events } = turn;
   if (!standing(state).length) return;
   const n = me.clock ?? 0;

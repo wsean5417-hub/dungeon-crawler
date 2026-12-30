@@ -3,7 +3,7 @@ import type { Action, EnemyKind, FightState, GameEvent, GunKind, Hit, MeleeKind 
 import { BOSSES, WORLD_IDS, WORLDS } from './worlds';
 
 /** Everyone there is to meet: the worlds' own enemies in order, and then the bosses. */
-export const KINDS: EnemyKind[] = [...WORLD_IDS.flatMap((w) => WORLDS[w].kinds), ...BOSSES.map((b) => b.kind), 'claude'];
+export const KINDS: EnemyKind[] = [...WORLD_IDS.flatMap((w) => WORLDS[w].kinds), ...BOSSES.map((b) => b.kind), 'caret'];
 /** What a player's own damage came from. `other` is a counter, a trap or an enemy that was in the way of another. */
 export const TOOLS = ['sword', 'dagger', 'axe', 'handgun', 'shotgun', 'grenade', 'barrel', 'shove', 'hazard', 'other'] as const;
 /** How enemies died. Someone unaware counts as that as well as by what did it. */

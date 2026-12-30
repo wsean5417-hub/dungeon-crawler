@@ -1,5 +1,5 @@
 /** The bosses. Drawn a third larger than a person, or shaped to their own size. */
-import { claude } from './guest';
+import { caret } from './guest';
 import { Matrix4, SphereGeometry, type Vector3 } from 'three';
 import { both, type Bump, loft, loose, lump, near, paint, push, range, type Ring, sheet, slab, step, tube } from './clay';
 import { captains } from './captain';
@@ -453,7 +453,7 @@ export const bosses: Record<string, Foe> = {
   warden: { build: 'brute', bulk: 1.9, looks: [() => warden(true), () => warden(false)] },
   twin: { build: 'egg', bulk: 1.45, looks: [() => twin(true), () => twin(false)] },
   foreman: { build: 'huge', bulk: 1.55, looks: [foreman] },
-  claude: { build: 'ghost', looks: [claude] },
+  caret: { build: 'ghost', looks: [caret] },
   ...captains,
   ...headliners,
   ...mothers,

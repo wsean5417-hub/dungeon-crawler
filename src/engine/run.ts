@@ -140,9 +140,9 @@ export const meanings = (seed: number): RoomKind[] => shuffled([...SAFER, ...HAR
 /** Who waits at the end: whoever lives there. In the extras, anybody. */
 export function bossOf({ seed, world = 'station', bosses = [], extra, room = 0 }: Pick<Run, 'seed' | 'world' | 'bosses' | 'extra'> & { room?: number }): BossKind {
   if (extra) {
-    if (dice(mix(seed, 997 + room * 41))(ODDS) === 0) return 'claude';
+    if (dice(mix(seed, 997 + room * 41))(ODDS) === 0) return 'caret';
     // All of them, before anyone comes back.
-    const usual = bosses.filter((b): b is Exclude<BossKind, 'claude'> => b !== 'claude');
+    const usual = bosses.filter((b): b is Exclude<BossKind, 'caret'> => b !== 'caret');
     const met = usual.slice(usual.length - (usual.length % BOSSES.length));
     const pool = BOSSES.map((b) => b.kind).filter((b) => !(met as BossKind[]).includes(b) && b !== usual.at(-1));
     return pool[dice(mix(seed, 103 + room * 41))(pool.length)]!;

@@ -1,5 +1,5 @@
 import { ACID, ENEMY, FIRE_ROUNDS, GRID_H, GRID_W } from './balance';
-import { claude } from './guest';
+import { caret } from './guest';
 import { bossReach, BOSSES_ACT, bossFallen, bossStrikes, tearLoose, vine } from './bosses';
 import { clearFallen } from './damage';
 import { blockedTiles, covers, cratesOnly, distance, distanceField, ground, inBounds, inCover, inRoom, pathTo, sees, strikes, tileIndex, UNREACHED } from './grid';
@@ -822,7 +822,7 @@ function breach(state: FightState, me: Enemy, target: Vec, steps: number): { cra
 export const FOES: Partial<Record<EnemyKind, (turn: Turn) => void>> = {
   spitter, crab, pirate, cannoneer, burrower, miner, yeti, ghost, knight, armour, beetle, wasp, snapper, cinder, stoker, hammerer, thug, drone, bouncer, mummy, scarabs, statue,
   ...BOSSES_ACT(),
-  claude: (turn) => claude(turn),
+  caret: (turn) => caret(turn),
   speaker: () => {},
   vine,
 };

@@ -475,7 +475,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         break;
       }
       case 'drop':
-        if ([...view.units.values()].some((u) => u.kind === 'claude')) view.voice('gift');
+        if ([...view.units.values()].some((u) => u.kind === 'caret')) view.voice('gift');
         cells = cells.some((c) => c.x === e.x && c.y === e.y) ? cells.map((c) => (c.x === e.x && c.y === e.y ? { ...c, count: (c.count ?? 1) + 1 } : c)) : [...cells, { x: e.x, y: e.y }];
         view.setMedCells(cells);
         break;
@@ -887,7 +887,7 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
   onHit(hit);
   view.setHealth(hit.target, hit.hp / (maxHp.get(hit.target) ?? hit.hp));
   view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : hit.damage ? `${hit.weak ? 'Weak! ' : ''}-${hit.damage}` : view.units.get(hit.target)?.kind === 'knight' || view.units.get(hit.target)?.kind === 'warden' ? 'Blocked! Shove it' : 'Blocked', u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
-  if (u.kind === 'claude' && hit.hp <= 0) await view.say(hit.target, LAST_WORDS);
+  if (u.kind === 'caret' && hit.hp <= 0) await view.say(hit.target, LAST_WORDS);
   if (hit.hp <= 0 && (u.pose.build === 'heap' || u.pose.build === 'swarm')) {
     // No joints, and nothing to fall over.
     await (u.pose.build === 'heap' ? crumbles(view, u) : scatters(view, u));
