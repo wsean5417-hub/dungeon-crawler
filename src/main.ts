@@ -25,7 +25,7 @@ import { newsOf } from './ui/news';
 import { chooseScreen, newScreen, Visor } from './ui/visor';
 import { fillPanel, GUN_NAMES, lineupOf, MELEE_NAMES, newSetup, settle, type Setup, showroom, starOf, Tour } from './ui/testing';
 import { arrows } from './ui/picking';
-import { soundList, sounding } from './ui/sounds';
+import { hum, soundList, sounding } from './ui/sounds';
 import { type Star, Theatre } from './ui/theatre';
 import { lookFor } from './render/looks';
 import type { Look } from './render/theme';
@@ -1708,6 +1708,7 @@ try {
   prepare(picked());
   flow.overlap = true;
   view = new View($<HTMLCanvasElement>('view'), $('labels'));
+  view.voice = hum;
   view.moves = moves;
   if (newScreen()) view.over = visor = new Visor($('app'), view, ME);
   theatre = new Theatre(view, $('stage'), () => tour.clear());

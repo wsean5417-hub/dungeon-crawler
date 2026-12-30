@@ -1,6 +1,7 @@
 /** Playing and choosing sounds in the testing area. Only for testing, except that what is chosen here goes into the game. */
 import { vary } from './cues';
 import { button, copyBar, el, row, type Row } from './picking';
+import { murmur } from './murmur';
 import { CREDITS, SOUNDS } from './soundlist';
 
 const STORE = 'dungeon-crawler-sounds';
@@ -124,6 +125,17 @@ export const cue = (id: string): Promise<Playing | undefined> => {
   const { rate, gain: loud } = vary(id);
   return file ? start(file, { late: 0.25, rate, loud }) : Promise.resolve(undefined);
 };
+/** Somebody hums. Not at all if sounds are off, or before the browser allows any. */
+export function hum(what: string): void {
+  if (!saved.on || !saved.volume) return;
+  try {
+    const audio = ready();
+    if (audio.state === 'running') murmur(audio, out, what);
+    else void audio.resume().then(() => murmur(audio, out, what));
+  } catch {
+    // No sound here. The words can still be read.
+  }
+}
 /** How many can be heard right now, for the check that it is never more than one while choosing. */
 export const sounding = () => playing.size;
 export function hush(): void {

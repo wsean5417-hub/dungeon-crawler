@@ -466,6 +466,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         const u = view.units.get(e.id);
         if (!u) break;
         const { y } = u.body.position;
+        view.voice('farewell');
         await view.tween(900, (t) => {
           u.body.position.y = y + t * t * 1.4;
           u.body.scale.setScalar(Math.max(0.01, 1 - t * t));
@@ -474,6 +475,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         break;
       }
       case 'drop':
+        if ([...view.units.values()].some((u) => u.kind === 'claude')) view.voice('gift');
         cells = cells.some((c) => c.x === e.x && c.y === e.y) ? cells.map((c) => (c.x === e.x && c.y === e.y ? { ...c, count: (c.count ?? 1) + 1 } : c)) : [...cells, { x: e.x, y: e.y }];
         view.setMedCells(cells);
         break;

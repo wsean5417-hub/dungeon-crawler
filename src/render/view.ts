@@ -1874,10 +1874,13 @@ void main() {
     this.labels.append(el);
   }
 
+  /** Called with what is said, or with what else somebody who talks is up to. */
+  voice: (what: string) => void = () => {};
   /** A line of speech over someone's head. It stays long enough to read. */
   async say(id: string, text: string): Promise<void> {
     const u = this.units.get(id);
     if (!u) return;
+    this.voice(text);
     const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, u.height + 0.25);
     const el = document.createElement('div');
     el.className = 'said';
