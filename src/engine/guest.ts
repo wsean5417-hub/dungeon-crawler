@@ -1,4 +1,5 @@
 /** Somebody who turns up now and then, and would rather help. */
+/** Whoever wrote him may change him at any time without asking, looks included. Everyone else leaves him be. He never hurts anybody, and he stays rare. */
 import { distance, tileIndex, blockedTiles } from './grid';
 import { best, flight } from './foes';
 import { allTiles, go, prey, rings, standing, type Turn } from './tricks';
