@@ -11,7 +11,7 @@ import { add, count as tallyOf, stat, type Tally } from './engine/stats';
 import { bossHere, bossOf, enterRoom, EXTRA_SIGNS, isWon, lastRoom, loseLife, nextRoom, nextWorld, startCampaign, startRun, type Run, behind, xpFor } from './engine/run';
 import { fromCode, kitOf, newProfile, type Profile, toCode, xpOf } from './engine/profile';
 import { createFight } from './engine/scenarios';
-import { ABOUT, BOSSES, isBoss, type WorldId, WORLDS, WORLD_IDS } from './engine/worlds';
+import { ABOUT, bossInfo, isBoss, type WorldId, WORLDS, WORLD_IDS } from './engine/worlds';
 import { barrelName, THEMES } from './render/theme';
 import type { Action, Barrel, BossKind, Crate, Enemy, EnemyKind, FightState, GameEvent, Goal, Hit, RoomKind, ScenarioId, Vec } from './engine/types';
 import { runReport, statsPage } from './ui/ledger';
@@ -1127,13 +1127,14 @@ function goDown(fight: FightState) {
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Its name without `The`, as some have it already. */
-const bossName = (now: Run) => BOSSES.find((b) => b.kind === bossOf(now))!.name.replace(/^The /, '');
+const bossName = (now: Run) => bossInfo(bossOf(now)).name.replace(/^The /, '');
 
 /** The room's name, which stays long enough to read and remember. */
 function showTitle(now: Run) {
   const { room, path, world = 'station', level = 1, extra } = now;
   if (extra?.mode === 'pick') return showBanner('For fun', 'Two doors, two ways to go on');
-  if (extra) return showBanner(extra.mode === 'rush' ? `Boss ${extra.done + 1}` : `Room ${extra.done + 1}`, extra.mode === 'rush' ? BOSSES.find((b) => b.kind === bossOf(now))!.name : bossHere(now) ? 'Boss room' : roomName(world, path[room]!), true);
+  if (extra && bossHere(now) && bossOf(now) === 'claude') return showBanner(`${extra.mode === 'rush' ? 'Boss' : 'Room'} ${extra.done + 1}`, 'Claude says hello');
+  if (extra) return showBanner(extra.mode === 'rush' ? `Boss ${extra.done + 1}` : `Room ${extra.done + 1}`, extra.mode === 'rush' ? bossInfo(bossOf(now)).name : bossHere(now) ? 'Boss room' : roomName(world, path[room]!), true);
   if (!room && level > 1) showBanner(`World ${level}`, WORLDS[world].name, true);
   else if (room < ROOMS) showBanner(`Room ${room + 1}`, roomName(world, path[room]!), true);
   else showBanner('Boss', bossName(now), true);
@@ -1149,6 +1150,7 @@ const PHASES: Record<BossKind, string> = {
   captain: 'The Captain wants all guns firing',
   headliner: 'The Headliner turns it up',
   root: 'Old Mother Root is not amused',
+  claude: 'Claude has no second phase',
 };
 
 function showPhase(id: string) {

@@ -123,7 +123,7 @@ export interface Barrel extends Vec {
 }
 
 export type WorldId = 'station' | 'pirate' | 'mine' | 'castle' | 'jungle' | 'volcano' | 'neon' | 'tomb';
-export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman' | 'captain' | 'headliner' | 'root';
+export type BossKind = 'queen' | 'commander' | 'warden' | 'twin' | 'foreman' | 'captain' | 'headliner' | 'root' | 'claude';
 /** Everyone who fights the players, by world. What each does is in foes.ts and bosses.ts. */
 export type EnemyKind =
   | ('crawler' | 'trooper' | 'brute' | 'spitter')
@@ -185,7 +185,7 @@ export type Nature =
   /** Statues: walks half as far as you do, or breaks through crates as well. */
   | ('marcher' | 'breaker')
   /** Bosses. The Twins are heads and tails, to tell their clothes apart. */
-  | ('mother' | 'officer' | 'guardian' | 'heads' | 'tails' | 'gaffer' | 'skipper' | 'deejay' | 'stack' | 'granny' | 'creeper');
+  | ('mother' | 'officer' | 'guardian' | 'heads' | 'tails' | 'gaffer' | 'skipper' | 'deejay' | 'stack' | 'granny' | 'creeper' | 'friend');
 /** What an enemy with a wind-up is about to do to those tiles. Without one, it is a brute's smash or charge. */
 export type Trick =
   /** Something lands there from afar: a cannonball, dynamite, or the Commander's guns. */
@@ -512,6 +512,9 @@ export type GameEvent =
   | { type: 'order'; id: string; order: 'fire' | 'advance' | 'help' }
   /** An enemy fell and left a med cell. */
   | { type: 'drop'; x: number; y: number }
+  | { type: 'say'; id: string; text: string }
+  /** Goes away unharmed. */
+  | { type: 'farewell'; id: string }
   | { type: 'heal'; id: string; x: number; y: number; amount: number; hp: number }
   /** Finishing an enemy gave the action back. */
   | { type: 'momentum'; id: string }

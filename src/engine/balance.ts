@@ -99,6 +99,7 @@ export const ENEMY: Record<EnemyKind, EnemyStats> = {
   captain: { hp: 48, move: 2, damage: 7, range: 6, weapon: 'fists', heavy: true, boss: true },
   headliner: { hp: 32, move: 3, damage: 6, range: 6, weapon: 'fists', heavy: true, boss: true },
   root: { hp: 32, move: 0, damage: 7, range: 7, weapon: 'claws', heavy: true, boss: true, weak: 'fire' },
+  claude: { hp: 1, move: 5, damage: 0, weapon: 'fists', boss: true, flies: true },
   speaker: { hp: 8, move: 0, damage: 0, weapon: 'fists', heavy: true, part: true },
   vine: { hp: 7, move: 0, damage: 6, range: 4, weapon: 'claws', heavy: true, part: true, weak: 'fire' },
 };

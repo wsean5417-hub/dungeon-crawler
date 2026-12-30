@@ -226,7 +226,7 @@ export interface Aboard {
 }
 
 /** Those who fly, those who are too light for it, and those who do not care. */
-const DRY_FEET = new Set<string>(['scarabs', 'statue', 'ghost', 'wasp', 'drone', 'queen']);
+const DRY_FEET = new Set<string>(['scarabs', 'statue', 'ghost', 'wasp', 'drone', 'queen', 'claude']);
 
 export class View {
   readonly units = new Map<string, UnitView>();
@@ -627,7 +627,7 @@ void main() {
     for (const t of this.tweens) {
       // The first frame sets the start, so time spent idle never skips an animation.
       if (t.start < 0) t.start = now;
-      const p = Math.min(1, (now - t.start) / t.ms);
+      const p = Math.min(1, Math.max(0, now - t.start) / t.ms);
       t.step(p);
       if (p === 1) {
         this.tweens.delete(t);
@@ -1872,6 +1872,22 @@ void main() {
     el.append(span);
     span.addEventListener('animationend', () => el.remove());
     this.labels.append(el);
+  }
+
+  /** A line of speech over someone's head. It stays long enough to read. */
+  async say(id: string, text: string): Promise<void> {
+    const u = this.units.get(id);
+    if (!u) return;
+    const p = this.toScreen(u.body.position.x - 0.5, u.body.position.z - 0.5, u.height + 0.25);
+    const el = document.createElement('div');
+    el.className = 'said';
+    el.textContent = text;
+    this.labels.append(el);
+    const half = el.offsetWidth / 2 + 8;
+    el.style.left = `${Math.max(half, Math.min(this.labels.clientWidth - half, p.x))}px`;
+    el.style.top = `${Math.max(el.offsetHeight + 60, p.y)}px`;
+    await this.wait(2300);
+    el.remove();
   }
 
   /** How many doors show a symbol. */

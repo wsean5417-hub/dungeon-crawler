@@ -7,7 +7,7 @@ import { dice, mix } from './random';
 import { scaleFor } from './scaling';
 import { setUp } from './scenarios';
 import type { Barrel, BossKind, Crate, EnemyKind, Exit, FightState, FloorTile, Recruit, PuzzleKind, RoomKind, Vec, WorldId } from './types';
-import { BOSSES, isBoss, isHeavy, PARTS, WORLD_IDS, WORLDS } from './worlds';
+import { bossInfo, isBoss, isHeavy, PARTS, WORLD_IDS, WORLDS } from './worlds';
 
 /** Solo line-ups to pick from, easiest room first. Bigger teams repeat them until the count is reached. */
 const LINEUPS: EnemyKind[][][] = [
@@ -246,7 +246,7 @@ export const MOST = 6;
  */
 export function makeTest(kind: 'plain' | 'quiet' | 'store' | 'medbay', enemies: EnemyKind[], seed: number, players: Recruit | Recruit[], { boss, ...place }: Place & { boss?: BossKind } = {}): FightState {
   if ((enemies.length < 1 && !boss) || enemies.length > MOST) throw new Error(`A test needs 1 to ${MOST} enemies`);
-  const team = Array<EnemyKind>(BOSSES.find((b) => b.kind === boss)?.count ?? 0).fill(boss!);
+  const team = Array<EnemyKind>(boss ? bossInfo(boss).count : 0).fill(boss!);
   for (let s = seed; ; s = mix(s, 7)) {
     const state = { ...makeRoom(3, kind, s, Array.isArray(players) ? players : [players], undefined, [...team, ...enemies], place), goal: null };
     if (!boss || isEven(state)) return state;

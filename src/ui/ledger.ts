@@ -19,6 +19,7 @@ export const KIND_NAMES: Record<EnemyKind, [string, string]> = {
   vine: ['Vine', 'Vines'],
   headliner: ['Headliner', 'Headliners'],
   speaker: ['Speaker stack', 'Speaker stacks'],
+  claude: ['Claude', 'Claudes'],
 };
 const TOOL_NAMES: Record<(typeof TOOLS)[number], string> = { sword: 'Sword', dagger: 'Dagger', axe: 'Battle axe', handgun: 'Handgun', shotgun: 'Shotgun', grenade: 'Grenades and dynamite', barrel: 'Barrels', shove: 'Shoves', hazard: 'Hazards', other: 'Other enemies' };
 const WAY_NAMES: Record<(typeof WAYS)[number], string> = { melee: 'Melee', projectile: 'Projectiles', explosion: 'Explosions', hazard: 'Hazards', shove: 'Shoves into something', aimed: 'Aimed shots', unaware: 'While they were unaware', friendly: 'By another enemy' };
@@ -114,7 +115,7 @@ export function statsPage(t: Tally | undefined, best: number): HTMLElement[] {
   ];
   const columns = el('div', 'columns');
   const been = WORLD_IDS.filter((w) => WORLDS[w].kinds.some(met));
-  columns.append(...been.map((w) => group(WORLDS[w].name, rows(WORLDS[w].kinds))), ...(been.length < WORLD_IDS.length ? [el('p', 'note', `${count(WORLD_IDS.length - been.length, 'more world')} you have not been to yet.`)] : []), group('Bosses', rows(BOSSES.map((b) => b.kind))), ...tables.filter(([, r]) => r.length).map(([title, r]) => group(title, list(r))));
+  columns.append(...been.map((w) => group(WORLDS[w].name, rows(WORLDS[w].kinds))), ...(been.length < WORLD_IDS.length ? [el('p', 'note', `${count(WORLD_IDS.length - been.length, 'more world')} you have not been to yet.`)] : []), group('Bosses', rows([...BOSSES.map((b) => b.kind), ...(met('claude') ? ['claude' as const] : [])])), ...tables.filter(([, r]) => r.length).map(([title, r]) => group(title, list(r))));
   return [headline(t), ...oddities(t, 3), columns, el('p', 'note', 'Practice and the testing area do not count. Stats stay in this browser: the code under "Your progress" leaves them out.')];
 }
 export const count = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;

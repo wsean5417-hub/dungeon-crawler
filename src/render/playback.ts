@@ -1,3 +1,4 @@
+import { LAST_WORDS } from '../engine/guest';
 import type { Vector3 } from 'three';
 import { isBoss, isHeavy } from '../engine/worlds';
 import type { GameEvent, Goal, Hit, Pickup, Stance, Vec } from '../engine/types';
@@ -458,6 +459,20 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
         }
         break;
       }
+      case 'say':
+        await view.say(e.id, e.text);
+        break;
+      case 'farewell': {
+        const u = view.units.get(e.id);
+        if (!u) break;
+        const { y } = u.body.position;
+        await view.tween(900, (t) => {
+          u.body.position.y = y + t * t * 1.4;
+          u.body.scale.setScalar(Math.max(0.01, 1 - t * t));
+        });
+        view.remove(e.id);
+        break;
+      }
       case 'drop':
         cells = cells.some((c) => c.x === e.x && c.y === e.y) ? cells.map((c) => (c.x === e.x && c.y === e.y ? { ...c, count: (c.count ?? 1) + 1 } : c)) : [...cells, { x: e.x, y: e.y }];
         view.setMedCells(cells);
@@ -870,6 +885,7 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
   onHit(hit);
   view.setHealth(hit.target, hit.hp / (maxHp.get(hit.target) ?? hit.hp));
   view.floatText(hit.target, hit.parried ? 'Parried!' : hit.saved ? 'Second wind!' : hit.damage ? `${hit.weak ? 'Weak! ' : ''}-${hit.damage}` : view.units.get(hit.target)?.kind === 'knight' || view.units.get(hit.target)?.kind === 'warden' ? 'Blocked! Shove it' : 'Blocked', u.kind === 'player' ? '#ff8a8d' : '#fff3c9');
+  if (u.kind === 'claude' && hit.hp <= 0) await view.say(hit.target, LAST_WORDS);
   if (hit.hp <= 0 && (u.pose.build === 'heap' || u.pose.build === 'swarm')) {
     // No joints, and nothing to fall over.
     await (u.pose.build === 'heap' ? crumbles(view, u) : scatters(view, u));

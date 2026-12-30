@@ -17,7 +17,7 @@ export const MADE_OF: Record<EnemyKind, Stuff> = {
   trooper: 'armour', knight: 'armour', warden: 'armour', armour: 'hollow',
   pirate: 'flesh', cannoneer: 'flesh', miner: 'flesh', stoker: 'flesh', hammerer: 'flesh', thug: 'flesh', bouncer: 'flesh', commander: 'flesh', foreman: 'flesh', captain: 'flesh',
   brute: 'hide', yeti: 'hide', burrower: 'hide',
-  drone: 'machine', headliner: 'machine', speaker: 'machine', statue: 'stone', cinder: 'ember', mummy: 'bandage', snapper: 'leaf', root: 'leaf', vine: 'leaf', twin: 'eggshell', ghost: 'ghost',
+  drone: 'machine', headliner: 'machine', speaker: 'machine', statue: 'stone', cinder: 'ember', mummy: 'bandage', snapper: 'leaf', root: 'leaf', vine: 'leaf', twin: 'eggshell', ghost: 'ghost', claude: 'ghost',
 };
 /** Nothing here bleeds, so a blade does not sound wet in it. */
 const DRY = new Set<Stuff>(['hollow', 'machine', 'stone', 'ember', 'bandage', 'leaf', 'ghost']);

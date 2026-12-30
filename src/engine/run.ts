@@ -1,5 +1,6 @@
 import { PUZZLES } from './puzzle';
 import { EXTRAS, GOAL_HEALTH, LIVES, XP } from './balance';
+import { ODDS } from './guest';
 import { dice, mix } from './random';
 import { makeLobby, makeRoom, makeTest, ROOMS, type Door, type Side } from './rooms';
 import { threatOf } from './scaling';
@@ -139,9 +140,11 @@ export const meanings = (seed: number): RoomKind[] => shuffled([...SAFER, ...HAR
 /** Who waits at the end: whoever lives there. In the extras, anybody. */
 export function bossOf({ seed, world = 'station', bosses = [], extra, room = 0 }: Pick<Run, 'seed' | 'world' | 'bosses' | 'extra'> & { room?: number }): BossKind {
   if (extra) {
+    if (dice(mix(seed, 997 + room * 41))(ODDS) === 0) return 'claude';
     // All of them, before anyone comes back.
-    const met = bosses.slice(bosses.length - (bosses.length % BOSSES.length));
-    const pool = BOSSES.map((b) => b.kind).filter((b) => !met.includes(b) && b !== bosses.at(-1));
+    const usual = bosses.filter((b): b is Exclude<BossKind, 'claude'> => b !== 'claude');
+    const met = usual.slice(usual.length - (usual.length % BOSSES.length));
+    const pool = BOSSES.map((b) => b.kind).filter((b) => !(met as BossKind[]).includes(b) && b !== usual.at(-1));
     return pool[dice(mix(seed, 103 + room * 41))(pool.length)]!;
   }
   return BOSSES.find((b) => b.home === world)!.kind;

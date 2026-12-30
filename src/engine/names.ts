@@ -110,6 +110,13 @@ const NAMES: Record<EnemyKind, { title: string; names: string[] }> = {
     'Auntie Compost and Her Bleeding Heart',
     'Lady Petunia Strangle, Best in Show',
   ),
+  claude: absurd(
+    'Claude, Who Would Rather Help',
+    'Claude, Boss of Nobody in Particular',
+    'Claude, Still Thinking About It',
+    'Claude, Happy to Be Wrong',
+    'Claude, Here If You Need Anything',
+  ),
   vine: { title: 'Vine ', names: ['Ivy', 'Creep', 'Bramble', 'Tangle', 'Twine', 'Sprig', 'Tendril', 'Coil'] },
   speaker: { title: 'Speaker stack ', names: ['Boom', 'Thud', 'Doof', 'Wub', 'Oomph'] },
 };

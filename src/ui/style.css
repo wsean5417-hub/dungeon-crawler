@@ -428,6 +428,26 @@ kbd {
   display: block;
   animation: rise 0.9s ease-out forwards;
 }
+.said {
+  position: absolute;
+  width: max-content;
+  max-width: min(260px, 80vw);
+  padding: 8px 12px;
+  transform: translate(-50%, -100%);
+  border-radius: 12px;
+  background: #f3efe2;
+  color: #1c1512;
+  font: 600 15px/1.3 'Chakra Petch', system-ui, sans-serif;
+  text-align: center;
+}
+.said::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 6px);
+  top: 100%;
+  border: 6px solid transparent;
+  border-top-color: #f3efe2;
+}
 @keyframes rise {
   to {
     transform: translateY(-46px);
