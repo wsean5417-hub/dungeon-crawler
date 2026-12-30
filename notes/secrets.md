@@ -27,3 +27,5 @@ To watch when building:
 - The four tiles must be free of crates, and reachable. The barrel must not be somewhere that makes the start of the fight unfair.
 - Leaving a room always walks to the right; this needs its own direction (see the README).
 - A restarted room gets its wall and its barrel back, but what was inside is only given once.
+
+Mock-ups for all eight worlds, made with the game itself: `node lab/secrets.mjs OUT station,castle hole,room` (`lab/secrets.ts`). Waiting for what the user thinks.
