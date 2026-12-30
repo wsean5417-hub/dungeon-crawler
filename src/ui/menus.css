@@ -179,14 +179,18 @@
 }
 #overlay .rack {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 22px;
+  justify-content: space-between;
+  gap: 5px;
+  max-width: 560px;
+  container-type: inline-size;
   padding: 4px 18px 0;
 }
 #overlay .rack button {
   flex: none;
   min-height: 44px;
-  font-size: 16px;
+  /* All of them fit on one line, on a phone as well. */
+  font-size: clamp(11px, calc((100cqw - 32px) / 23.8), 16px);
+  letter-spacing: 0;
 }
 
 /* A line for each thing, and what can be done with it at the end. The list fades out where it goes on. */
@@ -434,9 +438,6 @@
   #overlay :is(.tabs, .rack) {
     padding-inline: 10px;
   }
-  #overlay .rack {
-    gap: 0 18px;
-  }
   #overlay .good {
     grid-template-columns: minmax(0, 1fr) 96px;
     gap: 10px;
@@ -455,14 +456,7 @@
   }
   /* One line, to leave room for what is under it. */
   #overlay .rack {
-    flex-wrap: nowrap;
-    gap: 16px;
     padding-top: 0;
-    overflow-x: auto;
-  }
-  #overlay .rack button {
-    font-size: 14px;
-    letter-spacing: 0.02em;
   }
   #overlay .good {
     grid-template-columns: minmax(0, 1fr) 100px;

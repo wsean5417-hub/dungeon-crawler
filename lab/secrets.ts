@@ -1,4 +1,4 @@
-/** Mock-ups of secret rooms: `window.secret(world, 'hole' | 'room')`. See notes/secrets.md. */
+/** Mock-ups of secret rooms: `window.secret(world, 'faint' | 'clear' | 'hole' | 'room')`, where the first two are the wall before it breaks. See notes/secrets.md. */
 import { BufferAttribute, BufferGeometry, Color, DirectionalLight, DodecahedronGeometry, Group, type Material, Matrix4, Mesh, PlaneGeometry, PointLight, Vector3 } from 'three';
 import { setUp } from '../src/engine/scenarios';
 import type { WorldId } from '../src/engine/worlds';
@@ -155,12 +155,50 @@ function load(world: WorldId, x: number, y: number, w: number, h: number) {
   view.load(state, { world, floor: 0, wall: 0, light: 0, seed: 3 } as never);
   extra.clear();
 }
-async function secret(world: WorldId, what: 'hole' | 'room'): Promise<void> {
+async function secret(world: WorldId, what: 'hole' | 'room' | 'faint' | 'clear'): Promise<void> {
   const p = PLACES[world];
   const { set } = inner;
   inner.scene.background = null;
   set.group.visible = true;
-  if (what === 'hole') {
+  if (what === 'faint' || what === 'clear') {
+    load(world, 4, 2, 7, 5);
+    const clear = what === 'clear';
+    // Cracks that run out from the middle and branch.
+    const lines: [number, number, number, number][] = [];
+    const run = (x: number, y: number, a: number, left: number, wide: number) => {
+      for (let k = 0; k < left && lines.length < 90; k++) {
+        a += (noise(lines.length * 7.7, 3) - 0.5) * 2.3;
+        const l = 0.06 + noise(lines.length, 8) * 0.07;
+        const [u, v] = [x + Math.cos(a) * l, y + Math.sin(a) * l];
+        lines.push([x, y, u, v]);
+        [x, y] = [u, v];
+        if (k > 0 && noise(lines.length * 2.9, 6) > 0.6) run(x, y, a + (noise(lines.length, 1) > 0.5 ? 0.9 : -0.9), Math.floor((left - k) / 2), wide * 0.7);
+      }
+    };
+    for (let i = 0; i < (clear ? 9 : 6); i++) run(CX, CY + 0.04, (i / (clear ? 9 : 6)) * Math.PI * 2 + 0.3 + noise(i * 5, 2) * 0.4, clear ? 7 : 5, 1);
+    const m = realMaterial();
+    const usual = m.onBeforeCompile;
+    const light = new Color(p.lamp);
+    m.onBeforeCompile = (s, r) => {
+      usual.call(m, s, r);
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `const vec4 CRACK[${lines.length}] = vec4[${lines.length}](${lines.map((l) => `vec4(${l.map((n) => n.toFixed(3)).join(',')})`).join(',')});
+float crack() { float d = 9.; vec2 p = vSpot.xy + (vec2(grit(vSpot * 14.), grit(vSpot.yxz * 14.)) - .5) * .012;
+  for (int i = 0; i < ${lines.length}; i++) { vec2 a = CRACK[i].xy, b = CRACK[i].zw - a; float t = clamp(dot(p - a, b) / dot(b, b), 0., 1.); d = min(d, length(p - a - b * t) + .012 * smoothstep(.1, .62, length(p - vec2(${CX.toFixed(2)}, ${CY})))); } return d; }
+void main() {`)
+        .replace('#include <roughnessmap_fragment>', `float split = vSpot.z < .4 ? crack() : 9.;
+diffuseColor.rgb *= mix(1., 0., smoothstep(${clear ? '.022, .012' : '.016, .008'}, split)) * mix(1., .6, smoothstep(.05, .015, split));
+#include <roughnessmap_fragment>`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (split < 9.) totalEmissiveRadiance = totalEmissiveRadiance * (1. - smoothstep(.02, .012, split)) + vec3(${light.r.toFixed(3)}, ${light.g.toFixed(3)}, ${light.b.toFixed(3)}) * smoothstep(${clear ? '.42' : '.1'}, .03, length(vSpot.xy - vec2(${CX.toFixed(2)}, ${CY}))) * smoothstep(.009, .002, split) * ${clear ? '5.' : '2.'};`);
+    };
+    m.customProgramCacheKey = () => `${world} ${what}`;
+    set.room.material = m;
+    // A little of it has crumbled off.
+    put(forge(stones(clear ? 14 : 7, (i) => { const s = 0.018 + noise(i, 5) ** 2 * 0.035; return [CX + (noise(i * 3.7, 1) - 0.5) * 0.9, s * 0.4, 0.05 + noise(i * 2.3, 7) * 0.28, s]; }, [p.layers[1], 0.92, 0, 0, 1.6])), set.solid);
+    const red = realMaterial({ color: 0xf0562e });
+    put(propOf(world, 'barrel'), red, CX - 1, 0.55);
+    view.aimCamera({ yaw: 0.18, pitch: 0.52, far: 7.6, x: CX + 0.3, y: 0.45, z: 0.9 } as never);
+  } else if (what === 'hole') {
     load(world, 4, 2, 7, 5);
     const m = realMaterial();
     const usual = m.onBeforeCompile;

@@ -29,3 +29,5 @@ To watch when building:
 - A restarted room gets its wall and its barrel back, but what was inside is only given once.
 
 Mock-ups for all eight worlds, made with the game itself: `node lab/secrets.mjs OUT station,castle hole,room` (`lab/secrets.ts`). Waiting for what the user thinks.
+
+The wall before it breaks: two strengths, `faint` and `clear`, waiting for the user's choice. When building: the cracks go behind lamps and signs, so pick a plain section of wall; in the volcano and the neon world they need more contrast; and the middle of the hole must be in the middle of a tile.
