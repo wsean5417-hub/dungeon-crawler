@@ -344,7 +344,7 @@
   }
   &.theirs #turn {
     padding: 2px 10px;
-    background: #ffd166;
+    background: var(--red);
     color: #14282c;
     text-shadow: none;
   }
