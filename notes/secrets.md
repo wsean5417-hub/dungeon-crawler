@@ -1,6 +1,6 @@
 # Secret rooms
 
-Agreed with the user on 29 December, from a picture they drew on. Nothing is built yet.
+Agreed with the user on 29 December, from a picture they drew on. Nothing is built yet: the user wants it after the weekly credits come back.
 
 - **The wall.** One section of the back wall, one tile wide, is cracked, with a little light coming through. The game never points it out.
 - **Opening it.** A fuel barrel that goes off on one of four tiles brings it down: the tile in front of the cracks, the ones left and right of that along the wall, and the one straight out from the middle.
@@ -16,6 +16,11 @@ Agreed with the user on 29 December, from a picture they drew on. Nothing is bui
 - A grenade opens it as well, landing on the same four tiles, and is used up.
 - **Inside:** a small room with one good thing, such as an extra life, XP or a med cell. Then back out, and choose a door as always. In multiplayer an extra life goes to the team's.
 - **How often:** about one in each world, never in the first room.
+
+How it looks (the user, 30 December): the wall opens like a hole broken out of it, with rough edges, not like a door. A little rubble stays in front of the hole. The room behind looks as if it is underground, and has props in it.
+
+- Suggested: the same idea in every world, in what that world is made of (on the ship and the station, a forgotten space below deck), with that world's props.
+- The rubble is flat enough to walk over, so it never blocks the way in.
 
 To watch when building:
 

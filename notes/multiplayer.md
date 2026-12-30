@@ -14,6 +14,14 @@ This replaces what the README says about downed players and lives where the two 
 - **XP and upgrades.** Everyone earns the full amount and keeps their own upgrades.
 - **Difficulty.** More enemies for more players, not more health.
 
+## Timers and pausing
+
+Agreed: the host can pause the timers, in case somebody needs a break.
+
+- Suggested: one pause for all of them (turns, doors, reviving). Everyone sees that it is paused, and only the host can start it again. A timer goes on from where it was.
+- Suggested: only the timers stop. Whoever has their turn can still take it.
+- Suggested: if the host drops out while it is paused, the next player becomes host, so the game cannot get stuck.
+
 ## Lives
 
 Agreed: with no lives left the run goes on, but whoever dies stays out until the end of the world. Med cells are never carried, so they cannot bring anyone back.
