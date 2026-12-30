@@ -2,7 +2,7 @@
 
 Agreed with the user on 29 December, from a picture they drew on. Nothing is built yet: the user wants it after the weekly credits come back.
 
-- **The wall.** One section of the back wall, one tile wide, is cracked, with a little light coming through. The game never points it out.
+- **The wall.** One section of the back wall, one tile wide, is cracked, faintly. The game never points it out.
 - **Opening it.** A fuel barrel that goes off on one of four tiles brings it down: the tile in front of the cracks, the ones left and right of that along the wall, and the one straight out from the middle.
 
   ```
@@ -30,4 +30,4 @@ To watch when building:
 
 Mock-ups for all eight worlds, made with the game itself: `node lab/secrets.mjs OUT station,castle hole,room` (`lab/secrets.ts`). Waiting for what the user thinks.
 
-The wall before it breaks: two strengths, `faint` and `clear`, waiting for the user's choice. When building: the cracks go behind lamps and signs, so pick a plain section of wall; in the volcano and the neon world they need more contrast; and the middle of the hole must be in the middle of a tile.
+The wall before it breaks: the user chose `faint` (30 December): thin dark cracks and a few crumbs on the floor, no light coming through. When building: make them sharper, like broken stone and not like twigs; the cracks go behind lamps and signs, so pick a plain section of wall; in the volcano and the neon world they need more contrast; and the middle of the hole must be in the middle of a tile.
