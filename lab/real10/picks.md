@@ -148,3 +148,11 @@ Picked in the testing area with the models as they were then. Parked with the re
 - headliner: Loses his protection (note: needs something)
 - speaker: Falls apart (note: no, needs seomthign else)
 - vine: Withers (note: should be the  same as the vine goes back)
+
+## Found in the game afterwards
+
+The owner sends these as pictures. They count as notes like those above: put right with quality 10, kept from the checker until it has proved itself, and each becomes a test of its own.
+
+1. **The cannoneer, lying on his back** (`found-cannoneer.png`, on the planks of the pirate world). The boots fold off sharply at the end of the trousers, so the legs look as if they had no shins. Not looked into yet: whether it is the bend of the knee, the short legs and boots of his model, or the way a big one dies.
+   - Look at everybody who shares his body or that death: brutes, yetis, hammerers, bouncers, statues, the Warden, the Foreman and the Captain.
+   - The test: for everybody who can lie on the floor, in the pose they stay in, the knee and the ankle bend no further than a real one, thigh, shin and foot can all be told apart and keep their length, and the heels rest on the floor.

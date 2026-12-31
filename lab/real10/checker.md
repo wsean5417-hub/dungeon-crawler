@@ -1,6 +1,6 @@
 # How the animation check of quality 10 works
 
-The owner wants the best check there can be, not the checks and tests there are so far, and all of it checked again. Those tests passed while the owner found 43 things by eye (`picks.md`). So passing them counts for nothing here: they are only a start.
+The owner wants the best check there can be, not the checks and tests there are so far, and all of it checked again. Those tests passed while the owner found 43 things by eye, and more in the game since (`picks.md`). So passing them counts for nothing here: they are only a start.
 
 The strongest model available does this, with nothing else to do. It is not the one who made the models or the animations.
 
@@ -13,7 +13,7 @@ The strongest model available does this, with nothing else to do. It is not the 
 
 ## 2. Everything there is, on a list
 
-Made from the code and not by hand, so that nothing can be missing: every model x every animation x every weapon it can hold x the ways it starts and ends (from standing, walking, hurt, stunned; cut short halfway; into the next one). Also: every direction, next to a wall, a crate and another body, on stairs and seats, the smallest and the biggest body, slow and fast, less motion. Ordinary standing, walking, turning and dying count as animations too.
+Made from the code and not by hand, so that nothing can be missing: every model x every animation x every weapon it can hold x the ways it starts and ends (from standing, walking, hurt, stunned; cut short halfway; into the next one). Also: every direction, next to a wall, a crate and another body, on stairs and seats, the smallest and the biggest body, slow and fast, less motion. Ordinary standing, walking, turning and dying count as animations too. So does every pose somebody stays in, above all how each of them is left lying: the player sees that for the rest of the room.
 
 ## 3. Measured, each frame at 60 a second
 
@@ -21,7 +21,7 @@ With the real shapes as they are drawn, after bending, and not with boxes or bon
 
 - **Phasing:** every part against every other part of the same body, what it holds, clothes, hair, the floor and whatever stands near. How deep, how long, and where. Parts that belong together, such as an arm in its sleeve, are listed one by one with a reason; there are no broad exceptions.
 - **Loose parts:** the gap between parts that belong together: foot and ankle, claw and finger, hand and handle, tongue and mouth. No gap in the first pose may grow.
-- **Joints:** for everybody, how far each one bends, to which side, how fast, and where it is between shoulder and hand. Every kind of body has limits of its own.
+- **Joints:** for everybody, knees and ankles as well as arms, also while lying down, how far each one bends, to which side, how fast, and where it is between shoulder and hand. Every kind of body has limits of its own.
 - **Hands:** left on left, right on right, thumb and palm the right way, fingers round what they hold.
 - **Weight:** feet that slide, hang above the floor or go into it, bodies that lie down without touching it, balance outside the feet.
 - **Flow:** jumps in place, turn, size or speed from frame to frame, needless spins, the long way round, twitches, bounces, and pauses that are too long.
