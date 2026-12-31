@@ -7,10 +7,10 @@ import { CREDITS, SOUNDS } from './soundlist';
 const STORE = 'dungeon-crawler-sounds';
 /** `of` is which versions there were when it was chosen, for sounds that have been made again: see `roundOf`. */
 interface Choice { pick?: string; note?: string; of?: string }
-const saved: { on: boolean; volume: number; mine: Record<string, Choice> } = { on: true, volume: 50, mine: {} };
+const saved: { on: boolean; volume: number; mine: Record<string, Choice>; cleared?: boolean } = { on: true, volume: 50, mine: {} };
 try {
   const was = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Partial<typeof saved> | null;
-  if (was?.mine) Object.assign(saved, { on: was.on !== false, mine: was.mine, ...(typeof was.volume === 'number' && { volume: Math.min(100, Math.max(0, was.volume)) }) });
+  if (was?.mine) Object.assign(saved, { cleared: was.cleared === true, on: was.on !== false, mine: was.mine, ...(typeof was.volume === 'number' && { volume: Math.min(100, Math.max(0, was.volume)) }) });
 } catch {
   // Nothing saved, or not allowed.
 }
@@ -22,6 +22,12 @@ const save = () => {
   }
 };
 const NONE = 'none of these';
+/** Once, when these came: the notes beside them were about what they replaced, so those that were picked already lose theirs. */
+if (!saved.cleared) {
+  for (const [id, mine] of Object.entries(saved.mine)) if ((mine.pick && SOUNDS[id]?.fresh?.includes(mine.pick)) || ['on-wood', 'captain-yank', 'statue-smash'].includes(id)) delete mine.note;
+  saved.cleared = true;
+  save();
+}
 
 let ctx: AudioContext | null = null;
 let out: GainNode;

@@ -283,3 +283,6 @@ How to read them, in the owner's words: "whatever I have picked is the sound I w
 | Bullet hits | Hard smack | bullet-hit-hard-smack |
 | Blade where nothing bleeds | Edge rings | blade-dry-edge-rings |
 
+## Notes that do not count
+
+The owner, on 31 December: for every sound of the newest 107 that has a pick, ignore any note beside it. The testing area clears them once by itself, but a list copied before that may still have them.

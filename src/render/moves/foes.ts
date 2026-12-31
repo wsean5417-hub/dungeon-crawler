@@ -7,6 +7,7 @@ import { along, rollWay } from '../stunts';
 import { hurledLeft } from './shared';
 import { CURLED } from '../rig';
 import { bodyOf, gash, shoot, wayTo } from './hits';
+import type { UnitView } from '../view';
 import type { Act, Move } from './types';
 
 type Extra = NonNullable<Parameters<typeof act>[3]>;
@@ -296,7 +297,7 @@ const holeOf = (view: Act['view']): Hole => {
   }
   return h;
 };
-const clawsFirst: Move = async (a) => {
+const comesUp: Move = async (a) => {
   const { view, u, path } = a;
   const dest = path[0]!;
   view.place(u, dest.x, dest.y);
@@ -340,6 +341,25 @@ const clawsFirst: Move = async (a) => {
   });
   hole.open(x, z, 0);
   await landing;
+};
+/** It is right under you: the ground trembles over it, harder and harder, and nothing comes up yet. */
+const clawsFirst = {
+  'windup burst': (async ({ view, u }) => {
+    const { x, z } = u.body.position;
+    let last = -1;
+    await view.tween(1100, (t) => {
+      const f = Math.floor(t * 9.99);
+      if (f === last) return;
+      last = f;
+      u.body.position.set(x + (f % 2 ? 1 : -1) * 0.006 * f, 0, z);
+      if (f % 2 === 0) return;
+      view.effects.spray('dirt', 5 + f * 2, x, 0.12, z, 0, 0.9 + f * 0.12, 0, 1.0, 0.7);
+      view.effects.puff(x, 0.1, z, 0.35, 0.5, 0);
+      void view.shake(0.06 + f * 0.03);
+    });
+    u.body.position.set(x, 0, z);
+  }) as Move,
+  burst: comesUp,
 };
 /** Three rakes with each claw, one over the other, so fast that it leans on you. */
 const diggingClaws: Move = (a) => {
@@ -464,7 +484,9 @@ export function rolls(frames: number, turns: number, h: number, from: number, ex
 }
 /** Plates shut over legs and head, so that nothing sticks out of the ball. */
 const BALL: Pose4 = { at: [0, 0, 0], tip: 0, turn: 0, roll: 0, head: [0, 0, 0], headTip: 0, headTurn: 0, armR: [0, 0], armL: [0, 0], footR: [0, 0, 0], footL: [0, 0, 0], splay: 0, curl: 1 };
-const bowl: Move = async (a) => {
+/** Like an armadillo: the nose goes down and in, the legs are gone, and the plates close over them. */
+const CURLS: Key[] = [{ at: 2, b: { at: [-0.05, 0.03, 0], headTip: 0.6, tip: 0.12, splay: -0.3 } }, { at: 3, b: { curl: 0.45, headTip: 0.9 }, ease: 'in' }, { at: 4, b: BALL, ease: 'in' }];
+const rollsOff: Move = async (a) => {
   const dest = a.path[0]!;
   const start = { x: a.u.body.position.x - 0.5, y: a.u.body.position.z - 0.5 };
   // Every tile that was red, bounces and all.
@@ -473,8 +495,8 @@ const bowl: Move = async (a) => {
   const long = Math.max(4, Math.round(far * 1.7));
   const wait = 6;
   const keys: Key[] = [
-    // Like an armadillo: the nose goes down and in, the legs are gone, and the plates close over them.
-    { at: 2, b: { at: [-0.05, 0.03, 0], headTip: 0.6, tip: 0.12, splay: -0.3 } }, { at: 3, b: { curl: 0.45, headTip: 0.9 }, ease: 'in' }, { at: 4, b: BALL, ease: 'in' },
+    // It is a ball already, if it said so the turn before.
+    ...(a.u.pose.held ? [{ at: 4, b: BALL }] : CURLS),
     // Rocks back once, and off it goes.
     { at: 5, go: 0.13, fall: [-0.4, 0, 0], up: 0.025 }, { at: wait, go: 0, up: 0, fall: [0, 0, 0], ease: 'in' },
     ...rolls(long, Math.max(1, Math.round(far / (CURLED * 6.28))), CURLED, wait),
@@ -494,6 +516,11 @@ const bowl: Move = async (a) => {
   a.view.place(a.u, dest.x, dest.y);
   letGo(a.u);
   await landing;
+};
+/** Rolls itself up, and rocks on the spot, ready to go. */
+const bowl = {
+  'windup roll': waits([...CURLS.map((k, i) => ({ ...k, at: [3, 5, 6][i]! })), { at: 7, go: 0.09, fall: [-0.3, 0, 0], up: 0.015 }, { at: 9, go: -0.05, fall: [0.18, 0, 0], up: 0.005 }, { at: 11, go: 0, up: 0, fall: [0, 0, 0] }], { 6: (a) => dustAt(a, 0.15) }),
+  roll: rollsOff,
 };
 const swoop: Move = (a) => does(a, stretch(a, [
   { at: 3, go: -0.2, up: 0.42, b: { tip: 0.3, tail: [0.3, 0] }, ease: 'out' },
@@ -616,10 +643,26 @@ const tongue: Move = async (a) => {
 // The volcano.
 
 /** Sits down, and there is nothing more to be done about it. */
-const fuse: Move = async (a) => {
+const SITS: Pose4 = { at: [0, -0.24, 0], splay: -1.1, footR: [0, 0.1, -0.2], footL: [0, 0.1, 0.2] };
+/** Where the fuse of the one with a bomb begins, or the chimney of the other. */
+const wick = (u: UnitView): Vector3 => {
+  const { x: ax, z: az } = facing(u);
+  const [ahead, high] = u.shape.endsWith('0') ? [-0.18, 0.8] : [-0.26, 0.62];
+  return new Vector3(u.body.position.x + ax * ahead * 0.9, high * 0.95, u.body.position.z + az * ahead * 0.9);
+};
+/** Sits down, and it catches. */
+const lights: Move = (a) => act(a.view, a.u, [
+  { at: 2, b: { at: [0, 0.05, 0], splay: 0.15, tip: -0.05 }, ease: 'out' }, { at: 4, b: SITS, ease: 'in' }, { at: 5, tall: 0.94 }, { at: 6, tall: 1 },
+  { at: 9, tall: 1.03 }, { at: 11, tall: 0.98 }, { at: 13, tall: 1.03 }, { at: 15, tall: 1 },
+], { keep: true, on: { 4: () => dustAt(a, 0.25) }, each: (f) => {
+  if (f < 6) return;
+  const p = wick(a.u);
+  a.view.effects.spray('spark', 6, p.x, p.y, p.z, 0, 1.2, 0, 1.1, 0.35);
+  if (f % 3 === 0) a.view.effects.puff(p.x, p.y + 0.06, p.z, 0.16, 0.5, 0.4);
+} });
+const blowsUp: Move = async (a) => {
   const { view, u, tiles } = a;
   const { x, z } = u.body.position;
-  const sits: Pose4 = { at: [0, -0.24, 0], splay: -1.1, footR: [0, 0.1, -0.2], footL: [0, 0.1, 0.2] };
   const bomb = u.shape.endsWith('0');
   /** From where it burns: along the fuse, or the chimney of the one that has none. */
   const end = (f: number) => {
@@ -629,10 +672,11 @@ const fuse: Move = async (a) => {
     return new Vector3(x + ax * ahead * 0.9, high * 0.95, z + az * ahead * 0.9);
   };
   await act(view, u, [
-    { at: 2, b: { at: [0, 0.05, 0], splay: 0.15, tip: -0.05 }, ease: 'out' },
-    { at: 4, b: sits, ease: 'in' }, { at: 5, tall: 0.94 }, { at: 6, tall: 1 },
+    // It sits already, if it said so the turn before.
+    ...(u.pose.held ? [] : [{ at: 2, b: { at: [0, 0.05, 0], splay: 0.15, tip: -0.05 }, ease: 'out' } as Key]),
+    { at: 4, b: SITS, ease: 'in' }, { at: 5, tall: 0.94 }, { at: 6, tall: 1 },
     // Burns down, and it shakes more and more.
-    { at: 18, b: { ...sits, fuse: 1 }, ease: 'line' }, { at: 19 },
+    { at: 18, b: { ...SITS, fuse: 1 }, ease: 'line' }, { at: 19 },
     { at: 20, tall: 1.08, ease: 'line' },
   ], { keep: true, on: { 4: () => { dustAt(a, 0.25); void view.shake(0.2); } }, each: (f) => {
     if (f < 5) return;
@@ -650,6 +694,7 @@ const fuse: Move = async (a) => {
   await view.bang(tiles[0]!.x, tiles[0]!.y);
   await a.land();
 };
+const fuse = { 'windup selfdestruct': lights, selfdestruct: blowsUp };
 /** Fire out of the hose, along every tile it reaches. `sweep` says how far to the side it points. */
 const hose = (keys: Key[], from: number, to: number): Move => async (a) => {
   const { view, u, tiles } = a;
@@ -675,12 +720,20 @@ const hose = (keys: Key[], from: number, to: number): Move => async (a) => {
 };
 /** The hose is part of that arm, so it sprays where the forearm points. */
 const NOZZLE = (z: number, wx: number, wz: number, y = 0.72): { L: NonNullable<Key['L']>; elbowL: [number, number, number] } => ({ L: { p: [0.14 + 0.27 * wx, y, z + 0.27 * wz], free: true }, elbowL: [-0.15, -1, -0.1] });
-const sideToSide = hose([
+const sprays = hose([
   { at: 2, hip: [-0.02, -0.12, 0], turn: -0.2, twist: -0.35, lean: 0.12, footL: [0.14, 0, -0.04], footR: [-0.14, 0, 0.04], ...NOZZLE(-0.26, 0.85, -0.5), ease: 'out' },
   { at: 3 },
   { at: 7, turn: 0.2, twist: 0.4, ...NOZZLE(-0.2, 0.9, 0.42) }, { at: 11, turn: -0.05, twist: -0.2, ...NOZZLE(-0.24, 0.95, -0.28) },
   { at: 14, rest: true },
 ], 3, 11);
+/** Fills his lungs, leaning back with the hose held in, while the end of it starts to smoke. */
+const sideToSide = {
+  'windup flames': waits([
+    { at: 3, hip: [0.02, -0.08, 0], lean: 0.16, turn: -0.1, twist: -0.1, footL: [0.12, 0, -0.04], footR: [-0.12, 0, 0.04], ...NOZZLE(-0.28, 0.8, 0.1, 0.8), ease: 'out' },
+    { at: 8, hip: [-0.05, 0.01, 0], lean: -0.2, nod: -0.12, turn: -0.2, twist: -0.3, ...NOZZLE(-0.3, 0.7, -0.2, 0.9), ease: 'soft' }, { at: 11, lean: -0.22 },
+  ], Object.fromEntries([4, 6, 8, 10].map((f) => [f, (a: Act) => { const p = tipOf(a.u, 'L'); a.view.effects.spray('spark', 3, p.x, p.y, p.z, 0, 0.8, 0, 0.8, 0.3); a.view.effects.puff(p.x, p.y + 0.05, p.z, 0.12, 0.5, 0.5); }]))),
+  flames: sprays,
+};
 /** Only the hammer on the right does the work. The other one holds him steady, and he stays square on to you. */
 const STEADY: NonNullable<Key['L']> = { p: [0.3, 0.42, -0.62], way: [0.3, -1, 0], free: true };
 const pistonUp: Key = { at: 3, hip: [-0.05, 0, 0.02], turn: 0, twist: 0, lean: -0.2, side: -0.12, nod: -0.05, footL: [0.12, 0, -0.06], footR: [-0.06, 0, 0.05], R: { p: [0.02, 1.58, 0.5], way: [-0.2, 1, 0], free: true }, L: STEADY, elbowR: [-0.3, 0, 1], ease: 'out' };

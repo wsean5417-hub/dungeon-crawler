@@ -85,7 +85,7 @@ export const GROUPS: Group[] = [
   },
   {
     id: 'mine', name: 'The mine', entries: [
-      entry('burrower-burst', 'Digger comes up', 'It was under the floor.', 'burrower/burst', 'Breaks up through the tiles, one claw at a time', foes.clawsFirst),
+      entry('burrower-burst', 'Digger comes up', 'The ground trembles on one turn, and it comes up on the next.', ['burrower/windup burst', 'burrower/burst'], 'Breaks up through the tiles, one claw at a time', foes.clawsFirst),
       entry('burrower-bite', 'Digger claws at you', 'It is next to you.', 'burrower/bite', 'Three scratches with each claw', foes.diggingClaws),
       entry('pickaxe', 'Miner throws the pickaxe', 'He can see you.', 'miner/throw', 'Overarm, and it is his own pickaxe that flies', foes.pickaxeOver),
       entry('dynamite', 'Blaster throws dynamite', 'He lights it on one turn and throws it on the next.', ['miner/windup dynamite', 'miner/dynamite'], 'Underarm. The dynamite stays in the hand until it is let go', foes.dynamiteUnder),
@@ -102,7 +102,7 @@ export const GROUPS: Group[] = [
   },
   {
     id: 'jungle', name: 'The jungle', entries: [
-      entry('beetle', 'Beetle rolls', 'You are in a straight line.', 'beetle/roll', 'Rolls up like an armadillo', foes.bowl),
+      entry('beetle', 'Beetle rolls', 'It rolls itself up on one turn and rolls on the next.', ['beetle/windup roll', 'beetle/roll'], 'Rolls up like an armadillo', foes.bowl),
       entry('wasp', 'Wasp stings', 'It is next to you.', 'wasp/bite', 'Swoops', foes.swoop),
       entry('snapper-bite', 'Snapper bites', 'It is next to you.', 'snapper/bite', 'Snaps shut', foes.snapUp),
       entry('snapper-pull', 'Snapper pulls you in', 'You are two or three tiles away.', 'snapper/pull', 'A tongue round your neck, and you fight it', foes.tongue),
@@ -110,8 +110,8 @@ export const GROUPS: Group[] = [
   },
   {
     id: 'volcano', name: 'The volcano', entries: [
-      entry('cinder', 'Cinder blows itself up', 'It got to you.', 'cinder/selfdestruct', 'Legs in, sits down, and the fuse burns down', foes.fuse),
-      entry('stoker', 'Stoker sprays fire', 'You are in front of him.', 'stoker/flames', 'Side to side, with the hose on his arm', foes.sideToSide),
+      entry('cinder', 'Cinder blows itself up', 'It sits down and lights itself on one turn, and goes off on the next.', ['cinder/windup selfdestruct', 'cinder/selfdestruct'], 'Legs in, sits down, and the fuse burns down', foes.fuse),
+      entry('stoker', 'Stoker sprays fire', 'He breathes in on one turn and sprays on the next.', ['stoker/windup flames', 'stoker/flames'], 'Side to side, with the hose on his arm', foes.sideToSide),
       entry('hammerer', 'Hammerer pounds the floor', 'The ring round it, or the one after that.', ['hammerer/windup inner', 'hammerer/inner', 'hammerer/windup outer', 'hammerer/outer'], 'Only the right hammer, square on to you', foes.rightHammer),
     ],
   },

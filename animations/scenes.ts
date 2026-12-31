@@ -120,7 +120,7 @@ export const SCENES: Record<string, () => Scene> = {
   cannoneer: () => versus('pirate', 'cannoneer', 'bombardier', 7, trick('cannonball', [{ x: 4, y: 4 }, ...round(4, 4)])),
   knock: () => versus('mine', 'yeti', undefined, 5, fling('knock', 3)),
 
-  'burrower-burst': () => make({ world: 'mine', me: { x: 4, y: 4 }, foes: [{ kind: 'burrower', x: 7, y: 4, burrowed: true }] }, { x: 7, y: 4 }, trick('burst', [{ x: 5, y: 4 }, ...round(5, 4)], { ready: false, to: { x: 5, y: 4 } }), { to: { x: 6, y: 4 } }),
+  'burrower-burst': () => make({ world: 'mine', me: { x: 4, y: 4 }, foes: [{ kind: 'burrower', x: 5, y: 4, burrowed: true }] }, { x: 5, y: 4 }, trick('burst', [{ x: 5, y: 4 }, ...round(5, 4)], { to: { x: 5, y: 4 } }), { to: { x: 6, y: 4 } }),
   'burrower-bite': () => versus('mine', 'burrower', undefined, 5, attack('bite')),
   pickaxe: () => versus('mine', 'miner', 'picker', 7, attack('throw')),
   dynamite: () => versus('mine', 'miner', 'blaster', 7, trick('dynamite', [{ x: 4, y: 4 }, ...round(4, 4)])),
@@ -131,13 +131,13 @@ export const SCENES: Record<string, () => Scene> = {
   lancer: () => versus('castle', 'knight', 'lancer', 6, attack('sword')),
   armour: () => make({ world: 'castle', me: { x: 4, y: 4 }, foes: [{ kind: 'armour', x: 5, y: 4, asleep: false }] }, { x: 5, y: 4 }, trick('cleave', [{ x: 4, y: 4 }, { x: 4, y: 3 }, { x: 4, y: 5 }])),
 
-  beetle: () => make({ world: 'jungle', me: { x: 3, y: 4 }, foes: [{ kind: 'beetle', x: 8, y: 4 }] }, { x: 8, y: 4 }, trick('roll', line(7, 4), { ready: false, to: { x: 4, y: 4 } })),
+  beetle: () => make({ world: 'jungle', me: { x: 3, y: 4 }, foes: [{ kind: 'beetle', x: 8, y: 4 }] }, { x: 8, y: 4 }, trick('roll', line(7, 4), { to: { x: 4, y: 4 } })),
   wasp: () => versus('jungle', 'wasp', 'darter', 5, attack('bite')),
   'snapper-bite': () => versus('jungle', 'snapper', undefined, 5, attack('bite')),
   'snapper-pull': () => versus('jungle', 'snapper', undefined, 7, fling('pull', 6)),
 
-  cinder: () => versus('volcano', 'cinder', undefined, 5, trick('selfdestruct', [{ x: 5, y: 4 }, ...round(5, 4)], { ready: false, to: { x: 5, y: 4 } })),
-  stoker: () => versus('volcano', 'stoker', undefined, 6, trick('flames', [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 4, y: 3 }, { x: 4, y: 5 }], { ready: false })),
+  cinder: () => versus('volcano', 'cinder', undefined, 5, trick('selfdestruct', [{ x: 5, y: 4 }, ...round(5, 4)], { to: { x: 5, y: 4 } })),
+  stoker: () => versus('volcano', 'stoker', undefined, 6, trick('flames', [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 4, y: 3 }, { x: 4, y: 5 }])),
   hammerer: () => versus('volcano', 'hammerer', undefined, 5, trick('inner', round(5, 4))),
 
   bat: () => versus('neon', 'thug', 'batter', 5, fling('knock', 3)),

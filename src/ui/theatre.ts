@@ -3,7 +3,7 @@ import { isBlade, madeUp } from '../../animations/armoury';
 import { make, type Scene, SCENES } from '../../animations/scenes';
 import { ENEMY } from '../engine/balance';
 import { applyAction } from '../engine/fight';
-import type { Action, Barrel, Crate, Enemy, EnemyKind, GameEvent, GunKind, Hit, MeleeKind, Nature, Pickup, Stance, Trick, Vec } from '../engine/types';
+import type { Action, Barrel, Crate, Enemy, EnemyKind, GameEvent, GunKind, Hit, MeleeKind, Nature, Pickup, Stance, Vec } from '../engine/types';
 import { NATURES } from '../engine/scenarios';
 import { BOSSES, isBoss, isPart, PARTS, WORLDS, type WorldId } from '../engine/worlds';
 import { ENTRIES, type Entry, pick, PICK } from '../render/moves/catalog';
@@ -81,8 +81,6 @@ const UP_CLOSE: Partial<Record<EnemyKind, [name: string, about: string]>> = {
   statue: ['Hits you up close', 'You are right beside it.'],
   spitter: ['Slaps you', 'You are right beside it.'],
 };
-/** Those who show what is coming without a movement made for it. */
-const READIES: Partial<Record<EnemyKind, Trick>> = { stoker: 'flames', cinder: 'selfdestruct', burrower: 'burst', beetle: 'roll' };
 /** What shows a sound best, where something else has it as well and would come first. */
 const BEST: Record<string, string> = { 'twins-throw': 'twin-throw', 'twins-land': 'twin-throw', 'commander-attack': 'commander-order', 'yeti-attack': 'yeti' };
 
@@ -136,8 +134,6 @@ export function castOf(star: Star): Bill[] {
   }
   const close = you ? undefined : UP_CLOSE[star.kind];
   if (close) rest.push(plain(...close, () => pair(5, [{ type: 'attack', id, style: 'bite', hit: hit('me', 3, 6) }])));
-  const readies = you ? undefined : READIES[star.kind];
-  if (readies) rest.push(plain('Gets ready', 'What it does then comes on its next turn.', () => pair(6, [{ type: 'windup', id, tiles: [HERE], trick: readies }, { type: 'aim', id: 'me', dir: { x: 1, y: 0 } }], { burrowed: readies === 'burst' })));
   if (star.what === 'enemy' && star.kind === 'scarabs') for (const what of ['hurt', 'die']) rest.push(plain(SHARED[what]![0], 'You shoot at them.', () => pair(6, SHARED[what]![1](id))));
   if (!you && star.kind === 'twin') rest.push(plain('Dies', 'The other one is gone already.', () => pair(6, SHARED.die![1](id))));
   if (!you) rest.push(...(OWN[star.shape] ?? OWN[star.kind] ?? []).map(([name, about, ...now]) => plain(name, about, () => pair(7, stances(...now), { asleep: now[0] === 'wake', burrowed: now[0] === 'surface', inside: now[0] === 'appear' }))));
