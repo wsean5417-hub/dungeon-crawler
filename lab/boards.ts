@@ -194,46 +194,69 @@ function ice(): [number, string] | null {
 }
 
 /** A long line that keeps to itself, over as few tiles as possible, with little choice of where to begin. */
+/** How often, in a hundred, someone sensible gets it in one go: from a corner, on in the same direction, and never into a dead end they can see. */
+function lucky(rows: string[][], tries = 600): number {
+  const all: number[] = [];
+  rows.forEach((r, y) => r.forEach((c, x) => c === 'x' && all.push(y * 20 + x)));
+  const sides = [1, -1, 20, -20];
+  let wins = 0;
+  for (let n = 0; n < tries; n++) {
+    const left = new Set(all);
+    const free = (i: number) => sides.filter((d) => left.has(i + d)).length;
+    const least = (of: [number, number][]) => of.reduce((a, b) => (b[0] < a[0] ? b : a))[1];
+    let here = least(all.map((i) => [free(i) + rnd() * 1.5, i]));
+    let way = 0;
+    for (left.delete(here); left.size; left.delete(here)) {
+      const next = sides.filter((d) => left.has(here + d));
+      if (!next.length) break;
+      way = least(next.map((d) => [free(here + d) + rnd() * 1.2 - (d === way ? 0.6 : 0), d]));
+      here += way;
+    }
+    if (!left.size) wins++;
+  }
+  return (100 * wins) / tries;
+}
+
+/** Early rooms have one gap in the middle of the plates and late ones two, so that going up and down in rows does not work. */
 function circuit(): [number, string] | null {
   const rows = blank('.');
-  const length = late ? between(32, 40) : between(20, 25);
-  let [x, y] = [roll(W), roll(H)];
+  const length = late ? between(28, 36) : between(18, 25);
+  const AROUND = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [dx, dy] as const)).filter(([dx, dy]) => dx || dy);
+  const gaps: Vec[] = [];
+  while (gaps.length < (late ? 2 : 1)) {
+    const g = { x: between(1, W - 2), y: between(1, H - 2) };
+    // Never side by side, where they would look like the edge.
+    if (gaps.some((o) => Math.max(Math.abs(o.x - g.x), Math.abs(o.y - g.y)) < 2)) continue;
+    gaps.push(g);
+    rows[g.y]![g.x] = 'g';
+  }
+  const first = gaps[0]!;
+  let [x, y] = [first.x + 1, first.y];
   const path: Vec[] = [];
   while (path.length < length) {
     rows[y]![x] = 'x';
     path.push({ x, y });
-    // Towards tiles with little room left, which packs the line together.
+    // Towards tiles with little room left, which packs the line together, and round the gaps.
     const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: x + dx!, y: y + dy! })).filter((t) => rows[t.y]?.[t.x] === '.');
     if (!next.length) break;
-    const room = (t: Vec) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => rows[t.y + dy!]?.[t.x + dx!] === '.').length + rnd() * 1.6;
+    const room = (t: Vec) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => rows[t.y + dy!]?.[t.x + dx!] === '.').length + rnd() * 1.6
+      + 0.5 * Math.min(...gaps.map((g) => Math.max(Math.abs(g.x - t.x), Math.abs(g.y - t.y))));
     ({ x, y } = next.reduce((a, b) => (room(b) < room(a) ? b : a)));
   }
   if (path.length < length) return null;
+  // All the way round, so that it is seen as a gap.
+  if (!gaps.every((g) => AROUND.every(([dx, dy]) => rows[g.y + dy]![g.x + dx] === 'x'))) return null;
   strew(rows, '.', '#', between(3, 6));
+  for (const g of gaps) rows[g.y]![g.x] = '.';
   const layout = `${join(rows)} ${length}`;
   if (solve(layout)?.length !== length) return null;
-  // How often someone fails who only avoids walking into a dead end they can see.
-  const tiles = path;
-  const open = (t: Vec, left: Set<number>) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => (t.y + dy!) * 20 + t.x + dx!).filter((i) => left.has(i));
-  let wins = 0;
-  const TRIES = 300;
-  for (let n = 0; n < TRIES; n++) {
-    const left = new Set(tiles.map((t) => t.y * 20 + t.x));
-    let here = tiles[roll(tiles.length)]!;
-    left.delete(here.y * 20 + here.x);
-    while (left.size) {
-      const next = open(here, left);
-      if (!next.length) break;
-      const count = (i: number) => open({ x: i % 20, y: Math.floor(i / 20) }, left).length + rnd() * 1.2;
-      const go = next.reduce((a, b) => (count(b) < count(a) ? b : a));
-      left.delete(go);
-      here = { x: go % 20, y: Math.floor(go / 20) };
-    }
-    if (!left.size) wins++;
-  }
+  const wins = lucky(rows);
   // Long corridors leave nothing to think about.
-  const wide = tiles.filter((t) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => rows[t.y + dy!]?.[t.x + dx!] === 'x').length > 2).length / tiles.length;
-  return [(100 - (100 * wins) / TRIES) * wide, layout];
+  const wide = path.filter((t) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => rows[t.y + dy!]?.[t.x + dx!] === 'x').length > 2).length / path.length;
+  // Harder than the solid blocks there were before, which came to about 50 and 45, but no brick wall.
+  if (late ? wins < 20 || wins > 42 : wins < 27 || wins > 55) return null;
+  // Partly by chance, or they would all be the same few shapes.
+  return [100 * Math.min(wide, 0.55) + rnd() * 40, layout];
 }
 
 /** Lamps two tiles apart, of which some are missing. */
@@ -284,6 +307,11 @@ function stumble(rows: string[][]): number {
   return all.sort((a, b) => a - b)[20]!;
 }
 
+if (kind === ("measure" as PuzzleKind)) {
+  const { LAYOUTS } = await import("../src/engine/layouts");
+  for (const k of ["early", "late"] as const) console.log(k, LAYOUTS.circuit[k].map((l) => Math.round(lucky(l.split(" ").slice(0, 8).map((r) => [...r])))).sort((a, b) => a - b).join(" "));
+  process.exit(0);
+}
 const make = { crates, mirrors, ice, circuit, lamps }[kind];
 const best: [number, string][] = [];
 const until = Date.now() + Number(seconds) * 1000;
@@ -293,8 +321,8 @@ while (Date.now() < until) {
   const found = make();
   if (!found) continue;
   best.push(found);
-  if (best.length > 400) best.sort((a, b) => b[0] - a[0]).splice(120);
+  if (best.length > 900) best.sort((a, b) => b[0] - a[0]).splice(600);
 }
 best.sort((a, b) => b[0] - a[0]);
 console.error(`${kind} ${when}: ${tried} tried, ${best.length} kept`);
-for (const [score, layout] of best.slice(0, 120)) console.log(`${score.toFixed(1)}\t${layout}`);
+for (const [score, layout] of best.slice(0, 600)) console.log(`${score.toFixed(1)}\t${layout}`);
