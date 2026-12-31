@@ -47,6 +47,8 @@ const RIPPLES = 10;
 const SPECKS = 420;
 /** How long a tile goes on smoking after its fire is out, in seconds. */
 const SMOULDER = 9;
+/** How long acid takes to cover its tile, in seconds. */
+const OOZE = 0.8;
 const POOL = { ice: new Color('#6fa9c4'), water: new Color('#0a2740'), acid: new Color('#7fae1c') };
 const matrix = new Matrix4();
 const corner = new Vector3();
@@ -207,6 +209,8 @@ export class Effects {
   }
 
   setFloor(floor: FloorTile[]): void {
+    // New acid runs out from the middle, instead of being there all at once.
+    for (const { x, y, kind } of floor) if (kind === 'acid' && !this.fresh && !this.still && this.kinds.get(y * GRID_W + x) !== 'acid') this.oozing.set(y * GRID_W + x, this.time.value);
     this.floor = floor;
     this.kinds.clear();
     for (const f of floor) this.kinds.set(f.y * GRID_W + f.x, f.kind);
@@ -229,19 +233,28 @@ export class Effects {
     for (const [i, b] of this.burnt) if (b.out === Infinity && this.kinds.get(i) !== 'fire') b.out = this.time.value;
 
     this.sands.set(floor);
+    this.fill();
+    this.flicker(0);
+    this.mark();
+  }
+  /** When each tile of acid that is still running out began to. */
+  private readonly oozing = new Map<number, number>();
+  private fill(): void {
     const { pools } = this;
     pools.count = 0;
-    for (const { x, y, kind } of floor) {
+    for (const { x, y, kind } of this.floor) {
       if (kind === 'fire' || kind === 'sand') continue;
-      this.icy.setX(pools.count, kind === 'ice' ? 1 : 0);
+      const i = y * GRID_W + x;
+      const since = (this.time.value - (this.oozing.get(i) ?? -Infinity)) / OOZE;
+      if (since >= 1) this.oozing.delete(i);
+      // Less than nothing says how far it has run.
+      this.icy.setX(pools.count, kind === 'ice' ? 1 : since < 1 ? -0.15 - 0.85 * (1 - (1 - since) ** 2) : 0);
       pools.setMatrixAt(pools.count, matrix.makeTranslation(x + 0.5, 0.009, y + 0.5));
       pools.setColorAt(pools.count++, POOL[kind]);
     }
     this.icy.needsUpdate = true;
     pools.instanceMatrix.needsUpdate = true;
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
-    this.flicker(0);
-    this.mark();
   }
 
   /** Draws the scorch marks. Each is turned and sized differently, so that a row of them is not a pattern. */
@@ -486,6 +499,7 @@ export class Effects {
     }
     this.fly(dt);
     this.flicker(dt);
+    if (this.oozing.size) this.fill();
     return this.floor.length > 0 || this.fuses.length > 0 || this.raging.length > 0 || this.flames.size > 0 || this.air.awake || this.flying > 0 || this.time.value - Math.max(...this.ripples.map((r) => r.z)) < 3;
   }
 
@@ -529,6 +543,12 @@ export class Effects {
         // It bubbles and steams.
         if (Math.random() < 0.05) this.ripple(x + 0.5 + some(0.4), y + 0.5 + some(0.4), 0.5);
         if (Math.random() < 0.06) this.speck('acid', x + 0.5 + some(0.4), 0.03, y + 0.5 + some(0.4), some(0.2), 0.9 + Math.random() * 0.6, some(0.2));
+        // Most of all along the edge, where nothing that lies in it hides them.
+        if (Math.random() < 0.12) {
+          const [along, side] = [some(0.45), Math.random() < 0.5 ? -0.42 : 0.42];
+          const [ax, az] = Math.random() < 0.5 ? [along, side] : [side, along];
+          this.speck('acid', x + 0.5 + ax, 0.03, y + 0.5 + az, some(0.1), 0.7 + Math.random() * 0.5, some(0.1));
+        }
         if (Math.random() < 0.2) air.puff(x + 0.5 + some(0.3), 0.12, y + 0.5 + some(0.3), 0.3, { mist: 0.05, warmth: 0.05 });
       } else if (kind === 'sand') {
         // Grains jump on their way in.
@@ -764,8 +784,14 @@ float swell(vec2 p) {
   return h;
 }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-float white = vIcy * smoothstep(.5, .74, frost(vOn));
-float split = vIcy * crack(vOn);
+if (vIcy < -.01) {
+  vec2 mid = fract(vOn) - .5;
+  float rim = -vIcy * .86 + (noise3(vec3(vOn * 5., 3.)) - .5) * .3 - length(mid);
+  if (rim < 0.) discard;
+  diffuseColor.a *= smoothstep(0., .05, rim);
+}
+float white = max(vIcy, 0.) * smoothstep(.5, .74, frost(vOn));
+float split = max(vIcy, 0.) * crack(vOn);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .9, .97), clamp(white * .5 + split * .8, 0., 1.));
 diffuseColor.a = clamp(diffuseColor.a + white * .2 + split * .2, 0., 1.);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .55, clamp(white + split, 0., 1.));')

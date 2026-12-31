@@ -99,7 +99,8 @@ export function castOf(star: Star): Bill[] {
     const [, what] = e.keys[0]!.split('/');
     const shared = e.keys.length > 1 || you ? SHARED[what!] : undefined;
     const scene = () => {
-      if (shared) return pair(shared[2], shared[1](id));
+      // A spitter leaves its acid behind.
+      if (shared) return pair(shared[2], [...shared[1](id), ...(!you && star.kind === 'spitter' && what === 'die' ? [{ type: 'floor', floor: [{ x: shared[2], y: HERE.y, kind: 'acid', left: 3 }] } as GameEvent] : [])]);
       const made = SCENES[e.id]!();
       const lead = made.state.enemies[0];
       // The other one of its kind may do the same.

@@ -91,6 +91,8 @@ export function jolt(state: FightState, me: Enemy, events: GameEvent[]): void {
 /** Last words. Called once for every enemy that falls. */
 export function fallen(state: FightState, me: Enemy, events: GameEvent[]): void {
   if (me.kind === 'cinder') spread(state, cross(state, me), 'fire', FOE.fire.cinder, events);
+  // Its sacs burst. What lies there for good stays for good.
+  if (me.kind === 'spitter' && !state.floor.some((f) => f.kind === 'acid' && f.left === null && f.x === me.x && f.y === me.y)) spread(state, [me], 'acid', ACID.rounds, events);
   if (me.kind === 'miner' && me.trick === 'dynamite') {
     // He drops the stick he was about to throw.
     const tiles = blast(state, me);

@@ -41,7 +41,7 @@ export const ABOUT: Record<EnemyKind, string> = {
   crawler: 'Runs up and bites. Some come straight at you, others circle round.',
   trooper: 'Shoots from up to 6 tiles away. If you shoot him from behind cover he may come round it, and those shots deal half damage.',
   brute: 'Raises its fists, then smashes the red tiles a turn later. Also charges in a straight line.',
-  spitter: 'Spits over cover, and leaves acid, which damages anyone who steps or stays in it. Backs away when you get close.',
+  spitter: 'Spits over cover, and leaves acid, which damages anyone who steps or stays in it. Backs away when you get close, and leaves acid where it dies.',
   crab: 'Scuttles sideways in straight lines, and spends a turn turning round. Its shell absorbs most damage: shove it onto its back.',
   pirate: 'Fires one pistol shot, then attacks in melee with a cutlass. Defend against the blade and he is stunned.',
   cannoneer: 'Lobs a cannonball over everything. It explodes on the red tiles a turn later, damages anyone there and breaks crates. Harmless in melee.',

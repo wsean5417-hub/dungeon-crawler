@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strikesNow, threatened } from '../src/engine/ai';
-import { ACID, BARREL, BURN, ENEMY, GRID_W, KNOCKED, MARKED, WEAK } from '../src/engine/balance';
+import { ACID, BARREL, BURN, ENEMY, GRID_W, KNOCKED, MARKED, MED_CELL, WEAK } from '../src/engine/balance';
 import { applyAction, moveField, previewAttack } from '../src/engine/fight';
 import { FOE } from '../src/engine/foes';
 import { blockedTiles, distance, tileIndex, touching, UNREACHED } from '../src/engine/grid';
@@ -27,6 +27,23 @@ describe('spitter', () => {
     expect(r.state.floor).toMatchObject([{ x: 4, y: 4, kind: 'acid' }]);
     expect(hp(end(r.state).state)).toBe(20 - 2 * ENEMY.spitter.damage - ACID.damage);
     expect(hp(ok(r.state, move(2, 4)).state)).toBe(20 - ENEMY.spitter.damage);
+  });
+  it('leaves acid where it dies, for a while, and none in water or in a room that is clear', () => {
+    const near = () => put(room([['spitter', 5, 4], ['armour', 11, 0]]), 0, { hp: 1 });
+    const r = ok(near(), slash()).state;
+    expect(r.floor).toEqual([{ x: 5, y: 4, kind: 'acid', left: ACID.rounds }]);
+    expect(hp(r)).toBe(20);
+    // It costs less to fetch what it left there than that is worth.
+    expect(r.pickups).toHaveLength(1);
+    expect(ACID.damage).toBeLessThan(MED_CELL);
+    r.players[0]!.hp = 10;
+    expect(hp(ok(r, move(5, 4)).state)).toBe(10 - ACID.damage + MED_CELL);
+    const wet = near();
+    wet.floor = [{ x: 5, y: 4, kind: 'water', left: null }];
+    expect(ok(wet, slash()).state.floor).toEqual(wet.floor);
+    const last = ok(put(room([['spitter', 5, 4]]), 0, { hp: 1 }), slash()).state;
+    expect(last.status).toBe('exploring');
+    expect(last.floor).toEqual([]);
   });
   it('acid hurts whoever crosses it, once a walk, and dries up', () => {
     const s = room([['armour', 11, 0]]);

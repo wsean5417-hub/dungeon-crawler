@@ -1207,10 +1207,23 @@ void main() {
     this.resume.delete(id);
     this.fallen.push({ u, since: this.effects.now - 1.2 });
     this.singe();
+    this.steep();
     // What lies there may hide it.
     this.setMedCells(this.cellList);
     this.renderer.shadowMap.needsUpdate = true;
     this.invalidate();
+  }
+  /** A spitter settles into what ran out of it. */
+  private steep(): void {
+    for (const { u } of this.fallen) {
+      const { x, y, z } = u.body.position;
+      if (u.kind !== 'spitter' || y < 0 || this.spills.get(Math.floor(z) * GRID_W + Math.floor(x)) !== 'acid') continue;
+      u.body.position.y = -0.001;
+      void this.tween(1100, (t) => {
+        u.body.position.y = -0.001 - 0.07 * t;
+        this.renderer.shadowMap.needsUpdate = true;
+      });
+    }
   }
   /** Fire and explosions leave their mark on the dead as well. */
   private singe(): void {
@@ -1400,6 +1413,7 @@ void main() {
     this.floorList = floor;
     this.effects.setFloor(floor);
     this.singe();
+    this.steep();
     this.repaint();
   }
 
