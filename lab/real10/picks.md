@@ -151,7 +151,7 @@ Picked in the testing area with the models as they were then. Parked with the re
 
 ## Bodies are seen for longer than anything else
 
-Agreed with the owner, and in the game since stage 3 (`bury`, `singe` and `clearFallen` in `src/render/view.ts`): the dead lie where they fell until you leave the room. They are scorched if fire or an explosion killed them, or reaches them later. They block nobody, and med cells lie on top of them. The ghost sinks away and the cinder blows itself up.
+Agreed with the owner, and built (`bury`, `singe` and `clearFallen` in `src/render/view.ts`), but **only with the test switch "New animations" on, which starts off**. With it off, the old way of dying is played: they shrink and are gone. The same goes for less motion on the device. When quality 10 goes in, it has to be so for everybody, less motion too: the dead lie where they fell until you leave the room. They are scorched if fire or an explosion killed them, or reaches them later. They block nobody, and med cells lie on top of them. The ghost sinks away and the cinder blows itself up.
 
 The owner: "that will mattter as if they are staying their corpse nees to look good as it may be viewed for a long time". So a body counts as a model of its own, and not as the last frame of an animation:
 
