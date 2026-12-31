@@ -2,13 +2,13 @@
 
 ## How it works
 
-- `src/render/rig.ts`: joints for the models. Off in the game (`rig.on`) until something is chosen, and then nothing changes.
+- `src/render/rig.ts`: joints for the models. On in the game (`rig.on`).
 - `src/render/moves/`: the animations. `catalog.ts` lists every attack with its versions, the present one first.
-- `src/render/moves/chosen.ts`: what the game itself uses. Empty, so the game looks as it did.
+- `src/render/moves/chosen.ts`: whether the game plays the picks. It does, unless switched off under "For testing".
 - `animations/`: the page to choose on. `npx vite build -c animations/vite.config.ts` makes one file, `animations/dist/index.html`.
 - `node animations/sheet.mjs <folder> <attack>[/<version>]` makes contact sheets. `node animations/probe.mjs` looks for weapons that pass through things.
 
-To put a pick in the game, name it in `chosen.ts`: `CHOSEN = { 'trooper 0/gun': trooper.kneeling }`. The keys are in `catalog.ts`.
+What the game plays is `picked()` in `catalog.ts`.
 
 An entry with a wind-up has two moves (`{ 'windup smash': ..., smash: ... }`): choose both. The stance is held until the blow.
 

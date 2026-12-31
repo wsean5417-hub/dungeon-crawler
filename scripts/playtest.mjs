@@ -32,8 +32,8 @@ async function playOn([name, options]) {
   page.setDefaultTimeout(30000);
   // Without a graphics card, every frame at full resolution takes a tenth of a second or more.
   await page.addInitScript(() => (window.rough = true));
-  // MOVES=on plays the picked animations as well.
-  if (process.env.MOVES) await page.addInitScript((v) => localStorage.setItem('dungeon-crawler-animations', v), process.env.MOVES);
+  // MOVES=off plays the game without the picked animations.
+  if (process.env.MOVES) await page.addInitScript((v) => localStorage.setItem('dungeon-crawler-new-animations', v), process.env.MOVES);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

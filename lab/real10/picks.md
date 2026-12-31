@@ -1,6 +1,6 @@
 # The owner's animation picks, for quality 10
 
-Picked in the testing area with the models as they were then. Parked with the rest of quality 10: nothing here is changed in the game before that. Then every one of them is checked again, with the new models.
+Picked in the testing area with the models as they were then. Parked with the rest of quality 10: nothing noted here is changed in the game before that. The animations themselves, as picked, are played in the game since 31 December. Then every one of them is checked again, with the new models.
 
 - "New" stays as it moves now, apart from its note.
 - Where there is no "New", the note says what is asked for.
@@ -151,7 +151,7 @@ Picked in the testing area with the models as they were then. Parked with the re
 
 ## Bodies are seen for longer than anything else
 
-Agreed with the owner, and built (`bury`, `singe` and `clearFallen` in `src/render/view.ts`), but **only with the test switch "New animations" on, which starts off**. With it off, the old way of dying is played: they shrink and are gone. The same goes for less motion on the device. When quality 10 goes in, it has to be so for everybody, less motion too: the dead lie where they fell until you leave the room. They are scorched if fire or an explosion killed them, or reaches them later. They block nobody, and med cells lie on top of them. The ghost sinks away and the cinder blows itself up.
+Agreed with the owner, and built (`bury`, `singe` and `clearFallen` in `src/render/view.ts`), with the new animations, which are on since 31 December (before that they were off unless switched on under "For testing", so the owner had never seen a body stay). With less motion on the device the old way of dying is still played: they shrink and are gone. That has to change with quality 10. So: the dead lie where they fell until you leave the room. They are scorched if fire or an explosion killed them, or reaches them later. They block nobody, and med cells lie on top of them. The ghost sinks away and the cinder blows itself up.
 
 The owner: "that will mattter as if they are staying their corpse nees to look good as it may be viewed for a long time". So a body counts as a model of its own, and not as the last frame of an animation:
 
@@ -177,3 +177,7 @@ The owner sends these as pictures. They count as notes like those above: put rig
    - **Weapons:** whoever dies lets go of what they hold, and it falls to the ground beside them and comes to rest there. What is strapped on, such as the tanks and their hose, stays with them but hangs loose.
    - Look at everybody who dies like a person: troopers, pirates, miners, stokers and thugs, and at everybody with something on their back or a big belly, whichever way they die. The cannoneer above still holds his cannon as well.
    - The test: once they lie still, head, both arms, both legs and the trunk each touch the floor, or something of theirs that does, and no hand holds a weapon. Every weapon lies on the floor, neither in it nor above it.
+4. **The thug with the pink mohawk throws a bottle** (`found-thug.jpg`, neon). The chain in his hand falls to bits: a few links stay at his fist, one or two float in the air beside it, and the rest hangs near the floor where the chain used to end. It is one chain, `chain()` in `src/render/foes-neon.ts`, from his hand down to his shin. Likely, but not looked into: its links follow different parts of him, some the hand and some the leg or nothing at all.
+   - A chain hangs from the hand that holds it and stays in one piece. It swings along, drags behind, and lies on the floor where it is too long, with weight.
+   - Look at everything else that hangs, in every animation of its owner: the chain at his belt, the Captain's anchor chain, the Headliner's gold chains, hoses, ropes, bandages, belts, straps, lanterns and holsters.
+   - The test: in every frame of every animation each link touches the next one, the first stays in the hand or on its hook, and none goes through the body or the floor.

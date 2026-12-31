@@ -1,19 +1,20 @@
 /**
- * Which attacks look different in the game. None yet: the user has still to choose, on the page in `animations/`.
- * To use one, import it and put it here under who does what, as in `catalog.ts`: `'trooper 0/gun': trooper.kneeling`.
+ * Whether the game plays the attacks, falls and stuns the user picked, as listed in `catalog.ts`. It does, unless they
+ * are switched off under "For testing".
  */
 import { rig } from '../rig';
 import type { Moves } from './types';
 
+/** What is played instead with the switch off: how it was before there was anything to pick. */
 export const CHOSEN: Moves = {};
 
-const KEY = 'dungeon-crawler-animations';
-/** For testing only: whether to play everything the user picked, before any of it is in `CHOSEN`. */
+// Not the name it had while it was off to begin with, so that nobody is left without them by an old setting.
+const KEY = 'dungeon-crawler-new-animations';
 export function trying(): boolean {
   try {
-    return localStorage.getItem(KEY) === 'on';
+    return localStorage.getItem(KEY) !== 'off';
   } catch {
-    return false;
+    return true;
   }
 }
 /** False if the browser keeps nothing, and then it cannot be changed. */
