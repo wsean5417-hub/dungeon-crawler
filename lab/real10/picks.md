@@ -188,3 +188,7 @@ The owner sends these as pictures. They count as notes like those above: put rig
 6. **The Foreman's hand on his hammer is backwards** (said before, among the picks above and in `README.md`, and now again: it matters to the owner). It makes the swing over his head look odd as well, so turning the hand alone is not enough: with the hand the right way round, the wrist, the elbow, the shoulder and the path of the hammer over his head are made again to suit.
    - Look at everybody who holds something, in every animation and while standing, and above all at everything swung over the head.
    - The test: thumb towards the head of what is held, palm and fingers round the handle, the right hand on the right arm, and the wrist within its limits in every frame of the swing.
+
+## No animation of their own yet
+
+Found while matching sounds to clips. These hit whoever is right beside them with the plain lunge that everybody had at first: the Twins' punch, the Hive Queen's sting, the beetle's horn, the miner, the statue and the spitter's slap. They can be watched in the testing area under "The rest". Quality 10 needs a real one for each, shown to the owner first.

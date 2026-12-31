@@ -72,7 +72,19 @@ const SHARED: Record<string, [name: string, events: (id: string) => GameEvent[],
   knock: ['Knocks you back', () => [{ type: 'fling', id: FOE, target: 'me', how: 'knock', to: { x: 3, y: 4 }, hits: [hit('me', 3, 6)] }], 5],
 };
 
-function castOf(star: Star): Bill[] {
+/** What some do to whoever is right beside them, besides everything they are known for. No animation of their own yet. */
+const UP_CLOSE: Partial<Record<EnemyKind, [name: string, about: string]>> = {
+  twin: ['Punches you', 'Harder if both of them reach you, or if only one is left.'],
+  queen: ['Stings you', 'You are right beside her.'],
+  beetle: ['Butts you with its horn', 'You are right beside it.'],
+  miner: ['Hits you up close', 'You are right beside him.'],
+  statue: ['Hits you up close', 'You are right beside it.'],
+  spitter: ['Slaps you', 'You are right beside it.'],
+};
+/** What shows a sound best, where something else has it as well and would come first. */
+const BEST: Record<string, string> = { 'twins-throw': 'twin-throw', 'twins-land': 'twin-throw', 'commander-attack': 'commander-order', 'yeti-attack': 'yeti' };
+
+export function castOf(star: Star): Bill[] {
   if (star.what === 'thing') return thing(star.thing);
   const you = star.what === 'player';
   const id = you ? 'me' : FOE;
@@ -120,6 +132,9 @@ function castOf(star: Star): Bill[] {
     const path = you || star.kind !== 'crab' ? [{ x: 7, y: 4 }, { x: 6, y: 4 }, { x: 6, y: 5 }] : [{ x: 8, y: 3 }, { x: 8, y: 2 }];
     rest.push(plain('Walks', 'On its way somewhere.', () => (you ? pair(8, [{ type: 'move', id, path: [{ x: 5, y: 4 }, { x: 6, y: 4 }, { x: 6, y: 5 }] }]) : pair(8, [{ type: 'move', id, path }], star.kind === 'crab' ? { facing: { x: -1, y: 0 } } : {}))));
   }
+  const close = you ? undefined : UP_CLOSE[star.kind];
+  if (close) rest.push(plain(...close, () => pair(5, [{ type: 'attack', id, style: 'bite', hit: hit('me', 3, 6) }])));
+  if (!you && star.kind === 'twin') rest.push(plain('Dies', 'The other one is gone already.', () => pair(6, SHARED.die![1](id))));
   if (!you) rest.push(...(OWN[star.shape] ?? OWN[star.kind] ?? []).map(([name, about, ...now]) => plain(name, about, () => pair(7, stances(...now), { asleep: now[0] === 'wake', burrowed: now[0] === 'surface', inside: now[0] === 'appear' }))));
   if (!you && star.kind === 'crab') rest.push(plain('Turns round', 'It spends its whole turn on that.', () => pair(6, [{ type: 'stance', id, now: 'turn', facing: { x: 0, y: 1 } }], { facing: { x: -1, y: 0 } })));
   if (!you && isBoss(star.kind)) rest.push(plain('Loses its temper', 'Half its health is gone.', () => pair(7, stances('angry'))));
@@ -318,9 +333,10 @@ export class Theatre {
 
   /** Which sounds can be heard in an animation, and where. Worked out once, as it takes a moment. */
   private heard: Map<string, { who: Player; at: [bill: number, turn: number] }> | null = null;
-  private index(you: Star): NonNullable<Theatre['heard']> {
+  index(you: Star): NonNullable<Theatre['heard']> {
     if (this.heard) return this.heard;
     this.heard = new Map();
+    const best = new Set<string>();
     const all = everyone(you).flatMap(([, who]) => who);
     const add = (who: Player, own: boolean) => castOf(who.star).forEach((b, i) => b.turns.forEach((t, j) => {
       const { world } = who;
@@ -329,7 +345,9 @@ export class Theatre {
       for (const id of new Score(scene).all()) {
         // Everyone's own sounds are shown on them, and not on whoever happens to be hit in between.
         if (own && !(who.star.what === 'enemy' && id.startsWith(who.star.kind))) continue;
-        if (!this.heard!.has(id)) this.heard!.set(id, { who, at: [i, j] });
+        if (this.heard!.has(id) && (BEST[id] !== t.id || best.has(id))) continue;
+        if (BEST[id] === t.id) best.add(id);
+        this.heard!.set(id, { who, at: [i, j] });
       }
     }));
     for (const own of [true, false]) for (const who of all) add(who, own);

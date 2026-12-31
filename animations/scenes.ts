@@ -153,7 +153,7 @@ export const SCENES: Record<string, () => Scene> = {
 
   'queen-spit': () => versus('station', 'queen', undefined, 7, attack('throw')),
   'queen-dive': () => versus('station', 'queen', undefined, 8, trick('dive', [{ x: 5, y: 4 }, ...round(5, 4)], { to: { x: 5, y: 4 } })),
-  'queen-eggs': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'queen', x: 7, y: 4 }] }, { x: 7, y: 4 }, trick('eggs', [{ x: 6, y: 5 }, { x: 8, y: 5 }, { x: 6, y: 3 }], { ready: false, hits: [] }), { from: { x: 6, y: 4 } }),
+  'queen-eggs': () => make({ me: { x: 3, y: 4 }, foes: [{ kind: 'queen', x: 7, y: 4 }] }, { x: 7, y: 4 }, trick('eggs', [{ x: 6, y: 5 }, { x: 8, y: 5 }, { x: 6, y: 3 }], { hits: [] }), { from: { x: 6, y: 4 } }),
   'queen-die': () => struck('queen', undefined, 'them', 0),
 
   'commander-gun': () => versus('station', 'commander', undefined, 7, attack('gun')),

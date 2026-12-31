@@ -5,7 +5,7 @@ import type { Scene } from '../../animations/scenes';
 import type { Noise } from '../render/view';
 
 /** Those of the desert tomb and the newest bosses have none of their own yet, and borrow the nearest there is. */
-const LIKE: Partial<Record<string, string>> = { twin: 'twins', captain: 'foreman', headliner: 'commander', speaker: 'drone', root: 'queen', vine: 'snapper', mummy: 'ghost', scarabs: 'beetle', statue: 'armour' };
+const LIKE: Partial<Record<string, string>> = { spitter: 'crawler', twin: 'twins', captain: 'foreman', headliner: 'commander', speaker: 'drone', root: 'queen', vine: 'snapper', mummy: 'ghost', scarabs: 'beetle', statue: 'armour' };
 /** Sounds are named after who makes them. */
 const nameOf = (kind: string) => LIKE[kind] ?? kind;
 const there = (...ids: string[]) => ids.filter((id) => id in SOUNDS);
@@ -43,13 +43,15 @@ const STRIKES: Partial<Record<string, string>> = {
   'queen eggs': '', 'commander barrage': '',
   'queen dive': 'queen-dive', 'commander lunge': 'commander-lunge',
   'warden thrust': 'warden-thrust', 'warden lunge': 'warden-thrust', 'warden quake': 'warden-quake', 'warden shield': 'warden-throw',
+  // The throw itself is a fling, and the landing a noise.
+  'twin fastball': '',
   'twin leap': 'twins-throw', 'foreman smash': 'foreman-hammer', 'cannoneer cannonball': 'cannoneer-land',
   'captain anchor': 'warden-throw', 'captain broadside': 'cannoneer-land', 'captain yank': 'foreman-shoulder', 'captain cleave': 'axe-swing', 'headliner beat': 'warden-quake', 'root sprout': 'warden-quake', 'root lash': 'snapper-attack',
   'miner dynamite': 'miner-blast', 'yeti leap': 'yeti-land', 'beetle roll': 'beetle-roll',
 };
 const WINDUPS: Partial<Record<string, string>> = { 'queen eggs': 'queen-call', 'miner dynamite': 'miner-fuse', 'cannoneer cannonball': 'cannoneer-attack', 'yeti leap': 'yeti-attack', 'captain broadside': 'cannoneer-attack', 'captain salvo': 'cannoneer-attack', 'headliner beat': 'commander-attack', 'root sprout': 'queen-call' };
 const FLINGS: Partial<Record<string, string>> = { 'foreman knock': 'foreman-shoulder', 'headliner knock': 'foreman-shoulder', 'twin throw': 'twins-throw' };
-const ATTACKS: Partial<Record<string, string>> = { 'pirate gun': 'pirate-shot', 'thug throw': 'thug-bottle', 'queen bite': 'queen-sting', 'commander sword': 'commander-sabre', 'captain sword': 'axe-swing', 'headliner throw': 'warden-throw', 'crawler throw': 'spit' };
+const ATTACKS: Partial<Record<string, string>> = { 'pirate gun': 'pirate-shot', 'thug throw': 'thug-bottle', 'queen bite': 'queen-sting', 'commander sword': 'commander-sabre', 'captain sword': 'axe-swing', 'headliner throw': 'warden-throw', 'spitter throw': 'spit' };
 /** For the test: all of these have to be there. */
 export const NAMED = [STRIKES, WINDUPS, FLINGS, ATTACKS].flatMap((o) => Object.values(o) as string[]).filter(Boolean);
 /** What is heard at a moment of its own, where the world makes no difference. */
@@ -179,8 +181,8 @@ export class Score {
       else if (dry) by.push('blade-dry');
       else if (mine && this.melee !== 'sword') by.push(`${this.melee}-${h.hp <= 0 ? 'finish' : 'hit'}`);
       else by.push(stuff === 'armour' || stuff === 'plates' ? 'sword-hit-trooper' : 'sword-hit');
-    } else if (e.type === 'attack' && e.style === 'bite' && this.kind(e.id) === 'crawler') by.push('bite');
-    else if (e.type === 'attack' && e.style === 'throw' && ['crawler', 'queen'].includes(this.kind(e.id))) by.push('acid-land');
+    } else if (e.type === 'attack' && e.style === 'bite' && ['crawler', 'spitter'].includes(this.kind(e.id))) by.push('bite');
+    else if (e.type === 'attack' && e.style === 'throw' && ['spitter', 'queen'].includes(this.kind(e.id))) by.push('acid-land');
     else if ((e.type === 'attack' && e.style === 'gun') || e.type === 'snap') {
       // The crate in between takes some of it.
       if (h.cover) by.push('gun-cover', `on-${CRATES[this.scene.look.world]}`);

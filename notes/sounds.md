@@ -2,7 +2,7 @@
 
 Agreed with the owner. The order is fixed:
 
-1. All the owner's sound picks are in.
+1. All the owner's sound picks are in: `sound-picks.md`. Still to do: 21 new ones and 31 with a change, then heard and agreed to.
 2. The animations of the realism overhaul are done and checked (`lab/real10/checker.md`).
 3. Then the sounds go in and are matched to the movements, and that is checked as well.
 
@@ -47,3 +47,11 @@ These announce themselves a turn before (from `src/render/moves/catalog.ts`). Th
 Look for others in the code before starting, as this list may have grown.
 
 **Known to be wrong now** (`WINDUPS` in `src/ui/cues.ts`): the cannoneer's whole sound, fuse and boom, is set to play in the turn he takes aim, and in the turn he fires only the landing is heard. The Captain's broadside and salvo borrow the same sound and have the same fault. Check the others in `WINDUPS` for it too: the dynamite, the yeti's leap, the Headliner's beat, the Queen's eggs and Mother Root's vines. Many in the table have nothing for their first turn yet.
+
+## Borrowed or missing
+
+To be offered to the owner once the picks so far are in:
+
+- A Twin who jumps on you by himself borrows the sound of one Twin throwing the other.
+- The Commander's gun borrows the sound of him giving an order.
+- The spitter borrows how the crawler walks, bites, is hurt and dies. Only its spitting is its own.
