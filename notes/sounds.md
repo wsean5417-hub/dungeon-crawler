@@ -2,7 +2,7 @@
 
 Agreed with the owner. The order is fixed:
 
-1. All the owner's sound picks are in: `sound-picks.md`. Still to do: 21 new ones and 31 with a change, then heard and agreed to.
+1. All the owner's sound picks are in: `sound-picks.md`. Still to do: 21 new ones and 30 with a change, once the owner says so, then heard and agreed to.
 2. The animations of the realism overhaul are done and checked (`lab/real10/checker.md`).
 3. Then the sounds go in and are matched to the movements, and that is checked as well.
 

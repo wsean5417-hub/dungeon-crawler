@@ -2,7 +2,11 @@
 
 Sent on 31 December, all 246. The notes are in the owner's own words. File names are in `src/ui/soundlist.ts`. They go in the game after the animations of the overhaul: see `sounds.md` for how they are matched to the movements.
 
-Of these, 194 are used as they are, 31 are wanted with a change, and for 21 a new one has to be made.
+Of these, 195 are used as they are, 30 are wanted with a change, and for 21 a new one has to be made.
+
+**Not to be started before the owner's credits are back and they say so** ("wait on the new sounds").
+
+How to read them, in the owner's words: "whatever I have picked is the sound I want". Some notes are older than the pick beside them. Where the two do not agree, the pick counts. "None of these" without a note means "i am not sure what i want when i leave no note so give me a new set of sounds": make several that differ from each other and from those there were.
 
 ## Watched with the wrong clip
 
@@ -14,9 +18,9 @@ Of these, 194 are used as they are, 31 are wanted with a change, and for 21 a ne
 ## To watch out for
 
 - "Commander's shells land" (Whistle and impact) and "Commander's shells come down" (Falling whistle) both whistle. Use one whistle for each shell, and cut the other.
-- The note with the sword's swing ("beefier than the sword one") can only be meant for something heavier. The pick is used, made a little heavier; check with the owner.
+- The note "beefier than the sword one" was given with the sword, but meant for the axe (the owner said so). It has been moved there.
 - "One sound per egg" stands with the Queen's spit, but the eggs have a sound of their own (Wet plop). Every glob she spits and every egg is heard once.
-- The Warden at half health, and how the digger attacks and dies, have no note: offer something quite different.
+- The Warden at half health, and how the digger attacks and dies, have no note: a new set to choose from for each.
 
 ## To be made again (21)
 
@@ -44,7 +48,7 @@ Of these, 194 are used as they are, 31 are wanted with a change, and for 21 a ne
 | Grenade bounces on earth | frag-bounce-earth | doesnt sound like dirt at all |
 | Hitting wood | on-wood | for this being a destroying of box it needs to sound beefy like it is being destroyed, probably the same as the crate destroy sound by brutes or grenades |
 
-## Wanted with a change (31)
+## Wanted with a change (30)
 
 | Sound | Pick | File | Note |
 | --- | --- | --- | --- |
@@ -54,7 +58,7 @@ Of these, 194 are used as they are, 31 are wanted with a change, and for 21 a ne
 | Water barrel explodes | Muffled burst and a wave | blast-water-muffled-burst-and-a-wave | close but not quite |
 | Fire goes out | Doused with a sizzle | fire-out-doused-with-a-sizzle | close but not quite - needs to be a sizzle like fire going out |
 | Door opens | Locks blow and steel rolls back | door-locks-blow-and-steel-rolls-back | remove the last bang note and its good |
-| Sword swing | Broad blade cuts the air | sword-swing-broad-blade-cuts-the-air | needs to be beefier than the sword one |
+| Battle axe swing | Heave and swing | axe-swing-heave-and-swing | needs to be beefier than the sword one |
 | Shove | Step in and shoulder | shove-step-in-and-shoulder | include a small amount of steps sounds in there |
 | Shotgun shot | Deep thunder then pump | shotgun-fire-deep-thunder-then-pump | I like the pump, but the shot is no where near beefy enough or real enough |
 | Shotgun reload | Push and snap and pump | shotgun-reload-push-and-snap-and-pump | close but the shells sound more like bug noises |
@@ -70,7 +74,6 @@ Of these, 194 are used as they are, 31 are wanted with a change, and for 21 a ne
 | Warden throws the shield | Spinning iron | warden-throw-spinning-iron | needs to have a sound for when it bounces |
 | Warden dies | Knees then all of him | warden-death-knees-then-all-of-him | time the slams with his body and his shield landing |
 | One Twin throws the other | Cannon throw a little higher | twins-throw-cannon-throw-a-little-higher | needs a bigger thud on landing |
-| One Twin is left | Calls then screams a little higher | twins-half-calls-then-screams-a-little-higher | not sure whhy it echos |
 | Foreman’s hammer | One huge blow | foreman-hammer-one-huge-blow | with a  bigger thud at the end |
 | Yeti lands | Stamp and crackle | yeti-land-stamp-and-crackle | needs to be timed for the landing |
 | Pirate ship: background | Creaking at sea | pirate-air-creaking-at-sea | wihtout the creaking jsut the waves quiet in the background |
@@ -80,7 +83,7 @@ Of these, 194 are used as they are, 31 are wanted with a change, and for 21 a ne
 | Cannoneer dies | Down like a mast | cannoneer-death-down-like-a-mast | needs to be timed with the landing |
 | Cinder dies | Quenched | cinder-death-quenched | fade out  at the end like his fuse has gone out |
 
-## As they are (194)
+## As they are (195)
 
 | Sound | Pick | File |
 | --- | --- | --- |
@@ -137,7 +140,8 @@ Of these, 194 are used as they are, 31 are wanted with a change, and for 21 a ne
 | Dagger swing | Barely a whisper | dagger-swing-barely-a-whisper |
 | Dagger hit | Stab and draw | dagger-hit-stab-and-draw |
 | Dagger finishing blow | Deep in and across | dagger-finish-deep-in-and-across |
-| Battle axe swing | Heave and swing | axe-swing-heave-and-swing |
+| Sword swing | Broad blade cuts the air | sword-swing-broad-blade-cuts-the-air |
+| One Twin is left | Calls then screams a little higher | twins-half-calls-then-screams-a-little-higher |
 | Battle axe hit | Cleaver bite | axe-hit-cleaver-bite |
 | Battle axe finishing blow | Through and down | axe-finish-through-and-down |
 | Shotgun hits | Spray into flesh | shotgun-impact-spray-into-flesh |
