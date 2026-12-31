@@ -164,6 +164,8 @@ The owner: "that will mattter as if they are staying their corpse nees to look g
 
 ## Found in the game afterwards
 
+**These are examples, and not the list of what is wrong.** The owner: "the list should not be just the ones I am providing, every animation needs to be looked at and tested to make sure they dont have similar issues". So each find below stands for a kind of fault. That kind is looked for in every animation of every model, bosses and the player too, whether or not anybody has complained about it, and its test runs over all of them and not only over the one in the picture. The work is not done when this list is done.
+
 The owner sends these as pictures. They count as notes like those above: put right with quality 10, kept from the checker until it has proved itself, and each becomes a test of its own.
 
 1. **The cannoneer, lying on his back** (`found-cannoneer.png`, on the planks of the pirate world). The boots fold off sharply at the end of the trousers, so the legs look as if they had no shins. Not looked into yet: whether it is the bend of the knee, the short legs and boots of his model, or the way a big one dies.
@@ -183,3 +185,6 @@ The owner sends these as pictures. They count as notes like those above: put rig
    - The test: in every frame of every animation each link touches the next one, the first stays in the hand or on its hook, and none goes through the body or the floor.
 5. **The bouncer, dead** (`found-bouncer.png`, neon). The same as the cannoneer (1), so it is not only his model: everybody this big who dies "Like a tree" is to be expected to have it. The feet fold back under the ends of the legs, as if the shins were missing. His arms also stay up in the air, bent, with the fingers spread, instead of dropping to the floor, and the legs and the back look as if they hang above it.
    - Put right once, in that death and the legs of the big body, and then looked at on every one of them. The tests of 1 and 3 cover it: joints, everything at rest on the floor, limp arms and hands.
+6. **The Foreman's hand on his hammer is backwards** (said before, among the picks above and in `README.md`, and now again: it matters to the owner). It makes the swing over his head look odd as well, so turning the hand alone is not enough: with the hand the right way round, the wrist, the elbow, the shoulder and the path of the hammer over his head are made again to suit.
+   - Look at everybody who holds something, in every animation and while standing, and above all at everything swung over the head.
+   - The test: thumb towards the head of what is held, palm and fingers round the handle, the right hand on the right arm, and the wrist within its limits in every frame of the swing.

@@ -53,7 +53,7 @@ The checker, and whoever repairs what it finds, may look up anything they need, 
 5. Rounds go on until **two complete ones in a row, by two different ones, find nothing new**.
 6. **Last of all** the sounds against the final movements, and then once more in the real game: played, not posed.
 
-Every fault that is found becomes a test of its own, so that it cannot come back.
+Every fault that is found becomes a test of its own, so that it cannot come back. **Such a test runs over every animation of every model**, not only where the fault was seen: what the owner has sent are examples of kinds of faults, and never the whole list.
 
 ## 6. What the owner gets
 
