@@ -19,8 +19,31 @@ Many sounds hold several things that happen one after the other. In the owner's 
 - Less motion, a faster pace and a movement that is cut short still have to fit: no boom without a shot, and no fuse left burning after he has died or been stunned.
 - **The test:** for every part, the time it is heard and the time of its moment differ by no more than 50 ms, at every pace.
 
-## Split over two turns
+## Attacks that take more than one turn
 
-Some announce their attack in one turn and carry it out in the next. There the parts belong to different turns. Those that have a sound for the first turn now (`WINDUPS` in `src/ui/cues.ts`): the cannoneer, the Captain's broadside and salvo, the miner's dynamite, the yeti's leap, the Hive Queen's eggs, the Headliner's beat, Mother Root's sprouting.
+The owner's rule: **the sound of the first turn is the reason for the wait.** The cannoneer lights his fuse on the turn he takes aim. It has to burn down before the cannon can fire, and that is why it takes him a turn. The same thinking goes for every attack like it.
 
-**Known to be wrong:** the cannoneer's whole sound, fuse and boom, is set to play in the turn he takes aim, and in the turn he fires only the landing is heard. It should be: the fuse as he takes aim, the boom as the ball leaves, then the landing. The Captain's broadside and salvo borrow the same sound and have the same fault.
+- **First turn:** what gets it ready, and nothing that sounds like the attack itself.
+- **Second turn:** the attack, from its first moment to where it lands.
+- If he is stunned or killed in between, whatever was still going on stops: a fuse goes out.
+
+These announce themselves a turn before (from `src/render/moves/catalog.ts`). The middle columns are proposals, to be held against the owner's picks and the finished animations:
+
+| Who and what | First turn | Second turn |
+| --- | --- | --- |
+| Cannoneer fires (**the owner's**) | fuse lit and burning | boom as the ball leaves, then the landing |
+| Captain: broadside and salvo | fuses lit, one after another | a boom for each gun, then the landings |
+| Blaster's dynamite | fuse lit | throw, then the blast |
+| Commander calls the guns | whistle | shells coming down, a blast for each |
+| Yeti leaps, a Twin jumps, the Queen dives | crouching, breath drawn; for her, wings speeding up | take-off, then the landing |
+| One Twin throws the other | picked up, protesting | the throw, then the landing |
+| Brute, Foreman and hammerer smash; walking armour swings | the weight lifted, a groan of effort or metal | the swing, then the hit |
+| Warden: line, quake, charge, shield | shield or feet set, metal scraping | the thrust, slam, run or throw, then what it hits |
+| Commander charges | sabre drawn, boots set | the run, then the cut |
+| Captain: anchor, axe all the way round | chain rattling; axe dragged back | the throw or swing, then the hit |
+| Headliner lights up the floor | the beat building up | the drop |
+| Mother Root: vines come up, lashes; a vine slams or lashes | roots creaking, stretching | breaking through, or the whip and the hit |
+
+Look for others in the code before starting, as this list may have grown.
+
+**Known to be wrong now** (`WINDUPS` in `src/ui/cues.ts`): the cannoneer's whole sound, fuse and boom, is set to play in the turn he takes aim, and in the turn he fires only the landing is heard. The Captain's broadside and salvo borrow the same sound and have the same fault. Check the others in `WINDUPS` for it too: the dynamite, the yeti's leap, the Headliner's beat, the Queen's eggs and Mother Root's vines. Many in the table have nothing for their first turn yet.
