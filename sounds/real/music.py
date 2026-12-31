@@ -30,7 +30,7 @@ def tone(inst, note, seconds, fo=0.12, fi=0.002, **k):
     near = min(BANKS[inst], key=lambda m: abs(m - note))
     x = load(BANKS[inst][near]); e = np.abs(x); start = np.argmax(e > e.max() * 0.03)
     x = pitch(x[start:start + int(seconds * RATE * 2 ** ((note - near) / 12))], note - near)
-    return fade(passes(x / np.abs(x).max(), k.get('lp'), k.get('hp')), fi, min(fo, seconds / 2))
+    return fade(passes(x / np.abs(x).max(), k.get('lp'), k.get('hp', 25)), fi, min(fo, seconds / 2))
 
 class Song:
     """A loop. What rings on past the end carries on at the start, echoes included."""

@@ -6,7 +6,7 @@ import base64, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import dsp, mix, spec, music, missing, worlds, themes, places, night, struck  # noqa: F401  music, missing and worlds add their sounds to spec's list, and night the newest versions
+import dsp, mix, spec, music, missing, worlds, themes, places, night, struck, again, tomb, crew  # noqa: F401  music, missing and worlds add their sounds to spec's list, and night the newest versions
 
 OUT = sys.argv[1]; only = sys.argv[2:]
 ORDER = ['Slower corridors', 'Dark drum, as before', 'Deep relief, no beat', 'Double knock, brighter']
@@ -25,7 +25,8 @@ def one(job):
     i, name, extra = job; s = spec.SOUNDS[i]; dsp.used.clear()
     loop = s['kind'] in ('music', 'bed')
     dsp._loaded.clear()
-    x = extra if extra is not None else s['versions'][name]()
+    try: x = extra if extra is not None else s['versions'][name]()
+    except Exception as e: return i, name, f"{s['id']}: {name}: {e!r}", {}
     x = mix.finish(x, spec.LEVEL[s['kind']], loop)
     file = re.sub(r'[^a-z0-9]+', '-', f"{s['id']} {name}".lower()).strip('-') + '.mp3'
     mix.save(x, f'{OUT}/{file}')
@@ -46,6 +47,8 @@ if __name__ == '__main__':
     if only: jobs = [j for j in jobs if spec.SOUNDS[j[0]]['id'] in only]
     jobs.sort(key=lambda j: spec.SOUNDS[j[0]]['kind'] != 'music')
     with ProcessPoolExecutor(4) as pool: done = list(pool.map(one, jobs))
+    wrong = [d[2] for d in done if isinstance(d[2], str)]
+    if wrong: sys.exit('\n'.join(wrong))
     made_names = {n for _, n, _ in made}
     out = []
     for i, s in enumerate(spec.SOUNDS):
