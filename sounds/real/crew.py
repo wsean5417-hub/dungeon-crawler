@@ -8,9 +8,9 @@ from music import BANKS, D, Song, bank
 from night import dies, goblin, imp, piston, servo, shot, gun, near, shorts
 from places import leaves
 from spec import BONES, CLANG, CRACKLE, DEEP, DROP, DRY, EXPLODE, GEAR, HURT, M, SLIME, SPLASH, joint, robot
-from tomb import many, new, scrape, LEGS, chit
+from tomb import block, many, new, scrape, LEGS, chit
 from worlds import buzzing, click, metal, snap, wood
-from again import again, beast, belly, claw, dog, g_, heap, jet, k, mass, rock, soil, strain
+from again import planks, again, beast, belly, claw, dog, g_, heap, jet, k, mass, rock, soil, strain
 
 def boss(i, kind, name, **versions): new(i, 'more-bosses', kind, name, **versions)
 
@@ -35,9 +35,9 @@ boss('captain-anchor', 'big', 'The Captain fires his anchor',
   Chain_runs_out_and_iron_bites=lambda: mix(T('f:cannon-boom10-186930', .03, .7, g=-5, semi=2), *[links(.12 * i, -4 - i, -2 + i, .16, 1 + i % 2) for i in range(5)], T(WHOOSH[1], 0, .5, at=.05, semi=-7, g=-6), *mass(.6, -5, -2), verb=.2, size=1.1, hp=28),
   Heavy_iron_on_a_rattling_chain=lambda: mix(*capt('Effort', 1, 0, -6, -4, .5), T('f:chain-drop-147589', .2, .45, at=.15, semi=-9, g=-6, lp=5000), *[H('f:chain-drop-147589', i, long=.2, at=.2 + .09 * i, semi=-10, g=-6, lp=4500) for i in range(5)], anvil(.7, -2, -10), low(80, 32, .6, at=.7, g=-2), H(M + 'WOODImpt_LargeWoodDrop_OS_01', long=.6, at=.71, g=-6, semi=-4), verb=.2, size=1.1, hp=28),
   Hooks_you_and_hauls=lambda: mix(T(WHOOSH[2], 0, .5, semi=-7, g=-3), *mass(.35, -4, -3), *[links(.6 + .16 * i, -3, -6 + i, .2) for i in range(4)], timber(.6, -9, -4, .7), *capt('Laugh', 3, .75, -8, -4, .8), verb=.2, size=1.1, hp=28))
-boss('captain-yank', 'big', 'The Captain pulls a crate over',
-  Rips_it_out_of_the_way=lambda: mix(*[links(.13 * i, -4, -5 + i, .16) for i in range(3)], g_('break-wood-breaking-02', .35, 0, -5, .8), g_('break-wood-falling-01', .5, -8, -3, .8), low(90, 40, .3, at=.35, g=-5), verb=.15),
-  Chain_tightens_and_wood_bursts=lambda: mix(timber(0, -3, -2, .5), links(.05, -7), g_('hardware-wood-cracking-02', .3, -3, -5, .4), g_('break-wood-breaking-04', .45, 0, -5, .9), low(85, 38, .35, at=.45, g=-5), verb=.15))
+boss('captain-yank', 'effect', 'The Captain pulls a crate over',  # the crate itself is `break-...`, heard as it goes
+  Chain_snaps_tight=lambda: mix(*[links(.13 * i, -4, -5 + i, .16) for i in range(3)], T(M + 'CHAINMvmt_ChainsCreepy_OS_02', 0, .3, at=.36, g=1, semi=-3), *capt('Effort', 1, .15, -7, -5, .6), verb=.15),
+  Creaks_and_hauls=lambda: mix(timber(0, -2, -2, .5), *[links(.1 + .12 * i, -5, -6 + i, .16, 1 + i % 2) for i in range(4)], *capt('Effort', 1, .2, -5, -4, .7), verb=.15))
 cannon = lambda at, g=0, semi=0: [T('f:cannon-boom10-186930', .03, 1.6, at=at, g=g, semi=semi, fo=.8), T('f:cannonball-162455', .075, 1.2, at=at, g=g - 4, semi=semi - 2, fo=.6), low(75, 30, .6, at=at, g=g - 6)]
 crash_ = lambda at, g=0, semi=-3: [g_('break-wood-breaking-0' + str(1 + int(at * 10) % 4), at, g - 2, semi, .8), T('f:rock-drop-381155', 0, 1.0, at=at, g=g - 5, semi=semi), T(EXPLODE, .02, .7, at=at, g=g - 2, semi=semi, fo=.4), low(85, 32, .5, at=at, g=g - 4)]
 boss('captain-guns', 'blast', 'The Captain’s ship fires',
@@ -378,3 +378,19 @@ def hive(march):
         s.hit(BUG(1 + i % 3), at + 7.5, -20, .5, semi=-3, b=.5); s.hit('f:buzzing-bee-firecracker-111325', at + 12, -23, -.5, a=1, b=2.2, semi=-8, fi=.3, fo=.4)
     return s.done(hall=.28, seconds=2.2, bright=3500)
 new('queen-theme', 'more-bosses', 'music', 'Hive Queen: theme', Royal_march_of_the_swarm=lambda: hive(True), Something_breathes_in_the_hive=lambda: hive(False))
+
+# Whatever breaks a crate or a wooden barrel, this is what it sounds like: one for each thing they are made of.
+def breaks(what, name, **versions): new('break-' + what, 'hits', 'big', name, **versions)
+g3 = lambda n, at, g=0, semi=-5, long=.5: g_('hardware-metal-slam-01', at, g, semi, long) if n == 0 else H(CLANG[n], long=long, at=at, g=g, semi=semi)
+breaks('wood', 'Crate breaks: wood',
+  Crate_smashed_to_pieces=lambda: mix(g_('break-wood-breaking-02', 0, 0, -5, .8), k('wood-heavy', 4, semi=-7), T('f:wood-breaking-109359', 1.04, 1.32, g=-3, semi=-5), low(95, 42, .3, g=-4), *planks(.16, -7, -3), verb=.1, fo=.2),
+  Heavy_boards_give_way=lambda: mix(g_('hardware-wood-cracking-02', 0, 0, -6, .6), g_('break-wood-breaking-03', .03, -1, -6, .8), k('plank-medium', 4, semi=-8, at=.02), low(80, 36, .4, g=-3), *planks(.22, -6, -5), verb=.12, fo=.25),
+  Burst_open_and_rains_down=lambda: mix(T(M + 'FGHTImpt_PunchHardest_OS_01', .05, .35, semi=-7), g_('break-wood-breaking-04', 0, 0, -3, .9), g_('hardware-wood-breaking-01', .02, -3, -6, .7), low(110, 40, .35, g=-3), *planks(.12, -4, -1), H(M + 'WOODImpt_LargeWoodDrop_OS_01', long=.5, at=.32, g=-7, semi=-2), verb=.1, fo=.25))
+breaks('steel', 'Crate breaks: steel',
+  Container_bursts_at_the_seams=lambda: mix(g3(0, 0, 0, -5), k('metal-heavy', 1, semi=-6), low(95, 42, .3, g=-6), T('g:kenney-scifi-explosion-crunch-000', 0, .4, g=-7, semi=-3), g3(1, .2, -8, -4, .3), k('metal-medium', 2, at=.34, g=-10, semi=-4), k('metal-light', 3, at=.46, g=-14, semi=-4), verb=.14, fo=.25),
+  Sheet_metal_crumples=lambda: mix(k('plate-heavy', 1, semi=-6), k('plate-heavy', 3, at=.07, semi=-8, g=-2), k('metal-heavy', 3, at=.02, semi=-7, g=-2), low(85, 40, .3, g=-7), scrape(.1, .35, -8, -3), g3(2, .3, -9, -6, .3), verb=.14, fo=.25),
+  Bolts_fly_and_plates_drop=lambda: mix(k('metal-heavy', 0, semi=-4), T(M + 'FGHTImpt_PunchHardest_OS_01', .05, .35, semi=-7, g=-3), *[k('metal-light', i, at=.12 + .09 * i, g=-9 - 2 * i, semi=-3 + i) for i in range(4)], k('plate-heavy', 2, at=.3, g=-6, semi=-6), verb=.14, fo=.25))
+breaks('stone', 'Crate breaks: stone',
+  Slab_splits_and_crumbles=lambda: mix(g_('break-rock-breaking-03', 0, 0, -4, .8), *block(0, -3, -5), rock(2, .12, -5, -2, 1.0), rock(7, .3, -9, 0, .8), verb=.16, fo=.25),
+  Comes_apart_in_lumps=lambda: mix(H('s:00395', long=.5, semi=-5, g=-2), T('f:rock-drop-381155', 0, 1.2, semi=-3, g=-2), k('mining', 2, semi=-3, g=-3), rock(6, .15, -6, -1, 1.0), verb=.16, fo=.25),
+  Bursts_into_rubble=lambda: mix(g_('break-rock-breaking-01', 0, 0, -3, .5), g_('break-rock-breaking-02', .05, -3, -5, .5), low(90, 40, .3, g=-6), rock(4, .1, -3, -1, .9), rock(9, .35, -8, -3, .8), verb=.16, fo=.25))

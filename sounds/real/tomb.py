@@ -97,9 +97,9 @@ tomb('statue-wake', 'warn', 'Statue wakes up',
 tomb('statue-doze', 'effect', 'Statue goes still',
   Settles_back_into_stone=lambda: mix(scrape(0, .8, -2, -11, fo=.3), *block(.75, -3, -9), sandy(0, .85, -10, -4), verb=.3, size=1.4),
   Grinds_to_a_halt=lambda: mix((0, dies(scrape(0, 1.2, 0, -10)[1], .5, .2)), H('s:00319', at=.95, semi=-9, g=-2), T('f:pebbles-on-the-beach-02-245681', .1, 1.2, at=.95, g=-15, semi=-1, fo=.6), verb=.3, size=1.4))
-tomb('statue-smash', 'big', 'Statue smashes a crate',
-  Tomb_box_in_pieces=lambda: mix(*block(0, 0, -6), g_('break-rock-breaking-03', .01, 0, -4, .8), rock(2, .12, -4, -2, 1.0), rock(7, .3, -8, 0, .8), verb=.22, size=1.0, hp=26),
-  Straight_through_the_stone=lambda: mix(T('f:rock-drop-381155', 0, 1.4, semi=-4), *block(0, -1, -8, 3), H('s:00395', long=.5, at=.02, semi=-6, g=-5), rock(6, .15, -5, -1, 1.2), verb=.22, size=1.0, hp=26))
+tomb('statue-smash', 'effect', 'Statue smashes a crate',  # the crate itself is `break-...`, heard as it goes
+  Stone_arm_drives_through=lambda: mix(scrape(0, .35, -5, -7), T(WHOOSH[2], 0, .45, at=.1, semi=-10, g=-2), k('punch-heavy', 1, at=.4, semi=-6, g=-3, hp=90), verb=.22, size=1.0),
+  Grinds_and_leans_in=lambda: mix(scrape(0, .5, 0, -9), sandy(0, .3, -9, -3), H(STONE, long=.25, at=.42, semi=-5, g=-3), verb=.22, size=1.0))
 tomb('statue-hurt', 'effect', 'Statue hurt',
   Chips_off_it=lambda: mix(k('mining', 1, semi=-1, lp=6000, hp=190), g_('break-rock-hit-01', 0, -3, -2, .3), rock(5, .05, -9, 3, .5), verb=.18, size=.9),
   Dull_boulder=lambda: mix(*block(0, 0, -4, 2), rock(8, .08, -13, 2, .4), verb=.18, size=.9),

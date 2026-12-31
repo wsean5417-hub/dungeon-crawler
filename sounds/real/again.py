@@ -30,10 +30,11 @@ again('gun-cover',
   Plank_bursts=lambda: mix(k('plank-medium', 2, semi=-1, hp=140), g_('break-wood-breaking-01', 0, 0, -2, .35, lp=6000), knock(3, .01, -5), low(190, 110, .08, g=-13), verb=.05),
   Deep_wooden_thock=lambda: mix(k('wood-heavy', 0, semi=-4, lp=3500), g_('hardware-wood-slam-01', 0, -3, 4, .2, hp=180), knock(2, 0, -2, 1), low(170, 95, .09, g=-13), g_('equipment-wood-twigs-break-01', .03, -14, -3, .15), verb=.05))
 planks = lambda at, g=0, semi=0: [g_('break-wood-falling-01', at, g, semi, .9), g_('break-wood-falling-02', at + .12, g - 4, semi - 2, .8)]
-again('on-wood', kind='big',
-  Crate_smashed_to_pieces=lambda: mix(g_('break-wood-breaking-02', 0, 0, -5, .8), k('wood-heavy', 4, semi=-7), T('f:wood-breaking-109359', 1.04, 1.32, g=-3, semi=-5), low(95, 42, .3, g=-4), *planks(.16, -7, -3), verb=.1, fo=.2),
-  Heavy_boards_give_way=lambda: mix(g_('hardware-wood-cracking-02', 0, 0, -6, .6), g_('break-wood-breaking-03', .03, -1, -6, .8), k('plank-medium', 4, semi=-8, at=.02), low(80, 36, .4, g=-3), *planks(.22, -6, -5), verb=.12, fo=.25),
-  Burst_open_and_rains_down=lambda: mix(T(M + 'FGHTImpt_PunchHardest_OS_01', .05, .35, semi=-7), g_('break-wood-breaking-04', 0, 0, -3, .9), g_('hardware-wood-breaking-01', .02, -3, -6, .7), low(110, 40, .35, g=-3), *planks(.12, -4, -1), H(M + 'WOODImpt_LargeWoodDrop_OS_01', long=.5, at=.32, g=-7, semi=-2), verb=.1, fo=.25))
+# Only hit, and still standing: a knock. What breaks has its own, `break-wood` in crew.py.
+again('on-wood',
+  Solid_knock_on_a_crate=lambda: mix(knock(1, 0, 0, -2), k('wood-heavy', 2, semi=0, g=-3, hp=120), low(170, 100, .07, g=-12), verb=.05),
+  Board_jumps_in_its_nails=lambda: mix(k('plank-medium', 1, semi=-1, hp=130), knock(2, .005, -3, 1), g_('hardware-wood-hit-04', .02, -7, 0, .2), verb=.05),
+  Hollow_box=lambda: mix(T('v:Cajon_hit1_f_rr1.wav', 0, .25, semi=0, lp=2600, hp=110), knock(3, 0, -3, -3), g_('equipment-wood-twigs-break-01', .02, -15, -3, .12), verb=.05))
 W3, V3 = (0, .27, .42, .51), (0, -6, -12, -17)
 hop = lambda fn, ts=W3, vs=V3: [l for i, (t, v) in enumerate(zip(ts, vs)) for l in fn(i, t, v)]
 again('frag-bounce-wood',

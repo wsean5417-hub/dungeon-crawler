@@ -17,7 +17,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `f:birds-clean-389742` Birds clean | BoredtoInsanity | CC0 | https://freesound.org/s/389742/ | run-won |
 | `f:birds-swarm-in-bush-427369` Birds swarm in bush | Douglas711 | CC0 | https://freesound.org/s/427369/ | root-entrance |
 | `f:breaking-a-glass-bottle-212698` Breaking a glass bottle | dasebr | CC0 | https://freesound.org/s/212698/ | thug-bottle |
-| `f:bubbles-317654` Bubbles | bernalchaves | CC0 | https://freesound.org/s/317654/ | captain-anchor, captain-axe, captain-death, captain-entrance, captain-half, captain-hurt, captain-ready, captain-round, captain-theme, spitter-death, volcano-air |
+| `f:bubbles-317654` Bubbles | bernalchaves | CC0 | https://freesound.org/s/317654/ | captain-anchor, captain-axe, captain-death, captain-entrance, captain-half, captain-hurt, captain-ready, captain-round, captain-theme, captain-yank, spitter-death, volcano-air |
 | `f:bubbles-fast-217206` Bubbles fast | 13henand | CC0 | https://freesound.org/s/217206/ | captain-entrance |
 | `f:bubbling-mud-with-steam-352904` Bubbling mud with steam | ProductionNow | CC0 | https://freesound.org/s/352904/ | volcano-air |
 | `f:burning-fire-steam-213802` Burning fire steam | laribum | CC0 | https://freesound.org/s/213802/ | cinder-death, fire-out |
@@ -85,7 +85,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `f:indoor-handgun-blank-344142` Indoor handgun blank | Brokenphono | CC0 | https://freesound.org/s/344142/ | gun-shot |
 | `f:kettle-boiling-171248` Kettle Boiling | Oddworld | CC0 | https://freesound.org/s/171248/ | foreman-half |
 | `f:knife-stab-411743` Knife Stab | neilsher | CC0 | https://freesound.org/s/411743/ | axe-finish, axe-hit, bite, dagger-finish, dagger-hit, down, heal, queen-sting, sword-hit, warden-thrust, wasp-attack |
-| `f:knock-on-door-wood-395095` Knock on door wood | Kaito123 | CC0 | https://freesound.org/s/395095/ | frag-bounce-wood, gun-cover |
+| `f:knock-on-door-wood-395095` Knock on door wood | Kaito123 | CC0 | https://freesound.org/s/395095/ | frag-bounce-wood, gun-cover, on-wood |
 | `f:light-boil-and-steam-180935` Light Boil and Steam | jc144940 | CC0 | https://freesound.org/s/180935/ | acid, foreman-half |
 | `f:male-gasp-2-344417` Male Gasp 2 | jawbutch | CC0 | https://freesound.org/s/344417/ | trooper-death |
 | `f:male-gasp-3-344416` Male Gasp 3 | jawbutch | CC0 | https://freesound.org/s/344416/ | block, defend, heal |
@@ -101,7 +101,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `f:pebbles-on-the-beach-02-245681` Pebbles On The Beach 02 | TicAshfield | CC0 | https://freesound.org/s/245681/ | mummy-death, mummy-rise, scarabs-step, statue-death, statue-doze, tomb-air, tomb-door |
 | `f:quick-giggle-351170` Quick giggle | Reitanna | CC0 | https://freesound.org/s/351170/ | twins-attack |
 | `f:rifle-fired-at-an-indoor-range-231245` Rifle fired at an indoor range | AugustSandberg | CC0 | https://freesound.org/s/231245/ | gun-shot |
-| `f:rock-drop-381155` Rock drop | 16coreyn | CC0 | https://freesound.org/s/381155/ | brute-death, brute-smash, burrower-attack, burrower-death, burrower-ready, captain-guns, commander-barrage, foreman-hammer, frag-blast, hammerer-attack, miner-blast, queen-dive, root-death, root-entrance, root-half, root-sprout, statue-attack, statue-death, statue-smash, warden-death, warden-quake |
+| `f:rock-drop-381155` Rock drop | 16coreyn | CC0 | https://freesound.org/s/381155/ | break-stone, brute-death, brute-smash, burrower-attack, burrower-death, burrower-ready, captain-guns, commander-barrage, foreman-hammer, frag-blast, hammerer-attack, miner-blast, queen-dive, root-death, root-entrance, root-half, root-sprout, statue-attack, statue-death, statue-smash, warden-death, warden-quake |
 | `f:rocket-whistle-186933` Rocket whistle | ReadeOnly | CC0 | https://freesound.org/s/186933/ | commander-whistle |
 | `f:running-through-a-puddle-249930` Running through a puddle | hintringer | CC0 | https://freesound.org/s/249930/ | fire-out, neon-floor, pirate-floor, step-water |
 | `f:sharp-explosion-weird-natural-reverb-336009` Sharp Explosion Weird Natural reverb | Rudmer_Rotteveel | CC0 | https://freesound.org/s/336009/ | blast-fire, blast-ice, blast-water, commander-barrage, frag-blast, miner-blast |
@@ -114,7 +114,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `f:splashing-bath-256316` Splashing bath | lostphosphene | CC0 | https://freesound.org/s/256316/ | blast-water |
 | `f:steam-whistle-407394` Steam Whistle | mike_stranks | CC0 | https://freesound.org/s/407394/ | foreman-death, foreman-entrance, foreman-half |
 | `f:steps-sand-beach-74924` Steps sand beach | epsilon24 | CC0 | https://freesound.org/s/74924/ | tomb-door |
-| `f:stone-dropping-onto-ground-369981` Stone dropping onto ground | northern87 | CC0 | https://freesound.org/s/369981/ | armour-attack, armour-step, brute-step, burrower-hurt, burrower-step, castle-door, cinder-death, cinder-hurt, commander-barrage, door, foreman-hammer, frag-bounce, frag-bounce-stone, hammerer-attack, jungle-door, knight-death, miner-attack, on-finish, on-stone, queen-dive, statue-attack, statue-death, statue-doze, statue-hurt, statue-smash, statue-step, statue-wake, tomb-door, warden-bounce, warden-death, warden-flat, warden-half, warden-quake, warden-thrust |
+| `f:stone-dropping-onto-ground-369981` Stone dropping onto ground | northern87 | CC0 | https://freesound.org/s/369981/ | armour-attack, armour-step, break-stone, brute-step, burrower-hurt, burrower-step, castle-door, cinder-death, cinder-hurt, commander-barrage, door, foreman-hammer, frag-bounce, frag-bounce-stone, hammerer-attack, jungle-door, knight-death, miner-attack, on-finish, on-stone, queen-dive, statue-attack, statue-death, statue-doze, statue-hurt, statue-smash, statue-step, statue-wake, tomb-door, warden-bounce, warden-death, warden-flat, warden-half, warden-quake, warden-thrust |
 | `f:swish-bamboo-pole-w-insect-net-11-75543` Swish Bamboo pole w insect net 11 | ra_gun | CC0 | https://freesound.org/s/75543/ | root-lash, snapper-attack, vine-lash |
 | `f:sword-swing-390775` Sword swing | d00121058 | CC0 | https://freesound.org/s/390775/ | commander-sabre, sword-swing |
 | `f:swosh-windy-36-60023` Swosh windy 36 | qubodup | CC0 | https://freesound.org/s/60023/ | drone-step |
@@ -134,7 +134,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `f:wind-low-short-104078` Wind Low Short | RutgerMuller | CC0 | https://freesound.org/s/104078/ | on-ghost |
 | `f:wind-whistle1-422866` Wind Whistle1 | ciaranm758 | CC0 | https://freesound.org/s/422866/ | on-ghost |
 | `f:witch-s-laugh-348142` Witch s Laugh | NikoMyth | CC0 | https://freesound.org/s/348142/ | twins-entrance |
-| `f:wood-breaking-109359` Wood breaking | SoundCollectah | CC0 | https://freesound.org/s/109359/ | cannoneer-land, gun-cover, on-wood, shotgun-impact |
+| `f:wood-breaking-109359` Wood breaking | SoundCollectah | CC0 | https://freesound.org/s/109359/ | break-wood, cannoneer-land, gun-cover, on-wood, shotgun-impact |
 | `f:woodland-bonfire-with-hissing-embers-86342` Woodland bonfire with hissing embers | surrey_film | CC0 | https://freesound.org/s/86342/ | acid, cannoneer-fuse, captain-ready, cinder-ready, miner-fuse, on-ember |
 | `g:arcade-damage-hit-1` Damage Hit 1 | Juhani Junkala (SubspaceAudio) | CC0 | https://opengameart.org/content/512-sound-effects-8-bit-style | bullet-hit |
 | `g:arcade-damage-hit-3` Damage Hit 3 | Juhani Junkala (SubspaceAudio) | CC0 | https://opengameart.org/content/512-sound-effects-8-bit-style | on-flesh |
@@ -159,25 +159,25 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `g:break-metal-falling-01` Metal Falling 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | warden-death |
 | `g:break-metal-falling-02` Metal Falling 02 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | warden-half |
 | `g:break-metal-hit-01` Metal Hit 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | sword-hit-trooper, warden-half |
-| `g:break-rock-breaking-01` Rock Breaking 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | burrower-attack, foreman-hammer, statue-death, statue-wake, warden-death, warden-half, warden-quake |
-| `g:break-rock-breaking-02` Rock Breaking 02 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | burrower-attack, on-ember, root-sprout, statue-wake, tomb-door |
-| `g:break-rock-breaking-03` Rock Breaking 03 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | miner-blast, statue-death, statue-smash |
+| `g:break-rock-breaking-01` Rock Breaking 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-stone, burrower-attack, foreman-hammer, statue-death, statue-wake, warden-death, warden-half, warden-quake |
+| `g:break-rock-breaking-02` Rock Breaking 02 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-stone, burrower-attack, on-ember, root-sprout, statue-wake, tomb-door |
+| `g:break-rock-breaking-03` Rock Breaking 03 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-stone, miner-blast, statue-death, statue-smash |
 | `g:break-rock-falling-01` Rock Falling 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | burrower-death, mine-door, statue-death, statue-step |
-| `g:break-rock-falling-02` Rock Falling 02 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | burrower-attack, burrower-step, castle-door, on-stone, statue-death, statue-smash, statue-step |
+| `g:break-rock-falling-02` Rock Falling 02 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-stone, burrower-attack, burrower-step, castle-door, on-stone, statue-death, statue-smash, statue-step |
 | `g:break-rock-falling-03` Rock Falling 03 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | burrower-step, statue-attack, statue-death, warden-half, warden-quake |
-| `g:break-rock-falling-04` Rock Falling 04 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | beetle-roll, burrower-step, statue-death, statue-wake |
+| `g:break-rock-falling-04` Rock Falling 04 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | beetle-roll, break-stone, burrower-step, statue-death, statue-wake |
 | `g:break-rock-falling-05` Rock Falling 05 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | burrower-ready, burrower-step, foreman-hammer, frag-bounce-stone, root-ready, root-sprout, statue-hurt, statue-wake, tomb-door, warden-death, warden-quake |
-| `g:break-rock-falling-06` Rock Falling 06 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | burrower-death, statue-death, statue-smash |
-| `g:break-rock-falling-07` Rock Falling 07 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | miner-death, statue-smash |
+| `g:break-rock-falling-06` Rock Falling 06 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-stone, burrower-death, statue-death, statue-smash |
+| `g:break-rock-falling-07` Rock Falling 07 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-stone, miner-death, statue-smash |
 | `g:break-rock-falling-08` Rock Falling 08 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | miner-blast, statue-hurt |
-| `g:break-rock-falling-09` Rock Falling 09 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | cinder-death, statue-death |
-| `g:break-rock-hit-01` Rock Hit 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | burrower-attack, commander-barrage, foreman-hammer, frag-bounce-stone, hammerer-attack, on-stone, statue-attack, statue-death, statue-doze, statue-hurt, statue-smash, statue-step, statue-wake, tomb-door, warden-thrust |
+| `g:break-rock-falling-09` Rock Falling 09 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-stone, cinder-death, statue-death |
+| `g:break-rock-hit-01` Rock Hit 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-stone, burrower-attack, commander-barrage, foreman-hammer, frag-bounce-stone, hammerer-attack, on-stone, statue-attack, statue-death, statue-doze, statue-hurt, statue-smash, statue-step, statue-wake, tomb-door, warden-thrust |
 | `g:break-wood-breaking-01` Wood Breaking 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | captain-guns, gun-cover, root-sprout |
-| `g:break-wood-breaking-02` Wood Breaking 02 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | cannoneer-land, captain-guns, captain-yank, on-wood, root-death, speaker-death |
-| `g:break-wood-breaking-03` Wood Breaking 03 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | captain-death, on-wood, root-half |
-| `g:break-wood-breaking-04` Wood Breaking 04 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | captain-guns, captain-yank, on-wood, speaker-death |
-| `g:break-wood-falling-01` Wood Falling 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | captain-yank, gun-cover, on-wood |
-| `g:break-wood-falling-02` Wood Falling 02 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | on-wood |
+| `g:break-wood-breaking-02` Wood Breaking 02 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-wood, cannoneer-land, captain-guns, captain-yank, on-wood, root-death, speaker-death |
+| `g:break-wood-breaking-03` Wood Breaking 03 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-wood, captain-death, on-wood, root-half |
+| `g:break-wood-breaking-04` Wood Breaking 04 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-wood, captain-guns, captain-yank, on-wood, speaker-death |
+| `g:break-wood-falling-01` Wood Falling 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-wood, captain-yank, gun-cover, on-wood |
+| `g:break-wood-falling-02` Wood Falling 02 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | break-wood, on-wood |
 | `g:break-wood-hit-01` Wood Hit 01 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | axe-hit, beetle-attack, captain-hurt, on-wood, thug-attack |
 | `g:break-wood-hit-03` Wood Hit 03 | rubberduck | CC0 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | captain-axe |
 | `g:creature-breath` Breath | rubberduck | CC0 | https://opengameart.org/content/80-cc0-creature-sfx | stoker-ready, yeti-ready |
@@ -185,7 +185,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `g:creature-bug-02` Bug 02 | rubberduck | CC0 | https://opengameart.org/content/80-cc0-creature-sfx | beetle-attack, beetle-ready, bite, crab-death, queen-attack, queen-call, queen-ready, queen-roar, queen-theme, scarabs-attack, scarabs-death, scarabs-hurt, scarabs-step, spitter-death, spitter-hurt, wasp-death |
 | `g:creature-bug-03` Bug 03 | rubberduck | CC0 | https://opengameart.org/content/80-cc0-creature-sfx | beetle-hurt, queen-call, queen-death, queen-theme, scarabs-attack, scarabs-death, scarabs-hurt, scarabs-step, spitter-death, spitter-hurt, wasp-hurt |
 | `g:creature-bug-04` Bug 04 | rubberduck | CC0 | https://opengameart.org/content/80-cc0-creature-sfx | beetle-hurt, bite, crawler-hurt, queen-call, queen-hurt, queen-roar, queen-sting |
-| `g:creature-burble-01` Burble 01 | rubberduck | CC0 | https://opengameart.org/content/80-cc0-creature-sfx | burrower-death, captain-anchor, captain-axe, captain-death, captain-entrance, captain-half, captain-hurt, captain-ready, captain-round |
+| `g:creature-burble-01` Burble 01 | rubberduck | CC0 | https://opengameart.org/content/80-cc0-creature-sfx | burrower-death, captain-anchor, captain-axe, captain-death, captain-entrance, captain-half, captain-hurt, captain-ready, captain-round, captain-yank |
 | `g:creature-burble-02` Burble 02 | rubberduck | CC0 | https://opengameart.org/content/80-cc0-creature-sfx | spitter-hurt |
 | `g:creature-cough-02` Cough 02 | rubberduck | CC0 | https://opengameart.org/content/80-cc0-creature-sfx | commander-half, mummy-hurt, trooper-death |
 | `g:creature-cute-03` Cute 03 | rubberduck | CC0 | https://opengameart.org/content/80-cc0-creature-sfx | crab-hurt |
@@ -241,7 +241,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `g:equipment-sword-clash-05` Sword Clash 05 | Vehicle | CC0 | https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx | on-parry |
 | `g:equipment-tube-plastic-whoosh-01` Tube Plastic Whoosh 01 | Vehicle | CC0 | https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx | headliner-record, on-ghost |
 | `g:equipment-tube-plastic-whoosh-02` Tube Plastic Whoosh 02 | Vehicle | CC0 | https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx | on-ghost |
-| `g:equipment-wood-twigs-break-01` Wood Twigs Break 01 | Vehicle | CC0 | https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx | gun-cover, jungle-door, jungle-floor, on-leaf, snapper-hurt, snapper-step, vine-death |
+| `g:equipment-wood-twigs-break-01` Wood Twigs Break 01 | Vehicle | CC0 | https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx | gun-cover, jungle-door, jungle-floor, on-leaf, on-wood, snapper-hurt, snapper-step, vine-death |
 | `g:equipment-wood-twigs-break-02` Wood Twigs Break 02 | Vehicle | CC0 | https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx | jungle-door, on-leaf, snapper-attack, vine-hurt |
 | `g:exertion-slight-scream-01` Slight Scream 01 | qubodup | CC0 | https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds | block, commander-hurt, dagger-finish, hurt |
 | `g:fantasy-chain-02` Chain 02 | rubberduck | CC0 | https://opengameart.org/content/80-cc0-rpg-sfx | trooper-step |
@@ -264,11 +264,11 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `g:hardware-metal-hit-03` Metal Hit 03 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | on-hollow |
 | `g:hardware-metal-hit-05` Metal Hit 05 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | on-steel |
 | `g:hardware-metal-sheet-02` Metal Sheet 02 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | neon-door, on-machine |
-| `g:hardware-metal-slam-01` Metal Slam 01 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | commander-lunge, door, headliner-death, neon-door, sword-hit-trooper, volcano-door, warden-attack, warden-bounce, warden-flat |
-| `g:hardware-wood-breaking-01` Wood Breaking 01 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | cannoneer-death, on-wood, snapper-death |
+| `g:hardware-metal-slam-01` Metal Slam 01 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | break-steel, commander-lunge, door, headliner-death, neon-door, sword-hit-trooper, volcano-door, warden-attack, warden-bounce, warden-flat |
+| `g:hardware-wood-breaking-01` Wood Breaking 01 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | break-wood, cannoneer-death, on-wood, snapper-death |
 | `g:hardware-wood-breaking-02` Wood Breaking 02 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | cannoneer-land |
 | `g:hardware-wood-cracking-01` Wood Cracking 01 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | captain-half, root-death, root-entrance, root-half, root-hurt, root-sprout |
-| `g:hardware-wood-cracking-02` Wood Cracking 02 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | captain-death, captain-yank, on-wood, root-death, root-half, root-sprout, snapper-death |
+| `g:hardware-wood-cracking-02` Wood Cracking 02 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | break-wood, captain-death, captain-yank, on-wood, root-death, root-half, root-sprout, snapper-death |
 | `g:hardware-wood-hit-01` Wood Hit 01 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | foreman-attack, frag-bounce-wood |
 | `g:hardware-wood-hit-04` Wood Hit 04 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | beetle-roll, gun-cover, on-wood |
 | `g:hardware-wood-slam-01` Wood Slam 01 | rubberduck | CC0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | gun-cover, snapper-attack |
@@ -284,39 +284,39 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `g:kenney-impact-impact-bell-heavy-003` Impact Bell Heavy 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-parry |
 | `g:kenney-impact-impact-generic-light-002` Impact Generic Light 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | bullet-hit |
 | `g:kenney-impact-impact-glass-light-001` Impact Glass Light 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | headliner-beat, headliner-record |
-| `g:kenney-impact-impact-metal-heavy-000` Impact Metal Heavy 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-steel, warden-attack, warden-shield |
-| `g:kenney-impact-impact-metal-heavy-001` Impact Metal Heavy 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | knight-hurt, warden-bounce |
+| `g:kenney-impact-impact-metal-heavy-000` Impact Metal Heavy 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-steel, on-steel, warden-attack, warden-shield |
+| `g:kenney-impact-impact-metal-heavy-001` Impact Metal Heavy 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-steel, knight-hurt, warden-bounce |
 | `g:kenney-impact-impact-metal-heavy-002` Impact Metal Heavy 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | barrel-hit, knight-death, on-armour |
-| `g:kenney-impact-impact-metal-heavy-003` Impact Metal Heavy 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | armour-hurt, warden-edge |
+| `g:kenney-impact-impact-metal-heavy-003` Impact Metal Heavy 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | armour-hurt, break-steel, warden-edge |
 | `g:kenney-impact-impact-metal-heavy-004` Impact Metal Heavy 004 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-steel |
-| `g:kenney-impact-impact-metal-light-000` Impact Metal Light 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | blade-dry, foreman-death, foreman-entrance, foreman-half, knight-step, mine-floor |
-| `g:kenney-impact-impact-metal-light-001` Impact Metal Light 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | frag-bounce, knight-step, miner-step, on-steel, volcano-floor |
-| `g:kenney-impact-impact-metal-light-002` Impact Metal Light 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | knight-step, thug-attack |
-| `g:kenney-impact-impact-metal-light-003` Impact Metal Light 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | drone-hurt, knight-step, on-parry |
+| `g:kenney-impact-impact-metal-light-000` Impact Metal Light 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | blade-dry, break-steel, foreman-death, foreman-entrance, foreman-half, knight-step, mine-floor |
+| `g:kenney-impact-impact-metal-light-001` Impact Metal Light 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-steel, frag-bounce, knight-step, miner-step, on-steel, volcano-floor |
+| `g:kenney-impact-impact-metal-light-002` Impact Metal Light 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-steel, knight-step, thug-attack |
+| `g:kenney-impact-impact-metal-light-003` Impact Metal Light 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-steel, drone-hurt, knight-step, on-parry |
 | `g:kenney-impact-impact-metal-medium-000` Impact Metal Medium 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | frag-bounce, neon-floor, on-steel, stoker-step |
 | `g:kenney-impact-impact-metal-medium-001` Impact Metal Medium 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | barrel-hit, headliner-hurt, on-machine, stoker-step |
-| `g:kenney-impact-impact-metal-medium-002` Impact Metal Medium 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | blade-dry, foreman-ready, stoker-step |
+| `g:kenney-impact-impact-metal-medium-002` Impact Metal Medium 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | blade-dry, break-steel, foreman-ready, stoker-step |
 | `g:kenney-impact-impact-metal-medium-003` Impact Metal Medium 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-plates, stoker-step |
-| `g:kenney-impact-impact-mining-000` Impact Mining 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | frag-bounce-stone, on-stone, statue-attack, statue-death, statue-doze, statue-smash, statue-step, statue-wake, tomb-door |
+| `g:kenney-impact-impact-mining-000` Impact Mining 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-stone, frag-bounce-stone, on-stone, statue-attack, statue-death, statue-doze, statue-smash, statue-step, statue-wake, tomb-door |
 | `g:kenney-impact-impact-mining-001` Impact Mining 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | frag-bounce-stone, on-ember, statue-attack, statue-hurt, statue-step |
-| `g:kenney-impact-impact-mining-002` Impact Mining 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | frag-bounce-stone, on-stone, statue-attack, statue-hurt, statue-step |
+| `g:kenney-impact-impact-mining-002` Impact Mining 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-stone, frag-bounce-stone, on-stone, statue-attack, statue-hurt, statue-step |
 | `g:kenney-impact-impact-mining-003` Impact Mining 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | frag-bounce-stone, on-stone, statue-smash |
 | `g:kenney-impact-impact-plank-medium-000` Impact Plank Medium 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-wood, vine-slam |
-| `g:kenney-impact-impact-plank-medium-001` Impact Plank Medium 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | root-seed |
+| `g:kenney-impact-impact-plank-medium-001` Impact Plank Medium 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-wood, root-seed |
 | `g:kenney-impact-impact-plank-medium-002` Impact Plank Medium 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | gun-cover, on-shell |
 | `g:kenney-impact-impact-plank-medium-003` Impact Plank Medium 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | root-shut |
-| `g:kenney-impact-impact-plank-medium-004` Impact Plank Medium 004 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-wood |
+| `g:kenney-impact-impact-plank-medium-004` Impact Plank Medium 004 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-wood, on-wood |
 | `g:kenney-impact-impact-plate-heavy-000` Impact Plate Heavy 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | door, run-over, sword-hit-trooper |
-| `g:kenney-impact-impact-plate-heavy-001` Impact Plate Heavy 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-hollow, warden-edge |
-| `g:kenney-impact-impact-plate-heavy-002` Impact Plate Heavy 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-steel, sword-hit-trooper |
-| `g:kenney-impact-impact-plate-heavy-003` Impact Plate Heavy 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-plates |
+| `g:kenney-impact-impact-plate-heavy-001` Impact Plate Heavy 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-steel, on-hollow, warden-edge |
+| `g:kenney-impact-impact-plate-heavy-002` Impact Plate Heavy 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-steel, on-steel, sword-hit-trooper |
+| `g:kenney-impact-impact-plate-heavy-003` Impact Plate Heavy 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-steel, on-plates |
 | `g:kenney-impact-impact-plate-light-001` Impact Plate Light 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | blade-dry |
 | `g:kenney-impact-impact-plate-light-002` Impact Plate Light 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | headliner-record |
 | `g:kenney-impact-impact-plate-light-003` Impact Plate Light 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-armour |
 | `g:kenney-impact-impact-plate-medium-000` Impact Plate Medium 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | frag-bounce, on-armour |
 | `g:kenney-impact-impact-plate-medium-004` Impact Plate Medium 004 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-plates |
 | `g:kenney-impact-impact-punch-heavy-000` Impact Punch Heavy 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | mummy-attack, on-finish, on-flesh, root-lash |
-| `g:kenney-impact-impact-punch-heavy-001` Impact Punch Heavy 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | bullet-hit, burrower-attack, burrower-death, captain-round, foreman-death, foreman-shoulder, headliner-slap, on-flesh, on-hide, statue-attack |
+| `g:kenney-impact-impact-punch-heavy-001` Impact Punch Heavy 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | bullet-hit, burrower-attack, burrower-death, captain-round, foreman-death, foreman-shoulder, headliner-slap, on-flesh, on-hide, statue-attack, statue-smash |
 | `g:kenney-impact-impact-punch-heavy-002` Impact Punch Heavy 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | headliner-slap, mummy-attack, on-finish, vine-slam |
 | `g:kenney-impact-impact-punch-heavy-003` Impact Punch Heavy 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | headliner-slap, on-flesh, root-lash |
 | `g:kenney-impact-impact-punch-medium-000` Impact Punch Medium 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | headliner-entrance, on-hide, on-suit, spitter-bite |
@@ -337,9 +337,9 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `g:kenney-impact-impact-tin-medium-003` Impact Tin Medium 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-hollow |
 | `g:kenney-impact-impact-wood-heavy-000` Impact Wood Heavy 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | beetle-attack, beetle-death, beetle-hurt, beetle-roll, beetle-step, crab-attack, foreman-attack, foreman-death, frag-bounce, frag-bounce-wood, gun-cover, headliner-death, on-finish, root-shut |
 | `g:kenney-impact-impact-wood-heavy-001` Impact Wood Heavy 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | crab-attack, frag-bounce-wood, headliner-death, on-wood, speaker-death |
-| `g:kenney-impact-impact-wood-heavy-002` Impact Wood Heavy 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | beetle-ready, burrower-attack, crab-death, frag-bounce-wood, gun-cover, headliner-death, on-hide, root-seed |
+| `g:kenney-impact-impact-wood-heavy-002` Impact Wood Heavy 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | beetle-ready, burrower-attack, crab-death, frag-bounce-wood, gun-cover, headliner-death, on-hide, on-wood, root-seed |
 | `g:kenney-impact-impact-wood-heavy-003` Impact Wood Heavy 003 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | crab-attack, frag-bounce-wood, on-wood, speaker-hurt |
-| `g:kenney-impact-impact-wood-heavy-004` Impact Wood Heavy 004 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | on-wood, root-shut, thug-attack |
+| `g:kenney-impact-impact-wood-heavy-004` Impact Wood Heavy 004 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | break-wood, on-wood, root-shut, thug-attack |
 | `g:kenney-impact-impact-wood-light-000` Impact Wood Light 000 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | beetle-ready, crab-hurt, shotgun-empty, shotgun-impact, shotgun-reload |
 | `g:kenney-impact-impact-wood-light-001` Impact Wood Light 001 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | beetle-ready, crab-step, scarabs-death, shotgun-empty, shotgun-reload, thug-death |
 | `g:kenney-impact-impact-wood-light-002` Impact Wood Light 002 | Kenney | CC0 | https://kenney.nl/assets/impact-sounds | beetle-ready, shotgun-empty, shotgun-impact, shotgun-reload |
@@ -359,7 +359,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `g:kenney-rpg-metal-pot-2` Metal Pot 2 | Kenney | CC0 | https://opengameart.org/content/50-rpg-sound-effects | armour-death, foreman-half |
 | `g:kenney-rpg-metal-pot-3` Metal Pot 3 | Kenney | CC0 | https://opengameart.org/content/50-rpg-sound-effects | armour-death |
 | `g:kenney-scifi-computer-noise-000` Computer Noise 000 | Kenney | CC0 | https://opengameart.org/content/sci-fi-sounds | trooper-hurt |
-| `g:kenney-scifi-explosion-crunch-000` Explosion Crunch 000 | Kenney | CC0 | https://opengameart.org/content/sci-fi-sounds | brute-smash, headliner-hurt, warden-thrust |
+| `g:kenney-scifi-explosion-crunch-000` Explosion Crunch 000 | Kenney | CC0 | https://opengameart.org/content/sci-fi-sounds | break-steel, brute-smash, headliner-hurt, warden-thrust |
 | `g:kenney-scifi-explosion-crunch-002` Explosion Crunch 002 | Kenney | CC0 | https://opengameart.org/content/sci-fi-sounds | headliner-slap |
 | `g:mud-mud-02` Mud 02 | rubberduck | CC0 | https://opengameart.org/content/25-cc0-mud-sfx | volcano-air |
 | `g:mud-mud-12` Mud 12 | rubberduck | CC0 | https://opengameart.org/content/25-cc0-mud-sfx | wasp-death |
@@ -393,7 +393,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `g:steps-footstep-wood-01` Footstep Wood 01 | TinyWorlds | CC0 | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | crab-step |
 | `g:terrain-sand-left-1` Sand Left 1 | Fantozzi and qubodup | CC0 | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | on-bandage, tomb-floor |
 | `g:terrain-sand-left-2` Sand Left 2 | Fantozzi and qubodup | CC0 | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | mummy-hurt, mummy-pull, mummy-step, scarabs-step, statue-step, statue-wake, tomb-air, tomb-floor |
-| `g:terrain-sand-right-1` Sand Right 1 | Fantozzi and qubodup | CC0 | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | mummy-hurt, mummy-pull, mummy-step, scarabs-step, statue-doze, statue-step, tomb-door, tomb-floor |
+| `g:terrain-sand-right-1` Sand Right 1 | Fantozzi and qubodup | CC0 | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | mummy-hurt, mummy-pull, mummy-step, scarabs-step, statue-doze, statue-smash, statue-step, tomb-door, tomb-floor |
 | `g:terrain-sand-right-2` Sand Right 2 | Fantozzi and qubodup | CC0 | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | tomb-floor |
 | `g:terrain-sand-right-3` Sand Right 3 | Fantozzi and qubodup | CC0 | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | mummy-attack, mummy-death, mummy-step, statue-step, tomb-floor |
 | `g:terrain-stone-left-1` Stone Left 1 | Fantozzi and qubodup | CC0 | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | castle-floor, frag-bounce-stone, tomb-floor |
@@ -458,7 +458,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `m:BLLTShel_ShellCasingConcrete_OS_02` BLLTShel_ShellCasingConcrete_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | frag-throw |
 | `m:BLLTShel_ShellCasingMetal_OS_01` BLLTShel_ShellCasingMetal_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | drone-attack, frag-throw |
 | `m:CHAINMvmt_ChainsCreepy_OS_01` CHAINMvmt_ChainsCreepy_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | brute-step, cannoneer-step, captain-anchor, captain-death, captain-entrance, captain-hurt, captain-ready, captain-round, captain-yank, castle-door, foreman-death, foreman-entrance, foreman-hurt, foreman-ready, foreman-shoulder, hammerer-step, headliner-death, miner-step, pirate-air, root-death, thug-death, thug-step, warden-half, warden-theme |
-| `m:CHAINMvmt_ChainsCreepy_OS_02` CHAINMvmt_ChainsCreepy_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | captain-anchor, captain-ready, castle-air, pirate-door, tomb-door, volcano-door |
+| `m:CHAINMvmt_ChainsCreepy_OS_02` CHAINMvmt_ChainsCreepy_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | captain-anchor, captain-ready, captain-yank, castle-air, pirate-door, tomb-door, volcano-door |
 | `m:CLOCKTick_ClockCreepyReverb_OS_01` CLOCKTick_ClockCreepyReverb_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | castle-air |
 | `m:CLOTHFlp_FlagFlapping_LOOP_01` CLOTHFlp_FlagFlapping_LOOP_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | mummy-pull |
 | `m:CLOTHMvmt_ClothingMovement_OS_01` CLOTHMvmt_ClothingMovement_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | bouncer-step, mummy-attack, mummy-rise, mummy-step |
@@ -473,7 +473,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `m:CREAHmn_GiantDeath_OS_01` CREAHmn_GiantDeath_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | brute-death, captain-death, foreman-death, warden-death |
 | `m:CREAHmn_GiantDeath_OS_02` CREAHmn_GiantDeath_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | captain-death, yeti-death |
 | `m:CREAHmn_GiantDeath_OS_03` CREAHmn_GiantDeath_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | hammerer-death |
-| `m:CREAHmn_GiantEffort_OS_01` CREAHmn_GiantEffort_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | brute-windup, captain-anchor, captain-axe, captain-entrance, captain-half, captain-ready, captain-round, yeti-attack |
+| `m:CREAHmn_GiantEffort_OS_01` CREAHmn_GiantEffort_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | brute-windup, captain-anchor, captain-axe, captain-entrance, captain-half, captain-ready, captain-round, captain-yank, yeti-attack |
 | `m:CREAHmn_GiantHurt_OS_01` CREAHmn_GiantHurt_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | brute-hurt, captain-hurt |
 | `m:CREAHmn_GiantHurt_OS_02` CREAHmn_GiantHurt_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | captain-hurt, captain-round, yeti-hurt |
 | `m:CREAHmn_GiantHurt_OS_03` CREAHmn_GiantHurt_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | captain-hurt |
@@ -559,7 +559,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `m:FGHTImpt_PunchHarder_OS_02` FGHTImpt_PunchHarder_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-hurt, bite, block, brute-hurt, commander-hurt, crawler-hurt, gun-cover, hurt, pirate-hurt, sword-hit-trooper, thug-attack, twins-hurt, warden-shield, wasp-hurt, yeti-attack |
 | `m:FGHTImpt_PunchHarder_OS_03` FGHTImpt_PunchHarder_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | bouncer-hurt, cannoneer-hurt, thug-attack, thug-bottle, wasp-attack, yeti-land |
 | `m:FGHTImpt_PunchHarder_OS_04` FGHTImpt_PunchHarder_OS_04 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | hammerer-hurt, miner-hurt, snapper-attack |
-| `m:FGHTImpt_PunchHardest_OS_01` FGHTImpt_PunchHardest_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | axe-hit, bouncer-attack, brute-smash, foreman-hammer, foreman-shoulder, life-lost, on-wood, shove-wall, twins-attack, twins-land, warden-attack, warden-death, warden-quake, warden-thrust |
+| `m:FGHTImpt_PunchHardest_OS_01` FGHTImpt_PunchHardest_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | axe-hit, bouncer-attack, break-steel, break-wood, brute-smash, foreman-hammer, foreman-shoulder, life-lost, on-wood, shove-wall, twins-attack, twins-land, warden-attack, warden-death, warden-quake, warden-thrust |
 | `m:FGHTImpt_PunchRegular_OS_01` FGHTImpt_PunchRegular_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | block, shotgun-impact, twins-hurt, warden-shield |
 | `m:FGHTImpt_PunchRegular_OS_02` FGHTImpt_PunchRegular_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | dagger-hit, hurt, shotgun-impact, twins-hurt |
 | `m:FGHTImpt_PunchRegular_OS_03` FGHTImpt_PunchRegular_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | block, shotgun-impact |
@@ -668,8 +668,8 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `m:METLHndl_ElectricBoxOpen_OS_01` METLHndl_ElectricBoxOpen_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | run-over |
 | `m:METLImpt_HammerAnvil_OS_01` METLImpt_HammerAnvil_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | miner-attack, miner-death |
 | `m:METLImpt_MetalHitSurface_OS_01` METLImpt_MetalHitSurface_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-attack, brute-smash, brute-step, captain-anchor, door, foreman-death, foreman-entrance, foreman-hammer, frag-blast, hammerer-attack, headliner-death, knight-hurt, knight-step, miner-step, run-won, shotgun-impact, shove-wall, step, trooper-step, twins-death, warden-attack, warden-bounce, warden-death, warden-entrance, warden-flat, warden-half, warden-quake, warden-throw, warden-thrust |
-| `m:METLImpt_MetalHitSurface_OS_02` METLImpt_MetalHitSurface_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-hurt, barrel-hit, brute-death, castle-door, crawler-step, foreman-entrance, frag-blast, frag-bounce, knight-death, knight-step, miner-step, on-armour, shotgun-impact, twins-attack, warden-shield |
-| `m:METLImpt_MetalHitSurface_OS_03` METLImpt_MetalHitSurface_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | drone-hurt, frag-blast, headliner-hurt, knight-hurt, knight-step, miner-step, shotgun-impact, sword-hit-trooper, warden-flat, warden-throw, warden-thrust |
+| `m:METLImpt_MetalHitSurface_OS_02` METLImpt_MetalHitSurface_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-hurt, barrel-hit, break-steel, brute-death, castle-door, crawler-step, foreman-entrance, frag-blast, frag-bounce, knight-death, knight-step, miner-step, on-armour, shotgun-impact, twins-attack, warden-shield |
+| `m:METLImpt_MetalHitSurface_OS_03` METLImpt_MetalHitSurface_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | break-steel, drone-hurt, frag-blast, headliner-hurt, knight-hurt, knight-step, miner-step, shotgun-impact, sword-hit-trooper, warden-flat, warden-throw, warden-thrust |
 | `m:METLImpt_MetalHitSurface_OS_04` METLImpt_MetalHitSurface_OS_04 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-attack, barrel-hit, blast-fire, foreman-shoulder, frag-blast, hammerer-death, knight-step, miner-step, shotgun-impact, shove-wall, stoker-death, stoker-hurt, stoker-ready, stoker-step, warden-bounce |
 | `m:METLImpt_MetalHitSurface_OS_05` METLImpt_MetalHitSurface_OS_05 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | barrel-hit, drone-attack, drone-hurt, shotgun-impact, sword-hit-trooper, trooper-hurt, warden-edge, warden-half, warden-hurt, warden-shield |
 | `m:METLImpt_MetalObjDrop_OS_01` METLImpt_MetalObjDrop_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-death, armour-hurt, commander-death, drop, frag-bounce, frag-bounce-earth, frag-bounce-stone, frag-bounce-wood, knight-death, on-hollow, pirate-death, shotgun-empty, sword-hit-trooper, trooper-death |
@@ -684,7 +684,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `m:MUSCStngr_VictoryOrchestral_OS_03` MUSCStngr_VictoryOrchestral_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | run-won |
 | `m:SWSH_Swoosh_OS_01` SWSH_Swoosh_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | beetle-attack, bonus, commander-lunge, commander-sabre, crab-death, dagger-swing, drone-step, frag-throw, headliner-slap, knight-attack, mummy-attack, pirate-attack, twins-leap, warden-thrust, yeti-attack |
 | `m:SWSH_Swoosh_OS_02` SWSH_Swoosh_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-attack, axe-swing, bouncer-attack, captain-anchor, captain-axe, commander-lunge, drone-step, foreman-attack, foreman-hammer, miner-attack, pirate-attack, queen-attack, queen-dive, queen-ready, root-lash, statue-attack, sword-swing, thug-attack, twins-throw, warden-attack, warden-throw, yeti-attack |
-| `m:SWSH_Swoosh_OS_03` SWSH_Swoosh_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-attack, axe-swing, bouncer-attack, cannoneer-land, captain-anchor, captain-round, commander-lunge, commander-whistle, drone-step, foreman-attack, foreman-hammer, frag-throw, hammerer-attack, miner-attack, root-sprout, statue-attack, stoker-attack, sword-swing, twins-throw, vine-slam, warden-quake, warden-throw, yeti-attack |
+| `m:SWSH_Swoosh_OS_03` SWSH_Swoosh_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-attack, axe-swing, bouncer-attack, cannoneer-land, captain-anchor, captain-round, commander-lunge, commander-whistle, drone-step, foreman-attack, foreman-hammer, frag-throw, hammerer-attack, miner-attack, root-sprout, statue-attack, statue-smash, stoker-attack, sword-swing, twins-throw, vine-slam, warden-quake, warden-throw, yeti-attack |
 | `m:SWSH_Swoosh_OS_04` SWSH_Swoosh_OS_04 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | commander-sabre, dagger-swing, knight-attack, mummy-pull, pirate-attack, root-seed, thug-attack, twins-attack, twins-leap, warden-throw, warden-thrust |
 | `m:SWSH_Swoosh_OS_05` SWSH_Swoosh_OS_05 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | bouncer-attack, dagger-swing, drone-step, ghost-attack, headliner-slap, knight-attack, queen-sting, sword-swing, thug-bottle, twins-leap, warden-thrust |
 | `m:SWSH_Swoosh_OS_06` SWSH_Swoosh_OS_06 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | axe-swing, captain-round, commander-lunge, statue-attack, thug-attack, twins-throw, vine-lash |
@@ -732,8 +732,8 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `m:WHSH_WhooshSmall_OS_03` WHSH_WhooshSmall_OS_03 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | captain-guns, dagger-swing, spit, twins-attack, twins-leap, wasp-attack |
 | `m:WOODFric_CreaksCreepy_OS_01` WOODFric_CreaksCreepy_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | cannoneer-step, captain-anchor, captain-entrance, captain-ready, captain-theme, captain-yank, mummy-pull, mummy-step, neon-door, pirate-air, pirate-door, pirate-floor, root-death, root-entrance, root-half, root-lash, root-open, root-ready, root-shut, root-sprout, snapper-attack, snapper-death, snapper-step, vine-death, vine-hurt, vine-slam |
 | `m:WOODFric_CreaksCreepy_OS_02` WOODFric_CreaksCreepy_OS_02 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-death, armour-ready, cannoneer-step, captain-death, captain-entrance, castle-door, mummy-hurt, pirate-air, pirate-door, pirate-floor, root-entrance, root-hurt, root-ready, root-theme |
-| `m:WOODFric_LargeWoodMetalDrag_OS_01` WOODFric_LargeWoodMetalDrag_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-attack, armour-death, armour-step, castle-door, hammerer-ready, jungle-door, pirate-door, statue-attack, statue-death, statue-doze, statue-hurt, statue-step, statue-wake, tomb-door, volcano-door, warden-ready |
-| `m:WOODImpt_LargeWoodDrop_OS_01` WOODImpt_LargeWoodDrop_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | captain-anchor, captain-death, captain-half, on-wood, pirate-door, root-death |
+| `m:WOODFric_LargeWoodMetalDrag_OS_01` WOODFric_LargeWoodMetalDrag_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | armour-attack, armour-death, armour-step, break-steel, castle-door, hammerer-ready, jungle-door, pirate-door, statue-attack, statue-death, statue-doze, statue-hurt, statue-smash, statue-step, statue-wake, tomb-door, volcano-door, warden-ready |
+| `m:WOODImpt_LargeWoodDrop_OS_01` WOODImpt_LargeWoodDrop_OS_01 | Oculus VR, LLC | CC BY 4.0 | https://github.com/facebookincubator/Meta-open-sound | break-wood, captain-anchor, captain-death, captain-half, on-wood, pirate-door, root-death |
 | `s:00006` Single footstep · leaves / 00006 | Wdomino | CC BY 4.0 | https://freesound.org/s/517143/ | on-leaf |
 | `s:00019` Cough · loud / 00019 | SoundBiterSFX | CC BY 4.0 | https://freesound.org/s/732014/ | stoker-hurt |
 | `s:00028` Drip / 00028 | ShadowSilhouette | CC BY 4.0 | https://freesound.org/s/489747/ | mine-air |
@@ -765,7 +765,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `s:00286` Bone snap · crunch / 00286 | FelixL-H | CC BY 4.0 | https://freesound.org/s/762888/ | bullet-hit |
 | `s:00319` Door movement · metal, heavy / 00319 | kyles | CC BY 4.0 | https://freesound.org/s/407301/ | armour-death, axe-finish, bouncer-death, brute-death, burrower-death, cannoneer-death, captain-death, castle-door, commander-death, dagger-finish, down, foreman-death, foreman-hammer, foreman-hurt, frag-bounce-earth, frag-bounce-stone, hammerer-death, headliner-death, life-lost, miner-death, mummy-death, pirate-death, pirate-door, queen-death, queen-dive, queen-egg, root-death, shove-wall, snapper-death, statue-death, statue-doze, statue-step, stoker-death, thug-death, tomb-door, trooper-death, twins-death, twins-land, vine-death, vine-slam, warden-death, warden-hurt, warden-quake, warden-ready, warden-thrust, yeti-death, yeti-land |
 | `s:00369` Single footstep · stone / 00369 | Wdomino | CC BY 4.0 | https://freesound.org/s/517136/ | frag-bounce-stone |
-| `s:00395` Breaking glass · ceramic / 00395 | Geoff-Bremner-Audio | CC BY 4.0 | https://freesound.org/s/735852/ | on-clay, on-eggshell, statue-smash |
+| `s:00395` Breaking glass · ceramic / 00395 | Geoff-Bremner-Audio | CC BY 4.0 | https://freesound.org/s/735852/ | break-stone, on-clay, on-eggshell, statue-smash |
 | `s:00473` Bullet drop / 00473 | MPierluissi | CC BY 4.0 | https://freesound.org/s/460859/ | shotgun-reload |
 | `s:00558` Cloth rustle · jacket / 00558 | brandondelehoy | CC BY 4.0 | https://freesound.org/s/494788/ | bouncer-attack, dagger-swing, headliner-record, on-suit, thug-step, twins-throw |
 | `s:00607` Wood break / 00607 | Warrick_Lendon | CC BY 4.0 | https://freesound.org/s/542646/ | gun-cover, on-ember, on-wood |
@@ -835,7 +835,7 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `v:C#3_ff_1.wav` Chordophones/Zithers/Dan Tranh/Normal/C#3_ff_1.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | warden-theme |
 | `v:C#4_Trem_1.wav` Chordophones/Zithers/Dan Tranh/Tremolo/C#4_Trem_1.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | queen-theme |
 | `v:C#4_ff_1.wav` Chordophones/Zithers/Dan Tranh/Normal/C#4_ff_1.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | warden-theme |
-| `v:Cajon_hit1_f_rr1.wav` Idiophones/Struck Idiophones/Cajon/Cajon_hit1_f_rr1.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | frag-bounce-wood |
+| `v:Cajon_hit1_f_rr1.wav` Idiophones/Struck Idiophones/Cajon/Cajon_hit1_f_rr1.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | frag-bounce-wood, on-wood |
 | `v:Clap_rr1.wav` Idiophones/Struck Idiophones/Claps/Clap_rr1.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | headliner-beat, headliner-entrance, headliner-ready, headliner-theme |
 | `v:Clap_rr2.wav` Idiophones/Struck Idiophones/Claps/Clap_rr2.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | headliner-death, headliner-entrance, headliner-half, headliner-ready, headliner-slap, headliner-theme |
 | `v:Clap_rr3.wav` Idiophones/Struck Idiophones/Claps/Clap_rr3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | headliner-beat, headliner-entrance, headliner-half, headliner-ready |
@@ -843,12 +843,12 @@ The CC0 field recordings (`f:`) were chosen from FSD50K by Eduardo Fonseca, Xavi
 | `v:Clavisynth_C2_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_C2_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | headliner-theme |
 | `v:Clavisynth_C3_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_C3_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | headliner-theme |
 | `v:Clavisynth_C4_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_C4_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | headliner-theme |
-| `v:Clavisynth_C5_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_C5_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL |  |
+| `v:Clavisynth_C5_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_C5_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | https://github.com/sgossner/VCSL |
 | `v:Clavisynth_E2_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_E2_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | headliner-theme |
-| `v:Clavisynth_E3_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_E3_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL |  |
+| `v:Clavisynth_E3_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_E3_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | https://github.com/sgossner/VCSL |
 | `v:Clavisynth_G#2_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_G#2_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | headliner-theme |
 | `v:Clavisynth_G#3_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_G#3_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | headliner-theme |
-| `v:Clavisynth_G#4_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_G#4_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL |  |
+| `v:Clavisynth_G#4_vl3.wav` Electrophones/TX81Z/Clavisynth/Clavisynth_G#4_vl3.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | https://github.com/sgossner/VCSL |
 | `v:D#2_Trem_1.wav` Chordophones/Zithers/Dan Tranh/Tremolo/D#2_Trem_1.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | queen-theme |
 | `v:D#2_ff_1.wav` Chordophones/Zithers/Dan Tranh/Normal/D#2_ff_1.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | warden-theme |
 | `v:D#3_Trem_1.wav` Chordophones/Zithers/Dan Tranh/Tremolo/D#3_Trem_1.wav | Versilian Studios (Sam Gossner) and contributors | CC0 | https://github.com/sgossner/VCSL | queen-theme |
