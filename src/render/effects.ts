@@ -49,6 +49,8 @@ const SPECKS = 420;
 const SMOULDER = 9;
 /** How long acid takes to cover its tile, in seconds. */
 const OOZE = 0.8;
+/** And how long whatever was in a barrel takes to run as far as it goes. */
+const FLOOD = 2.2;
 const POOL = { ice: new Color('#6fa9c4'), water: new Color('#0a2740'), acid: new Color('#7fae1c') };
 const matrix = new Matrix4();
 const corner = new Vector3();
@@ -92,6 +94,8 @@ export class Effects {
   private readonly cloud = cloudTexture();
   private readonly pools: InstancedMesh;
   private readonly icy = new InstancedBufferAttribute(new Float32Array(TILES), 1);
+  /** Where what is on each tile runs from, and how far it has got. Nothing, once it is there. */
+  private readonly runs = new InstancedBufferAttribute(new Float32Array(TILES * 3), 3);
   private readonly scorch: InstancedMesh;
   /** One big mark for each explosion, over every tile where it hurt people. */
   private readonly blasted: InstancedMesh;
@@ -142,6 +146,7 @@ export class Effects {
     };
     const pool = flat();
     pool.setAttribute('icy', this.icy);
+    pool.setAttribute('runs', this.runs);
     this.pools = many(pool, this.poolMaterial());
     this.pools.receiveShadow = true;
     this.scorch = many(flat(), this.markMaterial(scorchMark()));
@@ -208,9 +213,13 @@ export class Effects {
     this.air.unblock(t.x, t.y);
   }
 
-  setFloor(floor: FloorTile[]): void {
-    // New acid runs out from the middle, instead of being there all at once.
-    for (const { x, y, kind } of floor) if (kind === 'acid' && !this.fresh && !this.still && this.kinds.get(y * GRID_W + x) !== 'acid') this.oozing.set(y * GRID_W + x, this.time.value);
+  /** `from` is the barrel it all came out of. */
+  setFloor(floor: FloorTile[], from?: Vec): void {
+    // It runs out from there, or from the middle of its own tile, instead of being there all at once.
+    if (!this.fresh && !this.still) for (const { x, y, kind } of floor) {
+      if (kind === 'fire' || kind === 'sand' || !(from || kind === 'acid') || this.kinds.get(y * GRID_W + x) === kind) continue;
+      this.oozing.set(y * GRID_W + x, { at: this.time.value, x: (from?.x ?? x) + 0.5, y: (from?.y ?? y) + 0.5, far: from ? 2.4 : 0.95, takes: from ? FLOOD : OOZE });
+    }
     this.floor = floor;
     this.kinds.clear();
     for (const f of floor) this.kinds.set(f.y * GRID_W + f.x, f.kind);
@@ -237,22 +246,25 @@ export class Effects {
     this.flicker(0);
     this.mark();
   }
-  /** When each tile of acid that is still running out began to. */
-  private readonly oozing = new Map<number, number>();
+  /** Tiles that are still filling up: since when, from where, how far it goes and how long that takes. */
+  private readonly oozing = new Map<number, Vec & { at: number; far: number; takes: number }>();
   private fill(): void {
     const { pools } = this;
     pools.count = 0;
     for (const { x, y, kind } of this.floor) {
       if (kind === 'fire' || kind === 'sand') continue;
       const i = y * GRID_W + x;
-      const since = (this.time.value - (this.oozing.get(i) ?? -Infinity)) / OOZE;
+      const run = this.oozing.get(i);
+      const since = run ? (this.time.value - run.at) / run.takes : 1;
       if (since >= 1) this.oozing.delete(i);
-      // Less than nothing says how far it has run.
-      this.icy.setX(pools.count, kind === 'ice' ? 1 : since < 1 ? -0.15 - 0.85 * (1 - (1 - since) ** 2) : 0);
+      this.icy.setX(pools.count, kind === 'ice' ? 1 : 0);
+      // Fast at first, and slower the further it gets.
+      if (run && since < 1) this.runs.setXYZ(pools.count, run.x, run.y, run.far * (0.12 + 0.88 * (1 - (1 - since) ** 1.5)));
+      else this.runs.setXYZ(pools.count, 0, 0, 0);
       pools.setMatrixAt(pools.count, matrix.makeTranslation(x + 0.5, 0.009, y + 0.5));
       pools.setColorAt(pools.count++, POOL[kind]);
     }
-    this.icy.needsUpdate = true;
+    this.icy.needsUpdate = this.runs.needsUpdate = true;
     pools.instanceMatrix.needsUpdate = true;
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
   }
@@ -762,11 +774,11 @@ void main() {
       s.uniforms['time'] = this.time;
       s.uniforms['ripples'] = { value: this.ripples };
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float icy; varying float vIcy; varying vec2 vOn;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIcy = icy; vOn = (instanceMatrix * vec4(position, 1.)).xz;');
+        .replace('#include <common>', '#include <common>\nattribute float icy; attribute vec3 runs; varying float vIcy; varying vec2 vOn; varying vec3 vRuns;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIcy = icy; vRuns = runs; vOn = (instanceMatrix * vec4(position, 1.)).xz;');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
-varying float vIcy; varying vec2 vOn;
+varying float vIcy; varying vec2 vOn; varying vec3 vRuns;
 uniform float time; uniform vec4 ripples[${RIPPLES}];
 ${NOISE}
 float frost(vec2 p) { return grit(vec3(p * 3.4, 2.)); }
@@ -784,14 +796,15 @@ float swell(vec2 p) {
   return h;
 }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-if (vIcy < -.01) {
-  vec2 mid = fract(vOn) - .5;
-  float rim = -vIcy * .86 + (noise3(vec3(vOn * 5., 3.)) - .5) * .3 - length(mid);
+if (vRuns.z > 0.) {
+  float rim = vRuns.z + (noise3(vec3(vOn * 3.4, 3.)) - .5) * .4 - distance(vOn, vRuns.xy);
   if (rim < 0.) discard;
   diffuseColor.a *= smoothstep(0., .05, rim);
+  // The edge is thicker, and catches the light.
+  diffuseColor.rgb += .16 * smoothstep(.16, .02, rim);
 }
-float white = max(vIcy, 0.) * smoothstep(.5, .74, frost(vOn));
-float split = max(vIcy, 0.) * crack(vOn);
+float white = vIcy * smoothstep(.5, .74, frost(vOn));
+float split = vIcy * crack(vOn);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .9, .97), clamp(white * .5 + split * .8, 0., 1.));
 diffuseColor.a = clamp(diffuseColor.a + white * .2 + split * .2, 0., 1.);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .55, clamp(white + split, 0., 1.));')

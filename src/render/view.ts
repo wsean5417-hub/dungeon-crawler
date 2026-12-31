@@ -1407,11 +1407,12 @@ void main() {
     this.invalidate();
   }
 
-  setFloor(floor: FloorTile[]): void {
+  /** `from` is the barrel that it came out of, if it did. */
+  setFloor(floor: FloorTile[], from?: Vec): void {
     this.spills.clear();
     for (const f of floor) this.spills.set(f.y * GRID_W + f.x, f.kind);
     this.floorList = floor;
-    this.effects.setFloor(floor);
+    this.effects.setFloor(floor, from);
     this.singe();
     this.steep();
     this.repaint();
@@ -1509,8 +1510,10 @@ void main() {
     this.setBarrels(this.barrelList.filter((b) => b.x !== x || b.y !== y));
     this.effects.unblock({ x, y });
     if (broken) this.breakCrates(broken);
+    // It pours out as the barrel bursts. Only fire comes after the bang.
+    if (leaves !== 'fire') this.setFloor(floor, { x, y });
     await this.bang(x, y, leaves);
-    this.setFloor(floor);
+    if (leaves === 'fire') this.setFloor(floor);
   }
 
   async bang(x: number, y: number, leaves: FloorKind | null = null, tiles?: Vec[]): Promise<void> {
