@@ -1,12 +1,12 @@
-"""As settle.py, for what the user said on 29 December (december.json: id, name, pick, file, note) and what again.py, tomb.py and crew.py made of it.
+"""As settle.py, for what the user said last (newyear.json: id, name, pick, file, note; december.json is the time before) and what newyear.py made of it.
 
-python3 -I sounds/real/settle_december.py <folder of build.py> <folders with older mp3 files, by comma> <src/ui/soundlist.ts of the game> <folder to serve>
+python3 -I sounds/real/settle_picks.py <folder of build.py> <folders with older mp3 files, by comma> <src/ui/soundlist.ts of the game> <folder to serve>
 A sound that was picked is settled and its pick comes first; one that was made again has only its new versions."""
 import base64, json, re, sys
 from pathlib import Path
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here))
-import missing, themes, places, worlds, music, night, struck, again, tomb, crew  # noqa: F401  the first ones fill the list that night.py changes
+import missing, themes, places, worlds, music, night, struck, again, tomb, crew, newyear  # noqa: F401  the first ones fill the list that night.py changes
 
 made, listed, served = Path(sys.argv[1]), Path(sys.argv[3]), Path(sys.argv[4]); older = [Path(p) for p in sys.argv[2].split(',')]
 q = lambda t: json.dumps(t, ensure_ascii=False)
@@ -15,8 +15,7 @@ text = listed.read_text()
 LINE = re.compile(r"^  '([a-z-]+)': \{ (?:pack: '([a-z-]+)', )?name: (\"(?:[^\"\\]|\\.)*\")(, loop: true)?(, settled: true)?(?:, fresh: (\[[^\]]*\]))?, versions: (\[.*\]) \},$", re.M)
 was = {m[1]: dict(pack=m[2], name=json.loads(m[3]), loop=bool(m[4]), settled=bool(m[5]), fresh=json.loads(m[6] or '[]'), versions=json.loads(m[7])) for m in LINE.finditer(text)}
 
-picked = {i: pick for i, _, pick, _, _ in json.loads((here / 'december.json').read_text())}
-picked['beetle-attack'] = 'Ramming'   # "Beetle attacks we will go with the sound marked ramming"
+picked = {i: pick for i, _, pick, _, _ in json.loads((here / 'newyear.json').read_text())}
 assert set(picked) == set(was) or set(was) - set(picked) <= set(night.ADDED), set(picked) ^ set(was)
 for i, s in was.items():
     names = [v[0] for v in s['versions']]

@@ -10,7 +10,7 @@ from worlds import click, snap
 import night
 from again import ROUND, beast, g_, heap, k, rock, soil
 
-NEWEST = {}   # id: pack, for settle_december.py
+NEWEST = {}   # id: pack, for settle_picks.py
 def new(i, pack, kind, name, **versions):
     night.new(pack, i, pack, kind, name, **versions); ROUND[i] = night.NEW[i]; NEWEST[i] = pack
 def tomb(i, kind, name, **versions): new(i, 'tomb', kind, name, **versions)
