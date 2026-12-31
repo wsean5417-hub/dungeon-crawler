@@ -93,9 +93,9 @@ type Range = Weapon | 'threat' | 'aim' | 'blast' | null;
 /**
  * What is heard at a moment of its own, apart from anybody being hit: an egg comes out, a shell can be heard falling and then lands,
  * the Warden's shield meets a wall, or comes down on its edge and then flat when he dies, a grenade reaches the floor, a Twin comes down,
- * crates break, or a shot hits nobody and goes into the floor or a wall.
+ * a cannonball or a yeti lands, crates break, or a shot hits nobody and goes into the floor or a wall.
  */
-export type Noise = 'egg' | 'whistle' | 'shell' | 'ricochet' | 'edge' | 'flat' | 'grenade' | 'twin' | 'crate' | 'stray';
+export type Noise = 'egg' | 'whistle' | 'shell' | 'ricochet' | 'edge' | 'flat' | 'grenade' | 'twin' | 'ball' | 'leap' | 'crate' | 'stray';
 export interface UnitView {
   id: string;
   kind: Player['kind'] | Enemy['kind'];

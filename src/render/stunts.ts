@@ -118,6 +118,7 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
         if (e.trick === 'cannonball') effects.muzzle(u.body.position.x, 0.9, u.body.position.z, Math.cos(u.body.rotation.y), -Math.sin(u.body.rotation.y));
         await view.lob(u, middle, e.trick, e.trick === 'cannonball' ? 2.4 : 1.4);
       }
+      if (e.trick === 'cannonball') view.noise?.('ball');
       void view.shake(0.8);
       if (e.broken) view.breakCrates(e.broken);
       await view.bang(middle.x, middle.y, null, e.tiles);
@@ -165,7 +166,7 @@ export async function strike(view: View, e: Strike, struck: (h: Hit) => Promise<
       turnTo(u, e.to);
       await view.hop(u, e.to, e.trick === 'dive' ? 2.6 : 1.9, 440);
       dust(e.trick === 'leap' ? 0.7 : 0.9);
-      if (u.kind === 'twin') view.noise?.('twin');
+      if (u.kind === 'twin' || u.kind === 'yeti') view.noise?.(u.kind === 'yeti' ? 'leap' : 'twin');
       void view.shake(0.8);
       return;
     case 'fastball':

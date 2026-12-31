@@ -218,6 +218,7 @@ const braced = {
         view.effects.spray('spark', 22, from.x, from.y, from.z, way.x * 6, way.y * 6, way.z * 6, 1.6, 0.35);
         await view.lob(u, to, 'cannonball', arc(a).high, from);
       }
+      view.noise?.('ball');
       void view.shake(0.8);
       await view.bang(to.x, to.y);
       await a.land();
@@ -408,7 +409,7 @@ const leap = (keys: Key[], high: number, over: number) => ({
     CROUCHED, { at: 3, hip: [-0.12, -0.3, 0] },
     ...[1, 2, 3, 4, 5, 6].filter((i) => i < over).map((i): Key => ({ ...(i === 1 ? keys[0]! : i === over - 1 ? keys[1]! : { at: 0 }), at: 3 + i, up: high * Math.sin((i / over) * Math.PI), ease: 'line' })),
     { ...keys[2]!, at: 3 + over, up: 0, ease: 'in' }, { ...keys[3]!, at: 4 + over }, { at: 6 + over }, { at: 10 + over, rest: true },
-  ], [3, 3 + over], 3 + over, { on: { 3: () => dustAt(a, 0.3), [3 + over]: () => { dustOn(a, 0.4); void a.view.shake(1.3); wounds(a, 1.4, 0.6); } } })) as Move,
+  ], [3, 3 + over], 3 + over, { on: { 3: () => dustAt(a, 0.3), [3 + over]: () => { a.view.noise?.('leap'); dustOn(a, 0.4); void a.view.shake(1.3); wounds(a, 1.4, 0.6); } } })) as Move,
 });
 const fistsDown = leap([
   { at: 0, hip: [0.05, 0, 0], lean: 0.1, nod: 0, footL: [-0.25, 0, 0, 0.6], footR: [-0.3, 0, 0, 0.6], R: { p: [0.2, 1.7, 0.3], way: [0, 1, 0], free: true }, L: { p: [0.2, 1.7, -0.3], way: [0, 1, 0], free: true } },

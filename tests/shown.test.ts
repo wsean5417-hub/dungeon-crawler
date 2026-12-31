@@ -23,6 +23,7 @@ test('a sound shows the very thing it is named after', () => {
     'twins-attack': 'Twin: Punches you', 'twins-throw': 'Twin: One throws the other', 'twins-land': 'Twin: One throws the other', 'twins-death': 'Twin: Dies',
     'queen-call': 'Hive Queen: She lays eggs', 'queen-sting': 'Hive Queen: Stings you', 'commander-attack': 'Commander: He gives an order',
     'beetle-attack': 'Beetle: Butts you with its horn', 'yeti-attack': 'Yeti: Yeti leaps', spit: 'Spitter: Spitter spits',
+    'mummy-rise': 'Mummy: Gets up again', 'scarabs-death': 'Scarab swarm: Dies', 'captain-anchor': 'The Captain: He throws the anchor', 'root-seed': 'Old Mother Root: She spits a seed', 'cannoneer-fuse': 'Cannoneer: Cannoneer fires', 'burrower-ready': 'Burrower: Gets ready',
   };
   for (const [id, what] of Object.entries(want)) expect(of(id), SOUNDS[id]!.name).toBe(what);
 });

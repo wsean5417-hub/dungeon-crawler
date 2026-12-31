@@ -74,6 +74,17 @@ test('a Twin that was thrown is heard once, as it comes down', async () => {
     if (moves === MOVES) expect(times(shown, 'shake 1.40')).toContain(at);
   }
 });
+test('a cannonball and a yeti are heard as they come down, and the fuse the turn before', async () => {
+  for (const moves of [MOVES, old]) for (const [id, what] of [['cannoneer', 'ball'], ['yeti', 'leap']] as const) {
+    const { noises, shown } = await played(SCENES[id]!(), moves);
+    expect(times(noises, what)).toHaveLength(1);
+    // The ground shakes at that very moment.
+    expect(shown.filter((s) => s.what.startsWith('shake') && Math.abs(s.at - times(noises, what)[0]!) < FRAME / 2)).not.toHaveLength(0);
+  }
+  const scene = SCENES.cannoneer!();
+  const score = new Score(scene);
+  expect(scene.events.filter((e) => e.type === 'windup' || e.type === 'strike').flatMap((e) => score.begins(e))).toEqual(['cannoneer-fuse', 'cannoneer-attack']);
+});
 test('shots that hit nobody are heard in the floor', async () => {
   const { noises, shown } = await played(SCENES['trooper-hip']!(), MOVES);
   expect(times(noises, 'stray').length).toBeGreaterThan(0);
@@ -81,7 +92,7 @@ test('shots that hit nobody are heard in the floor', async () => {
 });
 test('whatever can come is fetched beforehand', () => {
   const all: [string, string[]][] = [
-    ['queen-eggs', ['queen-egg']], ['commander-barrage', ['commander-whistle', 'commander-barrage']], ['warden-shield', ['warden-throw', 'warden-bounce']], ['twin-throw', ['twins-land']], ['grenade', ['frag-bounce']],
+    ['queen-eggs', ['queen-egg']], ['commander-barrage', ['commander-whistle', 'commander-barrage']], ['warden-shield', ['warden-throw', 'warden-bounce']], ['twin-throw', ['twins-land']], ['grenade', ['frag-bounce']], ['cannoneer', ['cannoneer-fuse', 'cannoneer-attack', 'cannoneer-land']], ['yeti', ['yeti-ready', 'yeti-attack', 'yeti-land']],
   ];
   for (const [id, ids] of all) {
     const score = new Score(SCENES[id]!()).all();

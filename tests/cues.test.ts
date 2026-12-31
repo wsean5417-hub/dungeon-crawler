@@ -17,7 +17,7 @@ test('enemies keep their own sounds apart from those of the worlds', () => {
   expect(soundsOf('pirate')).not.toContain('pirate-floor');
   expect(soundsOf('mine')).not.toContain('miner-hurt');
   expect(WORLD_SOUNDS).toContain('mine-air');
-  expect(THEMES).toHaveLength(4);
+  expect(THEMES).toHaveLength(8);
   expect(voiced('twin') && voiced('warden') && voiced('wasp')).toBe(true);
 });
 test('on metal you walk in the same boots as a trooper', () => {
@@ -28,7 +28,7 @@ test('on metal you walk in the same boots as a trooper', () => {
   expect(steps(you, 'station')).toEqual(['trooper-step']);
   expect(steps(trooper, 'station')).toEqual(['trooper-step']);
   expect(steps(you, 'mine')).toEqual(['mine-floor']);
-  expect(steps(you, 'tomb')).toEqual(['castle-floor']);
+  expect(steps(you, 'tomb')).toEqual(['tomb-floor']);
 });
 
 test('everybody is made of something, and it has a sound', () => {

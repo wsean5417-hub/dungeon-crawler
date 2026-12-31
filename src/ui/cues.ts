@@ -1,13 +1,11 @@
 /** Which sounds go with what happens, and when. Used by the testing area, until there is sound in the game itself. */
-import type { EnemyKind, GameEvent, Hit, Trick, WorldId } from '../engine/types';
+import type { EnemyKind, GameEvent, Hit, Stance, Trick, WorldId } from '../engine/types';
 import { SOUNDS } from './soundlist';
 import type { Scene } from '../../animations/scenes';
 import type { Noise } from '../render/view';
 
-/** Those of the desert tomb and the newest bosses have none of their own yet, and borrow the nearest there is. */
-const LIKE: Partial<Record<string, string>> = { spitter: 'crawler', twin: 'twins', captain: 'foreman', headliner: 'commander', speaker: 'drone', root: 'queen', vine: 'snapper', mummy: 'ghost', scarabs: 'beetle', statue: 'armour' };
-/** Sounds are named after who makes them. */
-const nameOf = (kind: string) => LIKE[kind] ?? kind;
+/** Sounds are named after who makes them, and the Twins have theirs together. */
+const nameOf = (kind: string) => (kind === 'twin' ? 'twins' : kind);
 const there = (...ids: string[]) => ids.filter((id) => id in SOUNDS);
 export const voiced = (kind: string) => kind === 'player' || `${nameOf(kind)}-hurt` in SOUNDS;
 /** What a blow lands on. Each has a sound `on-...`, which is played together with that of the weapon. */
@@ -45,18 +43,34 @@ const STRIKES: Partial<Record<string, string>> = {
   'warden thrust': 'warden-thrust', 'warden lunge': 'warden-thrust', 'warden quake': 'warden-quake', 'warden shield': 'warden-throw',
   // The throw itself is a fling, and the landing a noise.
   'twin fastball': '',
-  'twin leap': 'twins-throw', 'foreman smash': 'foreman-hammer', 'cannoneer cannonball': 'cannoneer-land',
-  'captain anchor': 'warden-throw', 'captain broadside': 'cannoneer-land', 'captain yank': 'foreman-shoulder', 'captain cleave': 'axe-swing', 'headliner beat': 'warden-quake', 'root sprout': 'warden-quake', 'root lash': 'snapper-attack',
-  'miner dynamite': 'miner-blast', 'yeti leap': 'yeti-land', 'beetle roll': 'beetle-roll',
+  'twin leap': 'twins-leap', 'foreman smash': 'foreman-hammer',
+  // Where the ball and the yeti come down is a noise.
+  'cannoneer cannonball': 'cannoneer-attack', 'yeti leap': 'yeti-attack', 'miner dynamite': 'miner-blast', 'beetle roll': 'beetle-roll',
+  'captain anchor': 'captain-anchor', 'captain broadside': 'captain-guns', 'captain salvo': 'captain-guns', 'captain yank': 'captain-yank', 'captain cleave': 'captain-round',
+  'headliner beat': 'headliner-beat', 'root sprout': 'root-sprout', 'root lash': 'root-lash', 'vine slam': 'vine-slam', 'vine lash': 'vine-lash', 'statue smash': 'statue-smash',
 };
-const WINDUPS: Partial<Record<string, string>> = { 'queen eggs': 'queen-call', 'miner dynamite': 'miner-fuse', 'cannoneer cannonball': 'cannoneer-attack', 'yeti leap': 'yeti-attack', 'captain broadside': 'cannoneer-attack', 'captain salvo': 'cannoneer-attack', 'headliner beat': 'commander-attack', 'root sprout': 'queen-call' };
-const FLINGS: Partial<Record<string, string>> = { 'foreman knock': 'foreman-shoulder', 'headliner knock': 'foreman-shoulder', 'twin throw': 'twins-throw' };
-const ATTACKS: Partial<Record<string, string>> = { 'pirate gun': 'pirate-shot', 'thug throw': 'thug-bottle', 'queen bite': 'queen-sting', 'commander sword': 'commander-sabre', 'captain sword': 'axe-swing', 'headliner throw': 'warden-throw', 'spitter throw': 'spit' };
+/** The turn before: what gets it ready, and is the reason for the wait. */
+const WINDUPS: Partial<Record<string, string>> = {
+  'queen eggs': 'queen-call', 'queen dive': 'queen-ready', 'commander lunge': 'commander-ready', 'twin fastball': 'twins-ready', 'foreman smash': 'foreman-ready',
+  'warden thrust': 'warden-ready', 'warden quake': 'warden-ready', 'warden lunge': 'warden-ready', 'warden shield': 'warden-ready',
+  'captain anchor': 'captain-ready', 'captain broadside': 'captain-ready', 'captain salvo': 'captain-ready', 'captain cleave': 'captain-ready',
+  'headliner beat': 'headliner-ready', 'root sprout': 'root-ready', 'root lash': 'root-ready', 'vine slam': 'root-ready', 'vine lash': 'root-ready',
+  'miner dynamite': 'miner-fuse', 'cannoneer cannonball': 'cannoneer-fuse', 'yeti leap': 'yeti-ready', 'burrower burst': 'burrower-ready', 'armour cleave': 'armour-ready', 'beetle roll': 'beetle-ready',
+  'hammerer inner': 'hammerer-ready', 'hammerer outer': 'hammerer-ready', 'stoker flames': 'stoker-ready', 'cinder selfdestruct': 'cinder-ready',
+};
+const FLINGS: Partial<Record<string, string>> = { 'foreman knock': 'foreman-shoulder', 'headliner knock': 'headliner-slap', 'twin throw': 'twins-throw', 'mummy pull': 'mummy-pull' };
+const ATTACKS: Partial<Record<string, string>> = {
+  'pirate gun': 'pirate-shot', 'thug throw': 'thug-bottle', 'queen bite': 'queen-sting', 'commander sword': 'commander-sabre', 'commander gun': 'commander-gun',
+  'captain sword': 'captain-axe', 'headliner throw': 'headliner-record', 'root throw': 'root-seed', 'spitter throw': 'spit', 'spitter bite': 'spitter-bite',
+};
+/** What they turn into, and what that is called. The eyes of a statue light up when it is angry. */
+const STANCES: Partial<Record<Stance, string>> = { angry: 'half', wake: 'wake', sleep: 'doze', down: 'death', rise: 'rise', crumble: 'death', open: 'open', shut: 'shut', draw: 'ready' };
+const OWN_STANCES: Partial<Record<string, string>> = { 'statue angry': 'statue-wake', 'statue calm': 'statue-doze', 'mummy crumble': '' };
 /** For the test: all of these have to be there. */
-export const NAMED = [STRIKES, WINDUPS, FLINGS, ATTACKS].flatMap((o) => Object.values(o) as string[]).filter(Boolean);
+export const NAMED = [STRIKES, WINDUPS, FLINGS, ATTACKS, OWN_STANCES].flatMap((o) => Object.values(o) as string[]).filter(Boolean);
 /** What is heard at a moment of its own, where the world makes no difference. */
 const NOISES: Partial<Record<Noise, string>> = {
-  egg: 'queen-egg', whistle: 'commander-whistle', shell: 'commander-barrage', ricochet: 'warden-bounce', edge: 'warden-edge', flat: 'warden-flat', grenade: 'frag-bounce', twin: 'twins-land',
+  egg: 'queen-egg', whistle: 'commander-whistle', shell: 'commander-barrage', ricochet: 'warden-bounce', edge: 'warden-edge', flat: 'warden-flat', grenade: 'frag-bounce', twin: 'twins-land', ball: 'cannoneer-land', leap: 'yeti-land',
 };
 /** What a grenade bounces on. Metal is the usual one. */
 const FLOORS: Record<WorldId, 'metal' | 'stone' | 'wood' | 'earth'> = {
@@ -80,9 +94,8 @@ export class Score {
   private walk(id: string): string[] {
     const kind = this.kind(id);
     if (kind !== 'player') return there(`${nameOf(kind)}-step`);
-    // The tomb has no floor of its own yet, but it is stone as well. On metal it is the same boot as a trooper's.
-    const { world } = this.scene.look;
-    const own = `${world === 'tomb' ? 'castle' : world}-floor`;
+    // On metal it is the same boot as a trooper's.
+    const own = `${this.scene.look.world}-floor`;
     return [own in SOUNDS ? own : 'trooper-step'];
   }
   /** Something of their own if there is, and else their attack. */
@@ -110,7 +123,12 @@ export class Score {
       case 'fling': return this.does(e.id, e.how, FLINGS);
       case 'lob': case 'order': return this.does(e.id, '', ATTACKS);
       case 'mark': return e.on ? this.does(e.id, '', ATTACKS) : [];
-      case 'stance': return e.now === 'angry' ? there(`${nameOf(this.kind(e.id))}-half`) : [];
+      case 'stance': {
+        // Whoever was hit is heard already.
+        if (e.now === 'down' && this.scene.events.some((o) => ('hit' in o ? [o.hit] : 'hits' in o ? o.hits : []).some((h) => h.target === e.id && h.hp <= 0))) return [];
+        const kind = this.kind(e.id);
+        return there(OWN_STANCES[`${kind} ${e.now}`] ?? `${nameOf(kind)}-${STANCES[e.now] ?? ''}`);
+      }
       case 'charge': return this.kind(e.id) === 'brute' ? ['brute-charge'] : [];
       case 'aim': return this.scene.weapon ? [] : ['aim'];
       case 'reload': return [this.gun === 'shotgun' ? 'shotgun-reload' : 'reload'];
@@ -151,6 +169,8 @@ export class Score {
     if (e.type === 'strike' && e.trick === 'eggs') return of('egg');
     if (e.type === 'strike' && e.trick === 'barrage') return of('whistle', 'shell');
     if (e.type === 'strike' && e.trick === 'shield') return of('ricochet');
+    if (e.type === 'strike' && e.trick === 'cannonball') return of('ball');
+    if (e.type === 'strike' && e.trick === 'leap' && kind === 'yeti') return of('leap');
     if (kind === 'twin' && ((e.type === 'strike' && e.trick === 'leap') || (e.type === 'fling' && e.how === 'throw'))) return of('twin');
     const hits = 'hit' in e ? [e.hit] : 'hits' in e ? e.hits : [];
     return hits.some((h) => h.hp <= 0 && this.kind(h.target) === 'warden') ? of('edge', 'flat') : [];
@@ -181,7 +201,7 @@ export class Score {
       else if (dry) by.push('blade-dry');
       else if (mine && this.melee !== 'sword') by.push(`${this.melee}-${h.hp <= 0 ? 'finish' : 'hit'}`);
       else by.push(stuff === 'armour' || stuff === 'plates' ? 'sword-hit-trooper' : 'sword-hit');
-    } else if (e.type === 'attack' && e.style === 'bite' && ['crawler', 'spitter'].includes(this.kind(e.id))) by.push('bite');
+    } else if (e.type === 'attack' && e.style === 'bite' && this.kind(e.id) === 'crawler') by.push('bite');
     else if (e.type === 'attack' && e.style === 'throw' && ['spitter', 'queen'].includes(this.kind(e.id))) by.push('acid-land');
     else if ((e.type === 'attack' && e.style === 'gun') || e.type === 'snap') {
       // The crate in between takes some of it.

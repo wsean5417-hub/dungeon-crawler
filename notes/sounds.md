@@ -2,7 +2,7 @@
 
 Agreed with the owner. The order is fixed:
 
-1. All the owner's sound picks are in: `sound-picks.md`. Still to do: 20 new ones and 30 with a change, once the owner says so, then heard and agreed to.
+1. All the owner's sound picks are in: `sound-picks.md`. 104 sounds were made on 31 December and are waiting to be picked in the testing area.
 2. The animations of the realism overhaul are done and checked (`lab/real10/checker.md`).
 3. Then the sounds go in and are matched to the movements, and that is checked as well.
 
@@ -46,20 +46,19 @@ These announce themselves a turn before (from `src/render/moves/catalog.ts`). Th
 
 Look for others in the code before starting, as this list may have grown.
 
-**Known to be wrong now** (`WINDUPS` in `src/ui/cues.ts`): the cannoneer's whole sound, fuse and boom, is set to play in the turn he takes aim, and in the turn he fires only the landing is heard. The Captain's broadside and salvo borrow the same sound and have the same fault. Check the others in `WINDUPS` for it too: the dynamite, the yeti's leap, the Headliner's beat, the Queen's eggs and Mother Root's vines. Many in the table have nothing for their first turn yet.
+In the testing area these have a sound for their first turn now, all but a Twin who jumps by himself (`WINDUPS` in `src/ui/cues.ts`), and the shot is heard in the turn it is fired, with the ball and the yeti heard as they land. Sounds that are still one piece but hold several parts have to be cut when they go in the game.
 
 ## Borrowed or missing
 
-To be offered to the owner once the picks so far are in:
+Made on 31 December, two or three versions each, waiting to be picked. Before that these borrowed from others:
 
-- A Twin who jumps on you by himself borrows the sound of one Twin throwing the other.
-- The Commander's gun borrows the sound of him giving an order.
-- The spitter borrows how the crawler walks, bites, is hurt and dies. Only its spitting is its own.
+- A Twin who jumps on you by himself borrowed the sound of one Twin throwing the other.
+- The Commander's gun borrowed the sound of him giving an order.
+- The spitter borrowed how the crawler walks, bites, is hurt and dies. Only its spitting was its own.
 
-**Nothing of their own at all**, as they were built after the sounds were made. They borrow, and are not in the sound list, so the owner has never been asked about them:
+These had nothing of their own at all, as they were built after the sounds were made:
 
-- **Desert tomb.** The scarabs borrow from the beetle, the mummy from the ghost, the statue from the suit of armour. Each needs how it moves, attacks, is hurt and dies. The scarabs' attack: "needs to be lots of littler noises" (the owner). The mummy also falls to pieces, gets up again and pulls you in with its bandages; the statue wakes up, dozes off and smashes a crate. The room needs footsteps (the castle's until then), a door and a background.
-- **The three newest bosses.** The Captain borrows from the Foreman, the Headliner from the Commander (his speakers from the drone), Old Mother Root from the Hive Queen (her vines from the snapper). Each needs an arrival, every attack, hurt, half health, death and a theme.
-- **The Hive Queen** has no theme of her own either.
+- **Desert tomb.** The scarabs borrowed from the beetle, the mummy from the ghost, the statue from the suit of armour. Each got how it moves, attacks, is hurt and dies. The scarabs' attack: "needs to be lots of littler noises" (the owner). The mummy also falls to pieces, gets up again and pulls you in with its bandages; the statue wakes up, dozes off and smashes a crate. The room got footsteps, a door and a background.
+- **The three newest bosses.** The Captain borrowed from the Foreman, the Headliner from the Commander (his speakers from the drone), Old Mother Root from the Hive Queen (her vines from the snapper). Each got an arrival, every attack, hurt, half health, death and a theme.
+- **The Hive Queen** had no theme of her own either.
 
-They are made together with the 50 above, on the owner's word, and offered in the testing area with several versions each.
