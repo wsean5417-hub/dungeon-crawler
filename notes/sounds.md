@@ -2,7 +2,7 @@
 
 Agreed with the owner. The order is fixed:
 
-1. All the owner's sound picks are in: `sound-picks.md`. Still to do: 21 new ones and 30 with a change, once the owner says so, then heard and agreed to.
+1. All the owner's sound picks are in: `sound-picks.md`. Still to do: 20 new ones and 30 with a change, once the owner says so, then heard and agreed to.
 2. The animations of the realism overhaul are done and checked (`lab/real10/checker.md`).
 3. Then the sounds go in and are matched to the movements, and that is checked as well.
 
@@ -55,3 +55,11 @@ To be offered to the owner once the picks so far are in:
 - A Twin who jumps on you by himself borrows the sound of one Twin throwing the other.
 - The Commander's gun borrows the sound of him giving an order.
 - The spitter borrows how the crawler walks, bites, is hurt and dies. Only its spitting is its own.
+
+**Nothing of their own at all**, as they were built after the sounds were made. They borrow, and are not in the sound list, so the owner has never been asked about them:
+
+- **Desert tomb.** The scarabs borrow from the beetle, the mummy from the ghost, the statue from the suit of armour. Each needs how it moves, attacks, is hurt and dies. The scarabs' attack: "needs to be lots of littler noises" (the owner). The mummy also falls to pieces, gets up again and pulls you in with its bandages; the statue wakes up, dozes off and smashes a crate. The room needs footsteps (the castle's until then), a door and a background.
+- **The three newest bosses.** The Captain borrows from the Foreman, the Headliner from the Commander (his speakers from the drone), Old Mother Root from the Hive Queen (her vines from the snapper). Each needs an arrival, every attack, hurt, half health, death and a theme.
+- **The Hive Queen** has no theme of her own either.
+
+They are made together with the 50 above, on the owner's word, and offered in the testing area with several versions each.

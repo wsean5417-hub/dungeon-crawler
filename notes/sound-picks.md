@@ -2,7 +2,7 @@
 
 Sent on 31 December, all 246. The notes are in the owner's own words. File names are in `src/ui/soundlist.ts`. They go in the game after the animations of the overhaul: see `sounds.md` for how they are matched to the movements.
 
-Of these, 195 are used as they are, 30 are wanted with a change, and for 21 a new one has to be made.
+Of these, 196 are used as they are, 30 are wanted with a change, and for 20 a new one has to be made.
 
 **Not to be started before the owner's credits are back and they say so** ("wait on the new sounds").
 
@@ -12,7 +12,7 @@ How to read them, in the owner's words: "whatever I have picked is the sound I w
 
 "Hear it in the game" showed the wrong animation for some sounds until this was sent. Names and picks agree for all of them but one:
 
-- **Beetle attacks**: the clip showed the scarab swarm, and the note ("needs to be lots of littler noises") fits the scarabs. So that note is taken for a sound of the scarabs' own, which they do not have yet, and **the owner is asked to look at the beetle again**.
+- **Beetle attacks**: the clip showed the scarab swarm, and the note ("needs to be lots of littler noises") fits the scarabs. So that note is taken for a sound of the scarabs' own, which they do not have yet. The owner has looked at the beetle again and picked Ramming.
 - Twins punch and throw, Queen lays eggs, Commander gives an order, Yeti attacks, Spitter spits, Acid lands: right as picked. The bigger thud asked for with the throw belongs to "A thrown Twin lands".
 
 ## To watch out for
@@ -22,7 +22,7 @@ How to read them, in the owner's words: "whatever I have picked is the sound I w
 - "One sound per egg" stands with the Queen's spit, but the eggs have a sound of their own (Wet plop). Every glob she spits and every egg is heard once.
 - The Warden at half health, and how the digger attacks and dies, have no note: a new set to choose from for each.
 
-## To be made again (21)
+## To be made again (20)
 
 | Sound | Name in the code | Note |
 | --- | --- | --- |
@@ -38,7 +38,6 @@ How to read them, in the owner's words: "whatever I have picked is the sound I w
 | Burrowing beast attacks | burrower-attack |  |
 | Burrowing beast dies | burrower-death |  |
 | Suit of armour dies | armour-death | neesd to be a beefier version of the knight dies sound |
-| Beetle attacks | beetle-attack | needs to be lots of littler noises |
 | Wasp dies | wasp-death | fade out the wings buzzing sound and then a small splat as it lands |
 | Hammerer attacks | hammerer-attack | needs a mix of the two brute sounds the wind up and slam but make them a little different |
 | Drone flies | drone-step | needs a bit more of a buzz and wind to it |
@@ -83,7 +82,7 @@ How to read them, in the owner's words: "whatever I have picked is the sound I w
 | Cannoneer dies | Down like a mast | cannoneer-death-down-like-a-mast | needs to be timed with the landing |
 | Cinder dies | Quenched | cinder-death-quenched | fade out  at the end like his fuse has gone out |
 
-## As they are (195)
+## As they are (196)
 
 | Sound | Pick | File |
 | --- | --- | --- |
@@ -227,6 +226,7 @@ How to read them, in the owner's words: "whatever I have picked is the sound I w
 | Suit of armour attacks | Great swing | armour-attack-great-swing |
 | Suit of armour hurt | Dented | armour-hurt-dented |
 | Beetle moves | Many hard legs | beetle-step-many-hard-legs |
+| Beetle attacks | Ramming | beetle-attack-ramming |
 | Beetle hurt | Angry chitter | beetle-hurt-angry-chitter |
 | Beetle dies | Shell splits | beetle-death-shell-splits |
 | Wasp flies | Angry hum | wasp-step-angry-hum |
