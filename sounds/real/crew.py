@@ -205,7 +205,7 @@ fuse = lambda at, secs, g=-4, semi=0: [T('f:woodland-bonfire-with-hissing-embers
 ready('cannoneer-fuse', 'pirate', 'Cannoneer lights his fuse',
   Match_and_a_burning_fuse=lambda: mix(match(), *fuse(.35, 1.6), verb=.1),
   Sparks_eat_their_way_down=lambda: mix(match(0, -3), *fuse(.3, 1.5, -2, -3), *[T(DRY, 2.95, 3.06, at=.5 + .27 * i, g=-10) for i in range(4)], verb=.1))
-again('cannoneer-attack', kind='big',  # "need to make this time with the shot": the pick was `Lit and loosed`; its match is now on the turn before, so this starts with the shot
+again('cannoneer-attack', keep=('Lit and loosed',), kind='big',  # "need to make this time with the shot": the pick was `Lit and loosed`; its match is now on the turn before, so this starts with the shot
   Loosed=lambda: mix(T(EXPLODE, .02, 1.4, semi=-4, fo=.7), T('w:K_17', .9, 1.5, semi=-10, g=-5), low(70, 26, .8, g=-6), hp=30, verb=.25, size=1.3, sat=.5),
   Loosed_with_a_crack=lambda: mix(T(EXPLODE, .02, 1.4, semi=-4, fo=.7), *cannon(0, -2, 1), low(70, 26, .8, g=-6), hp=30, verb=.25, size=1.3, sat=.5))
 ready('captain-ready', 'more-bosses', 'The Captain gets ready',
