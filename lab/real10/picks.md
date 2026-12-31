@@ -149,6 +149,19 @@ Picked in the testing area with the models as they were then. Parked with the re
 - speaker: Falls apart (note: no, needs seomthign else)
 - vine: Withers (note: should be the  same as the vine goes back)
 
+## Bodies are seen for longer than anything else
+
+Agreed with the owner, and in the game since stage 3 (`bury`, `singe` and `clearFallen` in `src/render/view.ts`): the dead lie where they fell until you leave the room. They are scorched if fire or an explosion killed them, or reaches them later. They block nobody, and med cells lie on top of them. The ghost sinks away and the cinder blows itself up.
+
+The owner: "that will mattter as if they are staying their corpse nees to look good as it may be viewed for a long time". So a body counts as a model of its own, and not as the last frame of an animation:
+
+- **Looked at as closely as somebody standing**, from the camera of the game at every zoom and from all sides, for every enemy, boss and look, scorched as well.
+- **At rest on the floor**, limp, with weight, the weapon beside it: see the finds below.
+- **Not all alike:** a few ways to end up lying for each kind of death, so that three dead troopers in a room are not three copies.
+- **In its surroundings:** not through a wall, a crate, a barrel or another body, also when several fall on the same spot. When a crate or barrel it leaned on is gone, it does not hang in the air.
+- **Easy to read:** plainly dead and never taken for somebody asleep, unaware or stunned; tiles, highlights and med cells stay easy to see.
+- **Cheap:** a body that lies still costs next to nothing to draw, however many there are.
+
 ## Found in the game afterwards
 
 The owner sends these as pictures. They count as notes like those above: put right with quality 10, kept from the checker until it has proved itself, and each becomes a test of its own.
