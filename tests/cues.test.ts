@@ -3,7 +3,7 @@ import { SCENES, type Scene } from '../animations/scenes';
 import type { EnemyKind, GameEvent, Hit, WorldId } from '../src/engine/types';
 import { WORLDS } from '../src/engine/worlds';
 import { FOE_KINDS } from '../src/render/foes';
-import { BARRELS, CRATES, HITS, MADE_OF, NAMED, Score, soundsOf, THEMES, vary, voiced, WALLS, WORLD_SOUNDS } from '../src/ui/cues';
+import { BARRELS, BREAKS, CRATES, HITS, MADE_OF, NAMED, Score, soundsOf, THEMES, vary, voiced, WALLS, WORLD_SOUNDS } from '../src/ui/cues';
 import { SOUNDS } from '../src/ui/soundlist';
 
 test('every sound that is asked for by name is there, with its versions', () => {
@@ -41,6 +41,14 @@ test('everybody is made of something, and it has a sound', () => {
   // Every one of them is used for something.
   const used = new Set([...Object.values(MADE_OF), ...Object.values(CRATES), ...Object.values(WALLS), 'suit', 'plates', 'parry', 'finish'].map((s) => `on-${s}`).concat(Object.values(BARRELS), 'bullet-hit', 'blade-dry'));
   expect(HITS.filter((id) => !used.has(id))).toEqual([]);
+});
+test('a crate breaks with the same sound whatever breaks it, and is only knocked on when it is hit', () => {
+  expect(BREAKS.filter((id) => !(id in SOUNDS))).toEqual([]);
+  expect(new Score(SCENES['statue-smash']!()).all()).toEqual(['statue-smash', 'break-stone']);
+  const scene = SCENES['captain-anchor']!();
+  expect(scene.events.some((e) => 'broken' in e && e.broken)).toBe(true);
+  expect(new Score(scene).all()).toEqual(expect.arrayContaining(['captain-yank', 'break-wood']));
+  expect(new Score({ ...scene, look: { ...scene.look, world: 'station' } } as Scene).noise('crate')).toEqual(['break-steel']);
 });
 /** Somebody of this kind is hit like that. */
 const hitting = (kind: EnemyKind, how: 'sword' | 'gun', more: Partial<Hit> = {}, melee: 'sword' | 'dagger' | 'axe' = 'sword') => {

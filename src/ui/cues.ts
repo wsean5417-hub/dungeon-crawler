@@ -25,7 +25,9 @@ export const WALLS: Record<WorldId, Stuff> = { station: 'steel', pirate: 'wood',
 export const BARRELS: Record<WorldId, string> = { station: 'barrel-hit', pirate: 'on-wood', mine: 'barrel-hit', castle: 'on-wood', jungle: 'on-clay', volcano: 'barrel-hit', neon: 'barrel-hit', tomb: 'on-clay' };
 /** Those of the two layers, for the testing area. */
 export const HITS = Object.keys(SOUNDS).filter((id) => /^on-/.test(id) || id === 'bullet-hit' || id === 'blade-dry');
-const VARIED = new Set([...HITS, 'sword-hit', 'sword-hit-trooper', 'dagger-hit', 'axe-hit', 'shotgun-impact', 'gun-cover', 'barrel-hit', 'warden-shield', 'warden-bounce']);
+/** Whatever breaks a crate, it sounds the same. Being hit and staying whole is `on-...`. */
+export const BREAKS = [...new Set(Object.values(CRATES))].map((stuff) => `break-${stuff}`);
+const VARIED = new Set([...HITS, ...BREAKS, 'sword-hit', 'sword-hit-trooper', 'dagger-hit', 'axe-hit', 'shotgun-impact', 'gun-cover', 'barrel-hit', 'warden-shield', 'warden-bounce']);
 /** How much faster and louder to play it this time, so that the same hit never sounds the same twice: within a semitone, and 2 dB. */
 export const vary = (id: string, chance: () => number = Math.random): { rate: number; gain: number } =>
   VARIED.has(id) ? { rate: 2 ** ((chance() * 2 - 1) / 12), gain: 10 ** (-(chance() * 2) / 20) } : { rate: 1, gain: 1 };
@@ -136,7 +138,7 @@ export class Score {
       case 'stunned': return ['stunned'];
       case 'burning': return [e.on ? 'catch-fire' : 'fire-out'];
       case 'burn': return e.torn ? [`${nameOf(this.kind(e.hit.target))}-hurt`] : ['burn'];
-      case 'blast': return [BARRELS[this.scene.look.world], `blast-${this.scene.state.barrels.find((b) => b.x === e.x && b.y === e.y)?.leaves ?? 'fire'}`];
+      case 'blast': return [BARRELS[this.scene.look.world].replace('on-wood', 'break-wood'), `blast-${this.scene.state.barrels.find((b) => b.x === e.x && b.y === e.y)?.leaves ?? 'fire'}`];
       case 'heal': return ['heal'];
       default: return [];
     }
@@ -154,7 +156,7 @@ export class Score {
   noise(what: Noise): string[] {
     const floor = FLOORS[this.scene.look.world];
     const { world } = this.scene.look;
-    if (what === 'crate') return there(`on-${CRATES[world]}`);
+    if (what === 'crate') return there(`break-${CRATES[world]}`);
     if (what === 'stray') return there(`on-${WALLS[world]}`);
     return there(what === 'grenade' && floor !== 'metal' ? `frag-bounce-${floor}` : NOISES[what] ?? '');
   }

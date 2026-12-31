@@ -2,7 +2,7 @@
 
 Agreed with the owner. The order is fixed:
 
-1. All the owner's sound picks are in: `sound-picks.md`. 104 sounds were made on 31 December and are waiting to be picked in the testing area.
+1. All the owner's sound picks are in: `sound-picks.md`. 107 sounds were made on 31 December and are waiting to be picked in the testing area.
 2. The animations of the realism overhaul are done and checked (`lab/real10/checker.md`).
 3. Then the sounds go in and are matched to the movements, and that is checked as well.
 
@@ -18,6 +18,10 @@ Many sounds hold several things that happen one after the other. In the owner's 
 - The sound follows the movement, not the other way round. A good animation is not stretched to fit a sound.
 - Less motion, a faster pace and a movement that is cut short still have to fit: no boom without a shot, and no fuse left burning after he has died or been stunned.
 - **The test:** for every part, the time it is heard and the time of its moment differ by no more than 50 ms, at every pace.
+
+## Crates
+
+The owner's choice: one sound for a crate that breaks, whatever breaks it (`break-wood`, `break-steel`, `break-stone`, heard in `breakCrates`), and a knock for one that is hit and stays whole (`on-...`). The Captain and the statue only have their own part before it. Nothing that breaks crates gets a crate in its own sound.
 
 ## Attacks that take more than one turn
 
