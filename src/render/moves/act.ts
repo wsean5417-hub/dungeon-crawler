@@ -229,8 +229,9 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
       for (const r of ribbons) r.fade(0);
       free();
     }
-    // Moved by somebody else in the meantime.
-    if (settling.has(u) && puts.get(u)!.distanceToSquared(u.body.position) > 1e-6) at.copy(u.body.position).setY(at.y);
+    // Moved by somebody else in the meantime, as by a shove while it is stunned: then that is where it belongs now.
+    const put0 = puts.get(u);
+    if (shown >= 0 && put0 && (put0.x !== u.body.position.x || put0.z !== u.body.position.z)) at.copy(u.body.position).setY(at.y);
     if (f !== shown) {
       shown = f;
       if (!settling.has(u)) trail.forEach((tr, i) => {

@@ -2,7 +2,7 @@
 
 Agreed with the owner. The order is fixed:
 
-1. All the sound picks are in: `sound-picks.md`. Nine are left, with new versions waiting in the testing area since 31 December.
+1. All the sound picks are in: `sound-picks.md`. Only the four for the ship are waiting to be picked, since 1 January.
 2. The animations of the realism overhaul are done and checked (`lab/real10/checker.md`).
 3. Then the sounds go in and are matched to the movements, and that is checked as well.
 

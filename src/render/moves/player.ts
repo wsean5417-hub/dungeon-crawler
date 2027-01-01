@@ -11,16 +11,23 @@ const GUN_BACK: Stance = { R: { p: [-0.02, 0.86, 0.42], way: [0.85, -0.45, 0.25]
 /** Further to go to somebody on a corner. */
 const extra = ({ u, to }: Act) => Math.max(0, farTo(u, to) - 1);
 
+type Foot = [number, number, number, number?];
 /** The same blow for somebody on a corner, who is further off, and for somebody low, who has to be stooped to. */
 function aimed(a: Act, keys: Key[], at: number): Key[] {
   const far = extra(a);
   const low = Math.max(0, Math.min(1, (1.15 - (a.target?.height ?? 1.5)) / 0.4));
   if (!far && !low) return keys;
-  return keys.map((k) => {
-    if (k.rest) return k;
-    const much = far * Math.min(1, k.at / at);
+  // Two tiles off it is a spring, there and back: both feet go along, and they are off the floor on the way.
+  const leaps = far > 0.6;
+  let [left, right, go]: [Foot, Foot, number] = [[0, 0, 0], [0, 0, 0], 0];
+  const made = keys.map((k) => {
+    if (k.rest) return leaps ? { ...k, at: k.at + 2 } : k;
+    const part = Math.min(1, k.at / at);
+    const much = far * part;
+    [left, right, go] = [(k.footL as Foot | undefined) ?? left, (k.footR as Foot | undefined) ?? right, k.go ?? go];
     const out: Key = { ...k, go: (k.go ?? 0) + much };
-    if (k.footL) out.footL = [k.footL[0] + much, k.footL[1], k.footL[2], k.footL[3] ?? 0];
+    if (k.footL || leaps) out.footL = [left[0] + much, left[1], left[2], left[3] ?? 0];
+    if (leaps) Object.assign(out, { go: go + much, footR: [right[0] + much - 0.12 * part, right[1], right[2], right[3] ?? 0], up: 0.16 * Math.sin(Math.PI * part) });
     const { p, way } = k.L ?? {};
     if (low && p && way && k.at >= at - 1 && way[0] > 0.3) {
       out.L = { ...k.L, p: [p[0], p[1] - 0.12 * low, p[2]], way: [way[0], way[1] - 0.38 * low, way[2]] };
@@ -29,6 +36,12 @@ function aimed(a: Act, keys: Key[], at: number): Key[] {
     }
     return out;
   });
+  if (leaps) {
+    const last = made.length - 1;
+    const half = (made[last - 1]!.at + made[last]!.at) / 2;
+    made.splice(last, 0, { at: half, go: far / 2, up: 0.1, hip: [0, -0.06, 0], lean: 0.08, footL: [far / 2 + 0.12, 0.03, 0], footR: [far / 2 - 0.12, 0.03, 0], ease: 'line' });
+  }
+  return made;
 }
 
 /** Everyone else has their blade in the left hand. */

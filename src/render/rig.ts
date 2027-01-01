@@ -989,7 +989,13 @@ export class Rig {
       ends[s].x += Math.max(0, Math.sin(toes)) * 0.05;
       starts[s].copy(hip).applyMatrix4(pelvis);
       const long = (hip.distanceTo(knee) + knee.distanceTo(ankle)) * 0.997;
-      const flat = Math.hypot(ends[s].x - starts[s].x, ends[s].z - starts[s].z);
+      // No leg gets longer than it is, wherever its foot was left behind.
+      const away = Math.hypot(ends[s].x - starts[s].x, ends[s].z - starts[s].z);
+      const flat = Math.min(away, long * 0.96);
+      if (away > flat) {
+        ends[s].x = starts[s].x + ((ends[s].x - starts[s].x) * flat) / away;
+        ends[s].z = starts[s].z + ((ends[s].z - starts[s].z) * flat) / away;
+      }
       const high = Math.sqrt(Math.max(0, long * long - flat * flat));
       sink = Math.max(sink, starts[s].y - ends[s].y - high);
     }

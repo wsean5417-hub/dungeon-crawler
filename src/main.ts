@@ -1663,7 +1663,7 @@ if (import.meta.env.MODE === 'e2e') {
       /** From this room into another just like it. */
       travel: () => begin(structuredClone(state!), 0),
       /** Shows made-up events. */
-      play: (events: GameEvent[]) => void playEvents(view, events, [], new Map(), { hit() {}, mark() {}, turn() {}, bonus() {}, snap() {}, goal() {}, phase: showPhase }),
+      play: (events: GameEvent[]) => playEvents(view, events, [], new Map(), { hit() {}, mark() {}, turn() {}, bonus() {}, snap() {}, goal() {}, phase: showPhase }),
       /** The room on screen again, in another look. */
       scene: (world: WorldId, floor: number, wall: number, light: number) => {
         closeTesting();
