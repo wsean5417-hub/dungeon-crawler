@@ -51,6 +51,10 @@ const SMOULDER = 9;
 const OOZE = 0.8;
 /** And how long whatever was in a barrel takes to run as far as it goes. */
 const FLOOD = 2.2;
+/** The tiles around one: its sides, and then its corners. */
+const AROUND = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+/** How long the cloud from an ice barrel hides the floor, in seconds. */
+const CLOUD = 0.7;
 const POOL = { ice: new Color('#6fa9c4'), water: new Color('#0a2740'), acid: new Color('#7fae1c') };
 const matrix = new Matrix4();
 const corner = new Vector3();
@@ -93,7 +97,8 @@ export class Effects {
   private readonly steps = { value: 1 };
   private readonly cloud = cloudTexture();
   private readonly pools: InstancedMesh;
-  private readonly icy = new InstancedBufferAttribute(new Float32Array(TILES), 1);
+  /** Whether it is ice, and which of the eight tiles around it have none of the same. */
+  private readonly icy = new InstancedBufferAttribute(new Float32Array(TILES * 2), 2);
   /** Where what is on each tile runs from, and how far it has got. Nothing, once it is there. */
   private readonly runs = new InstancedBufferAttribute(new Float32Array(TILES * 3), 3);
   private readonly scorch: InstancedMesh;
@@ -221,7 +226,7 @@ export class Effects {
     // It runs out from there, or from the middle of its own tile, instead of being there all at once.
     if (!this.fresh && !this.still) for (const { x, y, kind } of floor) {
       if (kind === 'fire' || kind === 'sand' || !(from || kind === 'acid') || this.kinds.get(y * GRID_W + x) === kind) continue;
-      this.oozing.set(y * GRID_W + x, { at: this.time.value, x: (from?.x ?? x) + 0.5, y: (from?.y ?? y) + 0.5, far: from ? 2.4 : 0.95, takes: from ? FLOOD : OOZE });
+      this.oozing.set(y * GRID_W + x, { at: this.time.value + (from && kind === 'ice' ? CLOUD : 0), x: (from?.x ?? x) + 0.5, y: (from?.y ?? y) + 0.5, far: from ? 2.4 : 0.95, takes: from ? FLOOD : OOZE });
     }
     this.floor = floor;
     this.kinds.clear();
@@ -258,9 +263,10 @@ export class Effects {
       if (kind === 'fire' || kind === 'sand') continue;
       const i = y * GRID_W + x;
       const run = this.oozing.get(i);
-      const since = run ? (this.time.value - run.at) / run.takes : 1;
+      const since = run ? Math.max(0, this.time.value - run.at) / run.takes : 1;
       if (since >= 1) this.oozing.delete(i);
-      this.icy.setX(pools.count, kind === 'ice' ? 1 : 0);
+      const open = AROUND.reduce((sum, [dx, dy], n) => sum + (x + dx! >= 0 && x + dx! < GRID_W && this.kinds.get((y + dy!) * GRID_W + x + dx!) === kind ? 0 : 1 << n), 0);
+      this.icy.setXY(pools.count, kind === 'ice' ? 1 : 0, open);
       // Fast at first, and slower the further it gets.
       if (run && since < 1) this.runs.setXYZ(pools.count, run.x, run.y, run.far * (0.12 + 0.88 * (1 - (1 - since) ** 1.5)));
       else this.runs.setXYZ(pools.count, 0, 0, 0);
@@ -798,13 +804,27 @@ void main() {
       s.uniforms['time'] = this.time;
       s.uniforms['ripples'] = { value: this.ripples };
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float icy; attribute vec3 runs; varying float vIcy; varying vec2 vOn; varying vec3 vRuns;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIcy = icy; vRuns = runs; vOn = (instanceMatrix * vec4(position, 1.)).xz;');
+        .replace('#include <common>', '#include <common>\nattribute vec2 icy; attribute vec3 runs; varying float vIcy; varying float vOpen; varying vec2 vIn; varying vec2 vOn; varying vec3 vRuns;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIcy = icy.x; vOpen = icy.y; vIn = position.xz; vRuns = runs; vOn = (instanceMatrix * vec4(position, 1.)).xz;');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
-varying float vIcy; varying vec2 vOn; varying vec3 vRuns;
+varying float vIcy; varying float vOpen; varying vec2 vIn; varying vec2 vOn; varying vec3 vRuns;
 uniform float time; uniform vec4 ripples[${RIPPLES}];
 ${NOISE}
+float open(float n) { return step(.5, mod(floor((vOpen + .5) / n), 2.)); }
+// How far it is to the edge of the puddle near one corner of the tile: round where it ends both ways, and round an inner corner.
+float near(vec2 to, float across, float along, float corner) {
+  if (across + along < .5) return corner > .5 ? length(to) : .4;
+  vec2 d = max(.4 - to - vec2(1. - across, 1. - along) * 9., 0.);
+  return .4 - length(d);
+}
+// The same for all of them, on a wavy line that goes on from tile to tile.
+float shore() {
+  vec2 a = .5 + vIn, b = .5 - vIn;
+  float l = open(1.), r = open(2.), u = open(4.), d = open(8.);
+  float far = min(min(near(a, l, u, open(16.)), near(vec2(b.x, a.y), r, u, open(32.))), min(near(vec2(a.x, b.y), l, d, open(64.)), near(b, r, d, open(128.))));
+  return far - .02 - .11 * smoothstep(.25, .75, noise3(vec3(vOn * 2.6, 9.))) - .015 * noise3(vec3(vOn * 9., 4.));
+}
 float frost(vec2 p) { return grit(vec3(p * 3.4, 2.)); }
 float crack(vec2 p) {
   p += (grit(vec3(p * 2.2, 5.)) - .5) * .5;
@@ -820,17 +840,16 @@ float swell(vec2 p) {
   return h;
 }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-if (vRuns.z > 0.) {
-  float rim = vRuns.z + (noise3(vec3(vOn * 3.4, 3.)) - .5) * .4 - distance(vOn, vRuns.xy);
-  if (rim < 0.) discard;
-  diffuseColor.a *= smoothstep(0., .05, rim);
-  // The edge is thicker, and catches the light.
-  diffuseColor.rgb += .16 * smoothstep(.16, .02, rim);
-}
+float rim = vOpen > .5 ? shore() : .4;
+if (vRuns.z > 0.) rim = min(rim, vRuns.z + (noise3(vec3(vOn * 3.4, 3.)) - .5) * .4 - distance(vOn, vRuns.xy));
+if (rim < 0.) discard;
+float whole = smoothstep(0., .035, rim);
+// The edge is thicker, and catches the light.
+diffuseColor.rgb += .16 * smoothstep(.1, .02, rim);
 float white = vIcy * smoothstep(.5, .74, frost(vOn));
 float split = vIcy * crack(vOn);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .9, .97), clamp(white * .5 + split * .8, 0., 1.));
-diffuseColor.a = clamp(diffuseColor.a + white * .2 + split * .2, 0., 1.);`)
+diffuseColor.a = clamp(diffuseColor.a + white * .2 + split * .2, 0., 1.) * whole;`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .55, clamp(white + split, 0., 1.));')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 vec2 e = vec2(.02, 0.);
