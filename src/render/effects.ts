@@ -53,8 +53,8 @@ const OOZE = 0.8;
 const FLOOD = 2.2;
 /** The tiles around one: its sides, and then its corners. */
 const AROUND = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
-/** How long the cloud from an ice barrel hides the floor, in seconds. */
-const CLOUD = 0.7;
+/** How long the cloud from an ice barrel hides what runs out of it, in seconds. */
+const CLOUD = 0.3;
 const POOL = { ice: new Color('#6fa9c4'), water: new Color('#0a2740'), acid: new Color('#7fae1c') };
 const matrix = new Matrix4();
 const corner = new Vector3();
@@ -263,7 +263,9 @@ export class Effects {
       if (kind === 'fire' || kind === 'sand') continue;
       const i = y * GRID_W + x;
       const run = this.oozing.get(i);
-      const since = run ? Math.max(0, this.time.value - run.at) / run.takes : 1;
+      // Nothing at all until it starts, instead of a small puddle that waits.
+      if (run && this.time.value < run.at) continue;
+      const since = run ? (this.time.value - run.at) / run.takes : 1;
       if (since >= 1) this.oozing.delete(i);
       const open = AROUND.reduce((sum, [dx, dy], n) => sum + (x + dx! >= 0 && x + dx! < GRID_W && this.kinds.get((y + dy!) * GRID_W + x + dx!) === kind ? 0 : 1 << n), 0);
       this.icy.setXY(pools.count, kind === 'ice' ? 1 : 0, open);
