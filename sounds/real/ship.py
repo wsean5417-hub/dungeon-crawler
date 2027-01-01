@@ -77,3 +77,5 @@ new('ship-radar', 'ship', 'radar', 'Friends station: radio and radar',
   Sweep_finds_somebody=lambda: station(12, [l for i in range(4) for l in [*[x for j in range(6) for x in pip(3 * i + .5 * j, 392, .035, -22)], *ping(3 * i + 1.27, 698, -4 if i < 3 else -7, .35, .3, -14), *(pip(3 * i + 1.62, 880, .06, -14) if i % 2 else [])]], -33),
   Voices_in_the_static=lambda: station(15, [*static(.4, 1.5), *far('male-war-call-for-backup', .65), *pip(2.0, 784, .12, -12), *ping(5, 523, -6, .5), *static(7.8, 1.5, -12, 8), *far('female-war-target-engaged', 8.05, -10, -3), *pip(9.4, 659, .12, -12), *ping(12.3, 523, -8, .5)], -26, -30),
   Two_ships_calling_each_other=lambda: station(13, [*[x for t, s in zip((.3, .5, .7, 1.1), (.09, .09, .28, .09)) for x in pip(t, 622, s, -6)], *[x for t, s in zip((3.4, 3.8, 4.0, 4.2), (.28, .09, .09, .28)) for x in pip(t, 466, s, -12)], *[x for t, s in zip((6.8, 7.0, 7.4), (.09, .28, .28)) for x in pip(t, 622, s, -6)], *[x for t, s in zip((9.7, 9.9, 10.1, 10.3, 10.5), (.09,) * 5) for x in pip(t, 466, s, -13)]], -31))
+
+last.ROUND.clear()   # all four were picked on 1 January
