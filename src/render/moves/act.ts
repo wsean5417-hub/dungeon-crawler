@@ -290,6 +290,123 @@ export async function act(view: View, u: UnitView, keys: Key[], { on = {}, keep 
 const v1 = new Vector3();
 const v2 = new Vector3();
 
+const outlines = new WeakMap<object, number[]>();
+/** A few points of every part of a body: those that stick out furthest each way, and some in between. */
+function outlineOf(g: UnitView['model']['geometry']): number[] {
+  const known = outlines.get(g);
+  if (known) return known;
+  const [bone, at] = [g.getAttribute('bone'), g.getAttribute('position')];
+  const parts = new Map<number, number[]>();
+  for (let i = 0; i < bone.count; i++) {
+    const b = Math.round(bone.getZ(i) > 0.5 ? bone.getY(i) : bone.getX(i));
+    const list = parts.get(b);
+    if (list) list.push(i); else parts.set(b, [i]);
+  }
+  const out = new Set<number>();
+  for (const list of parts.values()) {
+    for (const [x, y, z] of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, -1, 0], [0, 1, 1], [0, 1, -1], [1, 0, 1], [1, 0, -1]] as const) {
+      const far = (i: number) => at.getX(i) * x + at.getY(i) * y + at.getZ(i) * z;
+      let [low, high] = [list[0]!, list[0]!];
+      for (const i of list) { if (far(i) < far(low)) low = i; if (far(i) > far(high)) high = i; }
+      out.add(low).add(high);
+    }
+    // Evenly over all of it, so that nothing fits in between.
+    const seen = new Set<string>();
+    for (const i of list) {
+      const cell = [at.getX(i), at.getY(i), at.getZ(i)].map((v) => Math.round(v / 0.2)).join();
+      if (!seen.has(cell)) { seen.add(cell); out.add(i); }
+    }
+  }
+  const all = [...out];
+  outlines.set(g, all);
+  return all;
+}
+/** How somebody comes to lie: which of the stances, which way their head goes (ahead and to the right), how far they are moved, and how high that is. */
+export interface Landing { n: number; f: number; r: number; go: number; aside: number; up: number; face: 1 | -1 }
+/**
+ * Finds room to lie down. `lying` is how they could lie, best first, with their head straight ahead, or straight back if `face` is -1.
+ * `shift` moves them along towards their head, and `onBack` is for whoever never falls on his face.
+ * They go the way they were pushed, unless that is into a wall, a crate or somebody else: then as little beside it as it takes.
+ */
+export function landsIn(view: View, u: UnitView, lying: (face: 1 | -1) => Stance[], f: number, r: number, shift = 0, onBack = false): Landing {
+  const g = u.model.geometry;
+  const sk = skeletonOf(g);
+  const { rig } = u.pose;
+  const long = Math.hypot(f, r) || 1;
+  const push = Math.atan2(r / long, f / long);
+  const faceOf = (a: number): 1 | -1 => (!onBack && Math.cos(a) > 0.5 ? 1 : -1);
+  const plain = { n: 0, f: Math.cos(push), r: Math.sin(push), go: Math.cos(push) * shift, aside: Math.sin(push) * shift, up: 0, face: faceOf(push) };
+  if (!sk || !rig) return plain;
+  const { x: px, z: pz } = u.body.position;
+  const { x: dx, z: dz } = facing(u);
+  const near = view.solids().filter((s) => Math.hypot(s.x - px, s.z - pz) < 3.6);
+  const others = [...view.units.values()].filter((o) => o !== u && !view.dying.has(o.id) && o.body.position.distanceTo(u.body.position) < 2.8).map((o) => o.body.position);
+  const [w, h] = view.size;
+  const walls = Math.min(px, pz, w - px, h - pz) < 2.4;
+  const was = u.pose.held && held.get(u);
+  const by = u.model.getWorldScale(new Vector3()).x;
+  const bone = g.getAttribute('bone');
+  const v = new Vector3();
+  const ups: [number[], number[]] = [[], []];
+  const points = ([1, -1] as const).map((face) => lying(face).map((s) => {
+    rig.near = [];
+    rig.set(sk, stand(sk, restOf(sk), s));
+    const out: { ahead: number; right: number; up: number; much: number }[] = [];
+    let low = Infinity;
+    for (const i of outlineOf(g)) {
+      rig.at(g, i, v);
+      if (sk.beast || bone.getX(i) < 14.5) low = Math.min(low, v.y);
+      // Turned so that the head is straight ahead. What they hold counts for less.
+      out.push({ ahead: v.x * by * face + shift, right: v.z * by * face, up: v.y * by, much: bone.getX(i) > 14.5 ? 0.35 : 1 });
+    }
+    for (const p of out) p.up -= low * by;
+    ups[face === 1 ? 0 : 1].push(-low * by);
+    return out;
+  }));
+  if (was) rig.set(sk, was);
+  else rig.rest();
+  plain.up = ups[plain.face === 1 ? 0 : 1][0]!;
+  if (!near.length && !walls && !others.length) return plain;
+  let [best, least]: [Landing, number] = [plain, Infinity];
+  const steps = [0, 0.15, -0.15, 0.3, -0.3, 0.42, -0.42];
+  for (let k = 0; k < 24; k++) {
+    // First the way it was pushed, then more and more to either side.
+    const off = Math.ceil(k / 2) * (k % 2 ? 1 : -1) * (Math.PI / 12);
+    if (Math.abs(off) * 1.2 >= least) break;
+    const a = push + off;
+    const [c, s, face] = [Math.cos(a), Math.sin(a), faceOf(a)];
+    for (const [n, all] of points[face === 1 ? 0 : 1]!.entries()) {
+      const turned = all.map((p) => {
+        const [go, aside] = [p.ahead * c - p.right * s, p.ahead * s + p.right * c];
+        return { x: px + dx * go - dz * aside, z: pz + dz * go + dx * aside, up: p.up, much: p.much };
+      });
+      for (const go of steps) for (const aside of steps) {
+        let cost = Math.abs(off) * 1.2 + (Math.abs(go) + Math.abs(aside)) * 1.6 + n * 1.2;
+        if (cost >= least) continue;
+        const [mx, mz] = [dx * go - dz * aside, dz * go + dx * aside];
+        for (let i = 0; i < turned.length; i++) {
+          const p = turned[i]!;
+          const [x, z] = [p.x + mx, p.z + mz];
+          for (const q of near) if (p.up < q.top) {
+            const into = q.half + 0.02 - Math.max(Math.abs(x - q.x), Math.abs(z - q.z));
+            if (into > 0) cost += p.much * (0.8 + into * 20);
+          }
+          const out = 0.06 - Math.min(x, z, w - x, h - z);
+          if (out > 0) cost += p.much * (0.8 + out * 20);
+          for (const o of others) if (Math.hypot(x - o.x, z - o.z) < 0.24) cost += 0.25 * p.much;
+          if (cost >= least) {
+            // What was in the way here probably is a little further on as well, so that one goes first.
+            const first = Math.floor(i / 4);
+            [turned[i], turned[first]] = [turned[first]!, p];
+            break;
+          }
+        }
+        if (cost < least) [best, least] = [{ n, f: c, r: s, go: go + c * shift, aside: aside + s * shift, up: ups[face === 1 ? 0 : 1][n]!, face }, cost];
+      }
+    }
+  }
+  return best;
+}
 /** Where the end of what somebody holds is in the room. */
 export function tipOf(u: UnitView, side: Side, k = 1): Vector3 {
   const sk = skeletonOf(u.model.geometry);

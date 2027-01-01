@@ -165,17 +165,17 @@ const HEADINGS: [title: string, fits: (id: string, pack: string) => boolean][] =
   ['Weapons', (id, pack) => (pack === 'you' || pack === 'more-weapons' || id.startsWith('frag-'))],
   ['Bosses', (_, pack) => pack === 'bosses' || pack === 'more-bosses'],
   ['Your ship', (id, pack) => pack === 'ship' || id.startsWith('ship-')],
-  ['Space station', (id, pack) => pack === 'station' || pack === 'enemies' || id === 'acid'],
-  ['Pirate ship', (id, pack) => pack === 'pirate' || id.startsWith('pirate-')],
-  ['Frozen mine', (id, pack) => pack === 'mine' || id.startsWith('mine-')],
-  ['Haunted castle', (id, pack) => pack === 'castle' || id.startsWith('castle-')],
-  ['Jungle temple', (id, pack) => pack === 'jungle' || id.startsWith('jungle-')],
-  ['Volcano forge', (id, pack) => pack === 'volcano' || id.startsWith('volcano-')],
-  ['Neon rooftops', (id, pack) => pack === 'neon' || id.startsWith('neon-')],
-  ['Desert tomb', (id, pack) => pack === 'tomb' || id.startsWith('tomb-')],
+  ['Space Station', (id, pack) => pack === 'station' || pack === 'enemies' || id === 'acid'],
+  ['Pirate Ship', (id, pack) => pack === 'pirate' || id.startsWith('pirate-')],
+  ['Frozen Mine', (id, pack) => pack === 'mine' || id.startsWith('mine-')],
+  ['Haunted Castle', (id, pack) => pack === 'castle' || id.startsWith('castle-')],
+  ['Jungle Temple', (id, pack) => pack === 'jungle' || id.startsWith('jungle-')],
+  ['Volcano Forge', (id, pack) => pack === 'volcano' || id.startsWith('volcano-')],
+  ['Neon Rooftops', (id, pack) => pack === 'neon' || id.startsWith('neon-')],
+  ['Desert Tomb', (id, pack) => pack === 'tomb' || id.startsWith('tomb-')],
   ['Rooms', () => true],
 ];
-const ORDER = ['You', 'Weapons', 'What is hit', 'Your ship', 'Space station', 'Pirate ship', 'Frozen mine', 'Haunted castle', 'Jungle temple', 'Volcano forge', 'Neon rooftops', 'Desert tomb', 'Bosses', 'Rooms', 'Music'];
+const ORDER = ['You', 'Weapons', 'What is hit', 'Your ship', 'Space Station', 'Pirate Ship', 'Frozen Mine', 'Haunted Castle', 'Jungle Temple', 'Volcano Forge', 'Neon Rooftops', 'Desert Tomb', 'Bosses', 'Rooms', 'Music'];
 const under = (title: string) => {
   const ids = Object.keys(SOUNDS).filter((id) => HEADINGS.find(([, fits]) => fits(id, SOUNDS[id]!.pack ?? ''))![0] === title);
   // Each boss together, also those that got more sounds later.

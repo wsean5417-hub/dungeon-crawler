@@ -908,6 +908,8 @@ export class Rig {
   readonly ember = { value: new Color(0xff7a22) };
   /** How badly it is burnt. */
   readonly singed = { value: 0 };
+  /** From 0 to 1, how much of its colour and light has gone out of it, once it is dead. */
+  readonly dead = { value: 0 };
   /** 1 once nothing moves by itself any more: no breath, no beating wings. */
   readonly limp = { value: 0 };
   /** Rolled up: see `Pose4`. */
@@ -958,6 +960,7 @@ export class Rig {
     this.rigged.value = 0;
     this.fade.value = 0;
     this.singed.value = 0;
+    this.dead.value = 0;
     this.limp.value = 0;
     this.curl.value = 0;
   }
@@ -1336,6 +1339,19 @@ export class Rig {
         to[at + 3] = e[row + 12]! * by;
       }
     });
+  }
+
+  /** Where one point of the model is now. False if nothing is acted out, and it is where it was made. */
+  at(g: BufferGeometry, i: number, out: Vector3): boolean {
+    const b = g.getAttribute('bone');
+    if (!b || !this.rigged.value) return false;
+    const [p, to] = [g.getAttribute('position'), this.bones.value];
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const on = (k: number, row: number) => to[k * 12 + row * 4]! * x + to[k * 12 + row * 4 + 1]! * y + to[k * 12 + row * 4 + 2]! * z + to[k * 12 + row * 4 + 3]!;
+    const [one, two, much] = [Math.round(b.getX(i)), Math.round(b.getY(i)), b.getZ(i)];
+    const of = (row: number) => (much > 0 ? on(one, row) * (1 - much) + on(two, row) * much : on(one, row));
+    out.set(of(0), of(1), of(2));
+    return true;
   }
 
   /** How high the lowest point of the body is, without what it holds. A body that falls lies on that. */

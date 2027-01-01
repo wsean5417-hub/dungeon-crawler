@@ -5,14 +5,14 @@ export type { BossKind, WorldId } from './types';
 
 /** Each world and who lives there. The last of each list is the heavy one. `extra` more in every room make up for a world whose enemies are easier to handle. */
 export const WORLDS: Record<WorldId, { name: string; kinds: EnemyKind[]; extra?: number }> = {
-  station: { name: 'Space station', kinds: ['crawler', 'trooper', 'spitter', 'brute'] },
-  pirate: { name: 'Pirate ship', kinds: ['crab', 'pirate', 'cannoneer'] },
-  mine: { name: 'Frozen mine', kinds: ['burrower', 'miner', 'yeti'], extra: 1 },
-  castle: { name: 'Haunted castle', kinds: ['ghost', 'knight', 'armour'], extra: 1 },
-  jungle: { name: 'Jungle temple', kinds: ['beetle', 'wasp', 'snapper'], extra: 1 },
-  volcano: { name: 'Volcano forge', kinds: ['cinder', 'stoker', 'hammerer'], extra: 2 },
-  neon: { name: 'Neon rooftops', kinds: ['thug', 'drone', 'bouncer'] },
-  tomb: { name: 'Desert tomb', kinds: ['scarabs', 'mummy', 'statue'] },
+  station: { name: 'Space Station', kinds: ['crawler', 'trooper', 'spitter', 'brute'] },
+  pirate: { name: 'Pirate Ship', kinds: ['crab', 'pirate', 'cannoneer'] },
+  mine: { name: 'Frozen Mine', kinds: ['burrower', 'miner', 'yeti'], extra: 1 },
+  castle: { name: 'Haunted Castle', kinds: ['ghost', 'knight', 'armour'], extra: 1 },
+  jungle: { name: 'Jungle Temple', kinds: ['beetle', 'wasp', 'snapper'], extra: 1 },
+  volcano: { name: 'Volcano Forge', kinds: ['cinder', 'stoker', 'hammerer'], extra: 2 },
+  neon: { name: 'Neon Rooftops', kinds: ['thug', 'drone', 'bouncer'] },
+  tomb: { name: 'Desert Tomb', kinds: ['scarabs', 'mummy', 'statue'] },
 };
 export const WORLD_IDS = Object.keys(WORLDS) as WorldId[];
 

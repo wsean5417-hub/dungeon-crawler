@@ -14,7 +14,7 @@ export const FRAME = 1000 / 12;
 export interface Heard { at: number; what: string }
 
 /** Gives what was heard and what was shown, each with its time. */
-export async function played(scene: Scene, moves: Moves, { bullet = () => {}, ready, each }: { bullet?: (from: Vector3, at: Vector3, units: Map<string, UnitView>) => void; ready?: (units: Map<string, UnitView>) => void; each?: (units: Map<string, UnitView>, at: number) => void } = {}): Promise<{ noises: Heard[]; shown: Heard[] }> {
+export async function played(scene: Scene, moves: Moves, { bullet = () => {}, ready, each, solids = [] }: { solids?: ReturnType<View['solids']>; bullet?: (from: Vector3, at: Vector3, units: Map<string, UnitView>) => void; ready?: (units: Map<string, UnitView>) => void; each?: (units: Map<string, UnitView>, at: number) => void } = {}): Promise<{ noises: Heard[]; shown: Heard[] }> {
   let now = 0;
   const noises: Heard[] = [];
   const shown: Heard[] = [];
@@ -35,7 +35,7 @@ export async function played(scene: Scene, moves: Moves, { bullet = () => {}, re
   }
   const from = View.prototype as unknown as Record<string, unknown>;
   const view = quiet({
-    units, moves, resume: new Map(), reducedMotion: false, speed: 1, filming: true, leaving: undefined, camera: new Object3D(), scene: new Object3D(),
+    units, moves, resume: new Map(), dying: new Set<string>(), reducedMotion: false, speed: 1, filming: true, leaving: undefined, camera: new Object3D(), scene: new Object3D(),
     fired: null, noise: (what: Noise) => noises.push({ at: now, what }),
     missile: new Mesh(), bolt: new Mesh(), plainMissile: { color: { set() {} } }, set: { solid: new Mesh().material }, grenadeList: [],
     grenades: { setMatrixAt() {}, instanceMatrix: {}, geometry: new Mesh().geometry }, setGrenades: () => shown.push({ at: now, what: 'grenades' }),
@@ -44,7 +44,7 @@ export async function played(scene: Scene, moves: Moves, { bullet = () => {}, re
     bullet: (from: Vector3, at: Vector3) => { bullet(from, at, units); return (view as View).tween(60, () => {}); },
     wait: (ms: number) => (view as View).tween(ms, () => {}),
     shake: (much: number) => { shown.push({ at: now, what: `shake ${much.toFixed(2)}` }); return Promise.resolve(); },
-    roomFor: () => true, solids: () => [], size: [9, 9], grenadeShape: new Mesh().geometry, solid: new Mesh().material, ledge: () => 0,
+    roomFor: () => true, solids: () => solids, size: [9, 9], grenadeShape: new Mesh().geometry, solid: new Mesh().material, ledge: () => 0,
     place: (u: UnitView, x: number, y: number) => void u.body.position.set(x + 0.5, 0, y + 0.5),
     ...Object.fromEntries(['lob', 'fall', 'toss', 'ricochet', 'hop'].map((name) => [name, from[name]])),
   }) as View;

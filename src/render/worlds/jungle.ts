@@ -48,7 +48,7 @@ const face = (x: number, y: number, z: number, s: number): Part[] => [
 ];
 
 export const jungle: Theme = {
-  name: 'Jungle temple',
+  name: 'Jungle Temple',
   outside: 'canopy',
   lip: DARK,
   posts: STONE,

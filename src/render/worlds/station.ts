@@ -6,7 +6,7 @@ import { at, ball, glow, GUNMETAL, type Part, plain, slab, STEEL, taper, V } fro
 import type { Theme } from '../theme';
 
 export const station: Theme = {
-  name: 'Space station',
+  name: 'Space Station',
   outside: 'stars',
   lip: ['#343b3e', 0.5, 0.7, 0, 0.7],
   posts: ['#4c565b', 0.45, 0.75, 0, 0.7],

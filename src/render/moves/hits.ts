@@ -34,6 +34,12 @@ const DRY = new Set(['drone', 'armour', 'knight', 'warden', 'ghost', 'twin', 'ci
 /** Nothing in them but dust. */
 const DUSTY = new Set(['mummy']);
 const GREEN = new Set(['crawler', 'spitter', 'queen', 'snapper', 'burrower', 'wasp', 'crab', 'beetle', 'scarabs', 'root', 'vine']);
+/** What the dead leave under them: blood, whatever is in something with a shell, or oil. Nothing if there was nothing in them. */
+export function runsOut(kind: string): readonly [number, number, number] | null {
+  if (GREEN.has(kind)) return [0.04, 0.075, 0.006];
+  if (kind === 'drone' || kind === 'speaker') return [0.006, 0.006, 0.007];
+  return DRY.has(kind) || DUSTY.has(kind) ? null : [0.07, 0.004, 0.003];
+}
 /** What flies off somebody who is cut or struck, along `way`. Those in armour spark as well. */
 export function gash(view: View, target: UnitView | undefined, at: Vector3, way: { x: number; y?: number; z: number }, much = 1): void {
   if (!target) return;

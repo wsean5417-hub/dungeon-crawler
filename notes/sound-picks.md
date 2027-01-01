@@ -4,9 +4,9 @@ Sent on 1 January, all 326 and no notes: all are settled, and the pick is the so
 
 **Notes beside a pick do not count.** All of them were older than the pick: "whatever I have picked is the sound I want", and "any that I have picked in this latest batch, ignore/clear the notes on them". The testing area has cleared them.
 
-## Still to pick (4)
+## For the ship
 
-For the ship, asked for on 1 January: "a robotic arm moving for the arms in the armoury, maybe a slight humming tune for the barman and a radio/radar kind of beeping from the friends station". They are on the Sounds page under "Your ship": `arm-move`, `arm-grip`, `barman-hum`, `ship-radar` (made in `sounds/real/ship.py`).
+Picked on 1 January, so nothing is left to pick: `arm-move` Hydraulics push it along, `arm-grip` Claw clamps shut, `barman-hum` Strolling tune, `ship-radar` Two ships calling each other.
 
 When they go in the game: the arm's motor runs for as long as it moves, and the claw is heard as it closes. The barman only hums now and then, when you are near the bar, and never over somebody talking. The station is only heard on the friends page, quietly.
 

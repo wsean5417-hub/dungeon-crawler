@@ -316,12 +316,17 @@ vec3 drawn = curled(droop(rooted(position), loosely * limp));
 transformed = mix(bend(rigTurn(drawn, 1.), about, loosely), rigTurn(drawn, 1.), limp);`)
           .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = rigTurn(rooted(curledNormal(objectNormal)), 0.);');
         // The dead smoulder away in patches.
-        Object.assign(s.uniforms, { fade: this.rig.fade, ember: this.rig.ember, singed: this.rig.singed });
+        Object.assign(s.uniforms, { fade: this.rig.fade, ember: this.rig.ember, singed: this.rig.singed, dead: this.rig.dead });
         s.fragmentShader = s.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform float fade, singed; uniform vec3 ember;')
+          .replace('#include <common>', '#include <common>\nuniform float fade, singed, dead; uniform vec3 ember;')
           .replace('#include <color_fragment>', `#include <color_fragment>
 // Burnt black, with a little of what it was still showing.
 if (singed > 0.) { float soot = singed * (.72 + .28 * smoothstep(.2, .6, noise3(vSpot * 6.))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .015, .013), soot); }`)
+          .replace('#include <roughnessmap_fragment>', `// Grey and dull, and darker towards the floor: nobody is at home.
+if (dead > 0.) { float grey = dot(diffuseColor.rgb, vec3(.3, .55, .15)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(grey), diffuseColor.rgb, .2) * vec3(.36, .39, .44), dead); }
+#include <roughnessmap_fragment>`)
+          // Eyes, lamps and whatever else shone.
+          .replace('#include <lights_physical_fragment>', 'totalEmissiveRadiance *= 1. - dead;\n#include <lights_physical_fragment>')
           .replace('#include <emissivemap_fragment>', `float left = 1.;
 if (fade > 0.) { left = noise3(vSpot * 9.) * .7 + noise3(vSpot * 27.) * .3 - fade * 1.02 + .02; if (left < 0.) discard; }
 #include <emissivemap_fragment>`)

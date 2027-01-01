@@ -37,7 +37,7 @@ const cog = (x: number, y: number, z: number, r: number, stuff: Stuff): Part[] =
 ];
 
 export const volcano: Theme = {
-  name: 'Volcano forge',
+  name: 'Volcano Forge',
   outside: 'lava',
   lip: BASALT,
   posts: IRON,

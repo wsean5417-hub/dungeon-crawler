@@ -30,7 +30,7 @@ const swag = (a: number, b: number, y: number, dip: number, z = 0.06): Part[] =>
   });
 
 export const pirate: Theme = {
-  name: 'Pirate ship',
+  name: 'Pirate Ship',
   outside: 'sea',
   lip: DARK_OAK,
   posts: OAK,

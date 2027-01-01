@@ -116,7 +116,7 @@ export const GROUPS: Group[] = [
     ],
   },
   {
-    id: 'neon', name: 'Neon city', entries: [
+    id: 'neon', name: 'Neon Rooftops', entries: [
       entry('bat', 'Thug swings the bat', 'You are next to him.', 'thug/knock', 'Sets up like a batter, swings, and watches it go', foes.homeRun),
       entry('bottle', 'Thug throws a bottle', 'He can see you.', 'thug/throw', 'The same as the grenade', foes.bottleOver),
       entry('drone', 'Drone shoots', 'It can see you.', 'drone/gun', 'Three shots', foes.stream),
@@ -124,7 +124,7 @@ export const GROUPS: Group[] = [
     ],
   },
   {
-    id: 'tomb', name: 'Desert tomb', entries: [
+    id: 'tomb', name: 'Desert Tomb', entries: [
       entry('mummy', 'Mummy claws at you', 'It is next to you.', 'mummy/bite', 'One hand after the other, from high up', tomb.clawsDown),
       entry('mummy-pull', 'Mummy pulls you in', 'You are up to four tiles away, and it has its bandages out.', 'mummy/pull', 'Bandages round your arms, hauled in hand over hand', tomb.bandages),
       entry('scarabs', 'Scarabs bite', 'They are next to you.', 'scarabs/bite', 'All of them run up you', tomb.allOver),

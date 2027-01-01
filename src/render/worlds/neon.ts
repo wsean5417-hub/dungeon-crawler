@@ -18,7 +18,7 @@ const ring = (x: number, y: number, r: number, stuff: Stuff, part = 6.283, turn 
 /** Squares of light under glass. */
 
 export const neon: Theme = {
-  name: 'Neon rooftops',
+  name: 'Neon Rooftops',
   outside: 'city',
   lip: ['#28222f', 0.6, 0.2, 0, 0.6],
   posts: BLACK,

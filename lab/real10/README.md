@@ -41,3 +41,6 @@ Asked for by the owner. One helper does only this, once the new models are in, a
 
 It keeps a list of all animations with who looked at what, what was wrong and what was done about it.
 
+## Weapons stay put away until an attack is chosen
+
+Asked for before and again on 1 January: in battles the axe or sword stays on the back, the gun on the hip and the dagger on the thigh, and only what the chosen attack needs is drawn (as aboard the ship, see `src/render/carry.ts` and `src/ship/mate.ts`). It goes in together with the overhaul, since it changes how every one of the player's attacks starts and when its sound is heard. To settle then: drawing must not make a turn feel slower, and the weapon stays in the hand between attacks of one turn.

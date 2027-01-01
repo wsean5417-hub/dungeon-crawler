@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import { losesMic } from '../disco';
 import { heldShape, type P3, type Pose4, type Side, skeletonOf, type Stance } from '../rig';
-import { act, comesRound, drops, dropsShield, facing, FPS, type Key, turnOf } from './act';
+import { act, comesRound, drops, dropsShield, facing, FPS, type Key, landsIn, turnOf } from './act';
 import { bodyOf, gash, wayTo } from './hits';
 import type { Act, Move } from './types';
 
@@ -97,7 +97,11 @@ const kneesFirst: Move = async (a) => {
   const [f, r] = pushed(a);
   wince(a, 1.2);
   goesLimp(a, 600);
-  const over = r > 0.3 || (Math.abs(r) <= 0.3 && Math.random() < 0.5) ? 1 : -1;
+  const likes = r > 0.3 || (Math.abs(r) <= 0.3 && Math.random() < 0.5) ? 1 : -1;
+  // To the other side if something stands there.
+  const [way, at] = [facing(u), u.body.position];
+  const free = (s: number) => [0.6, 1.1, 1.5].every((k) => view.roomFor(at.x - way.z * s * k, at.z + way.x * s * k, 0.2, u));
+  const over = free(likes) || !free(-likes) ? likes : -likes as 1 | -1;
   const down: Stance = { hip: [-0.05, -0.39, 0], lean: 0.18, footL: [-0.3, 0.02, 0, 1.2], footR: [-0.27, 0.02, 0, 1.2] };
   // The arm he lies on is stretched out in front of him, and the other one comes down across it.
   const [low, high]: [NonNullable<Stance['R']>, NonNullable<Stance['R']>] = [{ p: [0.42, 0.82, 0.24 * over], way: [0.6, 0.5, 0.6 * over], free: true }, { p: [0.4, 0.56, 0.1 * over], way: [0.6, -0.3, 0.7 * over], free: true }];
@@ -128,27 +132,50 @@ const kneesFirst: Move = async (a) => {
   ], { keep: true, lies: true, on: { 3: () => thud(a, 0.3, 0.2), 4: lets, 7: () => thud(a, 0.7, 0.5) } });
   await fallen;
 };
+/**
+ * Going down towards `f` and `r`, nobody stays on their side: they come round on the way, onto their back, or onto their
+ * face if they are pushed from behind. Gives which, and how a fall of `tip`, turned `k` of the way round, looks.
+ */
+function rollsOver(f: number, r: number, face: 1 | -1): { face: 1 | -1; fall: (tip: number, k: number) => [number, number, number] } {
+  const turn = Math.atan2(r * face, f * face);
+  return { face, fall: (tip, k) => [face * tip, 0, turn * k] };
+}
+/** A foot that goes with the body instead of staying where it was. */
+const moved = ([x, y, z, toes]: NonNullable<Stance['footR']>, go: number, aside: number): NonNullable<Stance['footR']> => [x + go, y, z + aside, toes];
 /** Knocked clean off the feet, and comes down flat with everything flung out. */
 const offFeet: Move = async (a) => {
   const [f, r] = pushed(a);
   wince(a, 1.6);
   goesLimp(a);
   const flat = 1.5;
-  const lie = (k: number): [number, number, number] => [f * flat * k, r * flat * k, 0];
   // Straight out from the shoulders and hips, as they are drawn before he tips over. Whatever they held lies along the floor.
-  const star = (k: number): Stance => ({
+  const star = (k: number, face: number, n = 0): Stance => ({
     both: 0,
-    R: { p: [-0.03 * f, 1.05 + 0.1 * k, 0.25 + 0.44 * k], way: [0.1, 0.75, 0.6], edge: [1, 0, 0], free: true }, L: { p: [-0.03 * f, 1.05 + 0.14 * k, -0.25 - 0.43 * k], way: [0.1, 0.8, -0.55], edge: [1, 0, 0], free: true },
+    R: { p: [-0.03 * face, 1.05 + 0.1 * k, 0.25 + 0.44 * k], way: [0.1, 0.75, 0.6], edge: [1, 0, 0], free: true }, L: { p: [-0.03 * face, 1.05 + 0.14 * k, -0.25 - 0.43 * k], way: [0.1, 0.8, -0.55], edge: [1, 0, 0], free: true },
     elbowR: [0, -1, 0], elbowL: [0, -1, 0], footR: [0, 0.05 * k, 0.2 * k, 0.3 * k], footL: [0, 0.05 * k, -0.2 * k, 0.3 * k],
+    // With less room, arms and legs closer in.
+    ...(n && {
+      R: { p: [0.1 * -face, 0.9, 0.34], way: [0.05, -0.95, 0.2], edge: [1, 0, 0], free: true }, L: { p: [0.1 * -face, 0.9, -0.34], way: [0.05, -0.95, -0.2], edge: [1, 0, 0], free: true },
+      footR: [0, 0.03 * k, 0.05 * k, 0.3 * k], footL: [0, 0.03 * k, -0.05 * k, 0.3 * k],
+    } satisfies Stance),
   });
+  const land = landsIn(a.view, a.u, (face) => [0, 1].map((n) => ({ ...star(1, face, n), fall: [face * flat, 0, 0] })), f, r, 0.1);
+  const { face, fall } = rollsOver(land.f, land.r, land.face);
+  const lie = (k: number) => fall(flat * k, Math.min(1, k * 1.4));
+  const { go, aside, up } = land;
+  // The feet come along, `m` of the way.
+  const limbs = (k: number, m = 1): Stance => {
+    const s = star(k, face, land.n);
+    return { ...s, footR: moved(s.footR!, go * m, aside * m), footL: moved(s.footL!, go * m, aside * m) };
+  };
   await act(a.view, a.u, [
     { at: 0, hip: [f * 0.08, -0.02, r * 0.08], lean: f * 0.4, side: r * 0.4, nod: 0.4 },
-    { at: 2, ...star(0.6), go: f * 0.12, aside: r * 0.12, up: 0.3, hip: [0, 0, 0], lean: 0, side: 0, twist: 0, nod: 0.3, fall: lie(0.5), ease: 'out' },
-    { at: 4, ...star(1), go: f * 0.1, aside: r * 0.1, up: 0.13, fall: lie(1), nod: -0.1, ease: 'in' },
+    { at: 2, ...limbs(0.6, 0.7), go: go * 0.7, aside: aside * 0.7, up: 0.3, hip: [0, 0, 0], lean: 0, side: 0, twist: 0, nod: 0.3, fall: lie(0.5), ease: 'out' },
+    { at: 4, ...limbs(1), go, aside, up: up + 0.01, fall: lie(1), nod: -0.1, ease: 'in' },
     // All of him bounces once, arms and legs last.
-    { at: 5, ...star(0.92), up: 0.25, fall: lie(0.97) },
-    { at: 6, ...star(1), up: 0.12, fall: lie(1), tilt: 0.25, ease: 'in' },
-    { at: 7, up: 0.14 }, { at: 8, up: 0.12 },
+    { at: 5, ...limbs(0.92), up: up + 0.13, fall: lie(0.97) },
+    { at: 6, ...limbs(1), up, fall: lie(1), tilt: 0.25, ease: 'in' },
+    { at: 7, up: up + 0.02 }, { at: 8, up },
     { at: 10 },
   ], { keep: true, lies: true, on: { 4: () => thud(a, 0.9, 0.7), 6: () => thud(a, 0.3, 0) } });
 };
@@ -182,22 +209,20 @@ const hardlyNoticed: Move = async (a) => {
     { at: 6, rest: true },
   ]);
 };
-/** The way it was pushed, unless a wall or a crate is there: then to one side, or else the other way. */
-function whereto({ view, u }: Act, [f, r]: [number, number]): [number, number] {
-  const [way, at] = [facing(u), u.body.position];
-  const long = u.height * 0.85;
-  const ways: [number, number][] = [[f, r], [-r, f], [r, -f], [-f, -r]];
-  return ways.find(([a, b]) => [0.5, 1].every((k) => view.roomFor(at.x + (way.x * a - way.z * b) * long * k, at.z + (way.z * a + way.x * b) * long * k, 0.2, u))) ?? [f, r];
-}
 /** Like a tree: nothing, then all of it. */
 const tree: Move = async (a) => {
-  const [f, r] = whereto(a, pushed(a));
+  const [f0, r0] = pushed(a);
+  // What they held is out of their hands by then.
+  const empty = a.u.kind === 'warden' ? [1, 0] as [number, number] : a.u.kind === 'captain' ? [1, 1] as [number, number] : undefined;
+  const land = landsIn(a.view, a.u, (face) => [{ ...LIMP, fall: [face * 1.42, 0, 0], ...(empty && { empty }), hip: [0, 0, 0], lean: 0, side: 0, footL: [0, 0, 0, 0.5], footR: [0, 0, 0, 0.5] }], f0, r0, -0.2);
+  const { f, r } = land;
   wince(a, 1.4);
   goesLimp(a, 700);
-  // Half as thick as it is, so that is how high the middle of it lies.
-  const broad = a.u.height * 0.17;
+  const broad = land.up;
   // Falls the way it was pushed.
-  const way = (k: number): [number, number, number] => [f * k, r * k, 0];
+  const { fall } = rollsOver(f, r, land.face);
+  // Staggers round first, and then goes over.
+  const way = (k: number) => fall(k, 1);
   let shield: Promise<unknown> | undefined;
   const loses = () => {
     if (a.u.kind === 'warden') shield = besideHim(a, f, r);
@@ -208,11 +233,11 @@ const tree: Move = async (a) => {
   };
   await act(a.view, a.u, [
     { at: 0, hip: [f * 0.05, -0.03, r * 0.05], lean: f * 0.2, nod: -0.2 },
-    { at: 2, hip: [-f * 0.05, -0.05, 0], lean: -f * 0.12, side: 0.08, nod: 0.3 },
-    { at: 4, ...LIMP, hip: [f * 0.04, -0.06, 0], lean: f * 0.08, side: -0.06, fall: way(0.08), ...(a.u.kind === 'warden' && { empty: [1, 0] as [number, number] }), ...(a.u.kind === 'captain' && { empty: [1, 1] as [number, number] }) },
+    { at: 2, hip: [-f * 0.05, -0.05, 0], lean: -f * 0.12, side: 0.08, nod: 0.3, fall: fall(0, 0.45) },
+    { at: 4, ...LIMP, hip: [f * 0.04, -0.06, 0], lean: f * 0.08, side: -0.06, fall: way(0.08), ...(empty && { empty }) },
     // Over the heels or the toes, which stay on the floor.
     { at: 6, fall: way(0.35), up: 0.07, ease: 'in' },
-    { at: 8, fall: way(1.42), up: broad, go: -f * 0.2, aside: -r * 0.2, hip: [0, 0, 0], lean: 0, side: 0, footL: [0, 0, 0, 0.5], footR: [0, 0, 0, 0.5], ease: 'in' },
+    { at: 8, fall: way(1.42), up: broad, go: land.go, aside: land.aside, hip: [0, 0, 0], lean: 0, side: 0, footL: moved([0, 0, 0, 0.5], land.go, land.aside), footR: moved([0, 0, 0, 0.5], land.go, land.aside), ease: 'in' },
     { at: 9, fall: way(1.36), up: broad + 0.06 },
     { at: 10, fall: way(1.42), up: broad },
     { at: 13 },
@@ -349,14 +374,18 @@ const unplugged: Move = async (a) => {
   const { view, u } = a;
   wince(a, 0);
   // Backwards, so whichever way there is room for that.
-  const [f, r] = whereto(a, [-1, 0]);
+  const lies = 1.44;
+  const flat: Stance = { fall: [-lies, 0, 0], b: { at: [0, 0, 0], tip: -0.12, armL: [0, 0.15], outL: 0.3, armR: [-0.3, 0.35], outR: 0.35, foreR: [-0.3, 0.2, 1.1], footR: [0, 0, 0.06], footL: [0, 0, -0.06], bare: 1 } };
+  const land = landsIn(view, u, () => [flat], -1, 0, -0.45, true);
+  const { f, r } = land;
+  // As he sees it once he has turned his back that way.
+  const [go, aside] = [-land.go * f - land.aside * r, land.go * r - land.aside * f];
   const w = facing(u);
   const back = { x: w.x * f - w.z * r, z: w.z * f + w.x * r };
-  if (f > -0.9) await comesRound(view, u, { x: u.body.position.x - 0.5 - back.x, y: u.body.position.z - 0.5 - back.z }, 3);
+  if (f > -0.98) await comesRound(view, u, { x: u.body.position.x - 0.5 - back.x, y: u.body.position.z - 0.5 - back.z }, 3);
   const spark = (much: number) => () => { const p = u.body.position; view.effects.spray('spark', 14 * much, p.x, u.height * 0.6, p.z, 0, 1.5, 0, 2, 0.5); view.effects.puff(p.x, u.height * 0.6, p.z, 0.35, 1, 0.3); };
   goesLimp(a, 700);
   let mic: Promise<void> | undefined;
-  const lies = 1.44;
   await act(view, u, [
     { at: 0, b: { at: [-0.05, -0.04, 0], tip: -0.1, armR: [-0.2, 0.2], armL: [0, 0.3] } },
     { at: 2, b: { at: [0.02, -0.06, 0], tip: 0.1, roll: 0.06, armL: [0, -0.5], foreR: [-0.2, -0.3, 0] } },
@@ -365,8 +394,8 @@ const unplugged: Move = async (a) => {
     { at: 7, b: { at: [0, -0.1, 0], tip: 0.05 } },
     // Slower and slower, and then the weight of it wins.
     { at: 9, fall: [-0.2, 0, 0], b: { at: [0, -0.08, 0], tip: -0.06, armL: [0, 0.5], armR: [-0.2, 0.4] }, ease: 'in' },
-    { at: 13, fall: [-lies, 0, 0], up: 0.2, go: 0.45, b: { at: [0, 0, 0], tip: -0.12, armL: [0, 0.15], outL: 0.3, armR: [-0.3, 0.35], outR: 0.35, foreR: [-0.3, 0.2, 1.1], footR: [0, 0, 0.06], footL: [0, 0, -0.06] }, ease: 'in' },
-    { at: 14, fall: [-lies + 0.08, 0, 0], up: 0.25 }, { at: 15, fall: [-lies, 0, 0], up: 0.2 },
+    { at: 13, ...flat, up: land.up, go, aside, b: { ...flat.b, footR: [go, 0, aside + 0.06], footL: [go, 0, aside - 0.06] }, ease: 'in' },
+    { at: 14, fall: [-lies + 0.08, 0, 0], up: land.up + 0.05 }, { at: 15, fall: [-lies, 0, 0], up: land.up },
     { at: 18 },
   ], { keep: true, on: {
     1: spark(1), 4: spark(1),

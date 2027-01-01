@@ -42,6 +42,7 @@ import { faceOf } from './faces';
 import { Outline } from './outline';
 import { PLAYER_BUILD, TROOPER_BUILD } from './body';
 import { type Build, Pose } from './pose';
+import { runsOut } from './moves/hits';
 import { isBoss, type WorldId, WORLDS } from '../engine/worlds';
 import { followChain, heldBy, loseChain } from './haul';
 import { buildOf, bulkOf, FOE_KINDS, foeSteps, lookOf, looksOf, realFoe, realMound, realShield } from './foes';
@@ -1184,6 +1185,7 @@ void main() {
     u.label.remove();
     this.units.delete(id);
     this.known.delete(id);
+    if (this.dying.delete(id)) this.setMedCells(this.cellList);
     this.invalidate();
   }
 
@@ -1204,14 +1206,32 @@ void main() {
     u.material.emissive.setScalar(0);
     this.units.delete(id);
     this.known.delete(id);
+    this.dying.delete(id);
     this.resume.delete(id);
     this.fallen.push({ u, since: this.effects.now - 1.2 });
     this.singe();
     this.steep();
-    // What lies there may hide it.
+    this.goesOut(u);
+    this.spots.clear();
     this.setMedCells(this.cellList);
     this.renderer.shadowMap.needsUpdate = true;
     this.invalidate();
+  }
+  /** The colour and the light go out of it, and what was in it runs out. */
+  private goesOut(u: UnitView): void {
+    // Under the middle of it, which may be well away from where it stood.
+    u.body.updateMatrixWorld(true);
+    const points = this.outlineOf(u);
+    const [x, z] = [0, 1].map((i) => points.reduce((sum, p) => sum + p[i]!, 0) / points.length) as [number, number];
+    const color = runsOut(u.kind);
+    const spreads = color && !this.spills.has(Math.floor(z) * GRID_W + Math.floor(x)) ? this.effects.stain(x, z, u.kind !== 'player' && isBoss(u.kind as EnemyKind) ? 2.2 : 1.5, color) : null;
+    const { rig } = u.pose;
+    void this.tween(1600, (t) => {
+      // The room may be another one by now, and its joints somebody else's.
+      if (!this.fallen.some((f) => f.u === u)) return;
+      if (rig) rig.dead.value = Math.min(1, t * 2);
+      spreads?.(1 - (1 - t) ** 3);
+    });
   }
   /** A spitter settles into what ran out of it. */
   private steep(): void {
@@ -1233,6 +1253,11 @@ void main() {
     }
   }
   clearFallen(): void {
+    this.effects.clearStains();
+    this.dying.clear();
+    this.spots.clear();
+    this.hops.clear();
+    this.airborne.clear();
     for (const { u } of this.fallen.splice(0)) {
       this.scene.remove(u.body);
       u.pose.reset();
@@ -1340,15 +1365,85 @@ void main() {
     this.setPieces(after);
   }
 
+  /** Those who are on their way down. What they drop is not there before they lie still. */
+  readonly dying = new Set<string>();
+  /** Where on its tile each med cell lies, so that it stays there. */
+  private readonly spots = new Map<string, [x: number, z: number]>();
+  /** Those that have only just been dropped, and have not been seen yet. */
+  private readonly hops = new Set<number>();
+  /** How far those are that are still in the air, from 0 to 1. */
+  private readonly airborne = new Map<string, number>();
+  tossed(x: number, y: number): void {
+    this.hops.add(y * GRID_W + x);
+  }
+  /** Points all over somebody who lies there, and over what they held, as places on the floor. `hides` adds the floor behind them. */
+  private outlineOf(u: UnitView, hides = false): [number, number][] {
+    const g = u.model.geometry;
+    const [p, v, { rig }] = [g.getAttribute('position'), new Vector3(), u.pose];
+    const out: [number, number][] = [];
+    for (let i = 0; i < p.count; i += 11) {
+      if (!rig?.at(g, i, v)) v.fromBufferAttribute(p, i);
+      v.applyMatrix4(u.model.matrixWorld);
+      out.push([v.x, v.z]);
+      // What is behind something this high cannot be seen from in front.
+      if (hides && v.y > 0.12) for (let up = 0.12; up < v.y; up += 0.18) out.push([v.x, v.z - up * 0.75]);
+    }
+    return out;
+  }
+  /** Beside whoever lies there, not on them, and in front of them if there is a choice. */
+  private beside(x: number, y: number, taken: [number, number][]): [number, number] {
+    const points: [number, number][] = [];
+    for (const { u } of this.fallen) {
+      if (Math.hypot(u.body.position.x - x - 0.5, u.body.position.z - y - 0.5) > 2.2) continue;
+      u.body.updateMatrixWorld(true);
+      for (const p of this.outlineOf(u, true)) if (Math.abs(p[0] - x - 0.5) < 1 && Math.abs(p[1] - y - 0.5) < 1) points.push(p);
+    }
+    if (!points.length && !taken.length) return [x + 0.5, y + 0.5];
+    let [best, most]: [[number, number], number] = [[x + 0.5, y + 0.5], -Infinity];
+    // A little over the edge as well, where nothing stands beside it.
+    const full = (a: number, b: number) => a < 0 || b < 0 || a >= this.w || b >= this.h || [...this.crateList, ...this.barrelList].some((c) => c.x === a && c.y === b);
+    for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+      const [over, past] = [Math.abs(i) > 3 ? Math.sign(i) : 0, Math.abs(j) > 3 ? Math.sign(j) : 0];
+      if ((over && full(x + over, y)) || (past && full(x, y + past)) || (over && past && full(x + over, y + past))) continue;
+      const at: [number, number] = [x + 0.5 + i * 0.085, y + 0.5 + j * 0.085];
+      let free = 0.32;
+      for (const [a, b] of points) free = Math.min(free, Math.hypot(a - at[0], b - at[1]));
+      for (const [a, b] of taken) free = Math.min(free, Math.hypot(a - at[0], b - at[1]) - 0.16);
+      const good = free + j * 0.004 - Math.max(0, Math.hypot(i, j) - 3) * 0.012;
+      if (good > most) [best, most] = [at, good];
+    }
+    return best;
+  }
+
   setMedCells(cells: Pickup[]): void {
     let n = 0;
-    // Several on one tile lie round its middle.
-    for (const { x, y, count = 1 } of cells) for (let i = 0; i < count && n < TILES; i++) {
-      const turn = (i / count) * Math.PI * 2 + 0.6;
-      const out = count > 1 ? 0.23 : 0;
-      // On top of whoever lies there, not under them.
-      const on = this.fallen.some(({ u }) => Math.hypot(u.body.position.x - x - 0.5, u.body.position.z - y - 0.5) < 0.9) ? 0.3 : 0;
-      this.medCells.setMatrixAt(n++, matrix.makeRotationY(count > 1 ? turn : 0).setPosition(x + 0.5 + Math.cos(turn) * out, on, y + 0.5 + Math.sin(turn) * out));
+    const falls = [...this.dying].flatMap((id) => this.units.get(id) ?? []);
+    for (const { x, y, count = 1 } of cells) {
+      const tile = y * GRID_W + x;
+      const fresh = this.hops.has(tile);
+      if (fresh && falls.some((u) => Math.hypot(u.body.position.x - x - 0.5, u.body.position.z - y - 0.5) < 0.9)) continue;
+      this.hops.delete(tile);
+      const taken: [number, number][] = [];
+      for (let i = 0; i < count && n < TILES; i++) {
+        const key = `${tile} ${i}`;
+        const [a, b] = this.spots.get(key) ?? this.spots.set(key, this.beside(x, y, taken)).get(key)!;
+        taken.push([a, b]);
+        if (fresh && i === count - 1) {
+          this.airborne.set(key, 0);
+          void this.tween(460, (t) => {
+            if (t < 1) this.airborne.set(key, t);
+            else this.airborne.delete(key);
+            this.setMedCells(this.cellList);
+            this.renderer.shadowMap.needsUpdate = true;
+          });
+        }
+        // Rolls out of whoever had it, and comes to rest.
+        const t = this.airborne.get(key) ?? 1;
+        const k = 1 - (1 - t) ** 2;
+        const up = t < 1 ? 0.3 * (1 - t) + 0.45 * Math.sin(Math.min(1, t / 0.7) * Math.PI) + (t > 0.7 ? 0.07 * Math.sin(((t - 0.7) / 0.3) * Math.PI) : 0) : 0;
+        const turn = ((tile * 1.7 + i * 2.1) % 0.9) - 0.45 + (1 - k) * 2.5;
+        this.medCells.setMatrixAt(n++, matrix.makeRotationY(turn).setPosition(x + 0.5 + (a - x - 0.5) * k, up, y + 0.5 + (b - y - 0.5) * k));
+      }
     }
     this.cellList = cells;
     this.medCells.count = n;

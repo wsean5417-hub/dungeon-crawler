@@ -192,3 +192,8 @@ The owner sends these as pictures. They count as notes like those above: put rig
 ## No animation of their own yet
 
 Found while matching sounds to clips. These hit whoever is right beside them with the plain lunge that everybody had at first: the Twins' punch, the Hive Queen's sting, the beetle's horn, the miner, the statue and the spitter's slap. They can be watched in the testing area under "The rest". Quality 10 needs a real one for each, shown to the owner first.
+
+## Bodies left lying (1 January)
+
+- A thug ended up on his side, another had an arm in a crate, and a third lay inside a speaker. Done for now: everybody who falls in one piece ends on their back or face, on the floor and clear of crates, for every kind and eight directions (`tests/lying.test.ts`).
+- Still to be looked at here: you (on your side on purpose, after going down on your knees), pieces of knights and mummies near a crate, crawling and flying ones near a crate, and what somebody still holds while lying on it.

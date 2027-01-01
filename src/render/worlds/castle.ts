@@ -37,7 +37,7 @@ const candle = (x: number, y: number, z: number, tall: number): Part[] => [[tape
 const skull = (x: number, y: number, z: number, r = 0.08): Part[] => [[flesh(r, x, y, z, [0.9, 1, 1.05], 0, 16), ['#b9ad8c', 0.6, 0, 0, 0.8]], ...[-1, 1].map((s): Part => [ball(r * 0.26, x + s * r * 0.36, y - r * 0.05, z + r * 0.85, [1, 1, 0.6], 8), ['#0b0908', 0.9, 0, 0, 0]])];
 
 export const castle: Theme = {
-  name: 'Haunted castle',
+  name: 'Haunted Castle',
   outside: 'night',
   lip: DARK,
   posts: STONE,

@@ -477,6 +477,7 @@ export async function playEvents(view: View, events: GameEvent[], cells: Pickup[
       case 'drop':
         if ([...view.units.values()].some((u) => u.kind === 'caret')) view.voice('gift');
         cells = cells.some((c) => c.x === e.x && c.y === e.y) ? cells.map((c) => (c.x === e.x && c.y === e.y ? { ...c, count: (c.count ?? 1) + 1 } : c)) : [...cells, { x: e.x, y: e.y }];
+        view.tossed(e.x, e.y);
         view.setMedCells(cells);
         break;
       case 'heal':
@@ -901,6 +902,7 @@ async function impact(view: View, hit: Hit, maxHp: Map<string, number>, onHit: (
     if (hit.hp > 0) return whole.then(() => view.resume.get(hit.target)?.());
     // It will be needed again.
     if (view.restless.has(hit.target)) return whole.then(() => rest(view, u, 'down'));
+    view.dying.add(hit.target);
     const gone = whole.then(() => {
       // By now it may be somebody else's name.
       if (view.units.get(hit.target) === u) view.bury(hit.target);

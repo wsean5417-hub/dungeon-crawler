@@ -99,6 +99,8 @@ export class Effects {
   private readonly scorch: InstancedMesh;
   /** One big mark for each explosion, over every tile where it hurt people. */
   private readonly blasted: InstancedMesh;
+  /** What has run out of the dead. */
+  private readonly stains: InstancedMesh;
   private readonly blasts = new Map<number, { x: number; y: number; at: number }>();
   private readonly edge = { value: new Vector2() };
   private readonly sands = new Quicksand(this.edge);
@@ -151,9 +153,10 @@ export class Effects {
     this.pools.receiveShadow = true;
     this.scorch = many(flat(), this.markMaterial(scorchMark()));
     this.blasted = many(new PlaneGeometry(BLAST, BLAST).rotateX(-Math.PI / 2), this.markMaterial(blastMark()));
+    this.stains = many(flat(), this.markMaterial(puddle(), 'diffuseColor.a = smoothstep(.3, .55, diffuseColor.a) * .86;'));
     this.glow = many(new PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: spot('rgba(255,90,20,.28)'), blending: AdditiveBlending, transparent: true, depthWrite: false }));
     // Both come in colours: said now, so that nothing has to be made again once there are some.
-    for (const m of [this.pools, this.glow]) m.setColorAt(0, new Color(1, 1, 1));
+    for (const m of [this.pools, this.glow, this.stains]) m.setColorAt(0, new Color(1, 1, 1));
     this.fires = many(flameGeometry(), flameMaterial(this.time, this.steps, this.cloud));
     this.blaze.position.y = 0.7;
 
@@ -174,16 +177,16 @@ export class Effects {
     };
 
     // What lies flat on the floor is drawn in this order, then flames, then smoke, whichever way the camera looks.
-    [this.sands.mesh, this.blasted, this.scorch, this.pools, this.glow].forEach((m, i) => (m.renderOrder = 2 + i * 0.1));
+    [this.sands.mesh, this.blasted, this.scorch, this.stains, this.pools, this.glow].forEach((m, i) => (m.renderOrder = 2 + i * 0.1));
     this.fires.renderOrder = 10;
     this.smoke.renderOrder = 11;
     this.specks.renderOrder = 12;
-    this.group.add(this.sands.mesh, this.pools, this.blasted, this.scorch, this.glow, this.fires, this.blaze, this.smoke, this.specks);
+    this.group.add(this.sands.mesh, this.pools, this.blasted, this.scorch, this.stains, this.glow, this.fires, this.blaze, this.smoke, this.specks);
   }
 
   /** What is on the floor and stays there. */
   marks(): InstancedMesh[] {
-    return [this.blasted, this.scorch];
+    return [this.blasted, this.scorch, this.stains];
   }
 
   /** A new room: clear air, and nothing scorched. `standing` is what the air has to go round. */
@@ -285,12 +288,33 @@ export class Effects {
   }
 
   /** Marks on the floor stop at the walls. */
-  private markMaterial(map: CanvasTexture): MeshBasicMaterial {
+  /** What runs out of somebody who lies there. What this returns spreads it, from 0 to 1. */
+  stain(x: number, z: number, wide: number, color: readonly [number, number, number]): (t: number) => void {
+    const { stains } = this;
+    if (stains.count >= TILES) return () => {};
+    const [n, turn] = [stains.count++, (x * 7.3 + z * 11.9) % 6.28];
+    stains.setColorAt(n, new Color(...color));
+    stains.instanceColor!.needsUpdate = true;
+    const grow = (t: number) => {
+      const s = wide * (0.25 + 0.75 * t);
+      stains.setMatrixAt(n, matrix.makeRotationY(turn).scale(corner.set(s, 1, s)).setPosition(x, 0.0075 + n * 2e-5, z));
+      stains.instanceMatrix.needsUpdate = true;
+    };
+    grow(0);
+    return grow;
+  }
+  clearStains(): void {
+    this.stains.count = 0;
+  }
+
+  private markMaterial(map: CanvasTexture, more = ''): MeshBasicMaterial {
     const m = new MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+    m.customProgramCacheKey = () => `mark ${more}`;
     m.onBeforeCompile = (s) => {
       s.uniforms['edge'] = this.edge;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = (instanceMatrix * vec4(position, 1.)).xz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; uniform vec2 edge;').replace('#include <map_fragment>', '#include <map_fragment>\nif (vOn.x < 0. || vOn.y < 0. || vOn.x > edge.x || vOn.y > edge.y) discard;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; uniform vec2 edge;').replace('#include <map_fragment>', '#include <map_fragment>\nif (vOn.x < 0. || vOn.y < 0. || vOn.x > edge.x || vOn.y > edge.y) discard;\n' + more);
+      
     };
     return m;
   }
@@ -896,6 +920,21 @@ const scorchMark = () =>
       for (let r = 45; r < long; r += 4) blot(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 9 * (1 - r / 135), 0.16);
     }
   }, 21);
+
+/** A puddle with lobes, and a few drops beside it. White, so that it can be any colour. */
+const puddle = () =>
+  soot(256, (blot, roll) => {
+    const white = '255,255,255';
+    for (let i = 0; i < 60; i++) {
+      const a = roll(628) / 100;
+      const far = (roll(100) / 100) ** 0.7 * 50;
+      blot(128 + Math.cos(a) * far, 128 + Math.sin(a) * far * 0.8, 20 + roll(22), 0.4, white);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = roll(628) / 100;
+      blot(128 + Math.cos(a) * (84 + roll(28)), 128 + Math.sin(a) * (80 + roll(28)), 5 + roll(7), 1, white);
+    }
+  }, 33);
 
 /** What an explosion leaves: all three by three tiles burnt out to their edges, and blackest in the middle. */
 const blastMark = () =>

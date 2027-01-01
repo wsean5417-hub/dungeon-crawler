@@ -42,7 +42,7 @@ const shaft = (x: number, w: number): Part[] => [
 ];
 
 export const mine: Theme = {
-  name: 'Frozen mine',
+  name: 'Frozen Mine',
   outside: 'cavern',
   lip: ROCK,
   posts: TIMBER,

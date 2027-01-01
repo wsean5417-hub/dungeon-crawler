@@ -211,7 +211,7 @@ const jar = (x: number, z: number, s: number, stuff: Stuff, lid = false): Part[]
 ];
 
 export const tomb: Theme = {
-  name: 'Desert tomb',
+  name: 'Desert Tomb',
   outside: 'dunes',
   lip: ['#75603f', 0.92, 0, 0, 0.39],
   posts: ['#86704c', 0.92, 0, 0, 0.39],
