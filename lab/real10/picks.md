@@ -197,3 +197,8 @@ Found while matching sounds to clips. These hit whoever is right beside them wit
 
 - A thug ended up on his side, another had an arm in a crate, and a third lay inside a speaker. Done for now: everybody who falls in one piece ends on their back or face, on the floor and clear of crates, for every kind and eight directions (`tests/lying.test.ts`).
 - Still to be looked at here: you (on your side on purpose, after going down on your knees), pieces of knights and mummies near a crate, crawling and flying ones near a crate, and what somebody still holds while lying on it.
+
+## Hit while getting ready (1 January)
+
+- A brute with his arms up, ready to smash: any hit makes his arms drop to his sides, while the red tiles stay and he still smashes. He has to flinch with his arms up, or go back to having them up, for as long as the attack is still coming. Only when it is really called off (stunned, killed) do they come down.
+- The same for everybody who holds a pose for an attack that is coming: every kind, every sort of hit (melee, each gun, grenade, barrel, fire, shove), and being hit more than once. Test: after the hit has played out, whoever still has tiles marked is in the same pose as before it.

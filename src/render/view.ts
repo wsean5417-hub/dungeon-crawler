@@ -1400,16 +1400,13 @@ void main() {
     }
     if (!points.length && !taken.length) return [x + 0.5, y + 0.5];
     let [best, most]: [[number, number], number] = [[x + 0.5, y + 0.5], -Infinity];
-    // A little over the edge as well, where nothing stands beside it.
-    const full = (a: number, b: number) => a < 0 || b < 0 || a >= this.w || b >= this.h || [...this.crateList, ...this.barrelList].some((c) => c.x === a && c.y === b);
+    // All of it on its own tile, as that is where you go to pick it up.
     for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
-      const [over, past] = [Math.abs(i) > 3 ? Math.sign(i) : 0, Math.abs(j) > 3 ? Math.sign(j) : 0];
-      if ((over && full(x + over, y)) || (past && full(x, y + past)) || (over && past && full(x + over, y + past))) continue;
-      const at: [number, number] = [x + 0.5 + i * 0.085, y + 0.5 + j * 0.085];
+      const at: [number, number] = [x + 0.5 + i * 0.05, y + 0.5 + j * 0.05];
       let free = 0.32;
       for (const [a, b] of points) free = Math.min(free, Math.hypot(a - at[0], b - at[1]));
       for (const [a, b] of taken) free = Math.min(free, Math.hypot(a - at[0], b - at[1]) - 0.16);
-      const good = free + j * 0.004 - Math.max(0, Math.hypot(i, j) - 3) * 0.012;
+      const good = free + j * 0.004 - Math.max(0, Math.hypot(i, j) - 5) * 0.006;
       if (good > most) [best, most] = [at, good];
     }
     return best;
