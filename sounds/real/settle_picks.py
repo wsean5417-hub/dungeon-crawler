@@ -1,4 +1,4 @@
-"""As settle.py, for what the user said last (newyear.json: id, name, pick, file, note; december.json is the time before) and what newyear.py made of it.
+"""As settle.py, for what the user said last (newyear.json: id, name, pick, file, note; december.json is the time before) and what ship.py made since.
 
 python3 -I sounds/real/settle_picks.py <folder of build.py> <folders with older mp3 files, by comma> <src/ui/soundlist.ts of the game> <folder to serve>
 A sound that was picked is settled and its pick comes first; one that was made again has only its new versions."""
@@ -6,7 +6,7 @@ import base64, json, re, sys
 from pathlib import Path
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here))
-import missing, themes, places, worlds, music, night, struck, again, tomb, crew, newyear  # noqa: F401  the first ones fill the list that night.py changes
+import missing, themes, places, worlds, music, night, struck, again, tomb, crew, newyear, ship  # noqa: F401  the first ones fill the list that night.py changes
 
 made, listed, served = Path(sys.argv[1]), Path(sys.argv[3]), Path(sys.argv[4]); older = [Path(p) for p in sys.argv[2].split(',')]
 q = lambda t: json.dumps(t, ensure_ascii=False)
@@ -27,7 +27,7 @@ for i, s in was.items():
     s['versions'] = [[n, stem(i, n)] for n in names]
 for i, name in night.ADDED.items():
     if i in was or i not in again.ROUND: assert i in was, i; continue
-    kind = night.BY[i]['kind']; loop = kind in ('music', 'bed', 'hush')
+    kind = night.BY[i]['kind']; loop = kind in ('music', 'bed', 'hush', 'radar')
     was[i] = dict(pack=None if loop else night.PACK[i], loop=loop, settled=False, name=name, fresh=again.ROUND[i], versions=[[n, stem(i, n)] for n in again.ROUND[i]])
 
 def entry(i, s):

@@ -6,7 +6,7 @@ import base64, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import dsp, mix, spec, music, missing, worlds, themes, places, night, struck, again, tomb, crew, newyear  # noqa: F401  music, missing and worlds add their sounds to spec's list, and night the newest versions
+import dsp, mix, spec, music, missing, worlds, themes, places, night, struck, again, tomb, crew, newyear, ship  # noqa: F401  music, missing and worlds add their sounds to spec's list, and night the newest versions
 
 OUT = sys.argv[1]; only = sys.argv[2:]
 ORDER = ['Slower corridors', 'Dark drum, as before', 'Deep relief, no beat', 'Double knock, brighter']
