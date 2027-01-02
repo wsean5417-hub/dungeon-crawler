@@ -24,7 +24,7 @@ So the look of the approved pictures is fixed, and the savings are made where no
 
 The overhaul comes before multiplayer, and starts after the weekly credits are back and the owner gives the word. Everything goes on the test link. Each stage ends with a game that works, so that it can wait for more credits.
 
-1. Measure the game as it is: speed, loading and memory in every world.
+1. Measure the game as it is: speed, loading and memory in every world. **Done on 2 January**, with limits for the new look: [measured](measured/README.md).
 2. The Space Station, its enemies and the player. The owner tries it on a phone before anything else is made.
 3. The other seven worlds and the ship, one at a time, measured after each.
 4. Animations: the picks with their notes, everything found since (`picks.md`), and weapons put away until an attack is chosen.
